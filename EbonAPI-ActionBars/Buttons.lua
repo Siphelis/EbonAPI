@@ -391,6 +391,9 @@ local function Remove(button)
   if not previous then
     return
   end
+  if LOCK_ACTIONBAR == "1" and not IsModifiedClick("PICKUPACTION") then
+    return
+  end
   if InCombatLockdown() then
     RefuseInCombat()
     return

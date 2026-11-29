@@ -266,8 +266,36 @@ local function ensureMarks(tile)
     ban:SetSize(18, 18)
     ban:SetPoint("TOPLEFT", anchor, "TOPLEFT", -2, 2)
     ban:Hide()
+    local want = tile:CreateTexture(nil, "OVERLAY")
+    want:SetTexture("Interface\\Common\\FavoritesIcon")
+    want:SetTexCoord(0.15625, 0.71875, 0.125, 0.6875)
+    want:SetSize(14, 14)
+    want:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 2, 2)
+    want:Hide()
     tile.ebWish = wish
     tile.ebBan = ban
+    tile.ebWant = want
+end
+
+local function isWanted(spellId, quality)
+    local reroll = EbonBuilds.Reroll
+    if not reroll or not reroll.Wanted then return false end
+    return reroll.Wanted(spellId, quality) and true or false
+end
+
+local grids = {}
+local subscribed = false
+
+local function subscribeTarget()
+    if subscribed then return end
+    local target = EbonBuilds.Target
+    if not target or not target.OnChanged then return end
+    subscribed = true
+    target.OnChanged(function()
+        for i = 1, #grids do
+            if grids[i].frame:IsShown() and grids[i].items then grids[i]:Draw() end
+        end
+    end)
 end
 
 local function linkEcho(entry)
@@ -316,6 +344,11 @@ local function fillTip(tile)
         GameTooltip:AddLine(utils.GetSpellDescription(spellId, 4000, tile.ebTipStacks or 1), 1, 0.82, 0, true)
     else
         GameTooltip:SetHyperlink("spell:" .. spellId)
+    end
+    local wantedTip = EbonBuilds.L and EbonBuilds.L.ECHO_WANTED_TIP
+    if wantedTip and isWanted(spellId, data.quality) then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(wantedTip, 1, 0.82, 0, true)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(EbonBuilds.Wishlist.Has(spellId) and text("HUNT_UNMARK", "Ctrl+click: stop hunting") or text("HUNT_MARK", "Ctrl+click: hunt this Echo"), 0.5, 0.5, 0.5)
@@ -392,12 +425,26 @@ function Grid:Draw()
             EchoesGrid.TipFor(tile, entry.spellId, entry.ownedStacks > 0 and entry.ownedStacks or 1)
             ensureMarks(tile)
             local banned = isBanned(entry.spellId)
-            tile.ebWish:SetShown(EbonBuilds.Wishlist.Shown(entry.spellId))
+            local skin = EbonBuilds.Wishlist.MarkAvailable()
+            if skin then
+                skin.attach(tile, tile.icon, tile.icon:GetWidth(), tile.icon)
+                skin.set(tile, EbonBuilds.Wishlist.RoleOf(entry.spellId))
+                tile.ebMarked = true
+                tile.ebWish:Hide()
+            else
+                if tile.ebMarked then
+                    if EbonAPI.EchoMark then EbonAPI.EchoMark.set(tile, nil) end
+                    tile.ebMarked = nil
+                end
+                tile.ebWish:SetShown(EbonBuilds.Wishlist.Shown(entry.spellId))
+            end
             tile.ebBan:SetShown(banned)
+            tile.ebWant:SetShown(not banned and isWanted(entry.spellId, entry.quality))
             if banned then tile.icon:SetDesaturated(true) end
             tile:Show()
         else
             tile.ebEntry = nil
+            if tile.ebMarked and EbonAPI.EchoMark then EbonAPI.EchoMark.set(tile, nil) end
             tile:Hide()
         end
     end
@@ -489,6 +536,8 @@ function EchoesGrid.Create(parent, onBuildChanged)
         top = 0,
         filterKey = nil,
     }, Grid)
+    grids[#grids + 1] = grid
+    subscribeTarget()
 
     local empty = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     empty:SetPoint("CENTER", frame, "CENTER", 0, 0)

@@ -4126,6 +4126,34 @@ KINDS.icon = function(owner, parent, spec)
   local function border(self)
     paint(self, "SetBackdropBorderColor",
       self.hovered and S("kit.icon.hover") or (self.checkedState and S("kit.icon.checked") or S("kit.icon.border")))
+
+    local edge = self.qualityEdge
+
+    if edge then
+      if self.quality and not self.hovered and not self.checkedState then
+        edge:Show()
+      else
+        edge:Hide()
+      end
+    end
+  end
+
+  function button:SetQuality(quality)
+    self.quality = type(quality) == "number" and quality or nil
+
+    if self.quality then
+      if not self.qualityEdge then
+        self.qualityEdge = CreateFrame("Frame", nil, self)
+        self.qualityEdge:SetAllPoints(self)
+        self.qualityEdge:SetBackdrop({ edgeFile = Bricks.media("solid"), edgeSize = inset })
+      end
+
+      local r, g, b = GetItemQualityColor(self.quality)
+
+      self.qualityEdge:SetBackdropBorderColor(r, g, b, 1)
+    end
+
+    border(self)
   end
 
   button:SetScript("OnEnter", function(self)
@@ -4243,6 +4271,10 @@ KINDS.icon = function(owner, parent, spec)
       else
         self:SetCooldown()
       end
+    end
+
+    if self.quality then
+      border(self)
     end
 
     self.kitDone = true
@@ -5939,7 +5971,8 @@ local function buildDialog()
   local copyField = CreateFrame("Frame", nil, frame)
   local copy = CreateFrame("EditBox", nil, copyField)
 
-  frame:SetFrameStrata("FULLSCREEN_DIALOG")
+  frame.kitStrata = "FULLSCREEN_DIALOG"
+  frame:SetFrameStrata(frame.kitStrata)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, S("kit.dialog.offset"))
 
   if type(UISpecialFrames) == "table" then

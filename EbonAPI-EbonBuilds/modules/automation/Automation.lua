@@ -179,11 +179,17 @@ end
 local function TrySelect(scored, settings, build)
     local banList = settings.echoBanList or {}
     local fit, nonBanned, all = {}, {}, {}
+    local hasUnavoided = false
     for _, s in ipairs(scored) do
-        all[#all + 1] = s
-        if not banList[s.spellId] then
-            nonBanned[#nonBanned + 1] = s
-            if not s.isOffClass then fit[#fit + 1] = s end
+        if not s.isAvoided then hasUnavoided = true; break end
+    end
+    for _, s in ipairs(scored) do
+        if not (hasUnavoided and s.isAvoided) then
+            all[#all + 1] = s
+            if not banList[s.spellId] then
+                nonBanned[#nonBanned + 1] = s
+                if not s.isOffClass then fit[#fit + 1] = s end
+            end
         end
     end
     local candidates = (#fit > 0 and fit) or (#nonBanned > 0 and nonBanned) or all
@@ -226,6 +232,13 @@ local function AnnotateScored(scored, banList, whitelist, lockedList, matrixMode
         s.isSecured   = (s.frozen or s.carried or s.memory
                          or locallyFrozenIndices[s.index]) and true or false
         s.isLocked    = false
+        s.isWanted    = false
+        s.isAvoided   = false
+        local target = EbonBuilds.Target
+        if target and target.Get() then
+            s.isAvoided = target.Avoids(s.spellId) and true or false
+            s.isWanted  = not s.isAvoided and target.Wants(s.spellId) and true or false
+        end
         for i = 1, EbonBuilds.Build.LOCKED_SLOTS do
             local lockedId = lockedList[i]
             if lockedId and lockedId == s.spellId then
@@ -310,7 +323,49 @@ local function TakeLocked(round)
     return false
 end
 
+local function ByWanted(a, b)
+    if a.quality ~= b.quality then return (a.quality or 0) > (b.quality or 0) end
+    if a.score ~= b.score then return a.score > b.score end
+    return a.index < b.index
+end
+
+local function TakeWanted(round)
+    local wanted = {}
+    for _, s in ipairs(round.scored) do
+        if s.isWanted then wanted[#wanted + 1] = s end
+    end
+    if #wanted == 0 then return false end
+    table.sort(wanted, ByWanted)
+
+    local runData = round.runData
+    if #wanted >= 2 and runData
+       and (runData.totalFreezes or 0) - (runData.usedFreezes or 0) - unconfirmedFreezes > 0 then
+        for i = #wanted, 2, -1 do
+            local f = wanted[i]
+            if not f.isSecured then
+                if EbonAPI.Actions.FreezeEcho(f.index - 1).sent then
+                    UpdateStat(round.build, "freezesUsed")
+                    locallyFrozenIndices[f.index] = true
+                    unconfirmedFreezes = unconfirmedFreezes + 1
+                    LogAndToast(round.scored, "Freeze", f.index)
+                    StartEvalTimer()
+                    return true
+                end
+                break
+            end
+        end
+    end
+
+    local pick = wanted[1]
+    if not EbonAPI.Actions.SelectEcho(pick.spellId).sent then return false end
+    UpdateStat(round.build, "picks")
+    RecordQualityPick(round.build, pick.quality)
+    LogAndToast(round.scored, "Select (Target)", pick.index)
+    return true
+end
+
 local function Banish(round, s)
+    if s.isWanted then return false end
     if not EbonAPI.Actions.BanishEcho(s.index - 1).sent then return false end
     UpdateStat(round.build, "banishesUsed")
     table.sort(round.scored, ByIndex)
@@ -325,6 +380,12 @@ local function TryBanish(round)
     local scored, settings = round.scored, round.settings
     local banList = settings.echoBanList or {}
     table.sort(scored, ByScoreAscending)
+
+    for _, s in ipairs(scored) do
+        if not s.isSecured and not s.isProtected and s.isAvoided and Banish(round, s) then
+            return true
+        end
+    end
 
     for _, s in ipairs(scored) do
         if not s.isSecured and not s.isProtected and banList[s.spellId] and Banish(round, s) then
@@ -363,6 +424,9 @@ local function TryReroll(round)
     if not runData or (runData.totalRerolls or 0) - (runData.usedRerolls or 0) <= 0 then return false end
 
     local scored, settings = round.scored, round.settings
+    for _, s in ipairs(scored) do
+        if s.isWanted then return false end
+    end
     local guardThreshold
     if round.matrixMode then
         guardThreshold = settings.matrixRerollGuard or 1.5
@@ -498,7 +562,7 @@ local function Decide()
 
     if MemoryCard(round) then return TryMemory(round) end
 
-    return TakeLocked(round) or TryBanish(round) or TryReroll(round) or TryFreeze(round) or Select(round)
+    return TakeLocked(round) or TakeWanted(round) or TryBanish(round) or TryReroll(round) or TryFreeze(round) or Select(round)
 end
 
 function EbonBuilds.Automation.Evaluate()

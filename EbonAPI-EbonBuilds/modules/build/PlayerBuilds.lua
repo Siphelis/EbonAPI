@@ -152,9 +152,10 @@ end
 function PlayerBuilds.Stars(entry)
     local score = PlayerBuilds.Score(entry)
     if score == nil then return nil end
+    local top = EbonBuilds.Rating.TOP
     local stars = math.floor(score + 0.5)
     if stars < 1 then stars = 1 end
-    if stars > 3 then stars = 3 end
+    if stars > top then stars = top end
     return stars
 end
 

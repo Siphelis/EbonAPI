@@ -72,7 +72,7 @@ function Tab.Build(page, width, height)
     text = tx("prio.wish.budget"),
     width = inner,
     get = function()
-      return tostring(math.floor((huntState().budget or 0) / cost()))
+      return tostring(math.floor((huntState().remaining or 0) / cost()))
     end,
     onChange = function(_, text)
       local number = tonumber(text)

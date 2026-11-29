@@ -83,6 +83,7 @@ local rail
 local content
 local screens = {}
 local current
+local wanted
 local hooked = {}
 local hiddenByUs = {}
 local groupOf = {}
@@ -928,8 +929,10 @@ function Shell.Open()
     hideGroup(CONTROLS, "controls")
     hideGroup(INSETS, "insets")
     local keys = EbonBuilds.Pe.Registry.ScreenKeys()
-    local first = current or SUBTABS[1][3]
-    if not current then
+    local first = wanted or current or SUBTABS[1][3]
+    local chosen = wanted ~= nil
+    wanted = nil
+    if not chosen and not current then
         for i = 1, #SUBTABS do
             if EbonBuilds.Pe.Registry.GetScreen(SUBTABS[i][3]) then
                 first = SUBTABS[i][3]
@@ -943,6 +946,24 @@ function Shell.Open()
     Shell.Select(first)
     if rail and EbonBuilds.Pe.Rail.Refresh then
         EbonBuilds.Pe.Rail.Refresh()
+    end
+    return true
+end
+
+function Shell.OpenOn(key)
+    if not EbonAPI.Ebonhold.IsPresent() or not EbonBuilds.Pe.Registry.GetScreen(key) then
+        return false
+    end
+    if frame and frame:IsShown() then
+        if current == key then
+            return EbonAPI.Ebonhold.ShowEchoes(false)
+        end
+        return Shell.Select(key)
+    end
+    wanted = key
+    if not EbonAPI.Ebonhold.ShowEchoes(true) then
+        wanted = nil
+        return false
     end
     return true
 end
@@ -1030,5 +1051,11 @@ function Shell.Install()
         Shell.Attach()
     end
     ns.OnEchoesVisible = onEchoes
+    local Toolbelt = EbonAPI.Toolbelt
+    if Toolbelt and Toolbelt.SetOpener then
+        Toolbelt.SetOpener("anvil", function()
+            return Shell.OpenOn("affixes")
+        end)
+    end
     return true
 end

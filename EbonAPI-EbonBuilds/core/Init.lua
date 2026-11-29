@@ -29,6 +29,7 @@ OnAddonLoaded = function(addonName)
 
     local steps = {
         { "Build.Migrate",        function() EbonBuilds.Build.Migrate()        end },
+        { "Target",               function() EbonBuilds.Target.Init()          end },
         { "Options",              function() EbonBuilds.Options.Register()      end },
         { "Session",              function() EbonBuilds.Session.Init()         end },
         { "Protocol",             function() EbonBuilds.Protocol.Init()        end },

@@ -123,7 +123,7 @@ local function foreignPreview()
     return true
   end
 
-  return preview ~= nil and preview ~= originalDesign()
+  return preview ~= nil
 end
 
 local function ownedForReal(spellId)
@@ -217,6 +217,14 @@ local function buildGranted(build)
     end
   end
 
+  if previewBuild == nil and type(build.memory) == "table" then
+    for _, echo in ipairs(build.memory) do
+      if type(echo) == "table" and echo.spellId ~= nil and granted[echo.spellId] == nil then
+        granted[echo.spellId] = { { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 } }
+      end
+    end
+  end
+
   return granted
 end
 
@@ -236,6 +244,18 @@ local function fromLine(trace, wanted)
   end
 
   return false
+end
+
+local function previewIsActive()
+  local service = perkService()
+
+  if preview == nil or not service or type(service.GetServerActiveSlot) ~= "function" then
+    return false
+  end
+
+  local ok, active = pcall(service.GetServerActiveSlot)
+
+  return ok and tonumber(active) == tonumber(preview)
 end
 
 local function buildLocked(build)
@@ -369,7 +389,7 @@ local function wrapBuild()
       end
 
       if previewBuild == nil then
-        if items then
+        if items and not previewIsActive() then
           return {}
         end
 
@@ -433,6 +453,190 @@ local function wrapOrb()
   wrapOrbMethod(orb, "SpendOn")
 end
 
+local SWIRL_TEXTURE = "Interface\\Cooldown\\star4"
+local SWIRL_SCALE = 1.7 / 1.2
+local SWIRL_ALPHA = 0.6
+local SWIRL_TURN = 8
+local SWIRL_SCROLLS = { "ProjectEbonholdEchoJournalScroll", "ProjectEbonholdEchoJournalMyRunScroll" }
+local swirlSet = nil
+local swirlButtons = setmetatable({}, { __mode = "k" })
+local swirlSeen = setmetatable({}, { __mode = "k" })
+local swirlScrolls = {}
+local swirlWrapped = false
+
+local function shownBuild()
+  local build = currentBuild()
+
+  if build ~= nil or preview ~= nil or previewBuild ~= nil then
+    return build
+  end
+
+  local service = perkService()
+
+  if not service or type(service.GetServerBuildSlots) ~= "function" or type(service.GetServerActiveSlot) ~= "function" then
+    return nil
+  end
+
+  local okSlots, slots = pcall(service.GetServerBuildSlots)
+  local okActive, active = pcall(service.GetServerActiveSlot)
+
+  if not okSlots or not okActive or type(slots) ~= "table" then
+    return nil
+  end
+
+  build = slots[active]
+
+  if type(build) ~= "table" or type(build.echoes) ~= "table" then
+    return nil
+  end
+
+  return build
+end
+
+local function swirlMembers()
+  if swirlSet ~= nil then
+    return swirlSet
+  end
+
+  swirlSet = {}
+
+  local build = shownBuild()
+
+  if build == nil then
+    return swirlSet
+  end
+
+  for _, echo in ipairs(build.echoes) do
+    if type(echo) == "table" and echo.spellId ~= nil and not echo.avoid then
+      swirlSet[echo.spellId] = true
+    end
+  end
+
+  if type(build.memory) == "table" then
+    for _, echo in ipairs(build.memory) do
+      if type(echo) == "table" and echo.spellId ~= nil then
+        swirlSet[echo.spellId] = true
+      end
+    end
+  end
+
+  return swirlSet
+end
+
+local function newSwirl(button)
+  local base = button.iconBase
+  local swirl = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+  local side = (base:GetWidth() or 0) * SWIRL_SCALE
+
+  swirl:SetTexture(SWIRL_TEXTURE)
+  swirl:SetBlendMode("ADD")
+  swirl:SetWidth(side)
+  swirl:SetHeight(side)
+  swirl:SetPoint("CENTER", base, "CENTER", 0, 0)
+
+  local group = swirl:CreateAnimationGroup()
+  local turn = group:CreateAnimation("Rotation")
+
+  group:SetLooping("REPEAT")
+  turn:SetDuration(SWIRL_TURN)
+  turn:SetDegrees(360)
+  turn:SetOrigin("CENTER", 0, 0)
+  group:Play()
+
+  button.ebonSwirl = swirl
+
+  return swirl
+end
+
+local function paintSwirl(button)
+  if button.tomeSwirl then
+    button.tomeSwirl:Hide()
+  end
+
+  local swirl = button.ebonSwirl
+  local spellId = button.spellId
+
+  if spellId == nil or not swirlMembers()[spellId] then
+    if swirl then
+      swirl:Hide()
+    end
+
+    return
+  end
+
+  local data = button.perkData
+  local quality = EbonAPI.ClientData.Quality(type(data) == "table" and tonumber(data.quality) or 0)
+
+  if type(quality) ~= "table" then
+    if swirl then
+      swirl:Hide()
+    end
+
+    return
+  end
+
+  swirl = swirl or newSwirl(button)
+  swirl:SetVertexColor(quality.r, quality.g, quality.b, SWIRL_ALPHA)
+  swirl:Show()
+end
+
+local function adoptButton(button)
+  if type(button) ~= "table" or swirlButtons[button] or type(button.iconBase) ~= "table" then
+    return
+  end
+
+  swirlButtons[button] = true
+  hooksecurefunc(button, "SetPoint", paintSwirl)
+  paintSwirl(button)
+end
+
+local function scanSwirls()
+  for index = 1, #SWIRL_SCROLLS do
+    local scroll = _G[SWIRL_SCROLLS[index]]
+    local child = type(scroll) == "table" and scroll.GetScrollChild and scroll:GetScrollChild() or nil
+
+    if child then
+      if not swirlScrolls[scroll] then
+        swirlScrolls[scroll] = true
+        scroll:HookScript("OnVerticalScroll", scanSwirls)
+      end
+
+      local count = child:GetNumChildren()
+
+      if swirlSeen[child] ~= count then
+        swirlSeen[child] = count
+
+        local buttons = { child:GetChildren() }
+
+        for position = 1, count do
+          adoptButton(buttons[position])
+        end
+      end
+    end
+  end
+end
+
+local function wrapSwirl()
+  if swirlWrapped then
+    return
+  end
+
+  local journal = ProjectEbonhold.EchoJournal
+  local original = journal.OnDataChanged
+
+  swirlWrapped = true
+
+  journal.OnDataChanged = function(...)
+    swirlSet = nil
+    original(...)
+    scanSwirls()
+
+    for button in pairs(swirlButtons) do
+      paintSwirl(button)
+    end
+  end
+end
+
 function JournalPilot.Refresh()
   local root = ProjectEbonhold
 
@@ -451,6 +655,7 @@ function JournalPilot.SetPreview(slot)
   end
 
   wrapDesign()
+  wrapSwirl()
 
   if slot ~= nil then
     wrapBuild()
@@ -468,6 +673,7 @@ function JournalPilot.SetPreviewBuild(build)
   end
 
   wrapDesign()
+  wrapSwirl()
 
   if build ~= nil then
     wrapBuild()

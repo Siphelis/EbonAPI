@@ -1,0 +1,21 @@
+## Interface: 30300
+## Title: EbonAPI - Toolbelt
+## X-Part-Of: EbonAPI
+## Dependencies: EbonAPI
+## OptionalDeps: ProjectEbonhold
+## LoadOnDemand: 1
+## X-EbonAPI-Module: 1
+## X-EbonAPI-Name: Toolbelt
+## SavedVariablesPerCharacter: EbonAPIToolbeltCharDB
+
+core/Init.lua
+locales/enUS.lua
+locales/frFR.lua
+locales/deDE.lua
+locales/esES.lua
+modules/presets/Presets.lua
+modules/shared/PresetColumn.lua
+modules/eye/Window.lua
+modules/vendor/Rules.lua
+modules/vendor/BagView.lua
+modules/vendor/Window.lua

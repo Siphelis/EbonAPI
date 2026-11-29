@@ -54,6 +54,24 @@ function Wishlist.Shown(spellId)
   return shown and Wishlist.Has(spellId)
 end
 
+function Wishlist.RoleOf(spellId)
+  if not spellId then return nil end
+  if Wishlist.Shown(spellId) then return "want" end
+  local hunt = ns.hunt
+  if hunt and hunt.sacrificeId and hunt.sacrificeId == spellId then return "drop" end
+  if hunt and hunt.pickId and hunt.pickId == spellId then return "drop" end
+  return nil
+end
+
+function Wishlist.Repaint()
+  generation = generation + 1
+end
+
+function Wishlist.MarkAvailable()
+  local mark = EbonAPI and EbonAPI.EchoMark
+  return mark and mark.available and mark.available() and mark or nil
+end
+
 function Wishlist.SetShown(on)
   on = on and true or false
   if shown == on then return end
@@ -316,6 +334,16 @@ local function Paint(grid)
   grid.probe = (grid.probe % n) + 1
   HookClick(buttons[grid.probe])
 
+  local mark = Wishlist.MarkAvailable()
+  local hunt = ns.hunt
+  local sacrifice = hunt and hunt.sacrificeId or false
+  local skinned = mark and true or false
+  local restyle = false
+  if grid.sacrifice ~= sacrifice or grid.skinned ~= skinned then
+    grid.sacrifice, grid.skinned = sacrifice, skinned
+    restyle = true
+  end
+
   for i = 1, n do
     local b = buttons[i]
     local id = b.spellId
@@ -325,13 +353,26 @@ local function Paint(grid)
       HookEnter(b)
       b._eorGen = nil
     end
+    if restyle then b._eorGen = nil end
     if b._eorGen ~= generation then
       b._eorGen = generation
-      if id and Wishlist.Shown(id) then
-        EnsureMark(b):Show()
-      elseif b._eorMark then
-        b._eorMark:Hide()
+      if mark then
+        local anchor = b.icon or b
+        mark.attach(b, anchor, anchor:GetWidth(), b.icon)
+        mark.set(b, Wishlist.RoleOf(id))
+        if b._eorMark then b._eorMark:Hide() end
+      else
+        if b._eorRole then
+          if EbonAPI.EchoMark then EbonAPI.EchoMark.set(b, nil) end
+          b._eorRole = nil
+        end
+        if id and Wishlist.Shown(id) then
+          EnsureMark(b):Show()
+        elseif b._eorMark then
+          b._eorMark:Hide()
+        end
       end
+      if mark then b._eorRole = true end
     end
   end
 end

@@ -18,7 +18,6 @@ local STAR_GAP = 2
 local STAR_LEAD = 12
 local STAR_MARGIN = 8
 local SLOTS = EbonBuilds.Const.BUILD_LOCKED_SLOTS
-local COUNT_STARS = 3
 local floor, max = math.floor, math.max
 
 local scroll, content
@@ -29,9 +28,26 @@ local listFrame
 local height = 0
 local rowWidth = 0
 local overhead
+local subscribed = false
+
+local function T(key, fallback)
+    local L = EbonBuilds.L
+    return L and L[key] or fallback or key
+end
+
+function PlayersList.FavoriteId(entry)
+    if entry.kind == "favorite" then return entry.id end
+    local Favorites = EbonBuilds.Favorites
+    return Favorites and entry.name and Favorites.IsFavorite(entry.name) or nil
+end
+
+local function aimedId()
+    local Target = EbonBuilds.Target
+    return Target and Target.Get and Target.Get() or nil
+end
 
 local function starsWidth()
-    return COUNT_STARS * STAR_SIZE + (COUNT_STARS - 1) * STAR_GAP
+    return EbonBuilds.Stars.Width(STAR_SIZE, STAR_GAP)
 end
 
 function PlayersList.RowWidth()
@@ -60,9 +76,9 @@ end
 
 local function placeStars(row)
     if rowWidth >= PlayersList.RowWidth() then
-        EbonBuilds.Stars.Place(row._stars, "RIGHT", row, "RIGHT", -(STAR_MARGIN + STAR_SIZE + STAR_GAP), 0)
+        EbonBuilds.Stars.Place(row._stars, "RIGHT", row, "RIGHT", -(STAR_MARGIN + EbonBuilds.Stars.Lead(STAR_SIZE, STAR_GAP)), 0)
     else
-        local x = ECHO_X + (SLOTS - 1) * ECHO_STEP + ECHO_SIZE + STAR_LEAD + STAR_SIZE + STAR_GAP
+        local x = ECHO_X + (SLOTS - 1) * ECHO_STEP + ECHO_SIZE + STAR_LEAD + EbonBuilds.Stars.Lead(STAR_SIZE, STAR_GAP)
         EbonBuilds.Stars.Place(row._stars, "LEFT", row, "LEFT", x, 0)
     end
 end
@@ -119,6 +135,12 @@ local function paintRow(row, entry)
         end
     end
     EbonBuilds.Stars.Set(row._stars, EbonBuilds.PlayerBuilds.Stars(entry))
+    local aim = aimedId()
+    local favorite = aim ~= nil and PlayersList.FavoriteId(entry) or nil
+    local aimed = favorite ~= nil and favorite == aim
+    for i = 1, 4 do
+        if aimed then row._aimEdges[i]:Show() else row._aimEdges[i]:Hide() end
+    end
 end
 
 local function paint()
@@ -170,6 +192,33 @@ local function newRow()
     row._role:SetPoint("LEFT", row, "LEFT", ROLE_X, 0)
     row._stars = EbonBuilds.Stars.Create(row, STAR_SIZE, STAR_GAP, "OVERLAY")
     placeStars(row)
+    row._aimEdges = {}
+    for i = 1, 4 do
+        local edge = row:CreateTexture(nil, "OVERLAY")
+        edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+        edge:SetVertexColor(1, 1, 1, 0.9)
+        edge:Hide()
+        row._aimEdges[i] = edge
+    end
+    local e = row._aimEdges
+    e[1]:SetPoint("TOPLEFT", row._class, "TOPLEFT", -1, 1)
+    e[1]:SetPoint("TOPRIGHT", row._class, "TOPRIGHT", 1, 1)
+    e[1]:SetHeight(1)
+    e[2]:SetPoint("BOTTOMLEFT", row._class, "BOTTOMLEFT", -1, -1)
+    e[2]:SetPoint("BOTTOMRIGHT", row._class, "BOTTOMRIGHT", 1, -1)
+    e[2]:SetHeight(1)
+    e[3]:SetPoint("TOPLEFT", row._class, "TOPLEFT", -1, 1)
+    e[3]:SetPoint("BOTTOMLEFT", row._class, "BOTTOMLEFT", -1, -1)
+    e[3]:SetWidth(1)
+    e[4]:SetPoint("TOPRIGHT", row._class, "TOPRIGHT", 1, 1)
+    e[4]:SetPoint("BOTTOMRIGHT", row._class, "BOTTOMRIGHT", 1, -1)
+    e[4]:SetWidth(1)
+    W.Tip(row, function(add, self)
+        local entry = self._entry
+        local aim = aimedId()
+        if not (entry and aim ~= nil and PlayersList.FavoriteId(entry) == aim) then return false end
+        add(T("PLAYERS_AIMED", "Targeted build"))
+    end, "ANCHOR_RIGHT")
     row._echoes = {}
     for i = 1, SLOTS do
         local icon = W.Kit("icon", row, {
@@ -257,6 +306,10 @@ function PlayersList.Build(parent, view)
     end)
     layout()
     PlayersList.frame = frame
+    if not subscribed and EbonBuilds.Target and EbonBuilds.Target.OnChanged then
+        subscribed = true
+        EbonBuilds.Target.OnChanged(function() paint() end)
+    end
     return frame
 end
 

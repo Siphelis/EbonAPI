@@ -332,6 +332,22 @@ function State.activeBuild()
   return builds.slots[slot], slot
 end
 
+function State.GetActiveWishlist()
+  local build = State.activeBuild()
+
+  if type(build) ~= "table" or build.kind ~= "wishlist" then
+    return nil
+  end
+
+  local echoes = {}
+
+  for _, e in ipairs(State.BuildEchoes(build)) do
+    echoes[#echoes + 1] = { spellId = e.spellId, stacks = e.stacks, avoid = (e.locked == true) }
+  end
+
+  return { slot = build.slot, name = build.name, echoes = echoes }
+end
+
 function State.parseLoadouts(body)
   if type(body) ~= "string" then
     reject(SS.SEND_LOADOUTS, "not_a_string", "body", body)

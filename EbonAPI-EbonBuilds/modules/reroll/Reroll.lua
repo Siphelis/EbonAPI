@@ -73,6 +73,13 @@ function EbonBuilds.Reroll.OnHuntChange(fn)
   huntListeners[#huntListeners + 1] = fn
 end
 
+local wishListeners = {}
+
+function EbonBuilds.Reroll.OnWishChange(fn)
+  if type(fn) ~= "function" then return end
+  wishListeners[#wishListeners + 1] = fn
+end
+
 local lastJudged = nil
 
 local huntCycleInFlight = false
@@ -91,6 +98,7 @@ local FLOW = {
   ["REROLL.NO_CHOICE"] = L.NO_CHOICE,
   ["REROLL.PICK_IN_FLIGHT"] = L.PICK_IN_FLIGHT,
   ["HUNT.RUNNING_ALREADY"] = L.HUNT_RUNNING_ALREADY,
+  ["HUNT.PICK_FIRST"] = L.HUNT_PICK_FIRST,
 }
 
 local function PlainName(spellId)
@@ -118,6 +126,11 @@ end
 local deadFor = nil
 
 local Refresh
+
+local function HuntWindowOpen()
+  local hw = EbonBuilds.HuntWindow
+  return (hw and hw.IsOpen and hw.IsOpen()) and true or false
+end
 
 local function OpenHuntWindow()
   local hw = EbonBuilds.HuntWindow
@@ -243,14 +256,26 @@ local function QualityName(q)
   return (QualityColor(q) or "") .. name .. R
 end
 
-local function Wanted(spellId)
+function EbonBuilds.Reroll.Wanted(spellId, quality)
   local wl = ns.Wishlist
-  return (wl and wl.Has(spellId)) and true or false
+  if wl and wl.Has(spellId) then return true end
+  local target = EbonBuilds.Target
+  return (target and target.Wants(spellId, quality)) and true or false
+end
+
+function EbonBuilds.Reroll.Kept(spellId)
+  local wl = ns.Wishlist
+  if wl and wl.Has(spellId) then return true end
+  local target = EbonBuilds.Target
+  return (target and target.Contains(spellId)) and true or false
 end
 
 local function WantedCount()
   local wl = ns.Wishlist
-  return (wl and wl.Count()) or 0
+  local n = (wl and wl.Count()) or 0
+  local target = EbonBuilds.Target
+  local missing = target and target.Missing()
+  return n + (missing and #missing or 0)
 end
 
 local function AutoAcceptOn()
@@ -261,7 +286,7 @@ local function FindWanted(choices)
   if not choices or WantedCount() == 0 then return nil end
   for i = 1, #choices do
     local c = choices[i]
-    if c.spellId and Wanted(c.spellId) then return c end
+    if c.spellId and EbonBuilds.Reroll.Wanted(c.spellId, c.quality) then return c end
   end
   return nil
 end
@@ -278,17 +303,28 @@ local function OwnedStacks(spellId)
   return perk.stack or 0, perk.maxStack
 end
 
+local function Sacrificable(spellId, quality)
+  local eligible = spellId and not EbonBuilds.Reroll.Wanted(spellId, quality) and not IsPermanent(spellId)
+  if eligible then
+    local owned, maxStack = OwnedStacks(spellId)
+    eligible = not (maxStack and owned >= maxStack)
+  end
+  return eligible and true or false
+end
+
+function EbonBuilds.Reroll.CanSacrifice(spellId)
+  if type(spellId) ~= "number" then return false end
+  if OwnedStacks(spellId) < 1 then return false end
+  return not IsPermanent(spellId)
+end
+
 local function ChooseSacrifice(choices)
   if not choices then return nil end
 
   local best, bestScore
   for _, c in ipairs(choices) do
     local spellId = c.spellId
-    local eligible = spellId and not Wanted(spellId) and not IsPermanent(spellId)
-    if eligible then
-      local owned, maxStack = OwnedStacks(spellId)
-      eligible = not (maxStack and owned >= maxStack)
-    end
+    local eligible = Sacrificable(spellId, c.quality)
     if eligible then
       local score = c.quality or 0
       if c.memory then score = score + 1000 end
@@ -328,13 +364,11 @@ end
 
 local function HuntStop(key, args, foundId)
   if not hunt.active then return end
-  local cost = Multiplier()
   hunt.endReason = key
   hunt.endArgs = args
-  hunt.lastDraws = math.floor(hunt.spent / cost)
   hunt.lastSpent = hunt.spent
-  hunt.lastBudget = hunt.budget
   hunt.active = false
+  if foundId then hunt.pickId = nil end
   NotifyHunt()
   hunt.budget = 0
   huntCycleInFlight = false
@@ -346,7 +380,7 @@ local function HuntStop(key, args, foundId)
 
   Cancel(huntTimer)
 
-  if foundId and ns.Wishlist then ns.Wishlist.Remove(foundId) end
+  if foundId and ns.Wishlist and ns.Wishlist.Has(foundId) then ns.Wishlist.Remove(foundId) end
   if key then
     local reason = args and string.format(L[key], unpack(args)) or L[key]
     ns.api:Notify(reason .. string.format(L.HUNT_SPENT, N(spent), S(spent)))
@@ -432,36 +466,6 @@ local function Spend()
 
 end
 
-local function DirectSpend(spellId)
-  if not hunt.active then return false end
-  if hunt.drawCards or EbonAPI.Ebonhold.IsOfferPending() == true then return false end
-  if hunt.directInFlight then return true end
-
-  local step = Multiplier()
-  if not IsPermanent(spellId) and Charges() >= step and hunt.spent + step > hunt.budget then
-    HuntStop("HUNT_BUDGET_DONE", nil, false)
-    return true
-  end
-
-  local ok, why, cost, _, problem, huntReason, huntArgs = SendHuntSpend(spellId)
-  if not ok then
-    hunt.directInFlight = false
-    if why == "sendFailed" then
-      HuntStop("HUNT_SPEND_FAILED")
-    else
-      if problem then ns.api:Report(problem) end
-      HuntStop(huntReason, huntArgs, false)
-    end
-    return true
-  end
-
-  hunt.spent = hunt.spent + cost
-  hunt.sacrificeId = spellId
-  hunt.directInFlight = true
-  pcall(RefreshHuntWindow)
-  return true
-end
-
 local function SpendOrb()
   Spend()
   Refresh()
@@ -491,17 +495,12 @@ end
 
 local budgetWanted = DEFAULT_BUDGET
 
-local function Remaining()
-  return (hunt.lastBudget or 0) - (hunt.lastSpent or 0)
-end
-
-local function Resumable()
-  return not hunt.active and hunt.endReason == "HUNT_FOUND"
-end
-
-local function CanHunt(resume)
+local function CanHunt()
   if hunt.active then return nil, "HUNT.RUNNING_ALREADY" end
   if WantedCount() == 0 then return nil, "HUNT.NOTHING_ARMED" end
+  local choices = Choices()
+  local offered = (choices and #choices > 0) or EbonAPI.Ebonhold.IsOfferPending() == true
+  if not offered and not EbonBuilds.Reroll.CanSacrifice(hunt.pickId) then return nil, "HUNT.PICK_FIRST" end
   if AutoAcceptOn() then return nil, "HUNT.AUTO_ACCEPT_ON" end
   if not ChargesKnown() then return nil, "REROLL.CHARGES_UNKNOWN" end
 
@@ -509,19 +508,18 @@ local function CanHunt(resume)
   if Charges() < cost then
     return nil, "REROLL.NOT_ENOUGH_ORBS", cost, Charges()
   end
-  local room = math.min(resume and Remaining() or budgetWanted, Charges())
+  local room = math.min(budgetWanted, Charges())
   if room < cost then
     return nil, "HUNT.BUDGET_TOO_LOW", cost, room
   end
   return true
 end
 
-local function HuntBegin(resume)
-  local carried = resume and hunt.lastSpent or 0
+local function HuntBegin()
   hunt.active = true
   NotifyHunt()
-  hunt.budget = carried + math.min(resume and Remaining() or budgetWanted, Charges())
-  hunt.spent  = carried
+  hunt.budget = math.min(budgetWanted, Charges())
+  hunt.spent  = 0
   hunt.nextAt = 0
   hunt.endReason = nil
   hunt.endArgs = nil
@@ -530,18 +528,65 @@ local function HuntBegin(resume)
   huntCycleInFlight = false
   hunt.directInFlight = false
 
-  if resume then RefreshHuntWindow() else OpenHuntWindow() end
+  if HuntWindowOpen() then RefreshHuntWindow() else OpenHuntWindow() end
   Refresh()
 end
 
-local function HuntStart(resume)
-  local ok, code, a, b = CanHunt(resume)
+local function DirectSpend(spellId)
+  if not hunt.active then
+    EbonBuilds.Reroll.SetSacrifice(spellId)
+    if not HuntWindowOpen() then OpenHuntWindow() end
+    return true
+  end
+  if hunt.drawCards or EbonAPI.Ebonhold.IsOfferPending() == true then return false end
+  if hunt.directInFlight then return true end
+
+  local step = Multiplier()
+  if not IsPermanent(spellId) and Charges() >= step and hunt.spent + step > hunt.budget then
+    HuntStop("HUNT_BUDGET_DONE", nil, false)
+    return true
+  end
+
+  local ok, why, cost, _, problem, huntReason, huntArgs = SendHuntSpend(spellId)
+  if not ok then
+    hunt.directInFlight = false
+    if why == "sendFailed" then
+      HuntStop("HUNT_SPEND_FAILED")
+    else
+      if problem then ns.api:Report(problem) end
+      HuntStop(huntReason, huntArgs, false)
+    end
+    return true
+  end
+
+  hunt.spent = hunt.spent + cost
+  hunt.sacrificeId = spellId
+  hunt.directInFlight = true
+  if hunt.pickId == spellId then hunt.pickId = nil end
+  pcall(RefreshHuntWindow)
+  return true
+end
+
+local function HuntStart()
+  local ok, code, a, b = CanHunt()
   if not ok then
     Refuse(code, a, b)
     return
   end
 
-  HuntBegin(resume)
+  HuntBegin()
+  if hunt.pickId then DirectSpend(hunt.pickId) end
+end
+
+function EbonBuilds.Reroll.SetSacrifice(spellId)
+  if hunt.active then return false end
+  if spellId ~= nil and not EbonBuilds.Reroll.CanSacrifice(spellId) then return false end
+  hunt.pickId = spellId
+  for _, fn in ipairs(huntListeners) do fn() end
+  RefreshHuntWindow()
+  if ns.Wishlist and ns.Wishlist.Repaint then ns.Wishlist.Repaint() end
+  Refresh()
+  return true
 end
 
 local function ToggleHunt()
@@ -556,14 +601,15 @@ function EbonBuilds.Reroll.ToggleHunt()
   ToggleHunt()
 end
 
-function EbonBuilds.Reroll.Continue()
-  if Resumable() then HuntStart(true) end
-end
-
 function EbonBuilds.Reroll.SetBudget(n)
   local top = ChargesKnown() and math.max(1, Charges()) or math.huge
-  budgetWanted = math.max(1, math.min(math.floor(n), top))
-  EbonAPIEbonBuildsDB.globalSettings.huntBudget = budgetWanted
+  local value = math.max(1, math.min(math.floor(n), top))
+  if hunt.active then
+    hunt.budget = hunt.spent + value
+  else
+    budgetWanted = value
+    EbonAPIEbonBuildsDB.globalSettings.huntBudget = budgetWanted
+  end
   RefreshHuntWindow()
   Refresh()
 end
@@ -579,45 +625,57 @@ end
 function EbonBuilds.Reroll.HuntState()
   local cost = Multiplier()
   local blocked = nil
-  local resume = Resumable()
   if not hunt.active then
-    local ok, code, x, y = CanHunt(resume)
+    local ok, code, x, y = CanHunt()
     if not ok then blocked = Why(code, x, y) end
   end
   local active = hunt.active
-  local budget = active and hunt.budget or math.min(budgetWanted, Charges())
+  local remaining = active and hunt.budget - hunt.spent or math.min(budgetWanted, Charges())
   local spent = active and hunt.spent or (hunt.lastSpent or 0)
   return {
     active = active,
     wanted = WantedCount(),
-    budget = budget,
+    remaining = remaining,
     spent = spent,
     cost = cost,
     reserve = Charges(),
-    drawsDone = math.floor(spent / cost),
-    drawsPlanned = math.floor(budget / cost),
+    drawsPlanned = math.floor(remaining / cost),
     endReason = (not active) and hunt.endReason or nil,
     endArgs = (not active) and hunt.endArgs or nil,
     blocked = blocked,
-    continuable = resume and WantedCount() > 0 and Remaining() >= cost and Charges() >= cost,
     waiting = active and not hunt.drawCards and EbonAPI.Ebonhold.IsOfferPending() ~= true,
     drawCards = hunt.drawCards,
     sacrificeId = hunt.sacrificeId,
+    pickId = hunt.pickId,
     foundId = hunt.foundId,
   }
 end
 
-local function ToggleGuard()
-  hunt.armed = not hunt.armed
+local function Disarm()
+  if not hunt.armed then return end
+  hunt.armed = false
   local wl = ns.Wishlist
-  if wl then wl.SetShown(hunt.armed) end
+  if wl then wl.SetShown(false) end
+  NotifyHunt()
+  Refresh()
+end
+
+function EbonBuilds.Reroll.Disarm()
+  Disarm()
+end
+
+local function ToggleGuard()
   if hunt.armed then
-    if not hunt.active then
-      hunt.endReason, hunt.endArgs = nil, nil
-      if WantedCount() > 0 then OpenHuntWindow() end
-    end
-  else
+    Disarm()
     CloseHuntWindow()
+    return
+  end
+  hunt.armed = true
+  local wl = ns.Wishlist
+  if wl then wl.SetShown(true) end
+  if not hunt.active then
+    hunt.endReason, hunt.endArgs = nil, nil
+    if WantedCount() > 0 then OpenHuntWindow() end
   end
   NotifyHunt()
   Refresh()
@@ -1011,6 +1069,7 @@ function Refresh()
 end
 
 local function OnWishlistChanged()
+  for _, fn in ipairs(wishListeners) do fn() end
   local count = WantedCount()
   if count > (hunt.wantedSeen or 0) then
     if ns.Wishlist then ns.Wishlist.SetShown(true) end

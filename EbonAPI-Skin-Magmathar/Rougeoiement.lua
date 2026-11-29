@@ -4,7 +4,7 @@ local PA = EbonAPI and EbonAPI.PrestigeAnimations
 local original = PA and PA.coeur
 if not JOINTS or type(original) ~= "function" then return end
 
-local abs, floor, ceil, sin, cos, sqrt, min, max, atan2 = math.abs, math.floor, math.ceil, math.sin, math.cos, math.sqrt, math.min, math.max, math.atan2
+local abs, floor, ceil, sin, sqrt, min, max, atan2 = math.abs, math.floor, math.ceil, math.sin, math.sqrt, math.min, math.max, math.atan2
 local PI = math.pi
 local TAU = PI * 2
 
@@ -12,7 +12,6 @@ local SOMBRE = { 96, 22, 10 }
 local BRAISE = { 194, 51, 26 }
 local VIVE = { 255, 90, 31 }
 
-local DIAMETRE = 214
 local PAS = 1 / 20
 local VERIF = 5
 local ATTENTE_MOSAIQUE = 0.5
@@ -561,12 +560,13 @@ local function pasDeTemps(S, elapsed)
   suivreMode(S)
   if S.pas % VERIF == 0 then recalculer(S) end
   rendre(S, GetTime())
-  pasGoutte(S)
+  if not S.sansGoutte then pasGoutte(S) end
 end
 
-local function construire(ring)
+local function construire(ring, sansGoutte)
   local S = ETATS[ring]
   if S then
+    S.f:Show()
     if S.equipe then
       S.cle = nil
       recalculer(S)
@@ -580,6 +580,7 @@ local function construire(ring)
   local B = EbonAPI and EbonAPI.Bricks
   if not (B and B.mosaic) then return end
   S = { ring = ring, acc = 0, pas = 0, fondu = 1, troncons = {}, forcer = true, tg = 0, goutteOn = true, essais = 0, rg = alea(GRAINE + 7) }
+  S.sansGoutte = sansGoutte
   S.suiv = PREMIERE + S.rg() * (ATTENTE_MAX - PREMIERE)
   local f = CreateFrame("Frame", nil, ring)
   f:SetSize(ring:GetWidth(), ring:GetWidth())
@@ -591,6 +592,17 @@ local function construire(ring)
   f:SetScript("OnUpdate", function(_, elapsed) pasDeTemps(S, elapsed) end)
   if trouverMosaique(ring) then equiper(S) end
 end
+
+ns.ROUGEOIEMENT = {
+  poser =function(ring) construire(ring, true) end,
+  retirer = function(ring)
+    local S = ETATS[ring]
+    if S then
+      cacherGoutte(S)
+      S.f:Hide()
+    end
+  end,
+}
 
 EbonAPI.PrestigeAnimations.coeur = function(ring, countText)
   original(ring, countText)

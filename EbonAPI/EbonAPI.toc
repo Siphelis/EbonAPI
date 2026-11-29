@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.0.1
+## Version: 3.1.0-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -62,6 +62,7 @@ Server\Decoders\RaidFinder.lua
 Server\Decoders\Toolbelt.lua
 Server\Decoders\RaidLockout.lua
 Server\Ebonhold.lua
+Server\Toolbelt.lua
 Server\JournalPilot.lua
 Server\Data\AffixEffects.lua
 Server\Data\AffixSlots.lua
@@ -120,6 +121,7 @@ UI\Options.lua
 UI\Windows.lua
 UI\Window.lua
 UI\Kit.lua
+UI\IconPicker.lua
 UI\EchoTile.lua
 UI\AffixTile.lua
 UI\AffixRow.lua
@@ -145,6 +147,8 @@ UI\DressPrestige.lua
 UI\PrestigeRosace.lua
 UI\PrestigeStage.lua
 UI\Emblem.lua
+UI\EchoMark.lua
+UI\EchoMarkAzeroth.lua
 UI\PrestigeAlert.lua
 UI\TormentSlider.lua
 UI\BoardPin.lua

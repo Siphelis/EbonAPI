@@ -6,6 +6,7 @@ local state = RT.state
 local Log = RT.Log
 
 local PENDING_TIMEOUT = 5
+local MAX_ACCEPT_EXPIRIES = 3
 local FRESH_BOARD_TIMEOUT = 3
 
 local SESSION_STOPS = {
@@ -58,6 +59,7 @@ local function NewSession(access)
     freshUntil = GetTime() + FRESH_BOARD_TIMEOUT,
     asked = {},
     refused = {},
+    expiries = {},
     claimSent = {},
     reported = {},
     taken = 0,
@@ -409,6 +411,7 @@ function RT.OnBoardReset()
   if session then
     session.asked = {}
     session.refused = {}
+    session.expiries = {}
     session.claimSent = {}
     session.done = nil
     session.skipped = nil
@@ -466,6 +469,23 @@ function RT.WatchBoard()
     Log("board", "no answer to ", pending.op, ", moving on")
     session.pending = nil
     session.done = nil
+
+    if pending.op == "accept" and pending.key then
+      local tries = (session.expiries[pending.key] or 0) + 1
+
+      session.expiries[pending.key] = tries
+
+      if tries >= MAX_ACCEPT_EXPIRIES then
+        session.refused[pending.key] = true
+        Core.report(Core.problem("BOARD.ACCEPT_NO_ANSWER", {
+          questId = pending.questId or 0,
+          title = pending.title or "",
+          tries = tries,
+        }))
+      else
+        session.asked[pending.key] = nil
+      end
+    end
 
     if TRANSIENT[statusKey] then
       statusKey = nil

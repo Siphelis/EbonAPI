@@ -14,6 +14,9 @@ local COLUMN_STEP = GRID_WIDTH / GRID_COLUMNS
 local ICON_SIZE = 46 * 0.8
 local MIN_COLUMNS = 7
 local ROW_STEP = 78
+local NAME_MARGIN = 8
+local NAME_LINES = 2
+local NAME_LINE_HEIGHT = 11
 local HEADING_HEIGHT = 26
 local GROUP_GAP = 12
 local GRID_Y = 28
@@ -587,6 +590,11 @@ local function acquireTile(index)
     if not tile then
         tile = createKit("affixTile", view.child, { category = "offensive", equipped = false, bagged = false, text = "", iconSize = ICON_SIZE })
         tile:EnableMouse(true)
+        tile.name:SetWidth(COLUMN_STEP - NAME_MARGIN)
+        tile.name:SetHeight(NAME_LINES * NAME_LINE_HEIGHT)
+        tile.name:SetWordWrap(true)
+        tile.name:SetJustifyH("CENTER")
+        tile.name:SetJustifyV("TOP")
         tile:HookScript("OnEnter", showAffixTip)
         tile:HookScript("OnLeave", hideAffixTip)
         tile:HookScript("OnMouseUp", onTileClick)
@@ -712,6 +720,7 @@ local function refreshWorn(withModel)
         local texture = GetInventoryItemTexture("player", button.inventorySlot)
         button.spec.icon = texture or button.emptyTexture
         button:Refresh()
+        button:SetQuality(texture and GetInventoryItemQuality("player", button.inventorySlot) or nil)
     end
     if withModel and view.model and view.model:IsShown() then
         view.model:SetUnit("player")
@@ -855,6 +864,7 @@ local function update(resetScroll)
 
     setScroll(resetScroll and 0 or view.scrollY)
     paintVisible()
+    EbonBuilds.Pe.AffixBag.Refresh()
 end
 
 local function onFilter()
@@ -1103,6 +1113,7 @@ end
 
 local function buildFilters(frame)
     view.column = EbonBuilds.Pe.FilterColumn.Create(frame, filterGroups(), onFilter)
+    EbonBuilds.Pe.AffixBag.Create(view.column)
 end
 
 layout = function()
@@ -1196,5 +1207,6 @@ EbonBuilds.Pe.Registry.RegisterScreen("affixes", {
     end,
     hide = function()
         hideTooltip()
+        EbonBuilds.Pe.AffixBag.Hide()
     end,
 })

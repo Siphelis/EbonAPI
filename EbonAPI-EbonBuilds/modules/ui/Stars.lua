@@ -5,10 +5,18 @@ ns.Stars = Stars
 
 local TEXTURE = "Interface\\Common\\FavoritesIcon"
 local LEFT, RIGHT, TOP, BOTTOM = 0.15625, 0.71875, 0.125, 0.6875
-local COUNT = 3
+local COUNT = ns.Rating.TOP
+
+Stars.COUNT = COUNT
+
+local MIDDLE = math.ceil(COUNT / 2)
 
 function Stars.Width(size, gap)
     return COUNT * size + (COUNT - 1) * gap
+end
+
+function Stars.Lead(size, gap)
+    return (MIDDLE - 1) * (size + gap)
 end
 
 function Stars.Create(parent, size, gap, layer)
@@ -22,13 +30,17 @@ function Stars.Create(parent, size, gap, layer)
         t:Hide()
         row[i] = t
     end
-    row[1]:SetPoint("RIGHT", row[2], "LEFT", -gap, 0)
-    row[3]:SetPoint("LEFT", row[2], "RIGHT", gap, 0)
+    for i = MIDDLE - 1, 1, -1 do
+        row[i]:SetPoint("RIGHT", row[i + 1], "LEFT", -gap, 0)
+    end
+    for i = MIDDLE + 1, COUNT do
+        row[i]:SetPoint("LEFT", row[i - 1], "RIGHT", gap, 0)
+    end
     return row
 end
 
 function Stars.Place(row, point, relative, relativePoint, x, y)
-    local middle = row[2]
+    local middle = row[MIDDLE]
     middle:ClearAllPoints()
     middle:SetPoint(point, relative, relativePoint, x, y)
 end

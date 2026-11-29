@@ -3,9 +3,10 @@ local _, ns = ...
 local Rating = {}
 ns.Rating = Rating
 
-local BASE = { [0] = 1.0, [1] = 1.25, [2] = 1.5, [3] = 1.75, [4] = 2.0 }
+local BASE = { [0] = 1.0, [1] = 1.5, [2] = 2.0, [3] = 2.5, [4] = 3.0 }
 local PRIOR = 3
-local TOP = 3
+local TOP = 5
+local BAN_DROP = 2
 local BAN_ZERO = 0.5
 local BAN_MINUS = 0.2
 local RUN_HALF = 5
@@ -16,6 +17,8 @@ local PARTNER_GAIN = 0.15
 local Key = EbonBuilds.Matrix.Key
 local Decode = EbonAPI.Profile.DecodeBuild
 local floor = math.floor
+
+Rating.TOP = TOP
 
 local corpora = {}
 local stamp = nil
@@ -196,7 +199,7 @@ function Rating.Value(spellId, withRun, class)
         local presence = withRun and RunPresence(corpus) or ClassPresence(corpus)
         note = (PRIOR * note + people * TOP * (presence[Key(spellId)] or 0)) / (PRIOR + people)
     end
-    if ban >= BAN_MINUS then note = note - 1 end
+    if ban >= BAN_MINUS then note = note - BAN_DROP end
     if note < 1 then note = 1 end
     return note
 end

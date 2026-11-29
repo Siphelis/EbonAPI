@@ -9,12 +9,14 @@ local BASE_SIZE = 60
 local MAX_SCALE = 0.9
 local MIN_SCALE = 0.5
 local ROW_GAP = 2
+local RESET_ICON = "Interface\\Icons\\Achievement_BG_returnXflags_def_WSG"
+local PLUS_SHARE = 0.5
 local ROWS_TOP = 4
 local MARK_SIZE = 10
 local GOLD = { 1, 0.82, 0, 1 }
 
 local frame
-local freeRow
+local addRow
 local rows = {}
 local listeners = {}
 local subscribed = false
@@ -107,9 +109,27 @@ end
 local function choose(slot)
     local api = pilot()
     if api then
+        if slot == previewSlot() then
+            slot = activeSlot()
+        end
         api.SetPreview(slot)
     end
     Rail.Refresh()
+end
+
+local function shownSlot(active)
+    local api = pilot()
+    local preview = previewSlot()
+    if preview == nil and active ~= nil and api and api.GetPreviewBuild() == nil then
+        api.SetPreview(active)
+        preview = previewSlot()
+    end
+    return preview
+end
+
+local function emptyColor()
+    local value = EbonAPI.Skins.value("widgets.railDisc.empty")
+    return { EbonAPI.Palette.unpackColor(math.floor(tonumber(value) or 0)) }
 end
 
 local function makeRow()
@@ -152,17 +172,11 @@ local function layout(count)
 end
 
 function Rail.Refresh()
-    if frame and freeRow then
+    if frame and addRow then
         local builds = liveBuilds()
         local active = activeSlot()
-        local preview = previewSlot()
+        local preview = shownSlot(active)
         local scale, pitch = layout(#builds + 1)
-
-        freeRow.spec.initials = EbonBuilds.L.RAIL_FREE_SHORT
-        freeRow.tipText = EbonBuilds.L.RAIL_FREE
-        place(freeRow, 1, scale, pitch)
-        freeRow:SetState(preview == nil and "active" or "free")
-        freeRow.mark:Hide()
 
         local shown = 0
         for i = 1, #builds do
@@ -186,9 +200,8 @@ function Rail.Refresh()
             row.hintText = EbonBuilds.L.RAIL_ICON_HINT
             row.buildName = name
             row.spec.icon = EbonBuilds.Pe.IconWindow.Get(slot, name)
-            row.spec.initials = string.upper(string.sub(name, 1, 2))
             row.spec.classColor = classColor()
-            place(row, i + 1, scale, pitch)
+            place(row, i, scale, pitch)
             paintRow(row, slot == preview, slot == active)
             row:Show()
             shown = i
@@ -196,6 +209,17 @@ function Rail.Refresh()
         for i = shown + 1, #rows do
             rows[i].slot = nil
             rows[i]:Hide()
+        end
+
+        if addRow then
+            addRow.spec.icon = nil
+            addRow.spec.initials = ""
+            addRow.spec.color = emptyColor
+            addRow.tipText = EbonBuilds.L.RAIL_NEW_BUILD
+            addRow.hintText = EbonBuilds.L.RAIL_NEW_BUILD_TIP
+            place(addRow, #builds + 1, scale, pitch)
+            addRow:SetState("idle")
+            addRow.mark:Hide()
         end
     end
     notify()
@@ -237,6 +261,226 @@ function Rail.Activate()
     })
 end
 
+local ORB_ICON = "Interface\\Icons\\INV_Enchant_VoidSphere"
+local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+local TILE_GAP = 2
+local TILE_MARGIN = 6
+local function SKIP() end
+local GRID_ROWS = 5
+local COST_WIDTH = 170
+local GRID_COLUMNS = 4
+local TILE_MAX = 48
+
+local function railIdentity(slot)
+    if slot == nil then
+        return { slot = nil, name = EbonBuilds.L.RAIL_FREE, initials = EbonBuilds.L.RAIL_FREE_SHORT, icon = FALLBACK_ICON }
+    end
+    local name = slotName(slot)
+    return {
+        slot = slot,
+        name = name,
+        initials = string.upper(string.sub(name, 1, 2)),
+        icon = EbonBuilds.Pe.IconWindow.Get(slot, name) or FALLBACK_ICON,
+    }
+end
+
+local function echoQuality(spellId)
+    local entry = EbonAPI.EchoCatalog.Entry(spellId)
+    local quality = entry and tonumber(entry.quality)
+    return quality and EbonAPI.ClientData.Quality(quality) or nil
+end
+
+local function echoTitle(spellId, name, quality)
+    local title = name or tostring(spellId)
+    if quality then
+        return "|cff" .. quality.hex .. title .. "|r"
+    end
+    return title
+end
+
+local function echoTip(spellId)
+    return function(lines)
+        local quality = echoQuality(spellId)
+        local entry = EbonAPI.EchoCatalog.Entry(spellId)
+        if quality then
+            lines:Add("|cff" .. quality.hex .. quality.name .. "|r")
+        end
+        local desc = EbonAPI.EchoCatalog.Description(spellId, 1)
+        if desc then
+            lines:Add(" ")
+            lines:Add(desc, "text", true)
+        end
+        local maxStack = entry and tonumber(entry.maxStack)
+        if maxStack and maxStack > 1 then
+            lines:Add(" ")
+            lines:Add(string.format(EbonBuilds.L["prio.tip.maxstack"], maxStack), "muted")
+        end
+    end
+end
+
+Rail.EchoQuality = echoQuality
+Rail.EchoTitle = echoTitle
+Rail.EchoTip = echoTip
+
+local function echoColumn(row, width, title, list)
+    local column = row:Add("bar", { layout = "VERTICAL", width = width, spacing = 2 })
+    local head = column:Add("bar", { layout = "NONE", width = width, height = 20 })
+    local label = head:Add("text", { text = title, color = "muted", width = width })
+    label:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 0)
+    local count = head:Add("text", { text = tostring(#list), size = "large", color = "heading", width = 60 })
+    count:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", math.ceil(label.text:GetStringWidth() or 0) + 6, 0)
+    local side = math.floor((width - 40 - (GRID_COLUMNS - 1) * TILE_GAP) / GRID_COLUMNS)
+    side = math.min(TILE_MAX, math.max(20, side))
+    local grid = column:Add("group", {
+        width = width,
+        height = GRID_ROWS * (side + TILE_GAP) + 24,
+        scroll = "VERTICAL",
+        layout = "FLOW",
+        spacing = TILE_GAP,
+    })
+    for i = 1, #list do
+        local spellId = list[i]
+        local name, _, icon = GetSpellInfo(spellId)
+        local quality = echoQuality(spellId)
+        local tile = grid:Add("echoTile", {
+            icon = icon or FALLBACK_ICON,
+            quality = quality and quality.index + 1 or nil,
+            width = side,
+            size = side - TILE_MARGIN,
+            tipTitle = echoTitle(spellId, name, quality),
+            tipFill = echoTip(spellId),
+        })
+        tile:SetWidth(side)
+        tile:SetHeight(side)
+        tile.SetWidth = SKIP
+        tile.SetHeight = SKIP
+    end
+    grid.spec.height = (grid.kitChrome or 0) + 2 * (grid.kitPad or 0) + GRID_ROWS * side + (GRID_ROWS - 1) * TILE_GAP
+    grid:SetHeight(grid.spec.height)
+    if EbonAPI.Kit.relayout then
+        EbonAPI.Kit.relayout(grid, true)
+    end
+    return column
+end
+
+local function identityHead(box, who, reserve)
+    local inner = box.kitInner
+    local head = box:Add("bar", { layout = "NONE", width = inner, height = BASE_SIZE })
+    local disc = head:Add("railDisc", {
+        icon = who.icon,
+        classColor = classColor(),
+        width = BASE_SIZE,
+    })
+    disc:SetState("idle")
+    local headHeight = math.max(BASE_SIZE, disc:GetHeight() or 0)
+    head.spec.height = headHeight
+    head:SetHeight(headHeight)
+    disc:SetPoint("TOPLEFT", head, "TOPLEFT", 0, 0)
+    local name = head:Add("text", { text = who.name, size = "large", width = inner - BASE_SIZE - 12 - (reserve or 0) })
+    name:SetPoint("LEFT", disc.kitDisc, "RIGHT", 12, 0)
+    return head
+end
+
+local resetOptions
+local resetKey
+local resetSubscribed = false
+
+local function planKey(plan)
+    if not plan then return "none" end
+    return table.concat(plan.forget, ",") .. "|" .. table.concat(plan.keep, ",") .. "|" .. plan.cost .. "|" .. plan.orbs
+end
+
+local function showReset(plan)
+    local L = EbonBuilds.L
+    local who = railIdentity(previewSlot() or activeSlot())
+    local valid = plan ~= nil and plan.cost > 0 and plan.enough
+
+    EbonBuilds.api:Dialog({
+        titleKey = "RESET_TITLE",
+        acceptKey = "RESET_CONFIRM",
+        cancelKey = "RESET_CANCEL",
+        content = function(box)
+            local inner = box.kitInner
+            local head = identityHead(box, who, COST_WIDTH)
+            if not plan then
+                box:Add("status", { text = string.format(L.RESET_FAILED, "UNKNOWN"), color = "danger" })
+                return
+            end
+            if plan.cost == 0 then
+                box:Add("status", { text = L.RESET_EMPTY, color = "caution" })
+            elseif not plan.enough then
+                box:Add("status", { text = string.format(L.RESET_SHORT, plan.cost - plan.orbs), color = "danger" })
+            end
+            local cost = head:Add("bar", { layout = "HORIZONTAL", width = COST_WIDTH })
+            cost:SetPoint("RIGHT", head, "RIGHT", 0, 0)
+            local orbSize = math.floor(BASE_SIZE / 2)
+            local linesWidth = COST_WIDTH - orbSize - 6
+            cost:Add("icon", { icon = ORB_ICON, width = orbSize, size = orbSize })
+            local lines = cost:Add("bar", { layout = "VERTICAL", width = linesWidth, spacing = 0 })
+            lines:Add("text", {
+                text = string.format(L.RESET_COST, plan.cost),
+                size = "large",
+                color = "heading",
+                width = linesWidth,
+            })
+            local balance = lines:Add("bar", { layout = "NONE", width = linesWidth, height = 16 })
+            local before = balance:Add("text", { text = tostring(plan.orbs), color = "muted", width = 56 })
+            before:SetPoint("LEFT", balance, "LEFT", 0, 0)
+            local arrowX = math.ceil(before.text:GetStringWidth() or 0) + 4
+            local arrow = balance:Add("icon", { icon = ARROW_ICON, width = 16, size = 16 })
+            arrow:SetPoint("LEFT", balance, "LEFT", arrowX, 0)
+            local after = balance:Add("text", { text = tostring(plan.orbs - plan.cost), color = "muted", width = 56 })
+            after:SetPoint("LEFT", balance, "LEFT", arrowX + 16 + 4, 0)
+            local columns = box:Add("bar", { layout = "HORIZONTAL", width = inner })
+            local half = (inner - 12) / 2
+            echoColumn(columns, half, L.RESET_FORGET, plan.forget)
+            echoColumn(columns, half, L.RESET_KEEP, plan.keep or {})
+        end,
+        onAccept = function()
+            local ok, reason = EbonBuilds.Reset.Run()
+            if not ok then
+                EbonBuilds.api:Notify(string.format(L.RESET_FAILED, tostring(reason)))
+            end
+        end,
+    })
+
+    local dialog = EbonAPI.Kit.dialog()
+    resetOptions = dialog and dialog.options
+    resetKey = planKey(plan)
+    if dialog and dialog.accept and not valid then
+        dialog.accept:SetDisabledState(true)
+    end
+end
+
+local function refreshReset()
+    local dialog = EbonAPI.Kit.dialog()
+    if not resetOptions or not dialog or dialog.options ~= resetOptions then return end
+    local plan = EbonBuilds.Reset and EbonBuilds.Reset.Plan()
+    if planKey(plan) == resetKey then return end
+    showReset(plan)
+end
+
+local function openReset()
+    if not resetSubscribed then
+        resetSubscribed = true
+        EbonBuilds.api:On("SERVER_PERKS", refreshReset)
+        EbonBuilds.api:On("SERVER_ORBS", refreshReset)
+        EbonBuilds.Target.OnChanged(refreshReset)
+        EbonBuilds.Reroll.OnWishChange(refreshReset)
+    end
+    showReset(EbonBuilds.Reset and EbonBuilds.Reset.Plan())
+end
+
+function Rail.ResetIcon()
+    return RESET_ICON
+end
+
+function Rail.OpenReset()
+    openReset()
+end
+
+
 function Rail.Create(parent)
     if frame then return frame end
     local width = railWidth()
@@ -257,10 +501,17 @@ function Rail.Create(parent)
         Rail.Refresh()
     end)
 
-    freeRow = makeRow()
-    freeRow.spec.onClick = function(mouse)
+    addRow = makeRow()
+    addRow.plus = addRow:CreateTexture(nil, "OVERLAY")
+    addRow.plus:SetTexture(EbonAPI.Bricks.media("icons"))
+    addRow.plus:SetTexCoord(EbonAPI.Bricks.glyphCoords("plus"))
+    addRow.plus:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], GOLD[4])
+    addRow.plus:SetWidth(BASE_SIZE * PLUS_SHARE)
+    addRow.plus:SetHeight(BASE_SIZE * PLUS_SHARE)
+    addRow.plus:SetPoint("CENTER", addRow.kitDisc, "CENTER", 0, 0)
+    addRow.spec.onClick = function(mouse)
         if mouse ~= "RightButton" then
-            choose(nil)
+            EbonBuilds.Pe.NewBuildWindow.Open(nil)
         end
     end
 
@@ -268,6 +519,12 @@ function Rail.Create(parent)
         subscribed = true
         EbonBuilds.api:On("SERVER_BUILDS", Rail.Refresh)
         EbonBuilds.api:On("SERVER_BUILD_ACTIVE", Rail.Refresh)
+        EbonBuilds.api:On("SERVER_PERKS", function()
+            local request = EbonAPI.Actions.RequestPerkLoadouts
+            if request and frame and frame:IsVisible() then
+                EbonBuilds.api:After("rail-loadouts", 2, request)
+            end
+        end)
     end
 
     Rail.Refresh()

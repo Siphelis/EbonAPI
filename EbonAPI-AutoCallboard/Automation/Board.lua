@@ -251,6 +251,10 @@ local function ReadWithHeadersOpen()
 
   local ok, complete = pcall(CompleteInQuestLog)
 
+  if not ok then
+    Core.report(Core.problem("QUESTLOG.COMPLETE_FAILED", { error = tostring(complete) }))
+  end
+
   local headers = HeaderIndexes()
 
   for position = #headers, 1, -1 do
@@ -302,6 +306,10 @@ local function RunQuestPass()
   quietUntil = GetTime() + PASS_QUIET
 
   Log("board", "quest log pass headers open ok=", tostring(ok))
+
+  if not ok then
+    Core.report(Core.problem("QUESTLOG.READ_FAILED", { error = tostring(complete) }))
+  end
 
   if ok and complete then
     ClaimReported(complete)

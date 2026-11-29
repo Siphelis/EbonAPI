@@ -1747,7 +1747,9 @@ local function rangeBox(parent, dress)
 
     local span = box.max - box.min
     local share = span > 0 and (value - box.min) / span or 0
-    local width = barWidth() * max(0, min(1, share))
+    local bar = barWidth()
+    local knob = thumb and min(thumb:GetWidth() or 0, bar) or 0
+    local width = knob / 2 + (bar - knob) * max(0, min(1, share))
 
     if width < 1 then
       filled:Hide()
@@ -2602,29 +2604,8 @@ Bricks.register("color", "default", function(parent)
     self.chip:SetBackdropColor(self.color[1], self.color[2], self.color[3], self.color[4])
   end
 
-  local function natural(self)
-    local text = self.label
-
-    text:SetWidth(0)
-    text:SetHeight(0)
-
-    return ceil(text:GetStringWidth() or 0), ceil(text:GetStringHeight() or 0)
-  end
-
-  function row:Fit()
-    local wide, high = natural(self)
-    local rowWidth = self:GetWidth() or 0
-    local room = rowWidth - width - gap
-
-    if rowWidth > 0 and room < wide then
-      self.label:SetWidth(max(1, room))
-      self.label:SetHeight(max(1, high))
-    end
-  end
-
   function row:SetLabel(text)
     self.label:SetText(text or "")
-    self:Fit()
   end
 
   function row:SetDisabledState(disabled)

@@ -558,6 +558,16 @@ function Ebonhold.UseCheckpoint(checkpointId)
   return call("UseCheckpoint", fn, checkpointId)
 end
 
+function Ebonhold.ShowEchoes(shown)
+  local show = rawget(_G, "SetCollectionsJournalShown")
+
+  if not root() or type(show) ~= "function" then
+    return false
+  end
+
+  return call("SetCollectionsJournalShown", show, shown and true or false, 1)
+end
+
 function Ebonhold.OpenPortals()
   return EbonAPI.Portals.Open()
 end

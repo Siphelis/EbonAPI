@@ -16,7 +16,8 @@ local STAR_SIZE = 16
 local STAR_GAP = 2
 
 local panel, state
-local classIcon, roleIcon, title, star, origin, titleStars
+local classIcon, roleIcon, title, star, starIcon, origin, titleStars
+local aimButton
 local barFrame, bodyFrame
 local bandTitle, codeBox, exportButton, message
 local cancelButton, saveButton
@@ -84,6 +85,108 @@ local function ShowMessage(text)
     message:Show()
 end
 
+local function FavoriteId(entry)
+    return EbonBuilds.Pe.PlayersList.FavoriteId(entry)
+end
+
+local function IsAimed()
+    local entry = Current()
+    local favoriteId = entry and state.view ~= "import" and FavoriteId(entry) or nil
+    local Target = EbonBuilds.Target
+    return favoriteId ~= nil and Target ~= nil and Target.Get() == favoriteId
+end
+
+local function AimLabel()
+    if IsAimed() then return T("PLAYERS_UNAIM", "Stop aiming") end
+    return T("PLAYERS_AIM", "Aim at this build")
+end
+
+local function CanAimEntry(entry, favoriteId)
+    local Target = EbonBuilds.Target
+    if not Target then return true end
+    if favoriteId then return Target.CanAim(favoriteId) end
+    if Target.CanAimBuild then return Target.CanAimBuild(entry) end
+    return true
+end
+
+local function UpdateAim()
+    if not panel or not aimButton then return end
+    local entry = Current()
+    if not entry or state.view == "import" then
+        aimButton:Hide()
+        return
+    end
+    local favoriteId = FavoriteId(entry)
+    local Target = EbonBuilds.Target
+    local aimed = favoriteId ~= nil and Target and Target.Get() == favoriteId
+    local canAim = true
+    if Target and not aimed then canAim = CanAimEntry(entry, favoriteId) end
+    aimButton:Refresh()
+    aimButton:SetDisabledState(canAim == false)
+    aimButton:Show()
+end
+
+local function AddFavorite(entry)
+    local Favorites = EbonBuilds.Favorites
+    local id
+    if entry.source == "ebonbuilds" then
+        id = Favorites.AddFromBuild(entry.id)
+    elseif entry.kind == "recovered" then
+        id = Favorites.AddFromRecovered(entry.name)
+    else
+        return nil
+    end
+    EbonBuilds.PlayerBuilds.Invalidate()
+    view.Refresh()
+    return id
+end
+
+local function ToggleStar()
+    local entry = Current()
+    if not entry then return end
+    local favoriteId = FavoriteId(entry)
+    if favoriteId then
+        EbonBuilds.Favorites.Remove(favoriteId)
+        EbonBuilds.PlayerBuilds.Invalidate()
+        view.Refresh()
+    else
+        AddFavorite(entry)
+    end
+end
+
+local function OnAimResult(ok, reason)
+    if ok then return end
+    if reason == "CLASS" then
+        ShowMessage(T("PLAYERS_AIM_CLASS", "This build belongs to another class."))
+    else
+        ShowMessage(T("PLAYERS_AIM_FAILED", "This build could not be aimed at."))
+    end
+end
+
+local function ToggleAim()
+    local entry = Current()
+    local Target = EbonBuilds.Target
+    if not (entry and Target) then return end
+    local favoriteId = FavoriteId(entry)
+    if favoriteId and Target.Get() == favoriteId then
+        Target.Clear()
+        return
+    end
+    local canAim, reason = CanAimEntry(entry, favoriteId)
+    if not canAim then
+        OnAimResult(false, reason)
+        return
+    end
+    if not favoriteId then
+        favoriteId = AddFavorite(entry)
+        if not favoriteId then
+            OnAimResult(false, "FAILED")
+            return
+        end
+    end
+    Target.Set(favoriteId, OnAimResult)
+end
+
 local function FillCode(entry, focus)
     message:Hide()
     local code, reason = ExportCode(entry)
@@ -133,7 +236,14 @@ local function ShowEntry(entry)
     title.content = format(T("PLAYERS_DETAIL_TITLE", "%s · %s"), className or "", roleName)
     title:Refresh()
     Rate(entry)
-    if state.view ~= "import" and entry.kind == "favorite" then star:Show() else star:Hide() end
+    if state.view ~= "import" then
+        local favorite = FavoriteId(entry) ~= nil
+        starIcon:SetTexCoord(EbonAPI.Bricks.glyphCoords(favorite and "starOn" or "star"))
+        star:Show()
+    else
+        star:Hide()
+    end
+    UpdateAim()
     local line = OriginText(entry)
     origin.content = line or ""
     origin:Refresh()
@@ -167,19 +277,40 @@ function Detail.Build(parent, owner)
     roleIcon:SetHeight(16)
     roleIcon:SetPoint("LEFT", classIcon, "RIGHT", 6, 0)
 
-    title = Kit("text", panel, { size = "medium", color = "heading", width = 260, text = function(self) return self.content or "" end })
+    title = Kit("text", panel, { size = "medium", color = "heading", width = 236, text = function(self) return self.content or "" end })
     title:SetPoint("TOPLEFT", panel, "TOPLEFT", 62, -10)
     if Stars then
         titleStars = Stars.Create(panel, STAR_SIZE, STAR_GAP, "OVERLAY")
-        Stars.Place(titleStars, "LEFT", title, "RIGHT", STAR_SIZE + STAR_GAP + 6, 0)
     end
-    star = panel:CreateTexture(nil, "OVERLAY")
+    star = CreateFrame("Button", nil, panel)
     star:SetWidth(18)
     star:SetHeight(18)
     star:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -MARGIN, -8)
-    star:SetTexture(EbonAPI.Bricks.media("icons"))
-    star:SetTexCoord(EbonAPI.Bricks.glyphCoords("starOn"))
-    star:SetVertexColor(1, 0.82, 0, 1)
+    star:SetScript("OnClick", ToggleStar)
+    starIcon = star:CreateTexture(nil, "OVERLAY")
+    starIcon:SetAllPoints(star)
+    starIcon:SetTexture(EbonAPI.Bricks.media("icons"))
+    starIcon:SetTexCoord(EbonAPI.Bricks.glyphCoords("star"))
+    starIcon:SetVertexColor(1, 0.82, 0, 1)
+
+    aimButton = Kit("button", panel, { text = AimLabel, onClick = ToggleAim })
+    aimButton:SetPoint("RIGHT", star, "LEFT", -8, 0)
+    if titleStars then
+        Stars.Place(titleStars, "RIGHT", aimButton, "LEFT", -(8 + Stars.Lead(STAR_SIZE, STAR_GAP)), 0)
+    end
+    EbonBuilds.Widgets.Tip(aimButton, function(add)
+        local entry = Current()
+        local favoriteId = entry and FavoriteId(entry)
+        local Target = EbonBuilds.Target
+        if not (entry and Target) or (favoriteId and Target.Get() == favoriteId) then return false end
+        local canAim, reason = CanAimEntry(entry, favoriteId)
+        if canAim or reason ~= "CLASS" then return false end
+        add(T("PLAYERS_AIM_CLASS", "This build belongs to another class."))
+    end)
+    aimButton:Hide()
+    if EbonBuilds.Target and EbonBuilds.Target.OnChanged then
+        EbonBuilds.Target.OnChanged(UpdateAim)
+    end
 
     origin = Kit("text", panel, { size = "small", color = "muted", width = 400, text = function(self) return self.content or "" end })
     origin:SetPoint("TOPLEFT", panel, "TOPLEFT", MARGIN, -34)

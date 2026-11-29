@@ -8,20 +8,30 @@ local view = {
     header = nil,
     title = nil,
     button = nil,
+    reset = nil,
 }
+
+local function placeButton(button, shown, offset)
+    if not shown then
+        button:Hide()
+        return offset
+    end
+    button:ClearAllPoints()
+    button:SetPoint("RIGHT", view.header, "RIGHT", -offset, 0)
+    button:Show()
+    return offset + EbonBuilds.Pe.Shell.HeaderButton() + PAD
+end
 
 local function refreshHeader()
     local header = view.header
     if not header then return end
     local Rail = EbonBuilds.Pe.Rail
     local name = Rail and Rail.DisplayedName and Rail.DisplayedName() or nil
-    view.title:SetContent(name or "", header:GetWidth() - EbonBuilds.Pe.Shell.HeaderButton() - PAD * 3, "medium")
-    local can = Rail and Rail.CanActivate and Rail.CanActivate() or false
-    if can then
-        view.button:Show()
-    else
-        view.button:Hide()
-    end
+    local offset = PAD
+    local inactive = Rail.CanActivate()
+    offset = placeButton(view.button, inactive, offset)
+    offset = placeButton(view.reset, not inactive, offset)
+    view.title:SetContent(name or "", header:GetWidth() - offset - PAD * 2, "medium")
 end
 
 local function buildHeader(frame)
@@ -45,6 +55,14 @@ local function buildHeader(frame)
     EbonBuilds.Widgets.Tip(view.button, function(add)
         add(EbonBuilds.L.RAIL_ACTIVATE, "text")
     end, "ANCHOR_TOP")
+
+    view.reset = api:Create("icon", header, {
+        icon = EbonBuilds.Pe.Rail.ResetIcon(),
+        size = Shell.HeaderButton(),
+        key = "RESET_TIP_TITLE",
+        tipKey = "RESET_TIP_TEXT",
+        onClick = function() EbonBuilds.Pe.Rail.OpenReset() end,
+    })
 
     local line = header:CreateTexture(nil, "ARTWORK")
     line:SetTexture("Interface\\Buttons\\WHITE8X8")

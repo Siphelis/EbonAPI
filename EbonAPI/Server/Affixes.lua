@@ -215,6 +215,14 @@ function Affixes.GetBagged()
   return result
 end
 
+function Affixes.ServerPosition(bag, slot)
+  if bag == 0 then
+    return 255, 22 + slot
+  end
+
+  return 18 + bag, slot - 1
+end
+
 function Affixes.IsLearnedReceived()
   return learnedReceived
 end

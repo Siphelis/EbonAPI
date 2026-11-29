@@ -7,6 +7,9 @@ local SIZE = 60
 local DISC = 46
 local RING = 2
 local HALO = DISC + 2 * RING
+local EDGE = DISC + 8
+local EDGE_CASE = 40
+local DEFAULT_RING = "Interface\\AddOns\\EbonAPI\\Media\\Ring.tga"
 local GOLD_FALLBACK = 0xFFD100
 local NEUTRAL_FALLBACK = 0x808080
 local EMPTY_FALLBACK = 0x0D0D0D
@@ -101,6 +104,8 @@ local function paint(self)
     edge:SetVertexColor(gr, gg, gb, 1)
   end
 
+  self.kitEdge:Hide()
+
   if self.kitState == "free" then
     local er, eg, eb = emptyColor()
 
@@ -121,7 +126,13 @@ local function paint(self)
       SetPortraitToTexture(self.kitDisc, path)
     end
 
+    local er, eg, eb = emptyColor()
+
     self.kitDisc:SetVertexColor(1, 1, 1, 1)
+    self.kitEdge:SetTexture(Bricks.media("ring") or DEFAULT_RING)
+    self.kitEdge:SetTexCoord(Bricks.caseCoords(EDGE_CASE))
+    self.kitEdge:SetVertexColor(er, eg, eb, 1)
+    self.kitEdge:Show()
     self.kitCaption:SetText(Kit.evaluate(self, spec.initials) or "")
 
     if self.kitState == "active" then
@@ -198,6 +209,15 @@ local function newRailDisc(owner, parent, spec)
   box.kitDisc:SetWidth(DISC)
   box.kitDisc:SetHeight(DISC)
   box.kitDisc:SetPoint("TOP", box, "TOP", 0, -RING)
+
+  local er, eg, eb = emptyColor()
+
+  box.kitEdge = layer(box, "OVERLAY", er, eg, eb, Bricks.media("ring") or DEFAULT_RING)
+  box.kitEdge:SetTexCoord(Bricks.caseCoords(EDGE_CASE))
+  box.kitEdge:SetWidth(EDGE)
+  box.kitEdge:SetHeight(EDGE)
+  box.kitEdge:SetPoint("CENTER", box.kitDisc, "CENTER", 0, 0)
+  box.kitEdge:Hide()
 
   box.kitCaption = box:CreateFontString(nil, "OVERLAY")
   Bricks.font(box.kitCaption, "small")

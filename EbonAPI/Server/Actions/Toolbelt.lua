@@ -1,6 +1,6 @@
 local Actions = EbonAPI.Actions
 
-local type, pairs, ipairs = type, pairs, ipairs
+local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostring
 local concat, format = table.concat, string.format
 
 local function integer(value)
@@ -196,3 +196,82 @@ Actions.define({
 Actions.define({
   name = "OpenToolbeltMerchant", cs = "REQUEST_TOOLBELT_OPEN_MERCHANT", service = { "ToolbeltService", "OpenMerchant" },
 })
+
+Actions.define({
+  name = "SellToolbeltList", cs = "REQUEST_TOOLBELT_SELL",
+  check = function(itemIDs)
+    if type(itemIDs) ~= "table" or #itemIDs == 0 then
+      return "the item ids must be a non-empty list of positive integers"
+    end
+
+    return idList(itemIDs, "the item ids")
+  end,
+  body = function(itemIDs)
+    local seen, sorted = {}, {}
+
+    for _, id in ipairs(itemIDs) do
+      if not seen[id] then
+        seen[id] = true
+        sorted[#sorted + 1] = id
+      end
+    end
+
+    table.sort(sorted)
+
+    return format("q:0|t:0|all:0|never:|always:%s", ids(sorted))
+  end,
+})
+
+local function automationProblem(reason)
+  local Problems = EbonAPI.Problems
+
+  return { sent = false, problem = Problems.report(Problems.new("EbonAPI", "ACTION.BAD_ARGS", {
+    action = "SetToolbeltAutomation", reason = reason,
+  })) }
+end
+
+local function automationUnsent(reason)
+  local Problems = EbonAPI.Problems
+
+  return { sent = false, problem = Problems.report(Problems.new("EbonAPI", "ACTION.NOT_SENT", {
+    action = "SetToolbeltAutomation", reason = reason,
+  })) }
+end
+
+function Actions.SetToolbeltAutomation(fields)
+  if type(fields) ~= "table" then
+    return automationProblem("the fields must be a table { sell, repair }")
+  end
+
+  if fields.sell ~= nil and type(fields.sell) ~= "boolean" then
+    return automationProblem("sell must be a boolean")
+  end
+
+  if fields.repair ~= nil and type(fields.repair) ~= "boolean" then
+    return automationProblem("repair must be a boolean")
+  end
+
+  if fields.sell == nil and fields.repair == nil then
+    return automationProblem("sell or repair is required")
+  end
+
+  local options = EbonAPI.Lib.safeGet(EbonAPI.Ebonhold.OptionsService)
+
+  if type(options) ~= "table" or type(options.SetSetting) ~= "function" then
+    return automationUnsent("ProjectEbonhold is not loaded or has no options service")
+  end
+
+  local pairsToWrite = { { "vendorAutoSell", fields.sell }, { "vendorAutoRepair", fields.repair } }
+
+  for _, pair in ipairs(pairsToWrite) do
+    if pair[2] ~= nil then
+      local ok, err = pcall(options.SetSetting, options, pair[1], pair[2])
+
+      if not ok then
+        return automationUnsent("ProjectEbonhold raised: " .. tostring(err))
+      end
+    end
+  end
+
+  return { sent = true, via = "service" }
+end

@@ -182,21 +182,197 @@ local function caseBrick(parent, B)
   return row
 end
 
+local LAVE_PERIODE_COULEE = 192
+local LAVE_PERIODE_VEINES = 144
+local LAVE_HAUTEUR = 12
+local LAVE_SAUT = 0.05
+local LAVE_COULEE = 8
+local LAVE_VEINES = 10
+
+local function laveCouche(slider, layer, sub, file, periode, blend)
+  return { slider = slider, layer = layer, sub = sub, file = file, periode = periode, blend = blend, shown = 0, alpha = 1 }
+end
+
+local function lavePart(couche, index)
+  local part = couche[index]
+
+  if part then
+    return part
+  end
+
+  part = couche.slider:CreateTexture(nil, couche.layer, nil, couche.sub)
+  part:SetTexture(MATIERE .. couche.file)
+  part:SetHeight(LAVE_HAUTEUR)
+  part:SetAlpha(couche.alpha)
+
+  if couche.blend then
+    part:SetBlendMode(couche.blend)
+  end
+
+  if index == 1 then
+    part:SetPoint("LEFT", couche.slider, "LEFT", 0, 0)
+  else
+    part:SetPoint("LEFT", couche[index - 1], "RIGHT", 0, 0)
+  end
+
+  couche[index] = part
+
+  return part
+end
+
+local function laveCouper(couche, width, offset)
+  local periode = couche.periode
+  local used, done = 0, 0
+  local miroir = offset >= 1
+  local from = miroir and offset - 1 or offset
+
+  while width - done >= 0.5 do
+    local room = (1 - from) * periode
+
+    if room < 0.5 then
+      from = 0
+      room = periode
+      miroir = not miroir
+    end
+
+    local size = room < width - done and room or width - done
+    local till = from + size / periode
+    local part
+
+    used = used + 1
+    part = lavePart(couche, used)
+    part:SetWidth(size)
+
+    if miroir then
+      part:SetTexCoord(1 - from, 1 - till, 0.125, 0.875)
+    else
+      part:SetTexCoord(from, till, 0.125, 0.875)
+    end
+
+    part:Show()
+    done = done + size
+    from = 0
+    miroir = not miroir
+  end
+
+  for index = used + 1, couche.shown do
+    couche[index]:Hide()
+  end
+
+  couche.shown = used
+end
+
+local function laveAlpha(couche, alpha)
+  couche.alpha = alpha
+
+  for index = 1, couche.shown do
+    couche[index]:SetAlpha(alpha)
+  end
+end
+
 local function railDress(slider)
   local track = slider:CreateTexture(nil, "BACKGROUND")
   local filled = slider:CreateTexture(nil, "BORDER")
+  local flow = laveCouche(slider, "BORDER", 1, "lave-coulee", LAVE_PERIODE_COULEE)
+  local veins = laveCouche(slider, "ARTWORK", 0, "lave-veines", LAVE_PERIODE_VEINES, "ADD")
+  local front = slider:CreateTexture(nil, "ARTWORK", nil, 1)
+  local width, offFlow, offVein, clock = 0, 0, 0, 0
 
   matiere(track, "curseur-rail")
   track:SetTexCoord(0, 1, 0, 0.75)
   track:SetHeight(12)
   track:SetPoint("LEFT", slider, "LEFT", 0, 0)
   track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
-  matiere(filled, "lave-curseur")
-  filled:SetHeight(12)
+  filled:SetTexture(nil)
+  filled:SetHeight(LAVE_HAUTEUR)
   filled:SetPoint("LEFT", slider, "LEFT", 0, 0)
+  front:SetTexture(MATIERE .. "lave-front")
+  front:SetBlendMode("ADD")
+  front:SetHeight(LAVE_HAUTEUR)
+  front:Hide()
   slider:SetThumbTexture(MATIERE .. "curseur-poignee")
 
   local thumb = slider:GetThumbTexture()
+
+  local function paint()
+    if width < 1 then
+      laveCouper(flow, 0, 0)
+      laveCouper(veins, 0, 0)
+      front:Hide()
+
+      return
+    end
+
+    laveCouper(flow, width, offFlow)
+    laveCouper(veins, width, offVein)
+
+    if width < 2 then
+      front:Hide()
+
+      return
+    end
+
+    front:SetWidth(width < 32 and width or 32)
+    front:ClearAllPoints()
+    front:SetPoint("RIGHT", slider, "LEFT", width, 0)
+    front:Show()
+  end
+
+  local function sync(_, value)
+    if type(value) == "number" then
+      width = value
+    end
+
+    if filled:IsShown() then
+      paint()
+    else
+      width = 0
+      paint()
+    end
+  end
+
+  local function step(self, elapsed)
+    local since = elapsed < LAVE_SAUT and elapsed or LAVE_SAUT
+
+    clock = clock + since
+    offFlow = (offFlow + since * LAVE_COULEE / LAVE_PERIODE_COULEE) % 2
+    offVein = (offVein + since * LAVE_VEINES / LAVE_PERIODE_VEINES) % 2
+
+    local fade = 0.7 + 0.2 * math.sin(clock * 6.2832 / 2.3)
+    local pulse = 0.775 + 0.225 * math.sin(clock * 6.2832 / 1.6)
+
+    laveAlpha(veins, fade)
+    front:SetAlpha(pulse)
+
+    if filled:IsShown() then
+      width = filled:GetWidth() or 0
+      paint()
+    end
+  end
+
+  hooksecurefunc(filled, "SetWidth", function(self, value)
+    width = value or 0
+    sync(self)
+  end)
+  hooksecurefunc(filled, "Show", function(self)
+    width = filled:GetWidth() or 0
+    sync(self)
+  end)
+  hooksecurefunc(filled, "Hide", function(self)
+    width = 0
+    paint()
+  end)
+
+  slider:HookScript("OnShow", function(self)
+    self:SetScript("OnUpdate", step)
+  end)
+  slider:HookScript("OnHide", function(self)
+    self:SetScript("OnUpdate", nil)
+  end)
+
+  if slider:IsVisible() then
+    slider:SetScript("OnUpdate", step)
+  end
 
   return {
     track = track,

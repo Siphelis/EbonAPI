@@ -207,7 +207,7 @@ local function container(frame)
 end
 
 local function managed(frame)
-  return frame:GetParent() == UIParent and not frame.kitAttach
+  return frame:GetParent() == UIParent and not frame.kitAttach and not frame.kitStrata
 end
 
 local function visit(old, new, ...)

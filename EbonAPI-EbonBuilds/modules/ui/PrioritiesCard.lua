@@ -327,7 +327,7 @@ function Card.Create(parent)
         starsLabelSpec.width = floor(width / 2)
         scoresSpec.width = width
         stateSpec.width = width
-        ns.Stars.Place(stars, "LEFT", starsLabel, "LEFT", floor(width / 2) + starSize + starGap, 0)
+        ns.Stars.Place(stars, "LEFT", starsLabel, "LEFT", floor(width / 2) + ns.Stars.Lead(starSize, starGap), 0)
         rangeSpec.width = width
         floorSpec.width = width
         name:Refresh()

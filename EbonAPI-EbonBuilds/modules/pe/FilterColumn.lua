@@ -502,6 +502,7 @@ function FilterColumn.Create(parent, groups, onChange)
         end
         y = build(column, groups[i], y)
     end
+    column.Bottom = y
 
     frame:SetScript("OnHide", cancelAll)
     column.Refresh()

@@ -55,6 +55,23 @@ local TRAJET_MAX_POINTS = 44
 local TRAJET_BOUT = 4
 local TRAJET_PLANCHER = 0.1
 local TRAJET_SEUIL = 0.004
+local ORBITE_GOUTTES = 3
+local ORBITE_POINTS = 48
+local ORBITE_TOUR_MAX = 0.75
+local ORBITE_NAISSANCE = 1
+local ORBITE_SORTIE = 0.8
+local ORBITE_MIN = 20
+local ORBITE_MIN_FIXE = 8
+local ORBITE_TIRAGES = 8
+local ORBITE_PERDU = 3
+local CROIX_MAX = 24
+local ORBITE_ESSAI = 2
+local ORBITE_REPOS = 0.3
+local ORBITE_PAS_MAX = 0.1
+local ORBITE_PREMIERE = 1.2
+local ORBITE_ECART = 3
+local ORBITE_PAUSE_MIN = 0.5
+local ORBITE_PAUSE_MAX = 2
 local SOMBRE = { 96, 22, 10 }
 local BRAISE = { 194, 51, 26 }
 local VIVE = { 255, 90, 31 }
@@ -385,66 +402,22 @@ local function marcher(T, m, ts, tp, ox, oy, e, k0, sens, cible, rnd, occ)
   T.n, T.ne, T.len = n, ne, len
 end
 
-local function lancer(S, r)
-  local frame = S.frame
-  local largeur, hauteur = frame:GetWidth(), frame:GetHeight()
-  local gauche, haut = frame:GetLeft(), frame:GetTop()
-  if not (largeur and hauteur and gauche and haut) or largeur <= 2 * MARGE_POINT or hauteur <= 2 * MARGE_POINT then
-    return false
+local function bornesCadre(m, es)
+  local cadre = m.frame
+  local ratio = m.scale / es
+  local cg, ch = cadre:GetLeft(), cadre:GetTop()
+  local cl, chh = cadre:GetWidth(), cadre:GetHeight()
+  if cg and ch and cl and chh and ratio > 0 then
+    BX1, BX2 = cg * ratio + MARGE_CADRE, (cg + cl) * ratio - MARGE_CADRE
+    BY2, BY1 = ch * ratio - MARGE_CADRE, (ch - chh) * ratio + MARGE_CADRE
+    return cadre, cg, ch, ratio
   end
-  local es = frame:GetEffectiveScale() or 1
-  local rnd = S.rnd
-  local ares = JOINTS.aretes
-  local tp = JOINTS.taille
-  local cur, best = TA, TB
-  cur.len, best.len = 0, 0
-  local bm, bgauche, bhaut, bratio, bcible, bR
-  for _ = 1, ESSAIS do
-    local x = gauche + MARGE_POINT + rnd() * (largeur - 2 * MARGE_POINT)
-    local y = haut - MARGE_POINT - rnd() * (hauteur - 2 * MARGE_POINT)
-    local m = B.mosaic(x * es, y * es, es)
-    if fondValide(m) and descend(m.frame, frame) then
-      if couronneSur(m.frame) then return false end
-      local cadre = m.frame
-      local ratio = m.scale / es
-      local cg, ch = cadre:GetLeft(), cadre:GetTop()
-      local cl, chh = cadre:GetWidth(), cadre:GetHeight()
-      if cg and ch and cl and chh and ratio > 0 then
-        BX1, BX2 = cg * ratio + MARGE_CADRE, (cg + cl) * ratio - MARGE_CADRE
-        BY2, BY1 = ch * ratio - MARGE_CADRE, (ch - chh) * ratio + MARGE_CADRE
-        local R = reserves[cadre] or creerReserve(cadre)
-        local ts = m.tile / tp
-        local cible = LONG_CIBLE + rnd() * (LONG_MAX - LONG_CIBLE)
-        local e, k, ox, oy
-        for _ = 1, TIRAGES do
-          local ee = 1 + floor(rnd() * #ares)
-          if not R.occ[ee] then
-            local p = ares[ee].p
-            local kk = 1 + floor(rnd() * (#p / 2))
-            local qx, qy = p[2 * kk - 1], p[2 * kk]
-            local o1 = floor(((x - m.left) / ts - 0.5 - qx) / tp + 0.5)
-            local o2 = floor(((m.top - y) / ts - 0.5 - qy) / tp + 0.5)
-            local px = m.left + ts * (qx + tp * o1 + 0.5)
-            local py = m.top - ts * (qy + tp * o2 + 0.5)
-            if px >= BX1 and px <= BX2 and py >= BY1 and py <= BY2 then
-              e, k, ox, oy = ee, kk, o1, o2
-              break
-            end
-          end
-        end
-        if e then
-          marcher(cur, m, ts, tp, ox, oy, e, k, rnd() < 0.5 and 1 or -1, cible, rnd, R.occ)
-          if cur.len > best.len then
-            cur, best = best, cur
-            bm, bgauche, bhaut, bratio, bcible, bR = m, cg, ch, ratio, cible, R
-          end
-          if best.len >= LONG_CIBLE then break end
-        end
-      end
-    end
-  end
-  if not bm or best.len < LONG_MIN then return false end
-  local place = prendrePlace(bm.frame)
+  return nil
+end
+
+local function poser(S, r, best, cadre, bgauche, bhaut, bratio, bcible, bR)
+  if best.len < LONG_MIN then return false end
+  local place = prendrePlace(cadre)
   if not place then return false end
   local lp = min(best.len, bcible)
   local n = min(MAX_POINTS, max(3, ceil(lp / ESPACE) + 1))
@@ -479,9 +452,10 @@ local function lancer(S, r)
     end
   end
   place.ne = ne
-  local v = VITESSE_MIN + rnd() * (VITESSE_MAX - VITESSE_MIN)
+  local v = VITESSE_MIN + S.rnd() * (VITESSE_MAX - VITESSE_MIN)
   r.place = place
   r.tr = tr
+  r.lie, r.entree = nil, nil
   r.k = 1 / bratio
   r.total = TC[n]
   r.dur = max(0.2, lp / v)
@@ -492,6 +466,454 @@ local function lancer(S, r)
   return true
 end
 
+local function lancer(S, r)
+  local frame = S.frame
+  local largeur, hauteur = frame:GetWidth(), frame:GetHeight()
+  local gauche, haut = frame:GetLeft(), frame:GetTop()
+  if not (largeur and hauteur and gauche and haut) or largeur <= 2 * MARGE_POINT or hauteur <= 2 * MARGE_POINT then
+    return false
+  end
+  local es = frame:GetEffectiveScale() or 1
+  local rnd = S.rnd
+  local ares = JOINTS.aretes
+  local tp = JOINTS.taille
+  local cur, best = TA, TB
+  cur.len, best.len = 0, 0
+  local bm, bgauche, bhaut, bratio, bcible, bR
+  for _ = 1, ESSAIS do
+    local x = gauche + MARGE_POINT + rnd() * (largeur - 2 * MARGE_POINT)
+    local y = haut - MARGE_POINT - rnd() * (hauteur - 2 * MARGE_POINT)
+    local m = B.mosaic(x * es, y * es, es)
+    if fondValide(m) and descend(m.frame, frame) then
+      if couronneSur(m.frame) then return false end
+      local cadre, cg, ch, ratio = bornesCadre(m, es)
+      if cadre then
+        local R = reserves[cadre] or creerReserve(cadre)
+        local ts = m.tile / tp
+        local cible = LONG_CIBLE + rnd() * (LONG_MAX - LONG_CIBLE)
+        local e, k, ox, oy
+        for _ = 1, TIRAGES do
+          local ee = 1 + floor(rnd() * #ares)
+          if not R.occ[ee] then
+            local p = ares[ee].p
+            local kk = 1 + floor(rnd() * (#p / 2))
+            local qx, qy = p[2 * kk - 1], p[2 * kk]
+            local o1 = floor(((x - m.left) / ts - 0.5 - qx) / tp + 0.5)
+            local o2 = floor(((m.top - y) / ts - 0.5 - qy) / tp + 0.5)
+            local px = m.left + ts * (qx + tp * o1 + 0.5)
+            local py = m.top - ts * (qy + tp * o2 + 0.5)
+            if px >= BX1 and px <= BX2 and py >= BY1 and py <= BY2 then
+              e, k, ox, oy = ee, kk, o1, o2
+              break
+            end
+          end
+        end
+        if e then
+          marcher(cur, m, ts, tp, ox, oy, e, k, rnd() < 0.5 and 1 or -1, cible, rnd, R.occ)
+          if cur.len > best.len then
+            cur, best = best, cur
+            bm, bgauche, bhaut, bratio, bcible, bR = m, cg, ch, ratio, cible, R
+          end
+          if best.len >= LONG_CIBLE then break end
+        end
+      end
+    end
+  end
+  if not bm then return false end
+  return poser(S, r, best, bm.frame, bgauche, bhaut, bratio, bcible, bR)
+end
+
+local function preparer(xe, ye)
+  if type(xe) ~= "number" or type(ye) ~= "number" then return nil end
+  local S
+  local m0 = B.mosaic(xe, ye, 1)
+  if not m0 then return nil end
+  for i = 1, nbActifs do
+    if descend(m0.frame, actifs[i].frame) then
+      S = actifs[i]
+      break
+    end
+  end
+  if not S then return nil end
+  local es = S.frame:GetEffectiveScale() or 1
+  local m = B.mosaic(xe, ye, es)
+  if not fondValide(m) or couronneSur(m.frame) then return nil end
+  local cadre, cg, ch, ratio = bornesCadre(m, es)
+  if not cadre then return nil end
+  local libre
+  for i = 1, MAX_PAR_CADRE do
+    if not S.recs[i].on then
+      libre = S.recs[i]
+      break
+    end
+  end
+  if not libre then return nil end
+  return S, m, es, cadre, cg, ch, ratio, libre
+end
+
+local function prolonger(T, px, py)
+  if T.n < 1 then return end
+  local X, Y, D, ES = T.X, T.Y, T.S, T.ES
+  local dx, dy = X[1] - px, Y[1] - py
+  local lien = sqrt(dx * dx + dy * dy)
+  if lien < 0.5 then return end
+  for i = T.n, 1, -1 do
+    X[i + 1], Y[i + 1], D[i + 1] = X[i], Y[i], D[i] + lien
+  end
+  X[1], Y[1], D[1] = px, py, 0
+  T.n = T.n + 1
+  for i = 1, T.ne do ES[i] = ES[i] + lien end
+  T.len = T.len + lien
+end
+
+local XA, XE, XK, XS, XO1, XO2, XX, XY = {}, {}, {}, {}, {}, {}, {}, {}
+
+local function lancerCroisement(xe, ye, rayon, choisir)
+  local S, m, es, cadre, cg, ch, ratio, libre = preparer(xe, ye)
+  if not S then return false, 0 end
+  local R = reserves[cadre] or creerReserve(cadre)
+  local ares = JOINTS.aretes
+  local tp = JOINTS.taille
+  local ts = m.tile / tp
+  local x, y = xe / es, ye / es
+  local u, v = (x - m.left) / ts - 0.5, (m.top - y) / ts - 0.5
+  local rho = rayon / es / ts
+  local n = 0
+  for e = 1, #ares do
+    if n >= CROIX_MAX then break end
+    if not R.occ[e] then
+      local p = ares[e].p
+      for k = 1, #p / 2 - 1 do
+        local ax, ay = p[2 * k - 1], p[2 * k]
+        local o1 = floor((u - ax) / tp + 0.5)
+        local o2 = floor((v - ay) / tp + 0.5)
+        local dax, day = ax + tp * o1 - u, ay + tp * o2 - v
+        local dbx, dby = p[2 * k + 1] + tp * o1 - u, p[2 * k + 2] + tp * o2 - v
+        local da, db = sqrt(dax * dax + day * day), sqrt(dbx * dbx + dby * dby)
+        if (da - rho) * (db - rho) < 0 and n < CROIX_MAX then
+          local s = (rho - da) / (db - da)
+          local ix, iy = dax + (dbx - dax) * s, day + (dby - day) * s
+          n = n + 1
+          XA[n] = math.atan2(-iy, ix)
+          XE[n], XO1[n], XO2[n] = e, o1, o2
+          if db > da then
+            XK[n], XS[n] = k + 1, 1
+          else
+            XK[n], XS[n] = k, -1
+          end
+          XX[n], XY[n] = x + ix * ts, y - iy * ts
+        end
+      end
+    end
+  end
+  if n == 0 then return false, 0 end
+  local c = choisir(n, XA)
+  if not c then return false, n end
+  local rnd = S.rnd
+  local cible = LONG_CIBLE + rnd() * (LONG_MAX - LONG_CIBLE)
+  local T = TA
+  marcher(T, m, ts, tp, XO1[c], XO2[c], XE[c], XK[c], XS[c], cible, rnd, R.occ)
+  prolonger(T, XX[c], XY[c])
+  if not poser(S, libre, T, cadre, cg, ch, ratio, cible, R) then return false, n end
+  return true, n, XA[c], libre, S, es
+end
+
+local function lancerDepuis(xe, ye, rayon)
+  local S, m, es, cadre, cg, ch, ratio, libre = preparer(xe, ye)
+  if not S then return false end
+  local R = reserves[cadre] or creerReserve(cadre)
+  local ares = JOINTS.aretes
+  local tp = JOINTS.taille
+  local ts = m.tile / tp
+  local x, y = xe / es, ye / es
+  local u, v = (x - m.left) / ts - 0.5, (m.top - y) / ts - 0.5
+  local meilleur, be, bk, bo1, bo2 = nil, nil, nil, nil, nil
+  for e = 1, #ares do
+    if not R.occ[e] then
+      local p = ares[e].p
+      for k = 1, #p / 2 do
+        local qx, qy = p[2 * k - 1], p[2 * k]
+        local o1 = floor((u - qx) / tp + 0.5)
+        local o2 = floor((v - qy) / tp + 0.5)
+        local dx, dy = u - qx - tp * o1, v - qy - tp * o2
+        local d = dx * dx + dy * dy
+        if not meilleur or d < meilleur then
+          local px = m.left + ts * (qx + tp * o1 + 0.5)
+          local py = m.top - ts * (qy + tp * o2 + 0.5)
+          if px >= BX1 and px <= BX2 and py >= BY1 and py <= BY2 then
+            meilleur, be, bk, bo1, bo2 = d, e, k, o1, o2
+          end
+        end
+      end
+    end
+  end
+  if not be then return false end
+  local rnd = S.rnd
+  local cible = LONG_CIBLE + rnd() * (LONG_MAX - LONG_CIBLE)
+  local cur, best = TA, TB
+  cur.len, best.len = 0, 0
+  local premier = rnd() < 0.5 and 1 or -1
+  for q = 0, 1 do
+    marcher(cur, m, ts, tp, bo1, bo2, be, bk, q == 0 and premier or -premier, cible, rnd, R.occ)
+    if cur.len > best.len then cur, best = best, cur end
+  end
+  local angle
+  if rayon and best.len > 0 and best.n >= 1 then
+    local dx, dy = best.X[1] - x, best.Y[1] - y
+    local dist = sqrt(dx * dx + dy * dy)
+    local rr = rayon / es
+    angle = math.atan2(dy, dx)
+    if dist > rr + 1 then
+      prolonger(best, x + dx / dist * rr, y + dy / dist * rr)
+    end
+  end
+  if not poser(S, libre, best, cadre, cg, ch, ratio, cible, R) then return false end
+  return true, angle, libre, S, es
+end
+
+local function orbite(cadre, ancre, rayon)
+  local R = { n = 0, occ = {} }
+  local places = {}
+  for g = 1, ORBITE_GOUTTES do
+    local place = creerPlace(cadre, R)
+    for i = 1, #place.lignes do place.lignes[i].f = ancre end
+    for i = 1, TRAJET_MAX_POINTS do place.trajet[i].f = ancre end
+    places[g] = place
+  end
+  local premiere = places[1]
+  local tr = premiere.tr
+  local o = { total = 0 }
+  local rnd = alea(GRAINE + 31)
+  local vitesse = (VITESSE_MIN + VITESSE_MAX) / 2
+  local gouttes = {}
+  for g = 1, ORBITE_GOUTTES do
+    gouttes[g] = { on = false, d = 0, age = 0, essai = 0, attente = ORBITE_PREMIERE + (g - 1) * ORBITE_ECART }
+  end
+
+  local function oublier(G)
+    local r = G.plan
+    if not r then return true end
+    if r.on and r.t0 == G.planT0 and G.planS.t >= r.t0 then return false end
+    if r.on and r.t0 == G.planT0 then finir(r) end
+    G.plan, G.planT0, G.planS, G.reste = nil, nil, nil, nil
+    return true
+  end
+
+  local depart, trajetArc
+
+  local function plusProche(n, A, d)
+    local total = o.total
+    local meilleur, choix
+    for c = 1, n do
+      local delta = (((-A[c]) % TAU) / TAU * total - d) % total
+      if not meilleur or delta < meilleur then meilleur, choix = delta, c end
+    end
+    return meilleur, choix
+  end
+
+  local function choisir(n, A)
+    local total = o.total
+    if depart then
+      local delta, c = plusProche(n, A, depart)
+      if delta < ORBITE_MIN_FIXE then return nil end
+      trajetArc = delta
+      return c
+    end
+    local bd, bdelta, bc
+    for _ = 1, ORBITE_TIRAGES do
+      local d = rnd() * total
+      local delta, c = plusProche(n, A, d)
+      if not bdelta or delta > bdelta then bd, bdelta, bc = d, delta, c end
+      if delta >= ORBITE_MIN then break end
+    end
+    if bdelta < ORBITE_MIN_FIXE then return nil end
+    depart, trajetArc = bd, bdelta
+    return bc
+  end
+
+  local function viser(G, naissance)
+    local total = o.total
+    G.essai = ORBITE_ESSAI
+    local cx, cy = ancre:GetCenter()
+    if not cx then return false end
+    local hs = ancre:GetEffectiveScale() or 1
+    depart, trajetArc = (not naissance) and G.d or nil, nil
+    local ok, n, angle, r, S, es = lancerCroisement(cx * hs, cy * hs, rayon * hs, choisir)
+    local reste
+    if ok then
+      reste = trajetArc
+      G.d = depart
+    elseif n == 0 then
+      ok, angle, r, S, es = lancerDepuis(cx * hs, cy * hs, rayon * hs)
+      if not ok or not angle then return false end
+      local cible = ((-angle) % TAU) / TAU * total
+      if naissance then
+        reste = ORBITE_MIN + rnd() * (total * ORBITE_TOUR_MAX - ORBITE_MIN)
+        G.d = (cible - reste) % total
+      else
+        reste = (cible - G.d) % total
+      end
+    else
+      return false
+    end
+    local entree = reste / vitesse
+    if entree > TRAJET_ENTREE then entree = TRAJET_ENTREE elseif entree < 0.05 then entree = 0.05 end
+    r.lie = true
+    r.entree = entree
+    r.dur = max(0.2, (r.total / r.k) * es / (vitesse * hs))
+    r.fin = entree + r.dur + TRAJET_SORTIE
+    r.t0 = S.t + reste / vitesse - entree
+    G.plan, G.planT0, G.planS, G.reste = r, r.t0, S, reste
+    G.perdu = 0
+    return true
+  end
+
+  local function eteindre(G, place)
+    G.on = false
+    local lignes = place.lignes
+    for i = 1, #lignes do
+      montrer(lignes[i], false)
+      ecrireAlpha(lignes[i], 0)
+    end
+  end
+
+  local function tracer()
+    local l, h = ancre:GetWidth(), ancre:GetHeight()
+    if not l or not h or l <= 0 or h <= 0 then return false end
+    local ox, oy = l / 2, -h / 2
+    local X, Y, C = tr.X, tr.Y, tr.cum
+    for i = 1, ORBITE_POINTS + 1 do
+      local a = -TAU * (i - 1) / ORBITE_POINTS
+      X[i] = ox + rayon * math.cos(a)
+      Y[i] = oy + rayon * math.sin(a)
+      if i == 1 then
+        C[1] = 0
+      else
+        local dx, dy = X[i] - X[i - 1], Y[i] - Y[i - 1]
+        C[i] = C[i - 1] + sqrt(dx * dx + dy * dy)
+      end
+    end
+    tr.n = ORBITE_POINTS + 1
+    o.total = C[tr.n]
+    poserTrajet(premiere, tr, o.total)
+    for i = 1, premiere.nt do
+      local L = premiere.trajet[i]
+      L.p = 1
+      L.t:SetVertexColor(teinte(0.8))
+    end
+    return true
+  end
+
+  function o.pas(t)
+    if o.total <= 0 and not tracer() then return end
+    local total = o.total
+    local dt = t - (o.dernier or t)
+    o.dernier = t
+    if dt < 0 then dt = 0 elseif dt > ORBITE_PAS_MAX then dt = ORBITE_PAS_MAX end
+    if o.repos then
+      o.repos = o.repos - dt
+      if o.repos <= 0 then o.repos = nil end
+    end
+    for g = 1, ORBITE_GOUTTES do
+      local G = gouttes[g]
+      local place = places[g]
+      if not G.on then
+        G.attente = G.attente - dt
+        if G.attente <= 0 and not o.repos then
+          if viser(G, true) then
+            G.on, G.age, G.fuite = true, 0, nil
+          else
+            G.attente = ORBITE_ESSAI
+          end
+        end
+      else
+        G.age = G.age + dt
+        G.d = (G.d + vitesse * dt) % total
+        local env = lisse(G.age / ORBITE_NAISSANCE)
+        local fin = GOUTTE_DECAL[#GOUTTE_DECAL]
+        if G.fuite then
+          G.fuite = G.fuite - dt
+          local q = G.fuite / ORBITE_SORTIE
+          if q < env then env = q > 0 and q or 0 end
+          if G.fuite <= 0 then
+            G.attente = ORBITE_PAUSE_MIN + rnd() * (ORBITE_PAUSE_MAX - ORBITE_PAUSE_MIN)
+            eteindre(G, place)
+          end
+        elseif G.reste then
+          G.reste = G.reste - vitesse * dt
+          if G.reste <= -fin then
+            G.plan, G.planT0, G.planS, G.reste = nil, nil, nil, nil
+            G.attente = ORBITE_PAUSE_MIN + rnd() * (ORBITE_PAUSE_MAX - ORBITE_PAUSE_MIN)
+            eteindre(G, place)
+          end
+        elseif not o.repos then
+          G.essai = G.essai - dt
+          G.perdu = (G.perdu or 0) + dt
+          if G.essai <= 0 and not viser(G, false) and G.perdu >= ORBITE_PERDU then
+            G.fuite = ORBITE_SORTIE
+          end
+        end
+        if G.on then
+          local lignes = place.lignes
+          local reste = G.reste
+          for i = 1, #lignes do
+            local L = lignes[i]
+            if reste and reste - GOUTTE_DECAL[i] < 0 then
+              ecrireAlpha(L, 0)
+              montrer(L, false)
+            else
+              local x, y = positionAu(tr, (G.d + GOUTTE_DECAL[i]) % total)
+              placer(L, x, y)
+              ecrireAlpha(L, GOUTTE_PIC * GOUTTE_POIDS[i] * env)
+              montrer(L, L.a ~= nil and L.a > 0)
+            end
+          end
+        end
+      end
+    end
+    local niveau = TRAJET_NIVEAU_MIN + (TRAJET_NIVEAU_MAX - TRAJET_NIVEAU_MIN) * (0.5 + 0.5 * sin(TAU * t / TRAJET_PERIODE))
+    local trajet = premiere.trajet
+    for i = 1, premiere.nt do
+      local L = trajet[i]
+      ecrireAlpha(L, niveau * L.p, TRAJET_SEUIL)
+      montrer(L, true)
+    end
+  end
+
+  function o.bouge()
+    for g = 1, ORBITE_GOUTTES do
+      local G = gouttes[g]
+      if G.plan and oublier(G) then
+        G.essai = 0
+        G.perdu = 0
+      end
+    end
+    o.repos = ORBITE_REPOS
+  end
+
+  function o.cacher()
+    o.dernier = nil
+    o.repos = nil
+    for g = 1, ORBITE_GOUTTES do
+      local G = gouttes[g]
+      oublier(G)
+      G.plan, G.planT0, G.planS, G.reste, G.fuite = nil, nil, nil, nil, nil
+      G.attente = ORBITE_PREMIERE + (g - 1) * ORBITE_ECART
+      eteindre(G, places[g])
+    end
+    for i = 1, TRAJET_MAX_POINTS do
+      montrer(premiere.trajet[i], false)
+      ecrireAlpha(premiere.trajet[i], 0)
+    end
+  end
+
+  return o
+end
+
+if ns then
+  ns.GOUTTES = { orbite = orbite }
+end
+
 local function pasGoutte(S, r)
   local e = S.t - r.t0
   if e >= r.fin then
@@ -500,17 +922,27 @@ local function pasGoutte(S, r)
   end
   local place = r.place
   local lignes = place.lignes
-  local u = (e - TRAJET_ENTREE) / r.dur
-  if u >= 0 and u < 1 then
+  local entree = r.entree or TRAJET_ENTREE
+  local lie = r.lie
+  local u = (e - entree) / r.dur
+  local u0 = lie and -GOUTTE_DECAL[#GOUTTE_DECAL] * r.k / r.total or 0
+  if u >= u0 and u < 1 then
     local env = sin(PI * u)
+    if lie and u < 0.5 then env = 1 end
     local d = u * r.total
     local tr = r.tr
     for i = 1, #lignes do
       local L = lignes[i]
-      local x, y = positionAu(tr, d + GOUTTE_DECAL[i] * r.k)
-      placer(L, x, y)
-      ecrireAlpha(L, GOUTTE_PIC * GOUTTE_POIDS[i] * env)
-      montrer(L, L.a ~= nil and L.a > 0)
+      local di = d + GOUTTE_DECAL[i] * r.k
+      if lie and di < 0 then
+        ecrireAlpha(L, 0)
+        montrer(L, false)
+      else
+        local x, y = positionAu(tr, di)
+        placer(L, x, y)
+        ecrireAlpha(L, GOUTTE_PIC * GOUTTE_POIDS[i] * env)
+        montrer(L, L.a ~= nil and L.a > 0)
+      end
     end
   else
     for i = 1, #lignes do
@@ -519,8 +951,8 @@ local function pasGoutte(S, r)
     end
   end
   local fondu
-  if e < TRAJET_ENTREE then
-    fondu = lisse(e / TRAJET_ENTREE)
+  if e < entree then
+    fondu = lisse(e / entree)
   elseif e > r.fin - TRAJET_SORTIE then
     fondu = lisse((r.fin - e) / TRAJET_SORTIE)
   else
