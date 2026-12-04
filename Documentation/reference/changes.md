@@ -8,6 +8,7 @@ EbonAPI follows the ProjectEbonhold client of 2026-10-13.
 
 ### Recent additions
 
+- The echo profile covers the class echoes: a compact text writes each spell id on four letters (five letters for an echo of a build), from 200000 to 16977215. Builds now travel as `E` and ban lists as `Y` on the channel; `D` and `X` are no longer sent nor read. `Profile.EncodeBans` keeps the ban lists within 3600 letters. See [Echo profile](../guides/echo-profile.md#compact-texts).
 - `Toolbelt.Owned(tool)` accepts `"anvil"` besides `"vendor"` and `"loot"`: it tells whether the player owns the portable Enchanted Anvil. It returns `nil` for any other name or when ProjectEbonhold is not loaded.
 - New actions `QueryLegendaryUpgrade(bag, slot)` (CS 316, answer 516) and `UpgradeLegendary(bag, slot)` (CS 317, answer 517). A refusal "You need to be close to an Enchanted Anvil." becomes the reason `anvilTooFar`. `EbonAPI.Extraction.PeText(key)` gives the text ProjectEbonhold holds under `key`, or `key` itself. See [Actions: collections](actions-collections.md#querylegendaryupgrade).
 - New loot card actions `PickLootCard`, `RequestLootCardsOffer` and `SetLootCardsMode`. `EbonAPI.LootCards.IsSellLowerEnabled()` and `SetSellLower(on)` read and set the **sell lower** choice: when every card is lower than what you wear, EbonAPI picks the dearest one and sells it.
@@ -22,7 +23,7 @@ EbonAPI follows the ProjectEbonhold client of 2026-10-13.
 - The queue no longer blocks: a one-line message goes between the parts of a long body, and the channel stays silent for 1 second (`CHAT_PAUSE`) after a message the player sends in a chat window. See [Channel](../guides/channel.md).
 - Sharing sends a change straight to the players, 5 seconds after the first change (`DIRECT_DELAY`): the text itself (`U`), or only the key and state (`N`) when the text does not fit in 16 packets, in which case the players fetch it from any holder. The direct messages are limited to 48 lines per 60 seconds (`DIRECT_BUDGET`, `DIRECT_WINDOW`). The announcement (`B`) is sent once, after joining the channel and on `api:SyncShares()`; a dataset you received is not announced again; catching up is shared among several players. See [Sharing](../guides/sharing.md).
 - Addon versions travel in the announcement. See [Versions](../guides/versions.md).
-- The echo profile is still announced on the channel when an addon turns it on, and `api:SetProfileBans(lists)` and the events `PROFILE_SLOTS`, `PROFILE_BUILD` and `PROFILE_BANS` still exist. EbonBuilds' builds and ban lists also travel in its shared text. See [Echo profile](../guides/echo-profile.md).
+- The echo profile is still announced on the channel when an addon turns it on, and `api:SetProfileBans(lists)` and the events `PROFILE_SLOTS`, `PROFILE_BUILD` and `PROFILE_BANS` still exist. EbonBuilds' builds also travel in its shared text. See [Echo profile](../guides/echo-profile.md).
 - AutoCallboard's route library goes through the sharing: each shared route is a dataset, so every player holds every shared route. See [AutoCallboard](../modules/autocallboard.md).
 
 ### Server

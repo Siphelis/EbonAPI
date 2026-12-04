@@ -137,8 +137,8 @@ The opcodes are listed in the [Server guide](../guides/server.md#opcodes).
 | Slots | 1 to 20 |
 | Echoes per build | 150; extra echoes are dropped |
 | Locked echoes per build | 150; extra ids are dropped |
-| Ban lists | 20 lists of 150 echoes; extra lists and ids are dropped |
-| Echo spell ids | 200000 to 204095; any other id is left out of a compact text |
+| Ban lists | 20 lists of 150 echoes, 3600 letters in all; extra lists and ids are dropped |
+| Echo spell ids | 200000 to 16977215; any other id is left out of a compact text |
 | Stacks | 0 to 63; more is written as 63 |
 
 ## Numbers and sizes

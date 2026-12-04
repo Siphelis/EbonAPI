@@ -35,15 +35,15 @@ local hash = Profile.Signature(echoes)
 | Message | Content |
 | --- | --- |
 | `P` (slots) | `<class>:<slot>.<slot>...`, the build slots you have |
-| `D` (build) | `<class>:<slot>:<hash>:<echoes>:<locked>`, one build; `hash` is the signature of `<class>:<slot>:<echoes>:<locked>` |
-| `X` (bans) | `<class>:<hash>:<lists>`, your ban lists joined by `;`; `hash` is the signature of `<class>:<lists>` |
+| `E` (build) | `<class>:<slot>:<hash>:<echoes>:<locked>`, one build; `hash` is the signature of `<class>:<slot>:<echoes>:<locked>` |
+| `Y` (bans) | `<class>:<hash>:<lists>`, your ban lists joined by `;`; `hash` is the signature of `<class>:<lists>` |
 
 **Receiving.** A valid message from another player fires an event with the sender first (see the table below). The `hash`, `echoes`, `locked` and `lists` arguments are the compact texts: decode them with the functions below.
 
 | Event | Arguments |
 | --- | --- |
 | `PROFILE_SLOTS` | `sender, class, slots` (a list of slot numbers) |
-| `PROFILE_BUILD` | `sender, class, slot, hash, echoes, locked` (`locked` is `nil` for an old message without locked echoes) |
+| `PROFILE_BUILD` | `sender, class, slot, hash, echoes, locked` |
 | `PROFILE_BANS` | `sender, class, hash, lists` |
 
 **Ban lists.** Your addon gives its ban lists with `api:SetProfileBans(lists)`, where `lists` is a table of lists of spell ids. It returns `true` when they are queued, and `false` when the player's class is not known yet. It raises an error when `lists` is not a table, or when one entry is not a table: `EbonAPI: MyAddon: SetProfileBans expects a table of lists of echo ids, list 2 is a number`.
@@ -74,12 +74,13 @@ local hash = Profile.Signature(echoes)
 
 ### Compact texts
 
-A compact text uses the letters `0-9 A-Z a-z - _`. It holds only echoes with a spell id from 200000 to 204095:
+A compact text uses the letters `0-9 A-Z a-z - _`. It holds echoes with a spell id from 200000 to 16977215, which covers the class echoes (1000000 and up):
 
-- In a build, each echo takes three letters: the spell id, then the stacks (0 to 63).
-- In a locked or ban list, each id takes two letters.
+- In a build, each echo takes five letters: four for the spell id, then one for the stacks (0 to 63).
+- In a locked or ban list, each id takes four letters.
 - The encoder sorts the echoes, so equal builds give equal texts and the same `hash`.
-- An echo outside 200000 to 204095 is left out. Stacks above 63 are capped at 63.
+- An echo outside 200000 to 16977215 is left out. Stacks above 63 are capped at 63.
+- `Profile.EncodeBans` keeps lists while their text stays within 3600 letters (`BANS_LETTERS_MAX`), so the `Y` message always fits in the 16 packets of the channel; a `Y` message with a longer text is rejected.
 - A ban text joins its lists with `;`.
 
 ## Limits
@@ -91,7 +92,8 @@ A compact text uses the letters `0-9 A-Z a-z - _`. It holds only echoes with a s
 | Locked echoes per build | 150; extra ids are ignored |
 | Ban lists | 20 lists (`BAN_LISTS_MAX`) of 150 echoes (`LIST_ECHOES_MAX`); extra lists and ids are ignored |
 | Slots | 1 to 20 |
-| Echo spell ids | 200000 to 204095 |
+| Echo spell ids | 200000 to 16977215 |
+| Ban lists text | 3600 letters (`BANS_LETTERS_MAX`); extra lists are ignored |
 | Stacks | up to 63 (an encoder caps larger values) |
 | Build list request | 10 seconds after the interface loads (`REQUEST_DELAY`), at most once every 30 seconds (`REQUEST_INTERVAL`) |
 

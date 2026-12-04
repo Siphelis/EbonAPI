@@ -53,7 +53,7 @@ The hunt is refused on a souvenir step: keep the souvenir or draw first. The pan
 ## Your loadouts and other players' builds
 
 - **Saved Builds** lists your live loadouts on the server. You never need to open the game's Echoes window for them: when the list has not come yet, after a `/reload`, the tab asks the server for it. A loadout stands for its memory together with its permanent echoes: 60 echoes or more, not only the 3 to 6 permanent ones. Wishlists are not listed.
-- **Player Builds** lists the builds other players run, received through EbonAPI. **Reload** asks the players online. Each player's builds are one shared text (key `p_` and a short fingerprint of the player, format `3`) that carries the loadouts and the player's **ban lists** (up to 20 lists, `BAN_LISTS_MAX`), so the bans travel with the builds and no other message exists for them; see [Sharing](../guides/sharing.md). As soon as one of your builds holds a class echo, a player who runs an older EbonBuilds cannot read any of your builds; they get them all once they update.
+- **Player Builds** lists the builds other players run, received through EbonAPI. **Reload** asks the players online. Each player's builds are one shared text (key `p_` and a short fingerprint of the player, format `3`) that carries the loadouts; see [Sharing](../guides/sharing.md). The player's **ban lists** travel apart, in the echo profile of EbonAPI (`Y` message); see [Echo profile](../guides/echo-profile.md). As soon as one of your builds holds a class echo, a player who runs an older EbonBuilds cannot read any of your builds; they get them all once they update.
 - **Add to my wishlist**, on the sheet of another player's build of your class, creates a wishlist in the game with that build's echoes. It goes through the game's own wishlist function, and the game itself confirms with `Build saved.`. Every echo is sent as wanted. A wishlist holds at most 115 echoes: when the build has more, the permanent echoes go first, then the rarest, and a warning on screen says how many were left out.
 
 ## Affixes: level up and extraction
@@ -124,7 +124,7 @@ In the EbonAPI window, tab **EbonBuilds** under **Addons**, or the gear of EbonB
 - Two rules of the server are not confirmed: when it drops a redraw sent too fast, the hunt retries once then stops; and whether a souvenir step can come from a draw paid with an orb.
 - A pick that ProjectEbonhold makes by its own automatic accept is counted when the server confirms the echoes, not at once.
 - A wishlist sent from a build sheet never marks an echo as refused: a shared build has no refused list.
-- A shared text in the previous format (`2`) is still read, but it carries no ban lists.
+- A shared text in the previous format (`2`) is not read: it is counted as a rejected profile (`SYNC.PROFILE_REJECTED`, reason `format`) until its player updates EbonBuilds.
 
 ## License
 

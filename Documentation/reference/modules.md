@@ -105,9 +105,9 @@ Reads and writes the compact texts of the echo profile events, and converts clas
 | `Profile.ClassIndex(token)` | 1 to 10 for a WoW class token, `nil` for an unknown one |
 | `Profile.PlayerClass()` | the player's class index, or `nil` when it is unknown |
 
-A compact text uses the letters `0-9 A-Z a-z - _`. It holds only echoes with a spell id from 200000 to 204095. In a build, each echo takes three letters: the spell id, then the stacks (0 to 63). In a locked or ban list, each id takes two letters. The encoder sorts the echoes, leaves out an id outside 200000 to 204095, and caps stacks at 63. A ban text joins its lists with `;`. A decoder returns `nil` for a text that is not made of whole echoes (a length that is not a multiple of 3, or of 2 for a list) or that holds a letter outside the alphabet.
+A compact text uses the letters `0-9 A-Z a-z - _`. It holds echoes with a spell id from 200000 to 16977215, class echoes included. In a build, each echo takes five letters: four for the spell id, then one for the stacks (0 to 63). In a locked or ban list, each id takes four letters. The encoder sorts the echoes, leaves out an id outside 200000 to 16977215, and caps stacks at 63. A ban text joins its lists with `;`. A decoder returns `nil` for a text that is not made of whole echoes (a length that is not a multiple of 5, or of 4 for a list) or that holds a letter outside the alphabet.
 
-A build holds at most 150 echoes, a locked list at most 150 ids, and a ban set at most 20 lists of at most 150 ids; the extra ones are left out. See [Echo profile](../guides/echo-profile.md#compact-texts).
+A build holds at most 150 echoes, a locked list at most 150 ids, and a ban set at most 20 lists of at most 150 ids within 3600 letters; the extra ones are left out. See [Echo profile](../guides/echo-profile.md#compact-texts).
 
 ## `EbonAPI.Format`
 
