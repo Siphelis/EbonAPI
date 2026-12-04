@@ -619,10 +619,91 @@ local function Migrate()
     db.account.playersFormat = "A"
 end
 
+local NARROW_LETTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+local narrow = {}
+for i = 1, #NARROW_LETTERS do narrow[byte(NARROW_LETTERS, i)] = i - 1 end
+
+local function NarrowId(text, i)
+    local hi, lo = narrow[byte(text, i)], narrow[byte(text, i + 1)]
+    return hi and lo and 200000 + hi * 64 + lo
+end
+
+local function WidenBuild(text)
+    if #text % 3 ~= 0 then return nil end
+    local raw = {}
+    for i = 1, #text, 3 do
+        local id, stacks = NarrowId(text, i), narrow[byte(text, i + 2)]
+        if not id or not stacks then return nil end
+        raw[#raw + 1] = id .. "." .. stacks
+    end
+    return (Codec.EncodeEchoes(concat(raw, ",")))
+end
+
+local function WidenIds(text)
+    if #text % 2 ~= 0 then return nil end
+    local ids = {}
+    for i = 1, #text, 2 do
+        local id = NarrowId(text, i)
+        if not id then return nil end
+        ids[#ids + 1] = id
+    end
+    return (Codec.EncodeLocked(ids))
+end
+
+local function WidenBans(text)
+    local lists = {}
+    for chunk in gmatch(text, "[^;]+") do
+        local wide = WidenIds(chunk)
+        if not wide then return nil end
+        lists[#lists + 1] = wide
+    end
+    return concat(lists, ";")
+end
+
+local function WidenPlayer(p)
+    local dropped = 0
+    for slot, text in pairs(p.e) do
+        local echoes = WidenBuild(text)
+        local lf = p.l and p.l[slot]
+        local locked = lf and WidenIds(lf)
+        if not echoes or (lf and not locked) then
+            p.h[slot], p.e[slot] = nil, nil
+            if p.l then p.l[slot] = nil end
+            if p.k then p.k[slot] = nil end
+            if p.u then p.u[slot] = nil end
+            dropped = dropped + 1
+        else
+            p.e[slot] = echoes
+            if lf then p.l[slot] = locked end
+        end
+    end
+    if p.x ~= nil then
+        local bans = WidenBans(p.x)
+        if bans then p.x = bans else p.x, p.xh = nil, nil end
+    end
+    return dropped
+end
+
+local function Widen()
+    local players = Players()
+    for name, value in pairs(players) do
+        local p = type(value) == "string" and Decode(value) or value
+        local dropped = WidenPlayer(p)
+        if dropped > 0 then
+            migration.failed = migration.failed + dropped
+            migration.reasons.old_letters = (migration.reasons.old_letters or 0) + dropped
+            api:Reject("PROFILE.REJECTED", { sender = name, reason = "migration_old_letters", sample = dropped .. " slots" })
+        end
+        players[name] = Encode(p) or p
+    end
+    db.account.playersFormat = "B"
+end
+
 function Profiles.Load()
     db = api:DB({ account = { players = {} } })
     migration = { migrated = 0, failed = 0, reasons = {} }
-    if db.account.playersFormat ~= "A" then Migrate() end
+    if db.account.playersFormat ~= "A" and db.account.playersFormat ~= "B" then Migrate() end
+    if db.account.playersFormat ~= "B" then Widen() end
 end
 
 function Profiles.Init()

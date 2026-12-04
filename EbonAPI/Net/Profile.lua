@@ -18,13 +18,16 @@ local floor = math.floor
 
 local LETTER = "EbonAPI"
 local ECHO_BASE = 200000
-local ECHO_SPAN = 4096
+local ID_LETTERS = 4
+local BUILD_LETTERS = ID_LETTERS + 1
+local ECHO_SPAN = 64 ^ ID_LETTERS
 local STACK_MAX = 63
 local CLASS_MAX = 10
 local SLOT_MAX = 20
 local BUILD_ECHOES_MAX = 150
 local BAN_LISTS_MAX = 20
 local LIST_ECHOES_MAX = 150
+local BANS_LETTERS_MAX = 3600
 local REQUEST_DELAY = 10
 local REQUEST_INTERVAL = 30
 
@@ -42,6 +45,25 @@ for i = 0, 63 do
   decode[byte(char)] = i
 end
 
+local function writeId(out, n, id)
+  out[n + 1] = encode[floor(id / 262144)]
+  out[n + 2] = encode[floor(id / 4096) % 64]
+  out[n + 3] = encode[floor(id / 64) % 64]
+  out[n + 4] = encode[id % 64]
+
+  return n + ID_LETTERS
+end
+
+local function readId(text, i)
+  local a, b, c, d = decode[byte(text, i)], decode[byte(text, i + 1)], decode[byte(text, i + 2)], decode[byte(text, i + 3)]
+
+  if not a or not b or not c or not d then
+    return nil
+  end
+
+  return ECHO_BASE + ((a * 64 + b) * 64 + c) * 64 + d
+end
+
 local CLASS_TOKENS = {
   "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST",
   "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
@@ -53,7 +75,7 @@ for i, token in ipairs(CLASS_TOKENS) do
   CLASS_INDEX[token] = i
 end
 
-Profile.sent = { P = 0, D = 0, X = 0 }
+Profile.sent = { P = 0, E = 0, Y = 0 }
 Profile.received = 0
 Profile.rejected = 0
 
@@ -122,32 +144,31 @@ function Profile.EncodeEchoes(raw)
     local value = packed[i]
     local id = floor(value / 64)
 
-    chars[n + 1] = encode[floor(id / 64)]
-    chars[n + 2] = encode[id % 64]
-    chars[n + 3] = encode[value - id * 64]
-    n = n + 3
+    n = writeId(chars, n, id)
+    chars[n + 1] = encode[value - id * 64]
+    n = n + 1
   end
 
   return concat(chars, "", 1, n), count
 end
 
 function Profile.DecodeBuild(text)
-  if type(text) ~= "string" or len(text) % 3 ~= 0 then
+  if type(text) ~= "string" or len(text) % BUILD_LETTERS ~= 0 then
     return nil
   end
 
   local ids, stacks = {}, {}
   local count = 0
 
-  for i = 1, len(text), 3 do
-    local hi, lo, s = decode[byte(text, i)], decode[byte(text, i + 1)], decode[byte(text, i + 2)]
+  for i = 1, len(text), BUILD_LETTERS do
+    local id, s = readId(text, i), decode[byte(text, i + ID_LETTERS)]
 
-    if not hi or not lo or not s then
+    if not id or not s then
       return nil
     end
 
     count = count + 1
-    ids[count] = ECHO_BASE + hi * 64 + lo
+    ids[count] = id
     stacks[count] = s
   end
 
@@ -173,32 +194,32 @@ local function encodeIds(list, limit)
 
   sort(values)
 
-  local out = {}
+  local out, n = {}, 0
 
   for i = 1, count do
-    out[i] = encode[floor(values[i] / 64)] .. encode[values[i] % 64]
+    n = writeId(out, n, values[i])
   end
 
   return concat(out), count
 end
 
 local function decodeIds(text)
-  if len(text) % 2 ~= 0 then
+  if len(text) % ID_LETTERS ~= 0 then
     return nil
   end
 
   local ids = {}
   local count = 0
 
-  for i = 1, len(text), 2 do
-    local hi, lo = decode[byte(text, i)], decode[byte(text, i + 1)]
+  for i = 1, len(text), ID_LETTERS do
+    local id = readId(text, i)
 
-    if not hi or not lo then
+    if not id then
       return nil
     end
 
     count = count + 1
-    ids[count] = ECHO_BASE + hi * 64 + lo
+    ids[count] = id
   end
 
   return ids, count
@@ -218,12 +239,15 @@ end
 
 function Profile.EncodeBans(lists)
   local texts = {}
+  local size = 0
 
   for _, list in ipairs(lists) do
     local text, count = encodeIds(list, LIST_ECHOES_MAX)
+    local cost = len(text) + (#texts > 0 and 1 or 0)
 
-    if count > 0 and #texts < BAN_LISTS_MAX then
+    if count > 0 and #texts < BAN_LISTS_MAX and size + cost <= BANS_LETTERS_MAX then
       texts[#texts + 1] = text
+      size = size + cost
     end
   end
 
@@ -300,10 +324,6 @@ end
 local function onBuild(sender, body)
   local class, slot, hash, echoes, locked = match(body, "^(%d+):(%d+):([%w%-_]+):([%w%-_]*):([%w%-_]*)$")
 
-  if not class then
-    class, slot, hash, echoes = match(body, "^(%d+):(%d+):([%w%-_]+):([%w%-_]*)$")
-  end
-
   class, slot = tonumber(class), tonumber(slot)
 
   if not class then
@@ -318,21 +338,15 @@ local function onBuild(sender, body)
     return reject(sender, "build: slot " .. slot .. " is outside 1 to " .. SLOT_MAX, body)
   end
 
-  if len(echoes) % 3 ~= 0 or len(echoes) > BUILD_ECHOES_MAX * 3 then
-    return reject(sender, "build: echo list of " .. len(echoes) .. " characters is not a multiple of 3 up to " .. BUILD_ECHOES_MAX * 3, body)
+  if len(echoes) % BUILD_LETTERS ~= 0 or len(echoes) > BUILD_ECHOES_MAX * BUILD_LETTERS then
+    return reject(sender, "build: echo list of " .. len(echoes) .. " characters is not a multiple of " .. BUILD_LETTERS .. " up to " .. BUILD_ECHOES_MAX * BUILD_LETTERS, body)
   end
 
-  if locked and (len(locked) % 2 ~= 0 or len(locked) > BUILD_ECHOES_MAX * 2) then
-    return reject(sender, "build: locked list of " .. len(locked) .. " characters is not a multiple of 2 up to " .. BUILD_ECHOES_MAX * 2, body)
+  if len(locked) % ID_LETTERS ~= 0 or len(locked) > BUILD_ECHOES_MAX * ID_LETTERS then
+    return reject(sender, "build: locked list of " .. len(locked) .. " characters is not a multiple of " .. ID_LETTERS .. " up to " .. BUILD_ECHOES_MAX * ID_LETTERS, body)
   end
 
-  local signed = class .. ":" .. slot .. ":" .. echoes
-
-  if locked then
-    signed = signed .. ":" .. locked
-  end
-
-  if Profile.Signature(signed) ~= hash then
+  if Profile.Signature(class .. ":" .. slot .. ":" .. echoes .. ":" .. locked) ~= hash then
     return reject(sender, "build: signature does not match", body)
   end
 
@@ -353,6 +367,10 @@ local function onBans(sender, body)
     return reject(sender, "bans: class " .. class .. " is outside 1 to " .. CLASS_MAX, body)
   end
 
+  if len(lists) > BANS_LETTERS_MAX then
+    return reject(sender, "bans: lists of " .. len(lists) .. " characters, the limit is " .. BANS_LETTERS_MAX, body)
+  end
+
   local count = 0
 
   for chunk in gmatch(lists, "[^;]+") do
@@ -362,8 +380,8 @@ local function onBans(sender, body)
       return reject(sender, "bans: more than " .. BAN_LISTS_MAX .. " lists", body)
     end
 
-    if len(chunk) % 2 ~= 0 or len(chunk) > LIST_ECHOES_MAX * 2 then
-      return reject(sender, "bans: list of " .. len(chunk) .. " characters is not a multiple of 2 up to " .. LIST_ECHOES_MAX * 2, body)
+    if len(chunk) % ID_LETTERS ~= 0 or len(chunk) > LIST_ECHOES_MAX * ID_LETTERS then
+      return reject(sender, "bans: list of " .. len(chunk) .. " characters is not a multiple of " .. ID_LETTERS .. " up to " .. LIST_ECHOES_MAX * ID_LETTERS, body)
     end
   end
 
@@ -502,7 +520,7 @@ local function flush()
       local hash = hashes[slot]
 
       if pendingBuilds or known[slot] ~= hash then
-        local queued = say(slot, "D", class .. ":" .. slot .. ":" .. hash .. ":" .. texts[slot] .. ":" .. locks[slot], function()
+        local queued = say(slot, "E", class .. ":" .. slot .. ":" .. hash .. ":" .. texts[slot] .. ":" .. locks[slot], function()
           known[slot] = hash
         end)
 
@@ -522,7 +540,7 @@ local function flush()
   if bansText and (pendingBans or ref.bans ~= bansHash) then
     local hash = bansHash
 
-    if say("X", "X", class .. ":" .. hash .. ":" .. bansText, function()
+    if say("Y", "Y", class .. ":" .. hash .. ":" .. bansText, function()
       ref.bans = hash
     end) then
       pendingBans = false
@@ -603,8 +621,8 @@ function Profile.enable()
   end
 
   Channel.on(LETTER, "P", onSlots)
-  Channel.on(LETTER, "D", onBuild)
-  Channel.on(LETTER, "X", onBans)
+  Channel.on(LETTER, "E", onBuild)
+  Channel.on(LETTER, "Y", onBans)
 
   EbonAPI:On("SERVER_BUILDS", onBuilds)
   EbonAPI:On("CHANNEL_JOINED", onJoined)
@@ -620,8 +638,8 @@ function Profile.disable()
   enabled = false
 
   Channel.off(LETTER, "P", onSlots)
-  Channel.off(LETTER, "D", onBuild)
-  Channel.off(LETTER, "X", onBans)
+  Channel.off(LETTER, "E", onBuild)
+  Channel.off(LETTER, "Y", onBans)
 
   EbonAPI:Off("SERVER_BUILDS", onBuilds)
   EbonAPI:Off("CHANNEL_JOINED", onJoined)

@@ -5,7 +5,7 @@ local Codec = EbonAPI.Profile
 local Hash = EbonAPI.Hash
 local State = EbonAPI.State
 
-local FORMAT = "2"
+local FORMAT = "3"
 local PREFIX = "p_"
 local NONE = "-"
 local USAGE_LENGTH = 9
@@ -99,7 +99,7 @@ local function Parse(text)
         slot = tonumber(slot)
         if not slot or slot < 1 or slot > SLOT_MAX then return nil, "slot", slot end
         if #usage ~= 0 and #usage ~= USAGE_LENGTH then return nil, "usage", slot end
-        if #locked % 2 ~= 0 or not Codec.DecodeLocked(locked) then return nil, "locked", slot end
+        if not Codec.DecodeLocked(locked) then return nil, "locked", slot end
         if not Codec.DecodeBuild(echoes) then return nil, "echoes", slot end
         if slot <= SAVED_SLOTS then
             builds[slot] = {
