@@ -312,6 +312,12 @@ function Skins.value(key)
   return resolved[key]
 end
 
+function Skins.origin(key)
+  applied()
+
+  return origins[key]
+end
+
 function Skins.default(key)
   return registered[DEFAULT].values[key]
 end

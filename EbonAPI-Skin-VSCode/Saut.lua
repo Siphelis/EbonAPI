@@ -63,7 +63,7 @@ local function warp(file, openDelay, openCycles, aspDelay, retDelay)
   local aspStart = 300 + aspDelay
   local aspEnd = aspStart + 500
   return {
-    name = file, file = file .. ".tga", box = "far", blend = "ADD", alpha = 0,
+    name = file, file = file, box = "far", blend = "ADD", alpha = 0,
     open = cat(pause(openDelay), rep(openCycles, passe(600, 1, WARP_FROM, WARP_TO, 8))),
     fall = cat(
       pause(aspStart), rep(2, passe(250, 0.9, WARP_TO, WARP_FROM, 0)),
@@ -76,7 +76,7 @@ end
 
 local function crochet(name, file, off, restDeg, restMs)
   return {
-    name = name, file = file .. ".tga", box = "far", blend = "ADD", alpha = 1,
+    name = name, file = file, box = "far", blend = "ADD", alpha = 1,
     open = {
       { Stage.A(0, -1), Stage.S(0, 0.3) },
       { Stage.P(1650 + off) },
@@ -96,7 +96,7 @@ end
 
 local function glitch(name, file, y, repos)
   local layer = {
-    name = name, file = file .. ".tga", box = "near", blend = "ADD", alpha = 0, x = 0, y = (140 - y) * UNIT,
+    name = name, file = file, box = "near", blend = "ADD", alpha = 0, x = 0, y = (140 - y) * UNIT,
     open = cat(pause(1760), flicker(3)),
     fall = cat(pause(380), flicker(2)),
   }
@@ -110,7 +110,7 @@ end
 
 local function etincelle(name, file, t0, px, py)
   return {
-    name = name, file = file .. ".tga", box = "spot", blend = "ADD", alpha = 0, x = px, y = py,
+    name = name, file = file, box = "spot", blend = "ADD", alpha = 0, x = px, y = py,
     rest = {
       { Stage.P(t0) },
       { Stage.S(0, NUL) },
@@ -125,11 +125,11 @@ end
 local function couches()
   return {
     {
-      name = "fond", file = "Fond.tga", box = "far", blend = "BLEND", alpha = 1,
+      name = "fond", file = "Fond", box = "far", blend = "BLEND", alpha = 1,
       open = { { Stage.A(0, -1) }, { Stage.A(200, 1) } },
     },
     {
-      name = "halo", file = "Halo.tga", box = "far", blend = "ADD", alpha = 0.35,
+      name = "halo", file = "Halo", box = "far", blend = "ADD", alpha = 0.35,
       open = { { Stage.A(0, -0.35) }, { Stage.P(420) }, { Stage.A(1230, 0.8) }, { Stage.A(200, -0.45) } },
       rest = { { Stage.A(1500, 0.15) }, { Stage.A(1500, -0.15) } },
       fall = { { Stage.P(300) }, { Stage.A(660, 0.65) }, { Stage.P(440) }, { Stage.A(2800, -0.65) } },
@@ -138,7 +138,7 @@ local function couches()
     warp("WarpB", 620, 1, 83, 170),
     warp("WarpC", 820, 1, 166, 340),
     {
-      name = "coeur", file = "Coeur.tga", box = "far", blend = "ADD", alpha = 0,
+      name = "coeur", file = "Coeur", box = "far", blend = "ADD", alpha = 0,
       open = {
         { Stage.S(0, 0.3) }, { Stage.P(260) },
         { Stage.A(160, 0.6), Stage.S(160, 2) },
@@ -152,7 +152,7 @@ local function couches()
       },
     },
     {
-      name = "fente", file = "Fente.tga", box = "far", blend = "ADD", alpha = 0,
+      name = "fente", file = "Fente", box = "far", blend = "ADD", alpha = 0,
       open = {
         { Stage.S(0, 1, 0.05) }, { Stage.P(260) },
         { Stage.A(160, 1), Stage.S(160, 1, 20) },
@@ -160,7 +160,7 @@ local function couches()
       },
     },
     {
-      name = "flash", file = "Flash.tga", box = "far", blend = "ADD", alpha = 0,
+      name = "flash", file = "Flash", box = "far", blend = "ADD", alpha = 0,
       open = {
         { Stage.P(1650) }, { Stage.S(0, 0.6) },
         { Stage.A(40, 0.95), Stage.S(200, 2.1667) },
@@ -169,26 +169,26 @@ local function couches()
       fall = { { Stage.P(960) }, { Stage.A(30, 1) }, { Stage.A(770, -1) } },
     },
     {
-      name = "onde1", file = "Onde1.tga", box = "far", blend = "ADD", alpha = 0,
+      name = "onde1", file = "Onde1", box = "far", blend = "ADD", alpha = 0,
       open = { { Stage.P(1650) }, { Stage.A(0, 0.9), Stage.S(0, 0.5) }, { Stage.A(600, -0.9), Stage.S(600, 4) } },
       fall = { { Stage.P(960) }, { Stage.A(0, 0.9), Stage.S(0, 0.5) }, { Stage.A(600, -0.9), Stage.S(600, 4.4) } },
     },
     {
-      name = "onde2", file = "Onde2.tga", box = "far", blend = "ADD", alpha = 0,
+      name = "onde2", file = "Onde1", box = "far", blend = "ADD", alpha = 0,
       open = { { Stage.P(1720) }, { Stage.A(0, 0.9), Stage.S(0, 0.5) }, { Stage.A(600, -0.9), Stage.S(600, 4) } },
       fall = { { Stage.P(1080) }, { Stage.A(0, 0.9), Stage.S(0, 0.5) }, { Stage.A(600, -0.9), Stage.S(600, 4.4) } },
     },
     {
-      name = "tics", file = "Tics.tga", box = "far", blend = "BLEND", alpha = 0.6,
+      name = "tics", file = "Tics", box = "far", blend = "BLEND", alpha = 0.6,
       open = { { Stage.A(0, -0.6) }, { Stage.P(2200) }, { Stage.A(400, 0.6) } },
       rest = { { Stage.R(90000, 360) } },
     },
     {
-      name = "anneauFin", file = "AnneauFin.tga", box = "far", blend = "ADD", alpha = 1,
+      name = "anneauFin", file = "AnneauFin", box = "far", blend = "ADD", alpha = 1,
       open = { { Stage.A(0, -1) }, { Stage.P(2000) }, { Stage.A(300, 1) } },
     },
     {
-      name = "anneauCode", file = "AnneauCode.tga", box = "far", blend = "BLEND", alpha = 0.85,
+      name = "anneauCode", file = "AnneauCode", box = "far", blend = "BLEND", alpha = 0.85,
       open = { { Stage.A(0, -0.85) }, { Stage.P(2100) }, { Stage.A(500, 0.85) } },
       rest = { { Stage.R(40000, -360) } },
       fall = { { Stage.P(300) }, { Stage.R(660, -360) } },
@@ -197,7 +197,7 @@ local function couches()
     crochet("crochetOrchidee", "CrochetOrchidee", 70, 360, 24000),
     crochet("crochetBleu", "CrochetBleu", 140, -360, 30000),
     {
-      name = "debris", file = "Debris.tga", box = "far", blend = "ADD", alpha = 0,
+      name = "debris", file = "Debris", box = "far", blend = "ADD", alpha = 0,
       open = {
         { Stage.S(0, 0.4) }, { Stage.P(1650) }, { Stage.A(0, 1) },
         { Stage.A(700, -1), Stage.S(700, 4.75), Stage.R(700, -35) },
@@ -211,7 +211,7 @@ local function couches()
     glitch("glitch2", "Glitch2", 147, false),
     glitch("glitch3", "Glitch3", 158, true),
     {
-      name = "curseur", file = "Curseur.tga", box = "spot", blend = "BLEND", alpha = 0,
+      name = "curseur", file = "Curseur", box = "spot", blend = "BLEND", alpha = 0,
       open = {
         { Stage.A(0, 1) }, { Stage.P(90) }, { Stage.A(0, -1) }, { Stage.P(60) },
         { Stage.A(0, 1) }, { Stage.P(110) }, { Stage.A(0, -1) },
@@ -222,7 +222,7 @@ local function couches()
       },
     },
     {
-      name = "souligne", file = "Souligne.tga", box = "near", blend = "ADD", alpha = 0,
+      name = "souligne", file = "Souligne", box = "near", blend = "ADD", alpha = 0,
       x = 0, y = (140 - 182) * UNIT, ox = (180 - 240) * UNIT, oy = 0,
       fall = {
         { Stage.P(1100) }, { Stage.S(0, NUL), Stage.A(0, 1) }, { Stage.S(250, 1 / NUL) },
@@ -230,7 +230,7 @@ local function couches()
       },
     },
     {
-      name = "coche", file = "Coche.tga", box = "spot", blend = "ADD", alpha = 0,
+      name = "coche", file = "Coche", box = "spot", blend = "ADD", alpha = 0,
       x = (318 - 240) * UNIT, y = (140 - 182) * UNIT,
       fall = {
         { Stage.P(1300) }, { Stage.S(0, NUL), Stage.A(0, 1) }, { Stage.S(100, 1200) }, { Stage.S(100, 1 / 1.2) },

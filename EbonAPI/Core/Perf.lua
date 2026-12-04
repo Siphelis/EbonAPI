@@ -1984,7 +1984,7 @@ local function frzTick(_, elapsed)
   S.frzFps = GetFramerate and GetFramerate() or nil
   S.stamp, S.touchedN, S.handTouchedN, S.overflow = S.stamp + 1, 0, 0, false
   S.hookNestN, S.orphN = 0, 0
-  pieceCall("frame")
+  pieceCall("frame", elapsed)
 
   local refreshed = refreshAll - r0
   local own = clock() - t0 - refreshed
@@ -2870,6 +2870,7 @@ local function complete(startedMs, startedWall, scanned)
     rec = PerfData.encodeRecording(Rec),
     ua = PerfData.encodePieces(trimPieces(result.unattributed or {}, LIMITS.unattributedKept, window)),
     pp = PerfData.encodePieceStats(pieceCall("stats")),
+    cards = pieceCall("cards"),
     stats = { frames = stats.frames, tables = stats.tables, functions = stats.functions, ms = stats.ms },
   })
 

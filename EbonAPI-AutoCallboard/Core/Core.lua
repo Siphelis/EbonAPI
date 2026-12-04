@@ -64,7 +64,6 @@ local DEFAULTS = {
     sniffer = false,
     maxLog = 120,
   },
-  buttonShown = true,
   button = {
     point = "CENTER",
     relativePoint = "CENTER",
@@ -250,7 +249,7 @@ end
 local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault" }
 local MERGE_BOOLEAN = {
   "autoClaim", "autoCurrentInstanceQuest", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "portalCount", "questArrow", "showOffBoard",
-  "presetsMigrated", "buttonShown",
+  "presetsMigrated",
   "accountListSeeded",
 }
 local MERGE_COLLECTION = {

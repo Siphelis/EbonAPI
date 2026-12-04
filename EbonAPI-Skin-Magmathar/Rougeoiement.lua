@@ -51,7 +51,7 @@ local ATTENTE_MAX = 5.7
 local PREMIERE = 2
 
 local BS = string.char(92)
-local TEXTURE = "Interface" .. BS .. "AddOns" .. BS .. "EbonAPI-Skin-Magmathar" .. BS .. "Media" .. BS .. "Coeur" .. BS .. "coeur-point.tga"
+local TEXTURE = "Interface" .. BS .. "AddOns" .. BS .. "EbonAPI-Skin-Magmathar" .. BS .. "Media" .. BS .. "Coeur" .. BS .. "coeur-point"
 
 local ETATS = setmetatable({}, { __mode = "k" })
 

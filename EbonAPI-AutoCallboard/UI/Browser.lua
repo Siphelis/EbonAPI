@@ -415,6 +415,8 @@ local function CreatePanel(browser, name, isList)
     panel.rows[i]:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_INSET, -(panelHeader + (i - 1) * (rowHeight + ROW_GAP)))
   end
 
+  EbonAPI.Bricks.reading(panel)
+
   return panel
 end
 
@@ -675,6 +677,10 @@ local function FillPanel(browser, panel, entries, storedCount)
     panel.emptyLabel:Show()
   else
     panel.emptyLabel:Hide()
+  end
+
+  if EbonAPI and EbonAPI.Bricks then
+    EbonAPI.Bricks.reading(panel)
   end
 end
 

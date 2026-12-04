@@ -337,7 +337,7 @@ end
 
 local function Build()
   local kit = EbonBuilds.Widgets.Kit
-  frame = EbonBuilds.api:Window("hunt", { key = "HUNT_TITLE", layout = "VERTICAL", padding = PAD })
+  frame = EbonBuilds.api:Window("hunt", { key = "HUNT_TITLE", layout = "VERTICAL", padding = PAD, matter = "wood" })
   frame:HookScript("OnHide", function()
     if State().active then EbonBuilds.Reroll.ToggleHunt() end
     EbonBuilds.Reroll.Disarm()
@@ -427,7 +427,13 @@ function HuntWindow.IsOpen()
   return frame ~= nil and frame:IsShown() and true or false
 end
 
-function HuntWindow.Refresh()
+local function RefreshParts()
+  for name, part in pairs(parts) do
+    if name ~= "range" and name ~= "rangeHold" and name ~= "buildGrid" then part:Refresh() end
+  end
+end
+
+local function Paint()
   if not frame or not frame:IsShown() then return end
   local st = State()
   local mode = Mode(st)
@@ -440,10 +446,28 @@ function HuntWindow.Refresh()
   FillBuild()
   Fill(parts.wanted, pools.wanted, WantedEntries(), true)
   Fill(parts.draw, pools.draw, DrawEntries())
-  for name, part in pairs(parts) do
-    if name ~= "range" and name ~= "rangeHold" and name ~= "buildGrid" then part:Refresh() end
-  end
+  RefreshParts()
   PlaceBalance()
+end
+
+local pending = CreateFrame("Frame")
+pending:Hide()
+pending:SetScript("OnUpdate", function(self)
+  self:Hide()
+  Paint()
+end)
+
+function HuntWindow.Refresh()
+  if not frame or not frame:IsShown() then return end
+  pending:Show()
+end
+
+if ns.api then
+  ns.api:TrackFunction("Hunt.Refresh", Paint)
+  ns.api:TrackFunction("Hunt.FillBuild", FillBuild)
+  ns.api:TrackFunction("Hunt.Fill", Fill)
+  ns.api:TrackFunction("Hunt.Parts", RefreshParts)
+  ns.api:TrackFunction("Hunt.Balance", PlaceBalance)
 end
 
 function HuntWindow.Close()
@@ -453,9 +477,8 @@ end
 function HuntWindow.Open()
   if not frame then
     Build()
-    frame:Show()
-    HuntWindow.Refresh()
   end
   frame:Show()
-  HuntWindow.Refresh()
+  pending:Hide()
+  Paint()
 end

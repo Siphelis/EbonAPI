@@ -2,9 +2,7 @@ local Actions = EbonAPI.Actions
 
 local type, tostring, pairs, concat, sort = type, tostring, pairs, table.concat, table.sort
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
 local function ranksCheck(nodeRanks)
   if type(nodeRanks) ~= "table" then

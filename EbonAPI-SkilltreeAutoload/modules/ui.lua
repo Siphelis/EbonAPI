@@ -224,6 +224,7 @@ local function ActivateSave(saveId, auto)
         return false
     end
 
+    EbonAPI.LivingTree.pulse("load")
     local message
     if partial then
         message = string.format(L.MSG_APPLIED_PARTIAL, save.name, touched, FormatCost(cost), pendingNodes - touched)
@@ -455,12 +456,17 @@ local function SizeTree()
     if not (saves and panel) then return end
 
     local bottom = panel:GetBottom()
+    local chrome = bottom and InsideChrome()
+    local floor = chrome and chrome.Floor and chrome:Floor()
+    if floor then bottom = math.max(bottom, floor / panel:GetEffectiveScale()) end
     for _, list in ipairs(Lists()) do
         local top = list:GetTop()
         local margin = EbonAPI.Skins.value("widgets.saves.metric.listMargin")
         if top and bottom and top > bottom + margin then list:SetHeight(top - bottom - margin) end
     end
 end
+
+UI.FitLists = SizeTree
 
 local function FitWidth()
     if not (saves and panel) then return end
@@ -510,7 +516,12 @@ function UI.RefreshList()
     if #ungrouped > 0 then AddGroup("", L.UNGROUPED, ungrouped) end
 
     saves:SetModel({ balance = available, groups = groups })
-    if presets then presets:SetModel({ balance = available, groups = PresetsModel(snapshot, budgets, marked) }) end
+    local lists = { { box = saves, groups = groups } }
+    if presets then
+        lists[2] = { box = presets, groups = PresetsModel(snapshot, budgets, marked) }
+        presets:SetModel({ balance = available, groups = lists[2].groups })
+    end
+    NS.Dense.Seals.Feed(lists)
     Purge(affordables, seenSaves)
     Purge(savePlans, seenSaves)
     SizeTree()
@@ -542,13 +553,23 @@ end
 
 local TILE_ID = "stal.panel"
 
-local function PaintPanel(tiled)
+local function PaintPanel(tiled, inside)
     local value = EbonAPI.Skins.value
     if tiled then
         EbonAPI.Bricks.frame(panel, EbonAPI.Replace.look("board.frame") or "large", value("board.color"), value("board.border"))
+    elseif inside and NS.Dense.Chrome.OnArt() then
+        EbonAPI.Bricks.unframe(panel)
+        if panel.decor and panel.decor.rim then panel.decor.rim:Hide() end
+        panel.stalBare = true
+        panel.stalTiled = nil
+        return
     elseif panel.stalTiled then
         EbonAPI.Bricks.frame(panel, "large", "bg", "border")
+    elseif panel.stalBare then
+        EbonAPI.Bricks.frame(panel, "wood", "bg", "border")
     end
+    if panel.stalBare and panel.decor and panel.decor.rim then panel.decor.rim:Show() end
+    panel.stalBare = nil
     panel.stalTiled = tiled or nil
 end
 
@@ -594,10 +615,11 @@ ApplyLayout = function(noSync)
     local tiled = IsTiling()
     local chrome = InsideChrome()
     if not tiled and EbonAPI.Windows then PlaceTile(false) end
-    PaintPanel(tiled)
+    PaintPanel(tiled, chrome ~= nil)
     local side = NS.Data.GetPanelSide()
     local window = GetTreeWindow()
     local chromeAny = DenseChrome()
+    NS.Dense.Seals.Decide(chrome ~= nil, side)
     if chromeAny then
         -- the Journal slot follows the panel width, so a wide title never overflows it
         if chrome then chromeAny.slotWidth = PanelWidth() end
@@ -621,6 +643,13 @@ ApplyLayout = function(noSync)
     FitWidth()
     panel:Attach(at)
     panel:Refresh()
+    if NS.Dense.Seals.Closed() then
+        panel.kitMeant, panel.stalSealed = false, true
+        panel:Hide()
+    elseif panel.stalSealed then
+        panel.stalSealed = nil
+        if panelShown then panel:Open() end
+    end
     if tiled then PlaceTile(true) end
 end
 
@@ -629,8 +658,20 @@ function UI.Dock()
     local meant = panelShown and _G.skillTreeFrame and _G.skillTreeFrame:IsShown() and true or false
     if meant then panel.kitMeant = true end
     ApplyLayout(true)
-    if meant and not panel:IsShown() then panel:Show() end
+    if meant and not panel:IsShown() and not NS.Dense.Seals.Closed() then panel:Show() end
     SizeTree()
+end
+
+function UI.Relayout()
+    ApplyLayout()
+    SizeTree()
+    if not NS.Dense.Seals.Closed() then UI.RefreshList() end
+end
+
+function UI.OpenSave(box, saveId)
+    if tabs then tabs:Select(box == presets and "presets" or "saves") end
+    if box:Selected() ~= saveId then box:Pick(saveId) end
+    box:Reveal(saveId)
 end
 
 function UI.SetCompact(enabled)
@@ -650,6 +691,7 @@ local function BuildPanel()
     if panel or not _G.skillTreeFrame then return end
 
     panel = NS.api:Window("panel", {
+        matter = "wood",
         text = "", escape = false, band = false, flushHead = true, close = false, width = PanelWidth(),
         attach = { frame = GetTreeWindow(), side = NS.Data.GetPanelSide() },
         buttons = {
@@ -669,6 +711,7 @@ local function BuildPanel()
     end
     NS.View.Attach(function()
         local list = ActiveList()
+        if NS.Dense.Seals.Closed() then return NS.Dense.Seals.Near() end
         return list and list.IsPointerNear and list:IsPointerNear() and true or false
     end)
 

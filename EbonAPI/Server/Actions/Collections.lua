@@ -4,15 +4,9 @@ local type, tostring, concat = type, tostring, table.concat
 
 local SCOPES = { [""] = true, mounts = true, pets = true, appearances = true, transmog = true }
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
-local function slotCheck(slot)
-  if not integer(slot) or slot < 0 then
-    return "the slot must be an integer of 0 or more"
-  end
-end
+local slotCheck = Actions.within(0, nil, "the slot must be an integer of 0 or more")
 
 local function pairsCheck(entries, key, label)
   if type(entries) ~= "table" or #entries == 0 then
@@ -48,11 +42,7 @@ local function pairsBody(entries, key, separator)
   return concat(parts, separator)
 end
 
-local function outfitIdCheck(id)
-  if not integer(id) or id < 0 or id > 255 then
-    return "the outfit id must be an integer from 0 to 255"
-  end
-end
+local outfitIdCheck = Actions.within(0, 255, "the outfit id must be an integer from 0 to 255")
 
 local function nameCheck(name)
   if type(name) ~= "string" or name == "" then
@@ -98,21 +88,13 @@ Actions.define({
 
 Actions.define({
   name = "UnlockAppearance", cs = "REQUEST_UNLOCK_APPEARANCE",
-  check = function(itemId)
-    if not integer(itemId) or itemId <= 0 then
-      return "the item id must be a positive integer"
-    end
-  end,
+  check = Actions.within(1, nil, "the item id must be a positive integer"),
   body = function(itemId) return tostring(itemId) end,
 })
 
 Actions.define({
   name = "SetFormLook", cs = "REQUEST_FORM_LOOK_SET",
-  check = function(hidden)
-    if type(hidden) ~= "boolean" then
-      return "hidden must be a boolean"
-    end
-  end,
+  check = Actions.kind("boolean", "hidden must be a boolean"),
   body = function(hidden) return hidden and "1" or "0" end,
 })
 
@@ -180,10 +162,6 @@ Actions.define({
 
 Actions.define({
   name = "RequestCreatureCache", cs = "REQUEST_CREATURE_CACHE",
-  check = function(creatureId)
-    if not integer(creatureId) or creatureId <= 0 then
-      return "the creature id must be a positive integer"
-    end
-  end,
+  check = Actions.within(1, nil, "the creature id must be a positive integer"),
   body = function(creatureId) return tostring(creatureId) end,
 })

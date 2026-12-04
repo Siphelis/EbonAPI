@@ -1083,6 +1083,10 @@ function validate(owner, kind, spec, level)
     checkAttach(owner, spec.attach, level)
   end
 
+  if kind == "window" and spec.matter ~= nil and spec.matter ~= "wood" then
+    error(format('EbonAPI: %s: element "window" field "matter" must be "wood" or nil', owner), level + 1)
+  end
+
   if (kind == "list" or kind == "tree") and type(spec.items) == "table" then
     checkItems(owner, spec.items, level)
   end
@@ -1325,8 +1329,7 @@ KINDS.button = function(owner, parent, spec)
     local texture = button:CreateTexture(nil, "OVERLAY")
 
     texture:SetPoint("CENTER", button, "CENTER", 0, 0)
-    texture:SetTexture(Bricks.media("icons"))
-    texture:SetTexCoord(Bricks.glyphCoords(spec.glyph))
+    Bricks.glyph(texture, spec.glyph)
     Bricks.paint(texture, "SetVertexColor", "text")
     button.glyphTexture = texture
 
@@ -3046,24 +3049,37 @@ KINDS.table = function(owner, parent, spec)
   frame.headers = {}
 
   for index, column in ipairs(frame.columns) do
-    local header = Bricks.flatButton(frame.head)
+    local header
 
-    header.label:ClearAllPoints()
-    header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
-    header.label:SetPoint("RIGHT", header, "RIGHT", -(arrow + inset * 2), 0)
-    header.label:SetJustifyH(column.align or "LEFT")
-    header.sort = header:CreateTexture(nil, "OVERLAY")
-    header.sort:SetTexture(Bricks.media("chevron"))
-    header.sort:SetWidth(arrow)
-    header.sort:SetHeight(arrow)
-    header.sort:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
-    paint(header.sort, "SetVertexColor", "muted")
-    header.sort:Hide()
-    header.onClick = function()
-      if column.sort ~= false then
+    if column.sort == false then
+      header = CreateFrame("Frame", nil, frame.head)
+      header.label = Bricks.text(header, "button", "text")
+      header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
+      header.label:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
+      header.label:SetJustifyH(column.align or "LEFT")
+      header.sort = { Show = function() end, Hide = function() end }
+
+      function header:SetLabel(text)
+        self.label:SetText(text)
+      end
+    else
+      header = Bricks.flatButton(frame.head)
+      header.label:ClearAllPoints()
+      header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
+      header.label:SetPoint("RIGHT", header, "RIGHT", -(arrow + inset * 2), 0)
+      header.label:SetJustifyH(column.align or "LEFT")
+      header.sort = header:CreateTexture(nil, "OVERLAY")
+      header.sort:SetTexture(Bricks.media("chevron"))
+      header.sort:SetWidth(arrow)
+      header.sort:SetHeight(arrow)
+      header.sort:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
+      paint(header.sort, "SetVertexColor", "muted")
+      header.sort:Hide()
+      header.onClick = function()
         frame:SortBy(column.id)
       end
     end
+
     frame.headers[index] = header
   end
 
@@ -3846,6 +3862,18 @@ KINDS.portrait = function(owner, parent, spec)
     return self
   end
 
+  function frame:SetGameRing(on)
+    if on and Bricks.gameArt("art.game") then
+      self.gameRing = self.gameRing or self:CreateTexture(nil, "OVERLAY")
+      Bricks.gameRing(self.gameRing, self.icon, self:GetWidth() - 2 * inset)
+      self.gameRing:Show()
+    elseif self.gameRing then
+      self.gameRing:Hide()
+    end
+
+    return self
+  end
+
   frame:EnableMouse(false)
   frame:SetRing(spec.ring)
   frame:SetIcon(spec.icon)
@@ -4124,13 +4152,15 @@ KINDS.icon = function(owner, parent, spec)
   button:RegisterForClicks("AnyUp")
 
   local function border(self)
+    local hovered = self.hovered and not self.quality
+
     paint(self, "SetBackdropBorderColor",
-      self.hovered and S("kit.icon.hover") or (self.checkedState and S("kit.icon.checked") or S("kit.icon.border")))
+      hovered and S("kit.icon.hover") or (self.checkedState and S("kit.icon.checked") or S("kit.icon.border")))
 
     local edge = self.qualityEdge
 
     if edge then
-      if self.quality and not self.hovered and not self.checkedState then
+      if self.quality and not self.checkedState then
         edge:Show()
       else
         edge:Hide()
@@ -4145,7 +4175,7 @@ KINDS.icon = function(owner, parent, spec)
       if not self.qualityEdge then
         self.qualityEdge = CreateFrame("Frame", nil, self)
         self.qualityEdge:SetAllPoints(self)
-        self.qualityEdge:SetBackdrop({ edgeFile = Bricks.media("solid"), edgeSize = inset })
+        self.qualityEdge:SetBackdrop({ edgeFile = Bricks.media("solid"), edgeSize = S("border.size") })
       end
 
       local r, g, b = GetItemQualityColor(self.quality)
@@ -5056,6 +5086,8 @@ local function relevel(frame, level)
   end
 end
 
+Kit.relevel = relevel
+
 local function contentHeight(frame)
   local base, top = frame:GetFrameLevel(), 0
   local function walk(parent)
@@ -5300,7 +5332,7 @@ function Kit.window(owner, id, spec)
     escape = header
   end
 
-  local frame = Windows.create(key, escape and frameName("W", owner, id) or nil, owner)
+  local frame = Windows.create(key, escape and frameName("W", owner, id) or nil, owner, spec.matter)
   local pad = spec.padding or S("kit.padding")
   local top = pad
   local drop = pad
@@ -5314,7 +5346,7 @@ function Kit.window(owner, id, spec)
     local left = S("header.controls") == "LEFT"
     local side, facing, sign = "RIGHT", "LEFT", -1
     local head = CreateFrame("Frame", nil, frame)
-    local close = Bricks.create("close", head)
+    local close = spec.close ~= false and Bricks.create("close", head) or nil
 
     if left then
       side, facing, sign = "LEFT", "RIGHT", 1
@@ -5333,25 +5365,28 @@ function Kit.window(owner, id, spec)
       frame.title:SetPoint(facing, head, facing, -sign * pad, 0)
     end
 
-    local closeShift = (S("header.height") - S("header.close.size")) / 2 - S("header.close.y")
+    if close then
+      local closeShift = (S("header.height") - S("header.close.size")) / 2 - S("header.close.y")
 
-    close:SetWidth(S("header.close.width"))
-    close:SetHeight(min(S("header.close.size"), height))
-    close:SetPoint(side, head, side, sign * floor(pad / 2), closeShift)
-    close:SetLabel(S("header.close.glyph"))
-    close.onClick = function()
-      frame:Close()
+      close:SetWidth(S("header.close.width"))
+      close:SetHeight(min(S("header.close.size"), height))
+      close:SetPoint(side, head, side, sign * floor(pad / 2), closeShift)
+      close:SetLabel(S("header.close.glyph"))
+      close.onClick = function()
+        frame:Close()
+      end
+      close.onShade = function()
+        frame:SetShaded(not frame.kitShaded)
+      end
+      close.tipTitle = L.UI_CLOSE
+
+      if not S("header.close.show") then
+        close:Hide()
+      end
     end
-    close.onShade = function()
-      frame:SetShaded(not frame.kitShaded)
-    end
-    close.tipTitle = L.UI_CLOSE
+
     frame.close = close
     frame.headButtons = {}
-
-    if not S("header.close.show") or spec.close == false then
-      close:Hide()
-    end
 
     for index, button in ipairs(spec.buttons or {}) do
       local element = Kit.create(owner, button.icon ~= nil and "icon" or "button", head, button, 4)
@@ -5367,7 +5402,8 @@ function Kit.window(owner, id, spec)
     end
 
     function frame:kitChain()
-      local last, key = close:IsShown() and close or head, close:IsShown() and "close" or "head"
+      local shown = close and close:IsShown()
+      local last, key = shown and close or head, shown and "close" or "head"
       local from = last == head and side or facing
 
       for index, element in ipairs(self.headButtons) do
@@ -5396,7 +5432,7 @@ function Kit.window(owner, id, spec)
     end
 
     function frame:kitHeadRoom()
-      local room = (self.close:IsShown() and self.close:GetWidth() or 0) + pad
+      local room = (close and close:IsShown() and close:GetWidth() or 0) + pad
 
       for _, element in ipairs(self.headButtons) do
         if element:IsShown() then
@@ -5442,7 +5478,7 @@ function Kit.window(owner, id, spec)
 
     if spec.flushHead then
       function frame:kitHeadBusy()
-        if close:IsShown() or (self.title:GetText() or "") ~= "" or (head.kitBadge and head.kitBadge:IsShown()) then
+        if (close and close:IsShown()) or (self.title:GetText() or "") ~= "" or (head.kitBadge and head.kitBadge:IsShown()) then
           return true
         end
 

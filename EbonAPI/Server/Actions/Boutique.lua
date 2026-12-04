@@ -4,11 +4,7 @@ local type, tostring = type, tostring
 
 Actions.define({
   name = "PurchaseShopItem", cs = "REQUEST_SHOP_PURCHASE",
-  check = function(itemId)
-    if type(itemId) ~= "number" or itemId ~= itemId or itemId % 1 ~= 0 or itemId <= 0 then
-      return "the shop entry id must be a positive integer"
-    end
-  end,
+  check = Actions.within(1, nil, "the shop entry id must be a positive integer"),
   body = function(itemId)
     return tostring(itemId)
   end,

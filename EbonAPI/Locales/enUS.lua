@@ -798,4 +798,5 @@ EbonAPILocales.enUS = {
   ICONPICK_ITEM_MISC = "Miscellaneous",
   ICONPICK_SUB_OTHER = "Other",
   ICONPICK_SECTION = "%s · %s",
+  ["Automatic: lower pieces are sold"] = "Automatic: lower pieces are sold",
 }

@@ -47,7 +47,7 @@ local function classTable()
 end
 
 function Toolbelt.Owned(tool)
-  if (tool ~= "vendor" and tool ~= "loot") or not peLoaded() then
+  if (tool ~= "vendor" and tool ~= "loot" and tool ~= "anvil") or not peLoaded() then
     return nil
   end
 
@@ -103,13 +103,11 @@ function Toolbelt.BagItems()
         else
           local _, _, quality, _, _, itemType, _, _, _, _, price = GetItemInfo(itemID)
 
-          local quest = itemType == questName
-
-          if quality and quality < 5 and (not quest or (price or 0) > 0) then
+          if quality and quality < 5 and price and price > 0 then
             entry = {
               itemID = itemID, count = count or 1, quality = quality,
-              classID = classes[itemType] or 15, price = price or 0,
-              quest = quest,
+              classID = classes[itemType] or 15, price = price,
+              quest = itemType == questName,
             }
             byId[itemID] = entry
             items[#items + 1] = entry

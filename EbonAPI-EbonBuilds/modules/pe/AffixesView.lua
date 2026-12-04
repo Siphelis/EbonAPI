@@ -12,7 +12,6 @@ local GRID_COLUMNS = 10
 local GRID_WIDTH = 560
 local COLUMN_STEP = GRID_WIDTH / GRID_COLUMNS
 local ICON_SIZE = 46 * 0.8
-local MIN_COLUMNS = 7
 local ROW_STEP = 78
 local NAME_MARGIN = 8
 local NAME_LINES = 2
@@ -22,6 +21,8 @@ local GROUP_GAP = 12
 local GRID_Y = 28
 local PANEL_WIDTH = 340
 local PANEL_GAP = 20
+local PANEL_LEFT = EbonBuilds.Pe.FilterColumn.WIDTH + EbonBuilds.Pe.FilterColumn.GAP
+local ZONE_GAP = 8
 local ROWS_TOP = 39
 local ROW_HEIGHT = 26
 local WORN_GAP = 4
@@ -148,7 +149,6 @@ local SLOTS = {
 }
 local PANEL_ROWS = 15
 local PANEL_HEIGHT = PANEL_ROWS * ROW_HEIGHT
-local SELECTION_EDGE = 2
 
 local SLOT_INDEX = {}
 for index, def in ipairs(SLOTS) do
@@ -388,14 +388,9 @@ local function label(parent, text, width, font, justify)
     return fs
 end
 
-local function put(object, parent, x, y)
-    object:ClearAllPoints()
-    object:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-end
+local put = EbonBuilds.Put
 
-local function createKit(kind, parent, spec)
-    return EbonAPI.Kit.create("EbonBuilds", kind, parent, spec)
-end
+local createKit = EbonBuilds.MakeKit
 
 local function currentContext(data)
     return {
@@ -721,6 +716,9 @@ local function refreshWorn(withModel)
         button.spec.icon = texture or button.emptyTexture
         button:Refresh()
         button:SetQuality(texture and GetInventoryItemQuality("player", button.inventorySlot) or nil)
+        if button == view.markedButton then
+            EbonAPI.SelectMark.set(button, true, GetItemQualityColor(button.quality or 1))
+        end
     end
     if withModel and view.model and view.model:IsShown() then
         view.model:SetUnit("player")
@@ -758,9 +756,12 @@ end
 
 local layout
 
+local function markButton(button)
+    EbonAPI.SelectMark.set(button, true, GetItemQualityColor(button.quality or 1))
+end
+
 local function updateSelection()
-    local frame = view.selection
-    if not frame then
+    if not view.slotRows then
         return
     end
     local slot = view.filters.wornSlot
@@ -772,21 +773,22 @@ local function updateSelection()
     if engrave() and engrave().onWornSlotChanged then
         engrave().onWornSlotChanged()
     end
+    local previous = view.markedButton
+    if previous then
+        EbonAPI.SelectMark.set(previous, false)
+        view.markedButton = nil
+    end
     if not slot then
-        frame:Hide()
         return
     end
     for index, def in ipairs(WORN) do
         if def.slot == slot then
             local button = view.slotRows[index]
-            frame:ClearAllPoints()
-            frame:SetPoint("TOPLEFT", button, "TOPLEFT", -SELECTION_EDGE, SELECTION_EDGE)
-            frame:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", SELECTION_EDGE, -SELECTION_EDGE)
-            frame:Show()
+            view.markedButton = button
+            markButton(button)
             return
         end
     end
-    frame:Hide()
 end
 
 local function update(resetScroll)
@@ -887,6 +889,7 @@ local function pickSlot(button, mouse)
     else
         return
     end
+    EbonBuilds.Pe.UpgradeZone.SetSlot(filters.wornSlot)
     onFilter()
 end
 
@@ -978,12 +981,12 @@ end
 
 local function buildPanel(frame)
     view.panelTitle = label(frame, T("AFF_TITLE_PORTES"), nil, "GameFontNormalLarge")
-    put(view.panelTitle, frame, WORN_MARGIN, 9)
+    put(view.panelTitle, frame, PANEL_LEFT + WORN_MARGIN, 9)
 
     local panel = CreateFrame("Frame", nil, frame)
     panel:SetWidth(PANEL_WIDTH)
     panel:SetHeight(PANEL_HEIGHT)
-    put(panel, frame, 0, ROWS_TOP)
+    put(panel, frame, PANEL_LEFT, ROWS_TOP)
     view.panel, view.panelH = panel, PANEL_HEIGHT
 
     view.model = CreateFrame("PlayerModel", nil, panel)
@@ -1010,14 +1013,6 @@ local function buildPanel(frame)
         button:HookScript("OnLeave", hideTooltip)
         view.slotRows[index] = button
     end
-
-    local selection = CreateFrame("Frame", nil, panel)
-    selection:SetFrameLevel(panel:GetFrameLevel() + 10)
-    local bricks = EbonAPI.Bricks
-    selection:SetBackdrop({ edgeFile = bricks.media("solid"), edgeSize = SELECTION_EDGE })
-    bricks.paint(selection, "SetBackdropBorderColor", "focus")
-    selection:Hide()
-    view.selection = selection
 
     local events = CreateFrame("Frame", nil, frame)
     events:SetScript("OnShow", function(self)
@@ -1107,13 +1102,22 @@ local function filterGroups()
             },
         },
         { kind = "icons", title = T("AFF_FILTER_CATEGORY"), items = categoryItems },
-        { kind = "reset", text = T("AFF_RESET_FILTERS"), onClick = function() view.filters = newFilters() end },
+        { kind = "reset", text = T("AFF_RESET_FILTERS"), onClick = function()
+            view.filters = newFilters()
+            EbonBuilds.Pe.UpgradeZone.SetSlot(nil)
+        end },
     }
 end
 
 local function buildFilters(frame)
-    view.column = EbonBuilds.Pe.FilterColumn.Create(frame, filterGroups(), onFilter)
-    EbonBuilds.Pe.AffixBag.Create(view.column)
+    local FilterColumn = EbonBuilds.Pe.FilterColumn
+    view.column = FilterColumn.Create(frame, filterGroups(), onFilter, "left")
+    view.column.Frame:SetHeight(view.column.Bottom)
+    view.zone = EbonBuilds.Pe.UpgradeZone.Create(view.column.Frame)
+    view.zone:SetPoint("TOPLEFT", view.column.Frame, "TOPLEFT", 0, -(view.column.Bottom + ZONE_GAP))
+    EbonBuilds.Pe.UpgradeZone.SetSlot(view.filters.wornSlot)
+    view.bag = { Frame = CreateFrame("Frame", nil, frame), Bottom = GRID_Y, Height = 0 }
+    EbonBuilds.Pe.AffixBag.Create(view.bag)
 end
 
 layout = function()
@@ -1140,10 +1144,16 @@ layout = function()
     view.panel:SetHeight(view.panelH)
     layoutWorn(view.panelH)
 
-    local gridX = PANEL_WIDTH + PANEL_GAP
-    local available = width - EbonBuilds.Pe.FilterColumn.WIDTH - gridX
-    view.columns = max(MIN_COLUMNS, GRID_COLUMNS, floor(available / COLUMN_STEP))
+    local AffixBag = EbonBuilds.Pe.AffixBag
+    local gridX = PANEL_LEFT + PANEL_WIDTH + PANEL_GAP
+    local available = width - AffixBag.WIDTH - PANEL_GAP - gridX
+    view.columns = max(1, floor(available / COLUMN_STEP))
     view.gridW = view.columns * COLUMN_STEP
+    local bagX = gridX + view.gridW + PANEL_GAP
+    put(view.bag.Frame, frame, bagX, 0)
+    view.bag.Frame:SetSize(width - bagX, height)
+    view.bag.Width = width - bagX
+    view.bag.Height = height
 
     local legendY = height - LEGEND_HEIGHT
     local availableHeight = legendY - LEGEND_GAP - GRID_Y
@@ -1161,9 +1171,10 @@ layout = function()
     view.message:SetWidth(view.gridW)
     put(view.message, frame, gridX, GRID_Y + 60)
 
-    put(view.status, frame, gridX + 700, legendY)
-    view.status:SetWidth(max(60, width - gridX - 700))
+    put(view.status, frame, gridX, legendY)
+    view.status:SetWidth(max(60, bagX - PANEL_GAP - gridX))
 
+    AffixBag.Refresh()
     return true
 end
 

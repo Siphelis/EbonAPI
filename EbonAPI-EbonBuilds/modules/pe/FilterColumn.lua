@@ -467,14 +467,18 @@ local BUILDERS = {
     emblem = buildEmblem,
 }
 
-function FilterColumn.Create(parent, groups, onChange)
+function FilterColumn.Create(parent, groups, onChange, side)
     local column = { onChange = onChange, refreshers = {}, cancels = {}, clears = {} }
 
     local frame = CreateFrame("Frame", nil, parent)
     local zoneHeight = parent:GetHeight()
     if not zoneHeight or zoneHeight < 100 then zoneHeight = HEIGHT end
     frame:SetSize(WIDTH, zoneHeight)
-    frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    if side == "left" then
+        frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    else
+        frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    end
     column.Frame = frame
     column.Height = zoneHeight
 

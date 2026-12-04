@@ -335,9 +335,11 @@ local function BuildWindow(name, opts)
     key = opts.titleKey,
     text = opts.title,
     escape = not opts.noEsc,
+    close = opts.close,
     move = opts.movable and "ALWAYS" or "NONE",
     buttons = opts.buttons,
     point = SavedPoint(name) or opts.point,
+    matter = opts.matter,
     shown = false,
   })
 
@@ -845,7 +847,9 @@ AutoCallboardSkin.MutedText = SkinMutedText
 
 function AutoCallboardSkin.RelabelWindows()
   for frame in pairs(windows) do
-    frame.close.tipTitle = EbonAPI.L["UI_CLOSE"]
+    if frame.close then
+      frame.close.tipTitle = EbonAPI.L["UI_CLOSE"]
+    end
   end
 end
 

@@ -146,11 +146,11 @@ minimapIdleAlpha = 0.45,
       thumb = { width = 6, height = 12 },
       edit = { width = 50, height = 18 },
     },
-    select = { height = 40, arrow = { gray = true } },
+    select = { brick = "default", height = 40, arrow = { gray = true } },
     menu = { brick = "list", color = "bg", gap = 0, padding = 2, inset = 10, title = { align = "LEFT" }, native = { border = "border", separator = "border" } },
     heading = { lines = "NONE", color = "title", height = 26 },
     group = { brick = "plain", padding = 0, title = 22, titleX = 0, color = "title", frame = "FLAT" },
-    scroll = { width = 8, thumb = 30, trackAlpha = 0 },
+    scroll = { brick = "default", width = 8, thumb = 30, trackAlpha = 0 },
     synthesis = { brick = "barItems", tile = { width = 210 } },
     -- Saves: flat list; the transparent palette key stands for "no fill, no border".
     saves = {
@@ -394,7 +394,7 @@ minimapIdleAlpha = 0.45,
   kit = {
     followAbove = false,
     problem = { alert = { color = "bg" } },
-    -- D1 (A99.T97): progress bars (Skill Tree gauge) in the blue of the skin, edge = back key (no frame).
+    -- D1 (A99.T97): progress bars in the blue of the skin, edge = back key (no frame).
     progress = { color = "focus", border = "bgSoft" },
     chart = { series = { s1 = 0x0078D4, s2 = 0xB180D7, s3 = 0xCCA700, s4 = 0x89D185, s5 = 0xD18616 }, others = 0x9D9D9D },
     table = {

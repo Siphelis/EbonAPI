@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.1.0
+## Version: 3.1.1-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -63,6 +63,7 @@ Server\Decoders\Toolbelt.lua
 Server\Decoders\RaidLockout.lua
 Server\Ebonhold.lua
 Server\Toolbelt.lua
+Server\LootCards.lua
 Server\JournalPilot.lua
 Server\Data\AffixEffects.lua
 Server\Data\AffixSlots.lua
@@ -96,6 +97,7 @@ Server\Actions\SoulAnchor.lua
 Server\Actions\SpellUnlearn.lua
 Server\Actions\TalentsSpec.lua
 Server\Actions\Toolbelt.lua
+Server\Actions\LootCards.lua
 Server\Actions\Trials.lua
 Server\Actions\VoidStorage.lua
 Server\Actions\XpAura.lua
@@ -135,6 +137,10 @@ UI\Stacked.lua
 UI\Alerts.lua
 UI\Stack.lua
 UI\Dress.lua
+UI\LivingPage.lua
+UI\SettingsAmbience.lua
+UI\LivingTreeData.lua
+UI\LivingTree.lua
 UI\DressTree.lua
 UI\Replace.lua
 UI\DressEchoes.lua
@@ -149,6 +155,9 @@ UI\PrestigeStage.lua
 UI\Emblem.lua
 UI\EchoMark.lua
 UI\EchoMarkAzeroth.lua
+UI\BuildMark.lua
+UI\BuildMarkAzeroth.lua
+UI\SelectMark.lua
 UI\PrestigeAlert.lua
 UI\TormentSlider.lua
 UI\BoardPin.lua

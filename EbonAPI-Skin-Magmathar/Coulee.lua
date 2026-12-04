@@ -5,11 +5,11 @@ local sin, cos, exp, floor, abs = math.sin, math.cos, math.exp, math.floor, math
 local PI = math.pi
 
 local BASE = "Interface\\AddOns\\EbonAPI-Skin-Magmathar\\Media\\"
-local T_RING = BASE .. "Coulee\\Anneau.tga"
-local T_ETIN = BASE .. "Rune\\Etincelle.tga"
-local T_ESCA = BASE .. "Rune\\Escarbille.tga"
-local T_BRAISE = BASE .. "Coeur\\coeur-braise.tga"
-local T_FLASH = BASE .. "Coeur\\coeur-halo.tga"
+local T_RING = BASE .. "Coulee\\Anneau"
+local T_ETIN = BASE .. "Rune\\Etincelle"
+local T_ESCA = BASE .. "Rune\\Escarbille"
+local T_BRAISE = BASE .. "Coeur\\coeur-braise"
+local T_FLASH = BASE .. "Coeur\\coeur-halo"
 
 local SR, SG, SB = 96 / 255, 22 / 255, 10 / 255
 local BR, BG, BB = 194 / 255, 51 / 255, 26 / 255

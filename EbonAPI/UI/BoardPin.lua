@@ -24,9 +24,7 @@ local hooked = {}
 local refreshed = setmetatable({}, { __mode = "k" })
 local maps = setmetatable({}, { __mode = "k" })
 
-local function isType(object, kind)
-  return type(object) == "table" and type(object.GetObjectType) == "function" and object:GetObjectType() == kind
-end
+local isType = EbonAPI.Lib.isType
 
 local function placeOf(region)
   local point, relative, _, x, y = region:GetPoint(1)

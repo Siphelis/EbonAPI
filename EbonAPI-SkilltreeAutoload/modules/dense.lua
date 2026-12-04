@@ -72,7 +72,7 @@ end
 -- « retour » : repli collant (voir l'en-tête). PE retrouve son écran (skillTreeScroll ré-affiché, rien détruit).
 local function ClearPortrait(on)
     local tree = EbonAPI.DressTree
-    if tree and type(tree.clearPortrait) == "function" then pcall(tree.clearPortrait, on) end
+    if tree and type(tree.clearPortrait) == "function" then tree.clearPortrait(on) end
 end
 
 local disabling = false
@@ -138,12 +138,29 @@ local function RefreshApply()
     return btn
 end
 
+local function Answer(before, after)
+    if not (before and before.known and after.known) then return end
+    local id = ui.clicked
+    if id and after.rank[id] ~= before.rank[id] then
+        ui.clicked = nil
+        if after.rank[id] > before.rank[id] then
+            EbonAPI.LivingTree.pulse("point")
+            NS.Dense.Jewels.Pulse(ui.map, id)
+        end
+    end
+    if ui.applied and after.pendingKnown and not next(after.pending) then
+        ui.applied = nil
+        if next(before.pending) then EbonAPI.LivingTree.pulse("apply") end
+    end
+end
+
 -- Un rendu complet à partir de l'état de PE. Les erreurs remontent à l'appelant (Guard).
 local function Render()
     local State = NS.Dense.State
     local snap = State.Snapshot()
     local marks = State.PresetMarks()
     snap.preset = marks
+    Answer(ui.snap, snap)
     ui.snap = snap
     if marks ~= ui.marks then
         ui.marks = marks
@@ -178,48 +195,105 @@ end
 
 local function BuildPieces(root, built, surface, bottom)
     local Dense_ = NS.Dense
-    root:SetAllPoints(surface)
+    local stage = EbonAPI.DressTree.stage()
+    root:ClearAllPoints()
+    root:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, 0)
+    root:SetPoint("BOTTOMRIGHT", stage, "BOTTOMRIGHT", 0, 0)
     root:SetFrameLevel((surface:GetFrameLevel() or 0) + ROOT_LEVEL)
 
-    local chrome = Dense_.Chrome.Create(root, bottom)
+    local hud = CreateFrame("Frame", nil, root)
+    hud:SetAllPoints(surface)
+    local function Layer(frame, strata)
+        if frame:GetFrameStrata() ~= strata then frame:SetFrameStrata(strata) end
+        for _, child in ipairs({ frame:GetChildren() }) do Layer(child, strata) end
+    end
+
+    local chrome = Dense_.Chrome.Create(hud, bottom)
     local map = Dense_.Map.Create(root)
     -- C4 : la carte est bornée par la colonne du chrome (chrome.slot), jamais dessous.
-    local function ReadGauge()
-        local tree = rawget(_G, "skillTreeFrame")
-        return type(tree) == "table" and tree.progressBar or nil
+    local function Edges()
+        local left, right
+        if Dense_.Chrome.OnArt() then left, right = EbonAPI.DressTree.artSides() end
+        local from, to, scale = root:GetLeft(), root:GetRight(), root:GetEffectiveScale()
+        if not (left and from and to and scale and scale > 0) then return 0, 0 end
+        return math.max(0, left / scale - from), math.min(0, right / scale - to)
     end
     local function FitView()
         map.view:ClearAllPoints()
         local left = NS.Nav.Side() == "LEFT"
-        local from, to = left and root or chrome.bar, left and chrome.bar or root
-        local top = left and "TOPLEFT" or "TOPRIGHT"
-        local x1, x2 = left and chrome.leftInset or 0, left and 0 or -chrome.rightInset
-        map.view:SetPoint("TOPLEFT", from, top, x1, 0)
-        map.view:SetPoint("TOPRIGHT", to, top, x2, 0)
-        map.view:SetPoint("BOTTOMRIGHT", to, left and "BOTTOMLEFT" or "BOTTOMRIGHT", x2, 0)
+        local column = chrome.bar:GetWidth()
+        local x1 = left and chrome.leftInset or column
+        local x2 = left and -column or (Dense_.Seals.Wide() and 0 or -chrome.rightInset)
+        local edgeLeft, edgeRight = Edges()
+        built.edgeLeft, built.edgeRight = edgeLeft, edgeRight
+        if left then x1 = math.max(x1, edgeLeft) else x2 = math.min(x2, edgeRight) end
+        chrome.viewRight = x2
+        map.view:SetPoint("TOPLEFT", root, "TOPLEFT", x1, 0)
+        map.view:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", x2, 0)
         map:PlaceZoomControl()
+        if built.mini then chrome:PlaceMini(built.mini.element) end
     end
-    chrome.onLayout = FitView
+    Dense_.Seals.Create(root, chrome)
+    local function Raise()
+        local art = Dense_.Chrome.OnArt()
+        local top, strata = Dense_.Jewels.Top(map)
+        local level = top + EbonAPI.Common.get("stal.veilLevel")
+        EbonAPI.LivingTree.raise(art and root:IsVisible() and level or nil, strata, art and chrome:Cut() or 0)
+        local layer, front = EbonAPI.LivingTree.layer()
+        Layer(hud, layer or root:GetFrameStrata())
+        EbonAPI.Kit.relevel(hud, front and front + 1 or root:GetFrameLevel() + 1)
+        EbonAPI.DressTree.stackBottomAbove(layer, front)
+        if built.mini then chrome:PlaceMini(built.mini.element) end
+        Dense_.Seals.Layout(strata)
+        built.raised = level
+    end
+    local wait = 0
+    root:HookScript("OnUpdate", function(_, elapsed)
+        wait = wait + elapsed
+        if wait < EbonAPI.Common.get("stal.levelWatch") then return end
+        wait = 0
+        if not Dense_.Chrome.OnArt() then return end
+        local edgeLeft, edgeRight = Edges()
+        if math.abs(edgeLeft - built.edgeLeft) + math.abs(edgeRight - built.edgeRight) > 0.5 then FitView() end
+        local want = Dense_.Jewels.Top(map) + EbonAPI.Common.get("stal.veilLevel")
+        if built.raised ~= want or not EbonAPI.LivingTree.steady() or not Dense_.Seals.Steady() then
+            Raise()
+        end
+    end)
+    chrome.onLayout = function()
+        FitView()
+        Raise()
+    end
+    root:HookScript("OnShow", function()
+        Raise()
+    end)
+    root:HookScript("OnHide", function()
+        EbonAPI.DressTree.stackBottomAbove(nil)
+        EbonAPI.LivingTree.raise(nil)
+    end)
     FitView()
     root:HookScript("OnShow", FitView)
+    root:HookScript("OnSizeChanged", FitView)
     map.view:SetFrameLevel(root:GetFrameLevel() + EbonAPI.Common.get("stal.viewLevel"))
-    -- C7 : minimap ENFANT de la zone de carte, en bas à droite, au-dessus des nœuds.
     local mini = Dense_.Minimap.Create(map.view)
-    mini.element:ClearAllPoints()
-    mini.element:SetPoint("BOTTOMRIGHT", map.view, "BOTTOMRIGHT", -EbonAPI.Common.get("stal.miniMargin"), EbonAPI.Common.get("stal.miniMargin"))
-    mini.element:SetFrameLevel(map.view:GetFrameLevel() + EbonAPI.Common.get("stal.miniLevel"))
-    -- C5 / P10 : contrôle de zoom sur la rangée de la jauge de PE (la barre bleue), à sa gauche ; sans jauge, il reste
-    -- en haut à gauche de la carte. Z2 : le bouton « Centrer » est dans la colonne des classes
+    built.mini = mini
+    map.mini = mini.element
+    chrome:PlaceMini(mini.element)
+    -- Z2 : le bouton « Centrer » est dans la colonne des classes
     -- (dense_chrome.lua), au rang qu'il a dans la barre de nav.lua.
-    map:AttachZoomControl(NS.api, root, ReadGauge)
+    map:AttachZoomControl(NS.api, bottom)
+    chrome:Follow(map.zoomControl)
     chrome:OnCenter(function()
         Guard(NS.Nav.GoToCenter)
     end)
-    built.chrome, built.map, built.mini = chrome, map, mini
+    built.chrome, built.map = chrome, map
     WrapMap(map)
     WrapMini(mini)
 
-    map:OnNodeClick(function(id, button) Guard(NS.Dense.State.ClickNode, id, button) end)
+    map:OnNodeClick(function(id, button)
+        if ui then ui.clicked, ui.applied = id, nil end
+        Guard(NS.Dense.State.ClickNode, id, button)
+    end)
     map:OnHover(function(id, node)
         Guard(function()
             if id then chrome:ShowTip(id, built.snap, node) else chrome:HideTip() end
@@ -230,7 +304,10 @@ local function BuildPieces(root, built, surface, bottom)
     chrome:OnClass(function(classId)
         Guard(NS.Nav.CommitClass, classId)
     end)
-    chrome:OnApply(function() Guard(NS.Dense.State.Apply) end)
+    chrome:OnApply(function()
+        if ui then ui.applied = true end
+        Guard(NS.Dense.State.Apply)
+    end)
     local box = rawget(_G, "skillTreeSearchBox")
     if box and box.HookScript and not box.stalFilter then
         box.stalFilter = true

@@ -146,6 +146,7 @@ local function makeRow()
     disc.mark:SetHeight(MARK_SIZE)
     disc.mark:SetPoint("TOPRIGHT", disc, "TOPRIGHT", 0, 0)
     disc.mark:Hide()
+    EbonAPI.BuildMark.attach(disc, disc.kitDisc, disc.kitDisc:GetWidth())
     return disc
 end
 
@@ -156,6 +157,11 @@ local function place(disc, index, scale, pitch)
 end
 
 local function paintRow(disc, selected, isActive)
+    if EbonAPI.BuildMark.set(disc, selected, isActive) then
+        disc:SetState("idle")
+        disc.mark:Hide()
+        return
+    end
     disc:SetState(selected and "active" or "idle")
     if isActive then
         disc.mark:Show()
@@ -490,21 +496,13 @@ function Rail.Create(parent)
     frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     frame:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
 
-    local background = EbonBuilds.api:Create("bare", frame, {
-        frame = "flat",
-        border = EbonAPI.Bricks.value("widgets.bare.fill"),
-    })
-    background:SetAllPoints(frame)
-    background:SetFrameLevel(frame:GetFrameLevel())
-
     frame:SetScript("OnSizeChanged", function()
         Rail.Refresh()
     end)
 
     addRow = makeRow()
     addRow.plus = addRow:CreateTexture(nil, "OVERLAY")
-    addRow.plus:SetTexture(EbonAPI.Bricks.media("icons"))
-    addRow.plus:SetTexCoord(EbonAPI.Bricks.glyphCoords("plus"))
+    EbonAPI.Bricks.glyph(addRow.plus, "plus")
     addRow.plus:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], GOLD[4])
     addRow.plus:SetWidth(BASE_SIZE * PLUS_SHARE)
     addRow.plus:SetHeight(BASE_SIZE * PLUS_SHARE)

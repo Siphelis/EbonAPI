@@ -32,9 +32,8 @@ local QUALITY = {
 }
 
 local DEFAULT_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-local DEFAULT_RING = "Interface\\AddOns\\EbonAPI\\Media\\Ring.tga"
+local DEFAULT_RING = "Interface\\AddOns\\EbonAPI\\Media\\Ring"
 local DEFAULT_SOLID = "Interface\\Buttons\\WHITE8X8"
-local DEFAULT_ICONS = "Interface\\AddOns\\EbonAPI\\Media\\Icons.tga"
 
 local function value(name, fallback)
   local found = Bricks.value("widgets.echoTile." .. name)
@@ -48,15 +47,7 @@ end
 
 local instances = setmetatable({}, { __mode = "k" })
 
-local function general(key, fallback)
-  local found = Bricks.value(key)
-
-  if type(found) ~= "number" then
-    return fallback
-  end
-
-  return found
-end
+local general = Bricks.number
 
 local function media(key, fallback)
   local found = Bricks.media(key)
@@ -152,8 +143,7 @@ local function paintRound(self, data, size, dim, alpha)
 end
 
 local function glyph(texture, name)
-  texture:SetTexture(media("icons", DEFAULT_ICONS))
-  texture:SetTexCoord(Bricks.glyphCoords(name))
+  Bricks.glyph(texture, name)
 end
 
 local BOX = {}

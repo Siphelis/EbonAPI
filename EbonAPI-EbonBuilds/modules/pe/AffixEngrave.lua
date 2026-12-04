@@ -48,9 +48,7 @@ local function T(key)
     return value
 end
 
-local function createKit(kind, parent, spec)
-    return EbonAPI.Kit.create("EbonBuilds", kind, parent, spec)
-end
+local createKit = EbonBuilds.MakeKit
 
 local function linkRandomProperty(link)
     if not link then
@@ -303,6 +301,19 @@ local function build()
         EbonAPI.Bricks.frame(window, "small")
     end
     window:Hide()
+    window:SetClampedToScreen(true)
+    EbonAPI.Bricks.drag(window)
+
+    local value = EbonAPI.Skins.value
+    local close = EbonAPI.Bricks.create("close", window)
+    close:SetWidth(value("page.close.width"))
+    close:SetHeight(value("page.close.size"))
+    close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -MARGIN / 2, -MARGIN / 2)
+    close:SetLabel(value("page.close.glyph"))
+    close.onClick = function()
+        Engrave.Close()
+    end
+    window.close = close
 
     column(window, "before", MARGIN)
     column(window, "after", COLUMN_RIGHT)

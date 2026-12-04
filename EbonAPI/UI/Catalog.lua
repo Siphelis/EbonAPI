@@ -32,7 +32,7 @@ local PALETTE = {
   "buttonDisabledBorder", "buttonText", "buttonDisabledText", "checkbox", "checkboxBorder", "checked",
   "thumb", "selected", "selectedText", "text", "muted", "title", "heading", "menu", "shadow",
   "focus", "buttonHoverFill", "rowHover", "headerBg", "navBg", "pageBg", "footerBg", "menuBg", "success", "danger", "caution",
-  "well",
+  "well", "frameFill", "frameInk", "readInk", "readTitle", "woodFill", "panelFill",
 }
 
 local ROLES = { small = true, normal = true, large = true, button = true }
@@ -115,6 +115,13 @@ add("media.icon", "texture")
 add("media.addonIcon", "texture")
 add("media.pointer", "texture")
 add("media.rosace", "texture")
+add("media.skin.echoes", "texture")
+add("media.skin.affixes", "texture")
+add("media.skin.playerBuilds", "texture")
+add("media.skin.ashTree", "texture")
+add("media.skin.prestige", "texture")
+add("media.skin.living", "texture")
+add("media.skin.settings", "texture")
 
 whole("border.size", 1, 8)
 whole("border.round.base", 0, 32)
@@ -122,9 +129,11 @@ whole("border.round.small", 2, 64)
 number("border.round.inset", 0, 0.5)
 choice("border.style", { ROUND = true, TEXTURE = true })
 
-for _, size in ipairs({ "large", "small" }) do
+for _, size in ipairs({ "large", "small", "wood" }) do
   add("border." .. size .. ".background", "texture")
   add("border." .. size .. ".edge", "texture")
+  add("border." .. size .. ".fill", "key")
+  add("border." .. size .. ".ink", "key")
   whole("border." .. size .. ".size", 1, 64)
   whole("border." .. size .. ".inset", 0, 32)
   whole("border." .. size .. ".tile", 0, 256)
@@ -196,6 +205,7 @@ number("header.search.gap", 0, 60)
 number("header.search.inset", 0, 30)
 number("header.search.insetY", 0, 20)
 choice("header.search.position", { CONTROLS = true, CENTER = true, OPPOSITE = true })
+choice("header.search.dock", { header = true, nav = true })
 add("header.close.show", "boolean")
 whole("header.close.size", 10, 60)
 number("header.close.y", -60, 160)
@@ -303,6 +313,7 @@ number("page.description.gap", 0, 40)
 whole("page.unit", 60, 600)
 whole("page.gap.x", 0, 80)
 whole("page.gap.y", 0, 80)
+whole("page.indent", 0, 120)
 choice("page.addons", { LIST = true, CARDS = true })
 whole("page.inset.x", 0, 120)
 whole("page.inset.y", 0, 120)
@@ -574,6 +585,10 @@ choice("widgets.choice.segment.frame", LOOK_FRAME)
 add("widgets.choice.segment.fill", "key")
 add("widgets.choice.segment.border", "key")
 add("widgets.choice.segment.selected", "key")
+choice("widgets.choice.segment.reached.frame", LOOK_FRAME)
+add("widgets.choice.segment.reached.fill", "key")
+add("widgets.choice.segment.reached.border", "key")
+add("widgets.choice.segment.reached.text", "key")
 whole("widgets.choice.chips.height", 14, 40)
 whole("widgets.choice.chips.gap", 0, 12)
 choice("widgets.choice.chips.frame", LOOK_FRAME)
@@ -581,6 +596,10 @@ add("widgets.choice.chips.fill", "key")
 add("widgets.choice.chips.border", "key")
 add("widgets.choice.chips.selected", "key")
 add("widgets.choice.chips.count", "key")
+choice("widgets.choice.chips.reached.frame", LOOK_FRAME)
+add("widgets.choice.chips.reached.fill", "key")
+add("widgets.choice.chips.reached.border", "key")
+add("widgets.choice.chips.reached.text", "key")
 
 brick("widgets.pill.brick", "pill")
 whole("widgets.pill.height", 10, 32)
@@ -944,6 +963,8 @@ add("board.tab.border", "key")
 whole("board.tab.padding", 0, 40)
 add("board.button.idle", "key")
 add("board.art.frame", "boolean")
+add("art.game", "boolean")
+add("art.parchment", "boolean")
 brick("board.card.brick", "card")
 brick("board.cardHeader.brick", "cardHeader")
 brick("board.picture.brick", "picture")
@@ -973,24 +994,18 @@ whole("tree.bottom.edge", 0, 40)
 whole("tree.tab.trim", 0, 60)
 whole("tree.title.margin", 0, 200)
 number("tree.title.drop", -60, 60)
-add("tree.gauge.text", "color")
-choice("tree.gauge.outline", OUTLINE)
-add("tree.gauge.shadow", "color")
-number("tree.gauge.shadowAlpha", 0, 1)
-number("tree.gauge.shadowX", -4, 4)
-number("tree.gauge.shadowY", -4, 4)
 add("tree.button.fill", "key")
 add("tree.button.border", "key")
 add("tree.banner.fill", "key")
 add("tree.banner.border", "key")
 add("tree.paper.fill", "key")
+add("tree.paper.bare", "boolean")
 choice("tree.prestige.circleFrame", LOOK_FRAME)
 add("tree.prestige.animation", "text") -- "" = none; any other name is an animation a skin registers in EbonAPI.PrestigeAnimations (unknown name = none)
 add("tree.prestige.fill", "key")
 add("tree.prestige.border", "key")
 add("tree.prestige.barFill", "text") -- palette color name; "" leaves the native art as it is
 add("tree.prestige.barDesaturate", "boolean")
-add("tree.prestige.previewFill", "text") -- palette key behind the reward model; "" = tree.prestige.fill
 add("tree.prestige.text", "text") -- palette key of the texts of the Prestige panels; "" leaves the native colour
 add("tree.paper.border", "key")
 whole("tree.dense.pad", 0, 20)
@@ -1273,8 +1288,6 @@ local Common = EbonAPI.Common
 
 local DECLARED = {
   -- DressTreeBody / DressTree: frame levels, relative to the parent frame
-  ["tree.gaugeFillLevel"] = 1,        -- the gauge fill piece sits this many levels under the gauge
-  ["tree.gaugeLevel"] = 40,           -- the dressed gauge sits this many levels over the surface
   ["tree.progressTexture"] = "progression_bar", -- part of the texture path of the native gauge art (found, then replaced)
   ["tree.searchIcon"] = "Interface\\Common\\UI-Searchbox-Icon", -- magnifier of the skin search field (replaces the native one)
   ["tree.searchIconSize"] = 14,       -- its size and the space around it, in the field (px)
@@ -1288,8 +1301,6 @@ local DECLARED = {
   ["saves.hoverMargin"] = 8,
   -- R7c
   ["journal.nativeArt"] = "framegeneral",
-  -- R7f: depth of sub-frames swept under the native gauge
-  ["tree.gaugeDepth"] = 6,
   -- R7a
   ["journal.title.gap"] = 8,
   ["journal.tab.seat.left"] = 9,
@@ -1340,25 +1351,229 @@ local DECLARED = {
   ["board.levelMap"] = 6,
   -- DressPrestige: native frames recognised by size (width, height) and tolerance in pixels
   ["prestige.tolerance"] = 1,
+  ["prestige.gameFill"] = "selected",
+  ["prestige.gameFillTexture"] = "Interface\\TargetingFrame\\UI-StatusBar",
   ["prestige.circleTexture"] = "dragonflightmajorfactionstuskarr",
   ["prestige.separator"] = { 100, 1 },     -- height 1, wider than 100
   ["prestige.deal"] = { 420, 42 },
   ["prestige.preview"] = { 240, 310 },
   ["prestige.previewButton"] = { 26, 26 },
+  ["prestige.previewEdges"] = { left = 465, top = 100, right = 0, bottom = 110 },
+  ["prestige.headerTop"] = 36,
+  ["prestige.sceneInset"] = 10,
+  ["prestige.pagerHeight"] = 36,
   ["prestige.button"] = { 170, 34 },
   ["prestige.bar"] = { 690, 42 },
   ["prestige.bubble"] = { 30, 30 },
+  ["living.prestigeLayers"] = {
+    { key = "light1", texture = "Light1", sublevel = -4, rect = { 0.4420, 0.0552, 1.0000, 1.0000 } },
+    { key = "light2", texture = "Light2", sublevel = -4, rect = { 0.4420, 0.0552, 1.0000, 1.0000 } },
+    { key = "medal", texture = "Medal", sublevel = -4, rect = { 0.0414, 0.0000, 0.6215, 0.6446 } },
+    { key = "gauge", texture = "Gauge", sublevel = -4, rect = { 0.0000, 0.7643, 0.9945, 1.0000 } },
+    { key = "filigree", texture = "Filigree", sublevel = -3, rect = { 0.0000, 0.0000, 1.0000, 1.0000 } },
+    { key = "garland", texture = "Garland", sublevel = -3, rect = { 0.0000, 0.7919, 1.0000, 1.0000 } },
+    { key = "phoenix", texture = "Phoenix", sublevel = -3, rect = { 0.6492, 0.2394, 0.9945, 0.7182 } },
+    { key = "pyre", texture = "Pyre", sublevel = -3, rect = { 0.5939, 0.5893, 0.9945, 0.8656 } },
+    { key = "scorch", texture = "Scorch", blend = "BLEND", sublevel = 0, rect = { 0.5110, 0.6446, 1.0000, 1.0000 } },
+    { key = "ember", texture = "Ember", sublevel = 1, rect = { 0.5110, 0.6446, 1.0000, 1.0000 } },
+  },
+  ["living.prestigeFront"] = {
+    { key = "stones", texture = "Stones", blend = "BLEND", sublevel = 0, rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
+    { key = "light", texture = "StonesLight", sublevel = 1, rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
+    { key = "fire", texture = "StonesFire", sublevel = 1, rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
+  },
+  ["living.groundCrop"] = 0.125,
+  ["living.ground"] = {
+    low = 0.775, high = 0.7994,
+    order = { "light1", "light2", "gauge", "filigree", "garland", "pyre", "scorch", "ember" },
+  },
+  ["living.prestigeShades"] = {
+    { rect = { 0.3627, -0.0120, 0.6381, 0.0540 }, alpha = 0.55 },
+    { rect = { -0.0482, -0.0495, 0.0840, 0.1275 }, alpha = 0.5 },
+  },
+  ["living.sceneShades"] = {
+    circle = { width = 197, height = 192, y = -12, alpha = 0.62 },
+    button = { width = 209, height = 47, y = -6, alpha = 0.6 },
+    arrow = { width = 40, height = 38, y = -5, alpha = 0.6 },
+    bar = { width = 718, height = 35, y = -7, alpha = 0.34 },
+  },
+  ["living.glass"] = {
+    columns = 4,
+    gold = { 1, 0.8, 0.42 },
+    blue = { 0.42, 0.6, 1 },
+    still = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0 },
+    stillLevel = 0.3,
+    stillWarmth = 0.22,
+    rects = {
+      { 0.2015, -0.1724, 0.4521, 0.1687 },
+      { 0.2806, -0.1435, 0.5313, 0.1976 },
+      { 0.3386, -0.0647, 0.5892, 0.2764 },
+      { 0.3598, 0.0430, 0.6104, 0.3842 },
+      { 0.3386, 0.1508, 0.5892, 0.4919 },
+      { 0.2806, 0.2296, 0.5313, 0.5707 },
+      { 0.2015, 0.2585, 0.4521, 0.5996 },
+      { 0.1223, 0.2296, 0.3730, 0.5707 },
+      { 0.0644, 0.1508, 0.3150, 0.4919 },
+      { 0.0432, 0.0430, 0.2938, 0.3842 },
+      { 0.0644, -0.0647, 0.3150, 0.2764 },
+      { 0.1223, -0.1435, 0.3730, 0.1976 },
+    },
+  },
+  ["living.prestigeTones"] = {
+    plain = { 1, 1, 1 },
+    medal = { 1, 0.9, 0.72 },
+    gauge = { 1, 0.72, 0.32 },
+    ink = { 1, 0.86, 0.6 },
+    pyre = { 1, 0.86, 0.7 },
+    phoenix = { 1, 0.9, 0.78 },
+    ember = { 1, 0.9, 0.8 },
+    stones = { 1, 0.5, 0.18 },
+  },
+  ["living.modelLight"] = {
+    x = 0.35, y = -0.85, z = -0.4,
+    ambient = 0.8, ambientColor = { 1, 0.95, 0.9 },
+    base = 0.15, gain = 0.75, color = { 1, 0.58, 0.26 },
+  },
+  ["living.sparksBack"] = 26,
+  ["living.sparksFront"] = 14,
+  ["living.sparks"] = {
+    base = 1.2, gain = 3.4, size = 2.5, spread = 8, tall = 1.4, ahead = 0.35,
+    x = 0.834, width = 0.143, y = 0.72, height = 0.04, color = { 1, 0.85, 0.42 },
+  },
+  ["living.rewards"] = {
+    default = { color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, reach = 0.15, shade = 0.85 },
+    lavahorse = { color = { 1, 0.47, 0.15 }, force = 1, fire = 0.55, rest = 0.7477, scale = 1.35, radius = 3.516, x = -0.146, y = -0.014, shade = 0.95 },
+    ironjuggernautmount = { color = { 1, 0.4, 0.2 }, force = 0.06, fire = 0.12, rest = 0.7477, scale = 1.15, radius = 2.187, x = 0.186, y = -0.067, shade = 0.95 },
+    ridingphoenix2 = { flying = true, color = { 1, 0.66, 0.27 }, force = 1.1, fire = 1, rest = 0.7477, radius = 6.883, x = -0.788, y = 0.08, shade = 0.6, wide = 0.6, flat = 0.3 },
+    firehawk_mount = { flying = true, color = { 1, 0.5, 0.18 }, force = 1, fire = 0.9, rest = 0.7477, radius = 9.857, x = -1.41, y = -0.345, shade = 0.6, wide = 0.6, flat = 0.3 },
+    fireravengodmount = { flying = true, color = { 1, 0.55, 0.2 }, force = 0.9, fire = 0.8, rest = 0.7477, radius = 5.826, x = -1.673, y = -0.152, shade = 0.7, wide = 0.6, flat = 0.3 },
+    ragnarosmount = { color = { 1, 0.42, 0.12 }, force = 1.1, fire = 1, rest = 0.7477, radius = 4.494, x = 0.546, y = 0.046, shade = 0.7, wide = 0.6, flat = 0.3 },
+    chimerafiremount = { color = { 1, 0.5, 0.18 }, force = 0.8, fire = 0.5, rest = 0.7477, radius = 7.305, x = -0.717, y = 0.028, shade = 0.95 },
+  },
+  ["living.echoLayers"] = {
+    { key = "compass", texture = "EchoCompass", sublevel = -4, rect = { 0.6426, 0.3382, 1.0000, 1.0000 } },
+    { key = "sides", texture = "EchoSides", sublevel = -3, rect = { 0, 0, 1, 1 } },
+  },
+  ["living.echoCuts"] = 5,
+  ["living.echoBands"] = {
+    { key = "top", texture = "EchoFrieze", rect = { 0, 0, 1, 0.1804 } },
+    { key = "bottom", texture = "EchoPages", rect = { 0, 0.8286, 1, 1 } },
+  },
+  ["living.echoFolds"] = {
+    { 0.0391, 0, 0.0775, 1 },
+    { 0.3220, 0, 0.3604, 1 },
+    { 0.8213, 0, 0.8597, 1 },
+  },
+  ["living.echoShades"] = {
+    { rect = { 0.8552, 0.7635, 0.9926, 1.0199 }, alpha = 0.55 },
+    { rect = { 0.4121, 0.0000, 0.5894, 0.0570 }, alpha = 0.55 },
+    { rect = { -0.0325, -0.0385, 0.0591, 0.1296 }, alpha = 0.50 },
+  },
+  ["living.echoTones"] = {
+    top = { 1, 0.82, 0.5 },
+    bottom = { 1, 0.8, 0.56 },
+    sides = { 1, 0.82, 0.58 },
+    compass = { 1, 0.88, 0.66 },
+  },
+  ["living.compass"] = { x = 0.9210, y = 0.8761, radius = 55 },
+  ["living.echoBuild"] = {
+    texture = "EchoRail", rect = { 0, 0, 0.16, 1 }, cell = { 20, 4 }, hub = { 0.4, 0.7 },
+    size = 2.6, fall = 1.15, reach = 60, lead = 50, sweep = 0.64, gain = 0.2, sun = 0.2, beam = 0.34, flash = 0.5,
+    gold = { 1, 0.78, 0.34 }, cold = { 1, 0.9, 0.62 },
+  },
+  ["living.echoEmblem"] = {
+    texture = "EchoCompass", rect = { 0.6426, 0.3382, 1.0000, 1.0000 }, cell = { 20, 5 }, hub = { 0.36, 0.5 },
+    stack = 2, size = 1.75, fall = 1.1, reach = 16, lead = 24, width = 27, idle = 0.12, awake = 0.03, needle = 0.88, hunt = 0, comet = 0.36, flash = 0.6,
+    paper = 0.045, lit = 0.12, gold = { 1, 0.86, 0.55 }, cold = { 0.5, 0.64, 1 },
+  },
+  ["living.echoLists"] = {
+    {
+      scroll = "ProjectEbonholdEchoJournalScroll",
+      top = { texture = "LipCatalogTop", x = -11.7, y = 28.4, width = 574.8, height = 100.3, edge = 11.7 },
+      bottom = { texture = "LipCatalogBottom", x = -11.7, y = -11.7, width = 574.8, height = 86.9, edge = 15.0 },
+    },
+    {
+      scroll = "ProjectEbonholdEchoJournalMyRunScroll",
+      top = { texture = "LipRunTop", x = -16.0, y = 15.0, width = 334.2, height = 83.5, edge = 6.7 },
+      bottom = { texture = "LipRunBottom", x = -16.0, y = -11.7, width = 334.2, height = 86.9, edge = 15.0 },
+    },
+  },
+  ["living.tree"] = {
+    rate = 1 / 30, breath = 3, floor = 0.012, width = 1300, from = -0.08, span = 1.75, every = 15, first = 1.5, calm = 0.28, bead = 185 / 255,
+    front = { edge = 0.0009, fall = 0.11 },
+    tail = { edge = 0.0004, fall = 0.2 },
+    tones = {
+      ember = { 230 / 255, 62 / 255, 12 / 255 }, smoke = { 34 / 255, 88 / 255, 104 / 255 },
+      gold = { 1, 0.62, 0.2 }, ash = { 0.72, 0.82, 0.9 },
+    },
+    pulses = {
+      rest = { time = 10, force = 0.7, tone = "gold" },
+      point = { time = 2.6, force = 0.8, tone = "gold" },
+      apply = {
+        time = 3.6, force = 1.1, tone = "gold", stir = 1, leaves = 6, leafDelay = 0.8,
+        echo = { time = 3.8, force = 0.8, tone = "gold", delay = 0.8 },
+      },
+      load = { time = 4.2, force = 0.85, tone = "ash", back = true },
+    },
+    leaf = {
+      count = 12, x = 1125, width = 150, y = 8, height = 30, speed = 38, gust = 22, spread = 1.6, drift = 5, sway = 26,
+      ground = 655, fade = 90, size = 64, small = 0.65, alpha = 0.8, every = 6, first = 3,
+    },
+    ash = {
+      count = 16, x = 1070, width = 215, y = 600, rise = 480, sway = 22, size = 1.6, alpha = 0.5, cooling = 0.35, speed = 0.035, gust = 0.03,
+      hot = { 224 / 255, 138 / 255, 74 / 255 }, cold = { 169 / 255, 159 / 255, 148 / 255 },
+    },
+  },
+  ["living.lipLevel"] = 12,
+  ["living.lipSlide"] = 8,
+  ["living.lipReach"] = 28,
+  ["living.pulse"] = 90,
+  ["living.pulseFade"] = 2.2,
+  ["living.dust"] = {
+    pool = 40, count = 12, low = 0.25, margin = 20, size = 1.6, spread = 5, alpha = 0.75, color = { 1, 0.78, 0.45 },
+  },
+  ["living.echoShade"] = {
+    size = 1, grow = 1.06, near = -4, far = -9, alpha = 0.72, lifted = 0.6, lift = 3, time = 0.12, hold = 3600,
+  },
   -- STAL dense tree: stacking, data limits, geometry maths and behaviour (nothing drawn)
   ["stal.haloSublevel"] = -8,         -- lowest drawing sublevel of the engine (3.3.5): the halo goes under all the BACKGROUND art of its button
-  ["stal.controlLevel"] = 6,          -- zoom control over the node view
   ["stal.viewLevel"] = 1,             -- node view sits this many levels over the dense root
   ["stal.miniLevel"] = 6,             -- minimap sits this many levels over the node view
   ["stal.miniMargin"] = 8,            -- minimap distance from the bottom right corner of the node view (px)
-  ["stal.zoomGaugeGap"] = 24,         -- zoom control sits this far left of the soul gauge, on the gauge row (the gauge plate is wider than its frame)
   ["stal.zoomReadout"] = 44,         -- zoom control: width of the percent readout, room for "100 %" between the - and + buttons (px)
   ["stal.spacingScale"] = 0.8,        -- data units to pixels, before the zoom
   ["stal.defaultWidth"] = 1000,       -- view size used before the first layout
   ["stal.defaultHeight"] = 640,
+  ["stal.veilLevel"] = 3,
+  ["stal.levelWatch"] = 0.2,
+  ["stal.seals"] = {
+    width = 1300, height = 666, roof = 0.15, floor = 0.62, pitch = 27, size = 22, icon = 17, ring = 27, mark = 9,
+    side = 15, rail = 36, fade = 1.4, glide = 14, dots = 28, dot = 1.6, bead = 9, left = 1120, right = 1290, handle = 22, arrow = 12,
+    dotTone = { 0.553, 0.443, 0.259, 1 }, tones = {
+      owned = { 0.647, 0.502, 0.247 }, now = { 0.408, 0.490, 0.337 }, track = { 0.271, 0.227, 0.188 }, text = { 0.827, 0.769, 0.643 }, share = 0.26, icon = 0.82,
+    },
+    beadTone = { 0.753, 0.541, 0.251, 1 }, plate = { 0.07, 0.055, 0.045, 0.94 },
+    axis = { { 1178, 125 }, { 1205, 170 }, { 1226, 220 }, { 1235, 275 }, { 1218, 320 }, { 1185, 370 }, { 1168, 400 } },
+  },
+  ["stal.jewels"] = {
+    baseZoom = 0.72, farZoom = 0.45, buttons = 420, links = 1700, shelf = 200, rate = 1 / 30, glide = 0.18,
+    shapes = {
+      { radius = 11.8, cell = 24, edge = 4.6, row = 0 }, { radius = 13.2, cell = 24, edge = 4.6, row = 0 },
+      { radius = 14.6, cell = 24, edge = 5, row = 1 }, { radius = 16, cell = 22, edge = 4.6, row = 2 },
+      { radius = 20.8, cell = 22, edge = 4.4, row = 3 },
+    },
+    light = { [0] = { 0.953, 0.812, 0.486 }, [1] = { 0.827, 0.937, 1.000 }, [2] = { 0.769, 0.961, 0.831 }, [3] = { 1.000, 0.812, 0.620 }, [4] = { 1.000, 0.965, 0.871 }, [5] = { 1.000, 0.984, 0.878 }, [6] = { 0.553, 0.518, 0.471 } },
+    mid = { [0] = { 0.851, 0.643, 0.255 }, [1] = { 0.435, 0.718, 0.910 }, [2] = { 0.384, 0.788, 0.541 }, [3] = { 0.941, 0.502, 0.235 }, [4] = { 0.847, 0.788, 0.651 }, [5] = { 1.000, 0.839, 0.200 }, [6] = { 0.353, 0.322, 0.286 } },
+    iconTone = { [4] = 0.72, [6] = 0.5 },
+    white = { 1, 1, 1 }, path = { 1, 0.949, 0.761 }, near = { 0.522, 0.463, 0.361 }, shut = { 0.271, 0.235, 0.196 },
+    rankGap = 5, markGap = 3,
+    linkLeast = 1, linkMost = 3.7, linkStep = 0.42, linkThin = 1.1, linkCore = 0.46, shutWidth = 0.72,
+    gemLeast = 2, gemPart = 0.75, gemRoom = 16.5, gemReach = 9,
+    drops = 10, dropChance = 0.06, dropTime = 0.9, dropSize = 3, burstTime = 0.8, burstGrow = 34,
+    miniView = 0.1, miniEdge = 0.65, miniHub = 0.7, hubAlpha = 0.19, hubRadius = 385,
+    slideLeast = 0.05, coastHold = 0.09, coastLeast = 60, coastFade = 4.2,
+    milestones = "16 26 36 47 58 69 126 203 207 217 238 245 250 256 268 284 296 307 311 314 316 334 398 421 423 432 434 436 441 444 454 457 460 599-601 616-617 704-709 711 713-714 824 861-863 1027-1032 1034 1036 1038-1046 1048 30056-30095",
+  },
   ["stal.maxButtons"] = 300,          -- pool of node buttons (never created beyond)
   ["stal.maxLinks"] = 350,
   ["stal.linkMinLength"] = 1,

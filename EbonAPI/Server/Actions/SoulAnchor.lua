@@ -10,11 +10,7 @@ end
 
 Actions.define({
   name = "AnchorSoul", cs = "REQUEST_SOUL_ANCHOR", service = { "Contracts", "Anchor" },
-  check = function(release)
-    if release ~= nil and type(release) ~= "boolean" then
-      return "release must be true (release the anchor) or false/nil (anchor here)"
-    end
-  end,
+  check = Actions.kind("boolean", "release must be true (release the anchor) or false/nil (anchor here)", true),
   body = function(release) return release and "clear" or "" end,
   guard = function(release)
     local pe = _G.ProjectEbonhold

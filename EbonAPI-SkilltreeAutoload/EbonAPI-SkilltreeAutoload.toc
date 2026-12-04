@@ -38,6 +38,8 @@ modules\menus.lua
 modules\dense_data.lua
 modules\dense_state.lua
 modules\dense_map.lua
+modules\dense_jewels.lua
+modules\dense_seals.lua
 modules\dense_minimap.lua
 modules\dense_chrome.lua
 modules\dense.lua

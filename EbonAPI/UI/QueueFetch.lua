@@ -120,6 +120,30 @@ local function placeCard(card, pad)
   card.bar.frame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
 end
 
+local function rowArtOn()
+  local Bricks = EbonAPI.Bricks
+
+  return Bricks ~= nil and Bricks.gameArt ~= nil and Bricks.gameArt("art.game") == true
+end
+
+local function paintRowArt(card)
+  local frame = card.frame
+
+  if not card.art then
+    card.art = frame:CreateTexture(nil, "BACKGROUND")
+    card.art:SetAllPoints(frame)
+    card.art:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    card.art:SetAlpha(0.5)
+  end
+
+  if frame.cardShape ~= nil then
+    frame:SetBackdrop(nil)
+    frame.cardShape = nil
+  end
+
+  card.art:Show()
+end
+
 local function paintCard(owner, card, row, width, height, pad, name)
   local Parts = EbonAPI.QueueParts
   local queued = row.queued and true or false
@@ -128,7 +152,8 @@ local function paintCard(owner, card, row, width, height, pad, name)
   local level = Parts.level(age, WAIT_LIMITS)
   local ageText = queued and "" or Parts.seconds(age)
   local key, peer = tostring(row.key or ""), tostring(row.peer or "")
-  local sig = concat({ key, peer, tostring(queued), ageText, limit, level, width, height, pad, shapeSignature(name) }, "|")
+  local artOn = rowArtOn()
+  local sig = concat({ key, peer, tostring(queued), ageText, limit, level, width, height, pad, shapeSignature(name), tostring(artOn) }, "|")
 
   if card.mem == sig then
     return
@@ -137,7 +162,14 @@ local function paintCard(owner, card, row, width, height, pad, name)
   card.mem = sig
   card.frame:SetWidth(width)
   card.frame:SetHeight(height)
-  paintFrame(card.frame, name)
+  if artOn then
+    paintRowArt(card)
+  else
+    if card.art then
+      card.art:Hide()
+    end
+    paintFrame(card.frame, name)
+  end
   placeCard(card, pad)
   card.key:SetText(key)
   card.peer:SetText(format(word("QUEUEVIEW_FETCH_AT"), peer))

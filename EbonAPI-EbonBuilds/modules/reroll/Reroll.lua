@@ -256,26 +256,20 @@ local function QualityName(q)
   return (QualityColor(q) or "") .. name .. R
 end
 
-function EbonBuilds.Reroll.Wanted(spellId, quality)
+local function Wanted(spellId)
   local wl = ns.Wishlist
-  if wl and wl.Has(spellId) then return true end
-  local target = EbonBuilds.Target
-  return (target and target.Wants(spellId, quality)) and true or false
+  return (wl and wl.Has(spellId)) and true or false
 end
 
 function EbonBuilds.Reroll.Kept(spellId)
-  local wl = ns.Wishlist
-  if wl and wl.Has(spellId) then return true end
+  if Wanted(spellId) then return true end
   local target = EbonBuilds.Target
   return (target and target.Contains(spellId)) and true or false
 end
 
 local function WantedCount()
   local wl = ns.Wishlist
-  local n = (wl and wl.Count()) or 0
-  local target = EbonBuilds.Target
-  local missing = target and target.Missing()
-  return n + (missing and #missing or 0)
+  return (wl and wl.Count()) or 0
 end
 
 local function AutoAcceptOn()
@@ -286,7 +280,7 @@ local function FindWanted(choices)
   if not choices or WantedCount() == 0 then return nil end
   for i = 1, #choices do
     local c = choices[i]
-    if c.spellId and EbonBuilds.Reroll.Wanted(c.spellId, c.quality) then return c end
+    if c.spellId and Wanted(c.spellId) then return c end
   end
   return nil
 end
@@ -303,8 +297,8 @@ local function OwnedStacks(spellId)
   return perk.stack or 0, perk.maxStack
 end
 
-local function Sacrificable(spellId, quality)
-  local eligible = spellId and not EbonBuilds.Reroll.Wanted(spellId, quality) and not IsPermanent(spellId)
+local function Sacrificable(spellId)
+  local eligible = spellId and not Wanted(spellId) and not IsPermanent(spellId)
   if eligible then
     local owned, maxStack = OwnedStacks(spellId)
     eligible = not (maxStack and owned >= maxStack)
@@ -324,7 +318,7 @@ local function ChooseSacrifice(choices)
   local best, bestScore
   for _, c in ipairs(choices) do
     local spellId = c.spellId
-    local eligible = Sacrificable(spellId, c.quality)
+    local eligible = Sacrificable(spellId)
     if eligible then
       local score = c.quality or 0
       if c.memory then score = score + 1000 end
@@ -701,6 +695,7 @@ local function HuntTick(choices)
   end
 
   lastJudged = choices
+  Cancel(settleTimer)
   local cards = {}
   for i = 1, #choices do
     cards[i] = { spellId = choices[i].spellId, quality = choices[i].quality }
@@ -1079,6 +1074,10 @@ local function OnWishlistChanged()
   RefreshHuntWindow()
   Refresh()
 end
+
+ns.api:TrackFunction("Hunt.Evaluate", Evaluate)
+ns.api:TrackFunction("Hunt.SetSacrifice", EbonBuilds.Reroll.SetSacrifice)
+ns.api:TrackFunction("Hunt.WishChanged", OnWishlistChanged)
 
 local function Boot()
   local saved = EbonAPIEbonBuildsDB and EbonAPIEbonBuildsDB.globalSettings

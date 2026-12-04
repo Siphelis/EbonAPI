@@ -2,9 +2,7 @@ local Actions = EbonAPI.Actions
 
 local type, tostring = type, tostring
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
 local CLASS_TOKENS = {
   WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5,

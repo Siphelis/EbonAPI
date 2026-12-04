@@ -11,6 +11,12 @@ local function DenseToken(name) return EbonAPI.Skins.value("tree.dense." .. name
 local HexToRGB = NS.HexToRGB
 
 function Overlay.NodeHalo(btn, currency)
+    if btn.jewel and btn.jewel.on then
+        local red, green, blue = HexToRGB((NS.PresetsData and NS.PresetsData.currencyColor or {})[currency])
+        if btn.halo then btn.halo:Hide() end
+        NS.Dense.Jewels.Mark(btn, true, red and { red, green, blue })
+        return
+    end
     local grow = DenseToken("nodeHaloGrow")
     local tex = btn.halo
     if not tex then
@@ -41,7 +47,9 @@ function Overlay.NodeHalo(btn, currency)
 end
 
 function Overlay.HideNodeHalo(btn)
-    if btn and btn.halo then btn.halo:Hide() end
+    if not btn then return end
+    if btn.halo then btn.halo:Hide() end
+    NS.Dense.Jewels.Mark(btn, false)
 end
 
 function Overlay.ClassHalo(button, hub, own)

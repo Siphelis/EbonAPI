@@ -118,6 +118,22 @@ function Lib.copper(value)
   return max(0, floor(Lib.num(value)))
 end
 
+function Lib.isType(object, kind)
+  return type(object) == "table" and type(object.GetObjectType) == "function" and object:GetObjectType() == kind
+end
+
+function Lib.textOr(key, fallback)
+  if EbonAPI.L then
+    local text = EbonAPI.L[key]
+
+    if type(text) == "string" and text ~= "" and text ~= key then
+      return text
+    end
+  end
+
+  return fallback
+end
+
 function Lib.count(t)
   local total = 0
 

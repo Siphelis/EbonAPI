@@ -594,10 +594,10 @@ local function paintLayers(self, a, t)
   end
 end
 
-local PATH_SPR = ART .. "Etincelle.tga"
-local PATH_SPB = ART .. "EtincelleBleue.tga"
-local PATH_TR = ART .. "Trait.tga"
-local PATH_TRB = ART .. "TraitBleu.tga"
+local PATH_SPR = ART .. "Etincelle"
+local PATH_SPB = ART .. "EtincelleBleue"
+local PATH_TR = ART .. "Trait"
+local PATH_TRB = ART .. "TraitBleu"
 
 local function dot(self, slot, bl, x, y, z, al)
   setPath(slot, bl and PATH_SPB or PATH_SPR)
@@ -833,12 +833,12 @@ end
 local function make(self, file, blend, size, x, y, plan)
   local texture = self.plans[plan]:CreateTexture(nil, "ARTWORK")
 
-  texture:SetTexture(ART .. file .. ".tga")
+  texture:SetTexture(ART .. file)
   texture:SetBlendMode(blend)
   texture:SetSize(size, size)
   texture:SetPoint("CENTER", self.body, "CENTER", x, y)
 
-  return { t = texture, w = size, x = x, y = y, p = ART .. file .. ".tga" }
+  return { t = texture, w = size, x = x, y = y, p = ART .. file }
 end
 
 local function free(layer)
@@ -1113,6 +1113,25 @@ Emblem.register("hunt", "Azeroth", {
     button.astro = newState(side, on)
     build(button, side)
     render(button, button.astro, 0)
+
+    local light = { comets = {} }
+
+    function button.ebonapiLight()
+      local a = button.astro
+      local since = a.t - a.flashT
+
+      light.power = a.k
+      light.flash = since >= 0 and max(0, 1 - since / 0.7) or 0
+      light.needle = a.na + a.rotG
+
+      for ring = 1, 3 do
+        light.comets[ring] = disp(a, ring - 1, a.t) + a.rotG
+      end
+
+      return light
+    end
+
+    EbonAPI.LivingPage.scene({ emblem = button })
 
     return {
       step = function(elapsed)

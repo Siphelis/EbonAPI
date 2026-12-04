@@ -180,59 +180,123 @@ local function GeneralPage()
   local portalFollowGet, portalFollowSet = Field("portalFollow")
   local portalAutoGet, portalAutoSet = Field("portalAuto")
   local portalCountGet, portalCountSet = Field("portalCount")
-  return {type = "group", order = 1, name = T("UI_GENERAL"), args = {
-    instance = Toggle(1, "AUTO_CURRENT_INSTANCE_LABEL", "AUTO_CURRENT_INSTANCE_TOOLTIP", instanceGet, instanceSet),
-    echoBar = Toggle(2, "ECHO_BAR_LABEL", "ECHO_BAR_TOOLTIP", function() return RT.IsEchoBarEnabled() end, RT.SetEchoBarEnabled),
-    echoOrientation = {type = "select", order = 3, name = T("ECHO_BAR_ORIENTATION_LABEL"), desc = T("ECHO_BAR_ORIENTATION_TOOLTIP"),
-      values = function() return {H = L.ECHO_BAR_HORIZONTAL, V = L.ECHO_BAR_VERTICAL} end, sorting = {"H", "V"},
-      get = function() return RT.GetEchoBarOrientation() end,
-      set = Setter(function(_, value) if value ~= RT.GetEchoBarOrientation() then RT.ToggleEchoBarOrientation() end end),
-      disabled = function() return not RT.IsEchoBarEnabled() end},
-    minimap = Toggle(4, "MINIMAP_BUTTON_LABEL", "MINIMAP_BUTTON_TOOLTIP",
-      function() return RT.state.minimap.shown and true or false end, RT.SetMinimapShown),
-    travel = Toggle(5, "TRAVEL_LABEL", "TRAVEL_TOOLTIP", function() return RT.state.travelEnabled and true or false end, RT.SetTravelEnabled),
-    travelAuto = Toggle(6, "TRAVEL_AUTO_LABEL", "TRAVEL_AUTO_TOOLTIP", function() return RT.state.travelAuto and true or false end,
-      RT.SetTravelAutoEnabled, function() return not RT.state.travelEnabled end),
-    portalFollow = Toggle(10, "PORTAL_FOLLOW_LABEL", "PORTAL_FOLLOW_TOOLTIP", portalFollowGet, portalFollowSet, function() return not RT.state.travelEnabled end),
-    portalAuto = Toggle(12, "PORTAL_AUTO_LABEL", "PORTAL_AUTO_TOOLTIP", portalAutoGet, portalAutoSet),
-    portalCount = Toggle(13, "PORTAL_COUNT_LABEL", "PORTAL_COUNT_TOOLTIP", portalCountGet, portalCountSet),
-    travelDefault = {type = "select", order = 7, name = T("TRAVEL_DEFAULT_LABEL"), desc = T("TRAVEL_DEFAULT_TOOLTIP"),
-      values = function() local values = RT.TravelDefaultChoices() return values end,
-      sorting = select(2, RT.TravelDefaultChoices()),
-      get = function() return RT.state.travelDefault or Core.TRAVEL_DEFAULT_AUTO end,
-      set = Setter(function(_, value) RT.SetTravelDefault(value) end),
-      disabled = function() return not RT.state.travelEnabled end},
-    claim = Toggle(8, "UI_AUTO_CLAIM", "UI_AUTO_CLAIM_TOOLTIP", claimGet, claimSet),
-    eternals = Toggle(9, "UI_ETERNALS", nil, function() return RT.IsEternalsEnabled() end, RT.SetEternalsEnabled),
-    questArrow = Toggle(11, "QUEST_ARROW_LABEL", "QUEST_ARROW_TOOLTIP", questArrowGet, questArrowSet),
+  local function Box(order, column, key, fallback, args)
+    return {type = "group", inline = true, order = order, column = column,
+      name = function() return L[key] or fallback end, args = args}
+  end
+  local function Sub(option) option.indent = 1 return option end
+  local function travelOff() return not RT.state.travelEnabled end
+  return {type = "group", order = 1, name = T("UI_GENERAL"), columns = 2, args = {
+    contracts = Box(1, 1, "GENERAL_BOX_CONTRACTS", "Contrats au tableau", {
+      instance = Toggle(1, "AUTO_CURRENT_INSTANCE_LABEL", "AUTO_CURRENT_INSTANCE_TOOLTIP", instanceGet, instanceSet),
+      claim = Toggle(2, "UI_AUTO_CLAIM", "UI_AUTO_CLAIM_TOOLTIP", claimGet, claimSet),
+      eternals = Toggle(3, "UI_ETERNALS", nil, function() return RT.IsEternalsEnabled() end, RT.SetEternalsEnabled),
+    }),
+    journey = Box(2, 1, "GENERAL_BOX_TRAVEL", "Voyage et flèche", {
+      travel = Toggle(1, "TRAVEL_LABEL", "TRAVEL_TOOLTIP", (Field("travelEnabled")), RT.SetTravelEnabled),
+      travelAuto = Sub(Toggle(2, "TRAVEL_AUTO_LABEL", "TRAVEL_AUTO_TOOLTIP", (Field("travelAuto")),
+        RT.SetTravelAutoEnabled, travelOff)),
+      travelDefault = Sub({type = "select", order = 3, name = T("TRAVEL_DEFAULT_LABEL"), desc = T("TRAVEL_DEFAULT_TOOLTIP"),
+        labelLeft = true, width = "full",
+        values = function() local values = RT.TravelDefaultChoices() return values end,
+        sorting = select(2, RT.TravelDefaultChoices()),
+        get = function() return RT.state.travelDefault or Core.TRAVEL_DEFAULT_AUTO end,
+        set = Setter(function(_, value) RT.SetTravelDefault(value) end),
+        disabled = travelOff}),
+      questArrow = Toggle(4, "QUEST_ARROW_LABEL", "QUEST_ARROW_TOOLTIP", questArrowGet, questArrowSet),
+    }),
+    portals = Box(3, 2, "GENERAL_BOX_PORTALS", "Portails démoniaques", {
+      portalFollow = Toggle(1, "PORTAL_FOLLOW_LABEL", "PORTAL_FOLLOW_TOOLTIP", portalFollowGet, portalFollowSet, travelOff),
+      portalAuto = Sub(Toggle(2, "PORTAL_AUTO_LABEL", "PORTAL_AUTO_TOOLTIP", portalAutoGet, portalAutoSet)),
+      portalCount = Toggle(3, "PORTAL_COUNT_LABEL", "PORTAL_COUNT_TOOLTIP", portalCountGet, portalCountSet),
+    }),
+    bar = Box(4, 2, "GENERAL_BOX_ECHOBAR", "Barre d'échos", {
+      echoBar = Toggle(1, "ECHO_BAR_LABEL", "ECHO_BAR_TOOLTIP", function() return RT.IsEchoBarEnabled() end, RT.SetEchoBarEnabled),
+      echoOrientation = Sub({type = "select", order = 2, name = T("ECHO_BAR_ORIENTATION_LABEL"), desc = T("ECHO_BAR_ORIENTATION_TOOLTIP"),
+        values = function() return {H = L.ECHO_BAR_HORIZONTAL, V = L.ECHO_BAR_VERTICAL} end, sorting = {"H", "V"},
+        get = function() return RT.GetEchoBarOrientation() end,
+        set = Setter(function(_, value) if value ~= RT.GetEchoBarOrientation() then RT.ToggleEchoBarOrientation() end end),
+        disabled = function() return not RT.IsEchoBarEnabled() end}),
+    }),
+    minimapBox = Box(5, 2, "GENERAL_BOX_MINIMAP", "Minicarte", {
+      minimap = Toggle(1, "MINIMAP_BUTTON_LABEL", "MINIMAP_BUTTON_TOOLTIP",
+        function() return RT.state.minimap.shown and true or false end, RT.SetMinimapShown),
+    }),
   }}
 end
 
 local function ArrowChanged()
   RT.LayoutRouteArrow()
   RT.OnArrowSkinChanged()
-  RT.RefreshArrowGallery()
+end
+local stash = {}
+local function PreviewFirst()
+  return EbonAPI.Skins and EbonAPI.Skins.active and EbonAPI.Skins.active() == "Magmathar"
+end
+local function Pane(which, height)
+  local listColumn = PreviewFirst() and 2 or 1
+  return {type = "frame", order = which == "list" and 0 or 1, column = which == "list" and listColumn or 3 - listColumn,
+    height = height,
+    build = function(parent, width)
+      if stash[which] then
+        local ready = stash[which]
+        stash[which] = nil
+        return ready
+      end
+      local scratch = CreateFrame("Frame", nil, UIParent)
+      local list, preview
+      if which == "list" then
+        list, preview = RT.BuildArrowStylesPanes(parent, width, scratch, width)
+        stash.preview = preview
+        return list
+      end
+      list, preview = RT.BuildArrowStylesPanes(scratch, width, parent, width)
+      stash.list = list
+      return preview
+    end}
+end
+local function AppearanceSetter(field)
+  return Setter(function(_, value) Config()[field] = value; RT.LayoutRouteArrow() end)
 end
 local function AppearancePage()
-  return {type = "group", order = 2, name = T("UI_APPEARANCE"), args = {
-    arrowScale = {type = "range", order = 1, name = T("UI_ARROW_SCALE"), min = 0.25, max = 2, step = 0.05, isPercent = true,
+  local split = RT.ArrowStylesSplit()
+  local optionColumn = PreviewFirst() and 2 or 1
+  local function Place(option, order)
+    option.order = order
+    if split then
+      option.column = optionColumn
+    else
+      option.labelLeft = option.type ~= "execute"
+      option.row = "arrow"
+      option.dock = "bottom"
+    end
+    return option
+  end
+  local args = {
+    arrowScale = Place({type = "range", name = T("UI_ARROW_SCALE"), min = 0.25, max = 2, step = 0.05, isPercent = true,
       get = function() return Config().arrowScale end,
-      set = Setter(function(_, value) Config().arrowScale = value; RT.LayoutRouteArrow() end)},
-    arrowFont = {type = "select", order = 2, name = T("UI_ARROW_FONT"),
+      set = AppearanceSetter("arrowScale")}, 2),
+    arrowFont = Place({type = "select", name = T("UI_ARROW_FONT"),
       values = function()
         local values = {}
         for _, size in ipairs(Core.ARROW_FONT_SIZES) do values[size] = tostring(size) end
         return values
       end, sorting = Core.ARROW_FONT_SIZES,
       get = function() return Config().arrowFont end,
-      set = Setter(function(_, value) Config().arrowFont = value; RT.LayoutRouteArrow() end)},
-    gallery = {type = "execute", order = 3, name = T("ARROW_GALLERY_OPEN"), func = function() RT.ToggleArrowGallery() end},
-    defaults = Defaults(function()
+      set = AppearanceSetter("arrowFont")}, 3),
+    defaults = Place(Defaults(function()
       local fresh = Core.copyAppearance()
       for _, key in ipairs(ARROW_FIELDS) do Config()[key] = fresh[key] end
       ArrowChanged()
-    end),
-  }}
+    end), 1000),
+  }
+  if split then
+    args.styles = Pane("list", RT.ArrowStylesListHeight)
+    args.preview = Pane("preview", RT.ArrowStylesPreviewHeight)
+  else
+    args.styles = {type = "frame", order = 0, build = RT.BuildArrowStyles, height = RT.ArrowStylesHeight}
+  end
+  return {type = "group", order = 2, name = T("UI_APPEARANCE"), columns = split and 2 or nil, args = args}
 end
 
 local function Sequence()
@@ -314,7 +378,6 @@ function RT.ApplyWindowScale()
   RT.LayoutRouteArrow()
   RT.RefreshRouteArrowLock()
   RT.OnArrowSkinChanged()
-  RT.RefreshArrowGallery()
 end
 function RT.ApplyLook()
   if not InCombatLockdown() then RT.ApplyWindowScale() return end

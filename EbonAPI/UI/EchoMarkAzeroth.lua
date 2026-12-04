@@ -6,10 +6,10 @@ local floor, min, max = math.floor, math.min, math.max
 
 local ASTRO = "Interface\\AddOns\\EbonAPI\\Media\\Astrolabe\\"
 local OWN = "Interface\\AddOns\\EbonAPI\\Media\\EchoMark\\"
-local LIMB = ASTRO .. "Graduations.tga"
-local FINE = ASTRO .. "AnneauFin.tga"
-local SPIKE = OWN .. "PointeAze.tga"
-local ARROW = OWN .. "Fleche.tga"
+local LIMB = ASTRO .. "Graduations"
+local FINE = ASTRO .. "AnneauFin"
+local SPIKE = OWN .. "PointeAze"
+local ARROW = OWN .. "Fleche"
 
 local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0
 local RED_R, RED_G, RED_B = 1, 0.267, 0.267

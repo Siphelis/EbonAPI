@@ -12,7 +12,7 @@ Core.ARROW_SKIN_DEFAULT = "sheet"
 local SKINS = {
   { id = "sheet", kind = "sheet", labelKey = "ARROW_SKIN_SHEET" },
   { id = "arcane", kind = "model", labelKey = "ARROW_SKIN_ARCANE",
-    path = [[SPELLS\ArcaneShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN },
+    path = [[SPELLS\ArcaneShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN, pivot = 0.14 },
   { id = "frost", kind = "model", labelKey = "ARROW_SKIN_FROST",
     path = [[SPELLS\FrostShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN },
   { id = "fireshot", kind = "model", labelKey = "ARROW_SKIN_FIRESHOT",
@@ -28,7 +28,7 @@ local SKINS = {
   { id = "magic", kind = "model", labelKey = "ARROW_SKIN_MAGIC",
     path = [[Item\ObjectComponents\AMMO\ArrowMagicFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62 },
   { id = "cupid", kind = "model", labelKey = "ARROW_SKIN_CUPID",
-    path = [[SPELLS\HOLIDAYS\Valentines_CupidsArrow_Missle.m2]], scale = 22.5, facing = MODEL_HALF_TURN, pivot = -0.25 },
+    path = [[SPELLS\HOLIDAYS\Valentines_CupidsArrow_Missle.m2]], scale = 22.5, facing = MODEL_HALF_TURN, pivot = -0.2 },
 }
 
 Core.arrowSkins = SKINS

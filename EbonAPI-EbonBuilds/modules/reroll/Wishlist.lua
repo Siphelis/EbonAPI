@@ -190,8 +190,15 @@ function Wishlist.Load()
   Persist()
 end
 
+local armedRows, armedGen, armedSource = nil, nil, nil
+
 function Wishlist.Armed()
+  local source = Database()
+  if armedRows and armedGen == generation and armedSource == source then
+    return armedRows
+  end
   local rows = {}
+  armedRows, armedGen, armedSource = rows, generation, source
   local survey = Survey(wanted)
   for key, floor in pairs(wanted) do
     local rec = survey[key]
@@ -381,6 +388,10 @@ local function Sweep(grid)
   Rebuild(grid)
   Paint(grid)
 end
+
+ns.api:TrackFunction("Wish.Paint", Paint)
+ns.api:TrackFunction("Wish.Toggle", Wishlist.Toggle)
+ns.api:TrackFunction("Wish.Armed", Wishlist.Armed)
 
 local function JournalRoot(frame)
   local f = frame

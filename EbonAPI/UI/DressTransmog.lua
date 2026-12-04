@@ -3,6 +3,7 @@ local Replace = EbonAPI.Replace
 if not Replace then return end
 
 local Skins = EbonAPI.Skins
+local Bricks = EbonAPI.Bricks
 local ipairs, pcall, type = ipairs, pcall, type
 
 local function frameOf(root, key)
@@ -53,17 +54,24 @@ local function dress()
     if filter then hideTextures(filter); Replace.hide(filter.Icon); piece(filter, "button", { menu = true }); Replace.resetCross(filter, "transmog") end
     local items = frameOf(wc, "ItemsCollectionFrame")
     if not items then return end
-    hideTextures(items)
-    hideTextures(frameOf(items, "OverlayLayer"))
-    for _, key in ipairs({ "BGCornerTopLeft", "BGCornerTopRight", "BGCornerBottomLeft", "BGCornerBottomRight" }) do
-        if items[key] then Replace.hide(items[key]) end
+    local native = Bricks.gameArt("art.game")
+    if not native then
+        hideTextures(items)
+        hideTextures(frameOf(items, "OverlayLayer"))
+        for _, key in ipairs({ "BGCornerTopLeft", "BGCornerTopRight", "BGCornerBottomLeft", "BGCornerBottomRight" }) do
+            if items[key] then Replace.hide(items[key]) end
+        end
+        piece(items, "panel")
     end
-    piece(items, "panel")
     local weapon = frameOf(items, "WeaponDropDown") or frameOf(wc, "WeaponDropDown")
     if weapon then hideTextures(weapon); piece(weapon, "button") end
     for _, m in ipairs(items.Models or {}) do
-        hideTextures(m)
-        piece(m, "slot")
+        if native then
+            Replace.hide(m.SolidBackground)
+        else
+            hideTextures(m)
+            piece(m, "slot")
+        end
     end
     local paging = frameOf(items, "PagingFrame")
     if paging then

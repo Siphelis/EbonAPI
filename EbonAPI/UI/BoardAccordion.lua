@@ -58,9 +58,7 @@ local last
 local anim
 local driver
 
-local function isType(object, kind)
-  return type(object) == "table" and type(object.GetObjectType) == "function" and object:GetObjectType() == kind
-end
+local isType = EbonAPI.Lib.isType
 
 local function categoryOf(key)
   return type(key) == "string" and match(key, "^(%d+):") or nil

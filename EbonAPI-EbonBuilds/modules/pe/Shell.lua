@@ -74,6 +74,8 @@ local SUBTABS = {
 
 local FULL_SCREENS = { affixes = true }
 
+local ART = { echoes = "echoes", affixes = "affixes", players = "playerBuilds" }
+
 local CATALOG = { "ProjectEbonholdEchoJournalScroll" }
 
 local frame
@@ -831,6 +833,7 @@ function Shell.Select(key)
     current = key
     applyGeometry()
     Shell.Layout()
+    EbonAPI.DressTree.echoArt(ART[key] or "echoes")
     local def = Registry.GetScreen(key)
     if def and not screens[key] and def.build then
         local built = def.build(content)

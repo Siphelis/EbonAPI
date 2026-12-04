@@ -265,7 +265,7 @@ end
 
 local function mk(frame, name, blend, size)
   local t = frame:CreateTexture(nil, "ARTWORK")
-  t:SetTexture(ART .. name .. ".tga")
+  t:SetTexture(ART .. name)
   t:SetBlendMode(blend)
   t:SetSize(size, size)
   t:SetPoint("CENTER", frame, "CENTER", 0, 0)

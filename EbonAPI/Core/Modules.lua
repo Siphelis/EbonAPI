@@ -8,7 +8,7 @@ local DB = EbonAPI.DB
 local Problems = EbonAPI.Problems
 local Migration = EbonAPI.Migration
 
-local type, pairs, ipairs, sort, sub = type, pairs, ipairs, table.sort, string.sub
+local type, pairs, ipairs, sort = type, pairs, ipairs, table.sort
 
 Problems.declare("EbonAPI", "EBONAPI", {
   ["MODULE.LOAD_FAILED"] = { class = "panne", key = "module" },
@@ -54,48 +54,25 @@ local function discover()
   return list
 end
 
-local function choices()
+local function carryChoices()
   if not DB.isAttached() then
-    return nil
+    return
   end
 
   local account = DB.shared().account
+  local saved = account.modules
 
-  if type(account.modules) ~= "table" then
-    account.modules = {}
+  if type(saved) ~= "table" then
+    return
   end
 
-  return account.modules
-end
-
--- A standalone version leaves its own bucket (api:DB), its kit entry (minimap button, shortcuts)
--- or a window position in EbonAPIDB: such a trace means the player used it before.
-local function traced(name)
-  local addons = DB.root().addons
-
-  if addons[name] then
-    return true
-  end
-
-  local own = addons.EbonAPI and addons.EbonAPI.account
-  local kit = own and own.kit
-
-  if type(kit) == "table" and type(kit[name]) == "table" then
-    return true
-  end
-
-  local windows = own and own.windows
-  local prefix = "addon:" .. name .. ":"
-
-  if type(windows) == "table" then
-    for id in pairs(windows) do
-      if type(id) == "string" and sub(id, 1, #prefix) == prefix then
-        return true
-      end
+  for name, enabled in pairs(saved) do
+    if enabled == false and byName[name] then
+      DisableAddOn(name)
     end
   end
 
-  return false
+  account.modules = nil
 end
 
 function Modules.list()
@@ -135,25 +112,13 @@ function Modules.versionOf(name)
 end
 
 function Modules.isEnabled(name)
-  local saved = Modules.isModule(name) and choices()
-
-  if not saved then
+  if not Modules.isModule(name) then
     return false
   end
 
   local _, _, _, active = GetAddOnInfo(name)
 
-  if not active then
-    return false
-  end
-
-  if type(saved[name]) == "boolean" then
-    return saved[name]
-  end
-
-  local module = byName[name]
-
-  return traced(module.key) or Migration.hasData(module) and true or false
+  return active and true or false
 end
 
 function Modules.setEnabled(name, enabled)
@@ -161,27 +126,17 @@ function Modules.setEnabled(name, enabled)
     return false, "unknown_module"
   end
 
-  local saved = choices()
-
-  if not saved then
-    return false
-  end
-
   enabled = enabled and true or false
 
   local changed = Modules.isEnabled(name) ~= enabled
 
-  saved[name] = enabled
-
-  if enabled then
-    local _, _, _, active = GetAddOnInfo(name)
-
-    if not active then
-      EnableAddOn(name)
-    end
-  end
-
   if changed then
+    if enabled then
+      EnableAddOn(name)
+    else
+      DisableAddOn(name)
+    end
+
     Log.trace("module", name, enabled and "enabled" or "disabled", "applies at reload")
   end
 
@@ -256,7 +211,10 @@ end
 function Modules.load()
   local raised = {}
 
-  for _, module in ipairs(discover()) do
+  discover()
+  carryChoices()
+
+  for _, module in ipairs(list) do
     local name = module.name
     local wanted = Modules.isEnabled(name)
 

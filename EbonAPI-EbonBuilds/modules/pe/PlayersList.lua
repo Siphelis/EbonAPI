@@ -30,10 +30,7 @@ local rowWidth = 0
 local overhead
 local subscribed = false
 
-local function T(key, fallback)
-    local L = EbonBuilds.L
-    return L and L[key] or fallback or key
-end
+local T = EbonBuilds.TextOrKey
 
 function PlayersList.FavoriteId(entry)
     if entry.kind == "favorite" then return entry.id end

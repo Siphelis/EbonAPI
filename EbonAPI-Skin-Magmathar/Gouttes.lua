@@ -75,10 +75,10 @@ local ORBITE_PAUSE_MAX = 2
 local SOMBRE = { 96, 22, 10 }
 local BRAISE = { 194, 51, 26 }
 local VIVE = { 255, 90, 31 }
-local FOND = "fond-fenetre.tga"
+local FOND = "fond-fenetre"
 
 local BS = string.char(92)
-local TEXTURE = "Interface" .. BS .. "AddOns" .. BS .. "EbonAPI-Skin-Magmathar" .. BS .. "Media" .. BS .. "Coeur" .. BS .. "coeur-point.tga"
+local TEXTURE = "Interface" .. BS .. "AddOns" .. BS .. "EbonAPI-Skin-Magmathar" .. BS .. "Media" .. BS .. "Coeur" .. BS .. "coeur-point"
 
 local WEAK = { __mode = "k" }
 local connus = setmetatable({}, WEAK)

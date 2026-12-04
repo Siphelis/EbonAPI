@@ -81,6 +81,7 @@ modules/pe/EchoesFilters.lua
 modules/pe/EchoesGrid.lua
 modules/pe/EchoesView.lua
 modules/pe/AffixEngrave.lua
+modules/pe/UpgradeZone.lua
 modules/pe/AffixBag.lua
 modules/pe/AffixesView.lua
 modules/pe/PlayersColumn.lua

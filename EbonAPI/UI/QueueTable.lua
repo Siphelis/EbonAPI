@@ -38,6 +38,49 @@ local function parts()
   return EbonAPI.QueueParts
 end
 
+local HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+
+local function azeroth()
+  return Bricks.gameArt ~= nil and Bricks.gameArt("art.game") and true or false
+end
+
+local function paintHighlight(row, hovered)
+  if azeroth() then
+    row.fill:SetTexture(HIGHLIGHT)
+    row.fill:SetBlendMode("ADD")
+    row.fill:SetVertexColor(1, 1, 1, hovered and 0.5 or 1)
+    row.fill.azeroth = true
+    if hovered then
+      row.fill:Show()
+    else
+      row.fill:Hide()
+    end
+
+    return true
+  end
+
+  if row.fill.azeroth then
+    row.fill.azeroth = nil
+    row.fill:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+    row.fill:SetBlendMode("BLEND")
+  end
+
+  return false
+end
+
+local function paintHead(frame, headers, label)
+  if azeroth() then
+    for _, header in ipairs(headers) do
+      local text = header.label or header
+      Palette.unpaint(text, "SetTextColor")
+      text:SetTextColor(1, 0.82, 0, 1)
+    end
+
+    Palette.unpaint(frame.rule, "SetVertexColor")
+    frame.rule:SetVertexColor(0.5, 0.5, 0.5, 1)
+  end
+end
+
 local function number(n)
   n = tonumber(n)
   if not n or n ~= n or n == huge or n == -huge then
@@ -193,7 +236,10 @@ local function shapeRow(frame, row, style, radius, index)
   local look = row.look
   look.style, look.zebra = style, style == "zebra" and index % 2 == 0
   row.line:Hide()
-  if style == "pill" or style == "card" then
+  if azeroth() then
+    row:SetBackdrop(nil)
+    look.zebra = false
+  elseif style == "pill" or style == "card" then
     row:SetBackdrop(backdropOf(style, radius))
     tint(row, "SetBackdropColor", "card", style == "card" and 1 or 0.5)
     tint(row, "SetBackdropBorderColor", "borderDim", 0.6)
@@ -255,6 +301,7 @@ function QueueTable.people(parent, opts)
 
   for index, column in ipairs(COLUMNS) do
     local header = Bricks.flatButton(frame.head)
+    header.hoverBand = true
     header.label:ClearAllPoints()
     header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
     header.label:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
@@ -292,6 +339,7 @@ function QueueTable.people(parent, opts)
     for index, column in ipairs(COLUMNS) do
       local header = self.headers[index]
       header:SetLabel(word(column.key))
+      paintHead(self, { header })
       local label = ceil(header.label:GetStringWidth() or 0)
       column.label = label
       need[index] = label + arrow + 3 + inset * 2
@@ -419,6 +467,10 @@ function QueueTable.people(parent, opts)
   end
 
   function frame:PaintHover(row)
+    if paintHighlight(row, row.hovered) then
+      return
+    end
+
     if row.hovered then
       tint(row.fill, "SetVertexColor", "rowHover", 1)
       row.fill:Show()
@@ -764,6 +816,7 @@ function QueueTable.addons(parent, opts)
       local header = self.headers[index]
       self.sizes[index], self.xs[index] = size, x
       header:SetText(word(column.key))
+      paintHead(self, { header })
       header:ClearAllPoints()
       header:SetPoint("TOPLEFT", self.head, "TOPLEFT", x + inset, 0)
       header:SetWidth(max(1, size - inset * 2))
@@ -778,6 +831,10 @@ function QueueTable.addons(parent, opts)
   end
 
   function frame:PaintHover(row)
+    if paintHighlight(row, row.hovered) then
+      return
+    end
+
     if row.hovered then
       tint(row.fill, "SetVertexColor", "rowHover", 1)
       row.fill:Show()

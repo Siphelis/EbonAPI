@@ -39,6 +39,12 @@ local FUNCTION_TARGETS = {
   "ToolbeltService.Repair",
 }
 
+local CARDS_FRAME_CAP = 1800
+local CARDS_EVENT_CAP = 400
+
+local cardsFrames, cardsEvents, cardsDropped, cardsStart = {}, {}, 0, 0
+local cardsHooked = setmetatable({}, { __mode = "k" })
+
 local EXTENSION_TABLES = {
   "DragonUI.Nameplates.unitcache",
   "DragonUI.Nameplates.auras",
@@ -373,8 +379,107 @@ local function scan()
   return scanPlaced
 end
 
+local function cardsReset()
+  cardsFrames, cardsEvents, cardsDropped, cardsStart = {}, {}, 0, GetTime()
+end
+
+local function cardsTenth(value)
+  return value and math.floor(value * 10 + 0.5) / 10 or "nil"
+end
+
+local function cardsHook(button, index)
+  if cardsHooked[button] then
+    return
+  end
+
+  cardsHooked[button] = true
+
+  local function note(what)
+    if not active then
+      return
+    end
+
+    if #cardsEvents >= CARDS_EVENT_CAP then
+      cardsDropped = cardsDropped + 1
+
+      return
+    end
+
+    cardsEvents[#cardsEvents + 1] = string.format("%.2f;%s;%d", GetTime() - cardsStart, what, index)
+  end
+
+  button:HookScript("OnEnter", function()
+    note("enter")
+  end)
+  button:HookScript("OnLeave", function()
+    note("leave")
+  end)
+end
+
+local function cardsFocus()
+  local focus = GetMouseFocus()
+
+  if not focus then
+    return "none"
+  end
+
+  local name = focus:GetName()
+
+  if name then
+    return name
+  end
+
+  local parent = focus:GetParent()
+
+  return focus:GetObjectType() .. " in " .. ((parent and parent:GetName()) or "?")
+end
+
+local function cardsFrame(elapsed)
+  local lootCards = EbonAPI.LootCards
+  local frame, buttons, roots
+
+  if lootCards and lootCards.Frames then
+    frame, buttons, roots = lootCards.Frames()
+  end
+
+  if not frame or not frame:IsShown() then
+    return
+  end
+
+  for index = 1, #buttons do
+    cardsHook(buttons[index], index)
+  end
+
+  if #cardsFrames >= CARDS_FRAME_CAP then
+    cardsDropped = cardsDropped + 1
+
+    return
+  end
+
+  local tops = {}
+
+  for index = 1, #roots do
+    tops[index] = cardsTenth(roots[index]:GetTop())
+  end
+
+  local perk = rawget(_G, "ProjectEbonholdPerkFrame")
+  local _, centerY = perk and perk:GetCenter()
+
+  cardsFrames[#cardsFrames + 1] = string.format("%.2f;%s;%s;%s;%s", GetTime() - cardsStart,
+    cardsTenth(elapsed and elapsed * 1000), table.concat(tops, ","), cardsTenth(centerY), cardsFocus())
+end
+
+function Pieces.cards()
+  if #cardsFrames == 0 and #cardsEvents == 0 then
+    return nil
+  end
+
+  return { fmt = "t;dtMs;rootTops;perkCenterY;focus", frames = cardsFrames, events = cardsEvents, dropped = cardsDropped }
+end
+
 function Pieces.place()
   clock = debugprofilestop
+  cardsReset()
 
   if recordN == 0 then
     for label in pairs(stats) do
@@ -432,6 +537,17 @@ function Pieces.remove()
   recordN, priorityN, extensionN, active = 0, 0, 0, false
 end
 
+function Pieces.original(owner, key, current)
+  local byOwner = index[owner]
+  local rec = byOwner and byOwner[key]
+
+  if rec and rec.wrapper == current then
+    return rec.orig
+  end
+
+  return current
+end
+
 function Pieces.placed()
   return recordN
 end
@@ -452,7 +568,11 @@ function Pieces.takeCost()
   return taken
 end
 
-function Pieces.frame()
+function Pieces.frame(elapsed)
+  if active then
+    cardsFrame(elapsed)
+  end
+
   for i = touchedN, 1, -1 do
     local st = touched[i]
 

@@ -27,8 +27,10 @@ local handle = setmetatable({ addonName = OWNER }, Handle)
 local state = "waiting"
 local installed, wanted, applied = false, true, false
 local forcedSearch = nil
-local tree, plate, chrome, surface, bottomFrame, bottomFill, title
+local tree, plate, chrome, surface, stage, bottomFrame, bottomFill, title
+local bottomAbove
 local clearPortrait = false
+local crown
 local blocked = {}
 local cover
 local titleHooked = false
@@ -174,7 +176,7 @@ local function heightOf(text)
 end
 
 local function isMine(frame)
-  return frame == plate or frame == chrome or frame == surface or frame == bottomFrame or frame == bottomFill
+  return frame == plate or frame == chrome or frame == surface or frame == bottomFrame or frame == bottomFill or (crown ~= nil and frame == crown)
 end
 
 local function findCover()
@@ -219,6 +221,7 @@ local function build()
   chrome = CreateFrame("Frame", nil, tree)
   chrome:SetAllPoints(tree)
   surface = CreateFrame("Frame", nil, tree)
+  stage = CreateFrame("Frame", nil, tree)
   bottomFrame = CreateFrame("Frame", nil, tree)
   title = chrome:CreateFontString(nil, "OVERLAY")
 end
@@ -502,8 +505,13 @@ function dressBottom(bar, search)
       bottomFill = CreateFrame("Frame", nil, tree)
     end
 
-    Bricks.frame(bottomFill, EbonAPI.Replace.look("tree.bottom.frame"), S("tree.bottom.fill"), Bricks.edge(S("tree.bottom.border"), S("tree.bottom.fill")))
-    bottomFill:SetFrameLevel(max(0, topLevel(), barTop(bar)))
+    if DressTree.artPath("ashTree") then
+      Bricks.unframe(bottomFill)
+    else
+      Bricks.frame(bottomFill, EbonAPI.Replace.look("tree.bottom.frame"), S("tree.bottom.fill"), Bricks.edge(S("tree.bottom.border"), S("tree.bottom.fill")))
+    end
+
+    bottomFill:SetFrameLevel(max(0, topLevel(), barTop(bar), bottomAbove and bottomAbove.level + S("tree.stack.levelStep") or 0))
     bottomFill:Show()
     Bricks.unframe(bottomFrame)
 
@@ -513,7 +521,25 @@ function dressBottom(bar, search)
     end
   end
 
-  bottomFrame:SetFrameLevel(keep and tree:GetFrameLevel() or (max(topLevel(), barTop(bar)) + S("tree.stack.levelStep")))
+  local layer = not keep and bottomAbove and bottomAbove.strata or tree:GetFrameStrata()
+
+  local function restrata(frame)
+    if frame:GetFrameStrata() ~= layer then
+      frame:SetFrameStrata(layer)
+    end
+
+    for _, child in ipairs({ frame:GetChildren() }) do
+      restrata(child)
+    end
+  end
+
+  restrata(bottomFrame)
+
+  if bottomFill and bottomFill:GetFrameStrata() ~= layer then
+    bottomFill:SetFrameStrata(layer)
+  end
+
+  bottomFrame:SetFrameLevel(keep and tree:GetFrameLevel() or (max(topLevel(), barTop(bar), bottomAbove and bottomAbove.level + S("tree.stack.levelStep") or 0) + S("tree.stack.levelStep")))
 
   if docked then
     searchDock(search, searchAfter)
@@ -1207,6 +1233,7 @@ function dressPortrait(journal)
 
   jportrait:SetPoint(point, jhead, point, x, y)
   jportrait:SetSize(width)
+  jportrait:SetGameRing(true)
   jportrait:SetRing(type(ringColor) == "string" and ringColor ~= "" and ringColor or nil)
 
   portraitIcon = icon
@@ -1511,6 +1538,197 @@ local function fondHide(kind)
   end
 end
 
+local ART_TABS = { Echoes = "echoes", SkillTree = "ashTree", Prestige = "prestige" }
+local GROUND_TABS = { Mounts = true, Companions = true, Transmog = true }
+local GROUND_FILE = "UI-Background-Rock"
+local GROUND_TILE = 256
+local pageGround = nil
+local ART_TOP = { prestige = 0.125 }
+local pageArt = nil
+local echoArt = "echoes"
+
+function DressTree.artPath(name)
+  local key = "media.skin." .. name
+  local path = S(key)
+
+  if path and path ~= "" and Skins.origin(key) == Skins.chosen() then
+    return path
+  end
+
+  return nil
+end
+
+local function pinPage(texture, fond)
+  local backdrop = fond:GetBackdrop()
+  local insets = backdrop and backdrop.insets
+
+  texture:ClearAllPoints()
+  texture:SetPoint("TOPLEFT", fond, "TOPLEFT", insets and insets.left or 0, -(insets and insets.top or 0))
+  texture:SetPoint("BOTTOMRIGHT", fond, "BOTTOMRIGHT", -(insets and insets.right or 0), insets and insets.bottom or 0)
+end
+
+local function groundSize()
+  if pageGround and pageGround:IsShown() then
+    pageGround:SetTexCoord(0, max(1, pageGround:GetWidth()) / GROUND_TILE, 0, max(1, pageGround:GetHeight()) / GROUND_TILE)
+  end
+end
+
+local function groundApply(fond, tab)
+  if not (fond and tab and GROUND_TABS[tab] and Bricks.gameArt("art.game")) then
+    if pageGround then
+      pageGround:Hide()
+    end
+
+    return
+  end
+
+  if not pageGround then
+    pageGround = fond:CreateTexture(nil, "ARTWORK")
+    fond:HookScript("OnSizeChanged", function() Dress.guard(OWNER, groundSize) end)
+  end
+
+  pinPage(pageGround, fond)
+  pageGround:SetTexture(EbonAPI.ClientData.FRAME_ART .. GROUND_FILE, true)
+  pageGround:Show()
+  groundSize()
+end
+
+local function artApply()
+  local journal = Frame("CollectionsJournal")
+  local fond = fondShown["journal.page"]
+  local tab = journal and S("tree.journal.tabs")[journal.selectedTab or 0]
+  local name = tab and ART_TABS[tab]
+
+  groundApply(fond, tab)
+
+  if name == "echoes" then
+    name = echoArt
+  end
+
+  local path = fond and name and DressTree.artPath(name)
+
+  if not path then
+    if pageArt then
+      pageArt:Hide()
+    end
+
+    EbonAPI.LivingPage.page(nil)
+
+    return
+  end
+
+  if not pageArt then
+    pageArt = fond:CreateTexture(nil, "ARTWORK")
+  end
+
+  local top = ART_TOP[name] or 0
+
+  pinPage(pageArt, fond)
+  pageArt:SetTexture(path)
+  pageArt:SetTexCoord(0, 1, top, 1 - top)
+  pageArt:Show()
+  EbonAPI.LivingPage.page(name, fond, pageArt)
+end
+
+function DressTree.artTop()
+  if journalOn and pageArt and pageArt:IsShown() and DressTree.artPath("ashTree") then
+    local top = pageArt:GetTop()
+
+    return top and top * pageArt:GetEffectiveScale()
+  end
+
+  return nil
+end
+
+function DressTree.artSides()
+  if not DressTree.artTop() then
+    return nil
+  end
+
+  local left, right, scale = pageArt:GetLeft(), pageArt:GetRight(), pageArt:GetEffectiveScale()
+
+  if left and right then
+    return left * scale, right * scale
+  end
+
+  return nil
+end
+
+local CROWN_LIFT = 60
+
+local function crownText()
+  local native = titleOf()
+
+  if not (crown and native) then
+    return
+  end
+
+  local font, size, flags = native:GetFont()
+
+  if font then
+    crown.text:SetFont(font, size, flags)
+    crown.text:SetTextColor(native:GetTextColor())
+    crown.text:SetShadowColor(native:GetShadowColor())
+    crown.text:SetShadowOffset(native:GetShadowOffset())
+    crown.text:SetText(native:GetText() or "")
+  end
+end
+
+local function crownPlace()
+  local on = clearPortrait and tree and surface and jhead and DressTree.artPath("ashTree")
+    and tree:IsShown() and S("header.banner.texture") ~= ""
+
+  if jportrait and jchrome then
+    local level = jchrome:GetFrameLevel() + S("tree.stack.levelStep")
+
+    jportrait:SetFrameLevel(on and max(level, surface:GetFrameLevel() + CROWN_LIFT) or level)
+  end
+
+  if not on then
+    if crown then
+      crown:Hide()
+    end
+
+    return
+  end
+
+  if not crown then
+    crown = CreateFrame("Frame", nil, tree)
+    crown:EnableMouse(false)
+    crown.plaque = crown:CreateTexture(nil, "ARTWORK")
+    crown.text = crown:CreateFontString(nil, "OVERLAY")
+    DressTree.onTitle(function() Dress.guard(OWNER, crownText) end)
+  end
+
+  local half = S("header.banner.width") / 2 - S("header.banner.pad")
+  local top = S("header.banner.y") - S("header.banner.titleY")
+
+  crown:SetScale(jhead:GetEffectiveScale() / tree:GetEffectiveScale())
+  crown:SetAllPoints(tree)
+  crown:SetFrameLevel(surface:GetFrameLevel() + CROWN_LIFT)
+  crown.plaque:SetTexture(S("header.banner.texture"))
+  crown.plaque:SetWidth(S("header.banner.width"))
+  crown.plaque:SetHeight(S("header.banner.height"))
+  crown.plaque:SetPoint("TOP", jhead, "TOP", 0, S("header.banner.y"))
+  crownText()
+  crown.text:SetJustifyH("CENTER")
+  crown.text:SetPoint("TOPLEFT", jhead, "TOP", -half, top)
+  crown.text:SetPoint("TOPRIGHT", jhead, "TOP", half, top)
+  crown:Show()
+end
+
+function DressTree.crown()
+  Dress.guard(OWNER, crownPlace)
+end
+
+function DressTree.echoArt(name)
+  echoArt = name
+
+  if journalOn then
+    Dress.guard(OWNER, artApply)
+  end
+end
+
 local jspan
 
 local function spanOf(journal, frames)
@@ -1617,6 +1835,8 @@ jfondOf = function(journal)
       fondHide(kind)
     end
   end
+
+  artApply()
 end
 end
 
@@ -1656,6 +1876,7 @@ local function dressJournal()
   jnav:Show()
   tilesApply()
   jfondOf(journal)
+  DressTree.crown()
   stackHook()
 
   if fresh then
@@ -1835,12 +2056,11 @@ function dressSurface(offset)
   surface:SetPoint("BOTTOMLEFT", bottomFrame, "TOPLEFT", 0, 0)
   surface:SetPoint("BOTTOMRIGHT", bottomFrame, "TOPRIGHT", 0, 0)
 
-  local gauge = tree.progressBar
+  stage:ClearAllPoints()
+  local low, base = bottomFrame:GetBottom(), tree:GetBottom()
 
-  if gauge then
-    set(gauge, "points", { n = 1, list("TOP", tree, "TOP", 0, offset) })
-    set(gauge, "level", surface:GetFrameLevel() + EbonAPI.Common.get("tree.gaugeLevel"))
-  end
+  stage:SetPoint("TOPLEFT", tree, "TOPLEFT", 0, offset)
+  stage:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", 0, (low and base) and max(0, low - base) or 0)
 end
 end
 
@@ -2129,11 +2349,30 @@ function DressTree.clearPortrait(on)
       dressSurface(titleOffset())
       dressBottom(Frame("skillTreeBottomBar"), Frame("skillTreeSearchBox"))
     end)
+    DressTree.crown()
   end
 end
 
 function DressTree.surface()
   return surface
+end
+
+function DressTree.stage()
+  return stage
+end
+
+function DressTree.stackBottomAbove(strata, level)
+  local was = bottomAbove
+
+  bottomAbove = level and { strata = strata, level = level } or nil
+
+  if (was and was.level) == level and (was and was.strata) == strata then
+    return
+  end
+
+  if applied and tree and surface then
+    Dress.guard(OWNER, dressBottom, Frame("skillTreeBottomBar"), Frame("skillTreeSearchBox"))
+  end
 end
 
 function DressTree.bottom()

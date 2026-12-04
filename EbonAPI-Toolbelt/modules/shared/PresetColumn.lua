@@ -40,14 +40,87 @@ local GOLD_W = 3
 local GOLD_GAP = 2
 local ADD_Y = C.ADD_TOP - C.TOP_Y
 local SEP_Y = C.SEP_TOP - C.TOP_Y
-local MEDIA = "Interface\\AddOns\\EbonAPI-Toolbelt\\media\\"
+local SWITCH = "Interface\\AddOns\\EbonAPI-Toolbelt\\media\\"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local FLAT = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
+local ROUND = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } }
 local counter = 0
 local windows = {}
 
 local FRAME_W = 460
 local FRAME_H = 400
 
-function C.Window(name, width, height, titleText, icon, texture)
+local ART = EbonAPI.ClientData.FRAME_ART
+local FRAME_PARTS = {
+    { -8, "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 29, 444, 365, true },
+    { -7, "_UI-Frame", 256, 128, 0, 37, 256, 17, 10, 11, 421, 17, true },
+    { -6, "_UI-Frame", 256, 128, 0, 86, 256, 37, 8, 29, 446, 37, true },
+    { -5, "UI-Frame", 128, 128, 1, 81, 14, 14, 2, 387, 14, 14 },
+    { -5, "UI-Frame", 128, 128, 17, 115, 11, 11, 445, 390, 11, 11 },
+    { -5, "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 392, 429, 9, true },
+    { -5, "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 75, 16, 312, true },
+    { -5, "!UI-Frame", 64, 256, 11, 0, 10, 256, 446, 40, 10, 350, true },
+    { -3, "UI-Frame", 128, 128, 1, 1, 78, 78, -6, -3, 78, 78 },
+    { -3, "UI-Frame", 128, 128, 81, 1, 33, 33, 423, 7, 33, 33 },
+    { -3, "_UI-Frame", 256, 128, 0, 56, 256, 28, 72, 7, 351, 28, true },
+    { -2, "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 68, 438, 324, true },
+    { -1, "UI-Frame", 128, 128, 81, 70, 6, 6, 12, 68, 6, 6 },
+    { -1, "UI-Frame", 128, 128, 116, 28, 6, 6, 444, 68, 6, 6 },
+    { -1, "UI-Frame", 128, 128, 89, 70, 6, 6, 12, 387, 6, 6 },
+    { -1, "UI-Frame", 128, 128, 97, 70, 6, 6, 444, 387, 6, 6 },
+    { -1, "_UI-Frame", 256, 128, 0, 11, 256, 3, 18, 68, 426, 3, true },
+    { -1, "_UI-Frame", 256, 128, 0, 1, 256, 3, 18, 390, 426, 3, true },
+    { -1, "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 74, 3, 313, true },
+    { -1, "!UI-Frame", 64, 256, 1, 0, 3, 256, 447, 74, 3, 313, true },
+}
+
+local function Frame(f, icon)
+    for i = 1, #FRAME_PARTS do
+        local level, file, fileW, fileH, sx, sy, sw, sh, x, y, w, h, tile = unpack(FRAME_PARTS[i])
+        local left, top = math.max(x, 0), math.max(y, 0)
+        local right, bottom = math.min(x + w, FRAME_W), math.min(y + h, FRAME_H)
+        local part = f:CreateTexture(nil, "BACKGROUND", nil, level)
+        part:SetTexture(ART .. file, tile)
+        part:SetPoint("TOPLEFT", f, "TOPLEFT", left, -top)
+        part:SetSize(right - left, bottom - top)
+        part:SetTexCoord((sx + left - x) / fileW, (sx + right - x) / fileW,
+            (sy + top - y) / fileH, (sy + bottom - y) / fileH)
+    end
+
+    local portrait = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+    portrait:SetPoint("TOPLEFT", f, "TOPLEFT", 2, 0)
+    portrait:SetSize(61, 61)
+    SetPortraitToTexture(portrait, icon)
+
+    local cross = f:CreateTexture(nil, "BACKGROUND", nil, 0)
+    cross:SetTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+    cross:SetPoint("TOPLEFT", f, "TOPLEFT", 428, -3)
+    cross:SetSize(32, 32)
+end
+
+local function Plate(frame, shape, fill, fillAlpha, edge, edgeAlpha)
+    if frame.plate ~= shape then
+        frame.plate = shape
+        frame:SetBackdrop(shape)
+    end
+    frame:SetBackdropColor(fill[1] / 255, fill[2] / 255, fill[3] / 255, fillAlpha)
+    frame:SetBackdropBorderColor(edge[1] / 255, edge[2] / 255, edge[3] / 255, edgeAlpha or 1)
+end
+
+local CELL_EDGE = { 58, 51, 36 }
+local CELL_DESTROY = { 32, 6, 4 }
+local GOLD_FILL = { 201, 162, 39 }
+local BLACK = { 0, 0, 0 }
+
+function C.PaintCell(frame, state)
+    if state == "keep" then
+        Plate(frame, FLAT, GOLD_FILL, 76 / 255, CELL_EDGE)
+    else
+        Plate(frame, FLAT, BLACK, 89 / 255, state == "destroy" and CELL_DESTROY or CELL_EDGE)
+    end
+end
+
+function C.Window(name, width, height, titleText, icon)
     local f = CreateFrame("Frame", name, UIParent)
     f:SetSize(FRAME_W, FRAME_H)
     f:EnableMouse(true)
@@ -60,10 +133,7 @@ function C.Window(name, width, height, titleText, icon, texture)
     UIPanelWindows[name] = { area = "left", pushable = 1, whileDead = 1, xoffset = 4, yoffset = -12 }
     f:SetFrameStrata("HIGH")
 
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetTexture(MEDIA .. (texture or "eye-cadre"))
-    bg:SetAllPoints(f)
-    bg:SetTexCoord(0, 0.8984, 0, 0.7813)
+    Frame(f, icon)
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("LEFT", f, "TOPLEFT", 66, -19)
@@ -101,10 +171,8 @@ function C.Check(parent, x, y, onClick, labelKey)
     local c = CreateFrame("CheckButton", nil, parent)
     c:SetSize(24, 24)
     c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    c:SetNormalTexture(MEDIA .. "case-vide")
-    c:GetNormalTexture():SetTexCoord(0, 0.75, 0, 0.75)
-    c:SetCheckedTexture(MEDIA .. "case-cochee")
-    c:GetCheckedTexture():SetTexCoord(0, 0.75, 0, 0.75)
+    c:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    c:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
     local t = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     t:SetPoint("LEFT", c, "RIGHT", 2, 0)
     if labelKey then t:SetText(ns.L[labelKey]) end
@@ -119,19 +187,33 @@ function C.Switch(parent, x, y, onClick, labelKey, size)
     local c = CreateFrame("CheckButton", nil, parent)
     local sw = size and size.w or 34
     local sh = size and size.h or 16
-    local big = sw >= 50
     c:SetSize(sw, sh)
     c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     local tex = c:CreateTexture(nil, "ARTWORK")
-    tex:SetAllPoints(c)
-    if big then tex:SetTexCoord(0, 1, 0, 0.875) else tex:SetTexCoord(0, 0.53125, 0, 1) end
-    local base = MEDIA .. (big and "switch-grand-" or "switch-petit-")
+    local mark = c:CreateTexture(nil, "OVERLAY")
+    mark:SetPoint("RIGHT", c, "RIGHT", 4, 0)
+    mark:SetSize(sh + 8, sh + 8)
+    local big = sw >= 50
+    local base = SWITCH .. (big and "switch-grand-" or "switch-petit-")
+    mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     local t = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     t:SetPoint("LEFT", c, "RIGHT", 2, 0)
     if labelKey then t:SetText(ns.L[labelKey]) end
     c.label = t
     local function Paint(on)
-        tex:SetTexture(base .. (on and "on" or "off"))
+        tex:ClearAllPoints()
+        if EbonAPI.Bricks.gameArt("art.game") then
+            tex:SetPoint("RIGHT", c, "RIGHT", 4, 0)
+            tex:SetSize(sh + 8, sh + 8)
+            tex:SetTexCoord(0, 1, 0, 1)
+            tex:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+            if on then mark:Show() else mark:Hide() end
+        else
+            tex:SetAllPoints(c)
+            tex:SetTexCoord(0, big and 1 or 0.53125, 0, big and 0.875 or 1)
+            tex:SetTexture(base .. (on and "on" or "off"))
+            mark:Hide()
+        end
     end
     local setChecked = c.SetChecked
     c.SetChecked = function(self, v)
@@ -179,15 +261,14 @@ function C.TypeRow(t, id, y, rowH, iconSize, text)
     return icon, fs
 end
 
+local SEGMENT = { commun = { 255, 255, 255 }, mediocre = { 157, 157, 157 }, inhabituel = { 30, 255, 0 }, rare = { 0, 112, 221 }, epique = { 163, 53, 238 } }
+
 function C.Segment(parent, x, y, w, h, color, label, quality)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
     b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local base = MEDIA .. "segment-" .. (quality or "commun") .. "-"
-    local tex = b:CreateTexture(nil, "BACKGROUND")
-    tex:SetAllPoints(b)
-    tex:SetTexCoord(0, 0.96875, 0, 0.75)
-    tex:SetTexture(base .. "on")
+    local fill = SEGMENT[quality or "commun"]
+    Plate(b, FLAT, fill, 1, BLACK)
     local t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     t:SetPoint("CENTER", b, "CENTER", 0, 0)
     if label then t:SetText(label) end
@@ -209,7 +290,7 @@ function C.Segment(parent, x, y, w, h, color, label, quality)
     Tint()
     function b:SetChecked(v)
         self.checked = v and true or false
-        tex:SetTexture(base .. (self.checked and "on" or "off"))
+        Plate(self, FLAT, fill, self.checked and 1 or 46 / 255, BLACK)
         Tint()
     end
     function b:GetChecked()
@@ -218,18 +299,11 @@ function C.Segment(parent, x, y, w, h, color, label, quality)
     return b
 end
 
-local TOKEN_FILE = { [60] = { "jeton-or-60", 0.9375 }, [90] = { "jeton-or-90", 0.7031 }, [120] = { "jeton-or-120", 0.9375 }, [160] = { "jeton-or-160", 0.625 } }
-
 function C.Token(parent, x, y, w, label, onClick)
-    local k = 60
-    if w >= 140 then k = 160 elseif w >= 105 then k = 120 elseif w >= 75 then k = 90 end
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, 22)
     b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local tex = b:CreateTexture(nil, "BACKGROUND")
-    tex:SetAllPoints(b)
-    tex:SetTexture(MEDIA .. TOKEN_FILE[k][1])
-    tex:SetTexCoord(0, TOKEN_FILE[k][2], 0, 0.6875)
+    Plate(b, ROUND, { 41, 33, 18 }, 1, GOLD_FILL)
     local t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     t:SetPoint("CENTER", b, "CENTER", 0, 0)
     if label then t:SetText(label) end
@@ -242,10 +316,7 @@ function C.DangerZone(parent, x, y)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(368, 74)
     f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local tex = f:CreateTexture(nil, "BACKGROUND")
-    tex:SetAllPoints(f)
-    tex:SetTexture(MEDIA .. "danger-zone")
-    tex:SetTexCoord(0, 0.71875, 0, 0.578125)
+    Plate(f, ROUND, { 208, 48, 48 }, 26 / 255, { 208, 48, 48 }, 178 / 255)
     return f
 end
 
@@ -289,7 +360,7 @@ local function MakeButton(parent, plain)
     else
         local frame = btn:CreateTexture(nil, "BACKGROUND")
         frame:SetAllPoints(btn)
-        frame:SetTexture(MEDIA .. "bouton-icone")
+        frame:SetTexture("Interface\\Buttons\\UI-Quickslot2")
         btn.tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -3)
         btn.tex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -3, 3)
         btn.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -416,7 +487,7 @@ function C.Create(parent, opts)
 
     local add = MakeButton(frame, true)
     add:SetPoint("TOPLEFT", frame, "TOPLEFT", LEFT, -ADD_Y)
-    add.tex:SetTexture(MEDIA .. "emplacement-plus")
+    add.tex:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     add.tex:SetTexCoord(0, 1, 0, 1)
     local plus = add:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     plus:SetPoint("CENTER", add, "CENTER", 0, 1)

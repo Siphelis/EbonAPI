@@ -5,7 +5,7 @@ local Affixes = EbonAPI.Affixes
 local Bus = EbonAPI.Bus
 
 local type, pairs, tonumber, strsplit, gsub, concat = type, pairs, tonumber, strsplit, string.gsub, table.concat
-local sub = string.sub
+local sub, match, format = string.sub, string.match, string.format
 
 local MIN_ENCHANT = 10000
 local CHANGE_ID = "affixes-changed"
@@ -136,8 +136,73 @@ local function hasMarkers(text)
   return type(text) == "string" and text:find("@value@", 1, true) ~= nil
 end
 
+local SCAN_NAME = "EbonAPIAffixScanTooltip"
+local CARRIER_ITEM = 6948
+local clientTemplates = {}
+local scanner = nil
+
+local function carrierItem()
+  for slot = 1, 19 do
+    local link = GetInventoryItemLink("player", slot)
+    local itemId = link and tonumber(match(link, "item:(%d+)"))
+
+    if itemId then
+      return itemId
+    end
+  end
+
+  return CARRIER_ITEM
+end
+
+local function clientTemplate(enchantId)
+  if type(enchantId) ~= "number" then
+    return nil
+  end
+
+  local cached = clientTemplates[enchantId]
+
+  if cached then
+    return cached
+  end
+
+  if not scanner then
+    scanner = CreateFrame("GameTooltip", SCAN_NAME, nil, "GameTooltipTemplate")
+  end
+
+  scanner:SetOwner(WorldFrame, "ANCHOR_NONE")
+  scanner:SetHyperlink(format("item:%d:%d", carrierItem(), enchantId))
+
+  local found = nil
+
+  for index = 2, scanner:NumLines() do
+    local line = _G[SCAN_NAME .. "TextLeft" .. index]
+    local text = line and line:GetText()
+
+    if hasMarkers(text) then
+      text = gsub(text, "|c%x%x%x%x%x%x%x%x", "")
+      found = gsub(text, "|r", "")
+
+      break
+    end
+  end
+
+  scanner:Hide()
+
+  if found then
+    clientTemplates[enchantId] = found
+  end
+
+  return found
+end
+
 local function templateOf(entry)
   local original = entry.text
+  local client = hasMarkers(original) and clientTemplate(entry.enchantId)
+
+  if client then
+    return client
+  end
+
   local source = service()
 
   if source and type(source.DisplayText) == "function" then

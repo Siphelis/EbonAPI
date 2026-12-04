@@ -112,20 +112,15 @@ function ROW:Refresh()
     self.tag:Hide()
   end
 
-  local left, bottom, right, top
-  local onLeft, onBottom, onRight, onTop = Bricks.glyphCoords("starOn")
-  local offLeft, offBottom, offRight, offTop = Bricks.glyphCoords("star")
-
   for index, star in ipairs(self.stars) do
     if index <= filled then
-      left, bottom, right, top = onLeft, onBottom, onRight, onTop
+      Bricks.glyph(star.tex, "starOn")
       Bricks.paint(star.tex, "SetVertexColor", "title")
     else
-      left, bottom, right, top = offLeft, offBottom, offRight, offTop
+      Bricks.glyph(star.tex, "star")
       Bricks.paint(star.tex, "SetVertexColor", "muted")
     end
 
-    star.tex:SetTexCoord(left, bottom, right, top)
     star.filled = index <= filled
   end
 
@@ -233,17 +228,7 @@ function ROW:ApplyField()
   end
 end
 
-local function tr(key, fallback)
-  if EbonAPI.L then
-    local text = EbonAPI.L[key]
-
-    if type(text) == "string" and text ~= "" and text ~= key then
-      return text
-    end
-  end
-
-  return fallback
-end
+local tr = EbonAPI.Lib.textOr
 
 local function build(owner, parent, spec)
   local row = CreateFrame("Frame", nil, parent)
@@ -292,7 +277,6 @@ local function build(owner, parent, spec)
     star:SetPoint("LEFT", row, "LEFT", 470 + (index - 1) * (STAR_SIZE + STAR_GAP), 0)
     star.tex = star:CreateTexture(nil, "ARTWORK")
     star.tex:SetAllPoints(star)
-    star.tex:SetTexture(Bricks.media("icons"))
     star.index = index
     star:SetScript("OnClick", function(self)
       local at = self:GetParent()

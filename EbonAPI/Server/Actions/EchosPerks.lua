@@ -2,15 +2,9 @@ local Actions = EbonAPI.Actions
 
 local type, tostring, concat = type, tostring, table.concat
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
-local function perks()
-  local pe = _G.ProjectEbonhold
-
-  return type(pe) == "table" and type(pe.Perks) == "table" and pe.Perks or {}
-end
+local perks = Actions.perks
 
 local spellCheck = EbonAPI.Actions.spellCheck
 local spellBody = EbonAPI.Actions.spellBody

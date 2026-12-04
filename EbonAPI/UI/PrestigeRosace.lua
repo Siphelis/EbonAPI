@@ -1,6 +1,8 @@
 local EbonAPI = _G.EbonAPI
 
-local UNIT = 60 / 127
+local PLACE = { scale = 1.2, lift = 24 }
+local UNIT = PLACE.scale * 60 / 127
+local COUNT_SIZE = 46
 local BOX = { near = 280, far = 512 }
 local RAY = { 0.866, -0.5 }
 local SPOKE = 30
@@ -54,9 +56,6 @@ local SEQ = {
     tour = TURN_ROSACE,
   },
   ["eclat-verre"] = {
-    rest = function(k)
-      return { { P(180 * k) }, { A(450, 0.35) }, { A(450, -0.35) }, { P(2100) }, { A(450, 0.35) }, { A(450, -0.35) }, { P(2100 - 180 * k) } }
-    end,
     fall = function(k)
       return { { P(60 * k) }, { A(250, 0.9) }, { A(250, -0.9) }, { P(800 - 60 * k) }, { A(200, 0.7) }, { A(400, -0.7) } }
     end,
@@ -106,25 +105,25 @@ end
 
 local function stack()
   local list = {
-    spec("lueur", "Lueur.tga", "near", "ADD", 0.5),
-    spec("oculus", "Oculus.tga", "near", "BLEND", 1),
-    spec("pierre", "Pierre.tga", "near", "BLEND", 1),
+    spec("lueur", "Lueur", "near", "ADD", 0.5),
+    spec("oculus", "Oculus", "near", "BLEND", 1),
+    spec("pierre", "Pierre", "near", "BLEND", 1),
   }
   for k = 0, 11 do
-    local item = spec("lancette", "Lancette" .. (k + 1) .. ".tga", "near", "BLEND", 1, SPOKE * k, k)
+    local item = spec("lancette", "Lancette" .. (k + 1), "near", "BLEND", 1, SPOKE * k, k)
     item.angle = 0
     list[#list + 1] = item
   end
-  for k = 0, 11 do list[#list + 1] = spec("eclat-verre", "EclatVerre.tga", "near", "ADD", 0, SPOKE * k, k) end
-  list[#list + 1] = spec("plombs", "Plombs.tga", "near", "BLEND", 1)
-  list[#list + 1] = spec("gemmes-1", "Gemmes.tga", "near", "BLEND", 1)
-  list[#list + 1] = spec("gemmes-2", "Gemmes.tga", "near", "BLEND", 0.55, SPOKE)
-  list[#list + 1] = spec("rai", "Rai.tga", "far", "ADD", 0.18)
-  list[#list + 1] = spec("poussiere-1", "Poussiere1.tga", "far", "ADD", 0)
-  list[#list + 1] = spec("poussiere-2", "Poussiere2.tga", "far", "ADD", 0)
-  list[#list + 1] = spec("eclat", "Eclat.tga", "near", "ADD", 0)
-  list[#list + 1] = spec("onde-1", "Onde.tga", "near", "ADD", 0)
-  list[#list + 1] = spec("onde-2", "Onde.tga", "near", "ADD", 0)
+  for k = 0, 11 do list[#list + 1] = spec("eclat-verre", "EclatVerre", "near", "ADD", 0, SPOKE * k, k) end
+  list[#list + 1] = spec("plombs", "Plombs", "near", "BLEND", 1)
+  list[#list + 1] = spec("gemmes-1", "Gemmes", "near", "BLEND", 1)
+  list[#list + 1] = spec("gemmes-2", "Gemmes", "near", "BLEND", 0.55, SPOKE)
+  list[#list + 1] = spec("rai", "Rai", "far", "ADD", 0.18)
+  list[#list + 1] = spec("poussiere-1", "Poussiere1", "far", "ADD", 0)
+  list[#list + 1] = spec("poussiere-2", "Poussiere2", "far", "ADD", 0)
+  list[#list + 1] = spec("eclat", "Eclat", "near", "ADD", 0)
+  list[#list + 1] = spec("onde-1", "Onde", "near", "ADD", 0)
+  list[#list + 1] = spec("onde-2", "Onde", "near", "ADD", 0)
   return list
 end
 
@@ -188,6 +187,67 @@ local function layer(ring, item, index, animated, path)
   return holder(frame, item.name, animated, item.ox, item.oy, item.k)
 end
 
+local GLASS = {
+  rest = 0.3, breath = 0.07, glint = 0.32, beam = 0.1,
+  lancets = 12, lap = 3, pulse = 0.9, pane = 0.35, ray = { [4] = 1, [10] = 1 },
+}
+
+local function ease(from, to, value)
+  local part = math.max(0, math.min(1, (value - from) / (to - from)))
+  return part * part * (3 - 2 * part)
+end
+
+local function bump(from, peak, to, value)
+  return ease(from, peak, value) * (1 - ease(peak, to, value))
+end
+
+local function projector(clockOf)
+  local light = { levels = {}, gold = {}, glints = {}, wave = 0, warmth = 0 }
+
+  return function()
+    local state, t = clockOf()
+    local breath, beam, turned = 0, 0, 0
+    light.wave = 0
+
+    if state == "repos" then
+      breath = math.sin(t * 2 * math.pi / 3)
+      beam = 0.5 - 0.5 * math.cos(t * math.pi / 3)
+    elseif state == "ouverture" then
+      light.wave = 0.35 * bump(1.5, 1.8, 2.4, t)
+    elseif state == "prestige" then
+      turned = 90 * ease(0, 1.4, t)
+      beam = 3 * bump(0, 0.5, 2.6, t)
+      light.wave = bump(1.3, 1.6, 3.4, t)
+    end
+
+    for k = 0, GLASS.lancets - 1 do
+      local level, glint = 0, 0
+
+      if state == "repos" then
+        local beat = t - k * GLASS.lap / GLASS.lancets
+        if beat > 0 then glint = bump(0, GLASS.pulse / 2, GLASS.pulse, beat % GLASS.lap) end
+        level = GLASS.rest + GLASS.breath * breath + GLASS.glint * glint
+      elseif state == "ouverture" then
+        level = GLASS.rest * ease(0.4 + 0.1 * k, 0.7 + 0.1 * k, t) + light.wave
+      elseif state == "prestige" then
+        local lead = 0.06 * k
+        level = GLASS.rest + 0.45 * bump(lead, lead + 0.25, lead + 0.5, t) + 0.45 * bump(1.3, 1.5, 1.9, t) + 0.5 * light.wave
+      end
+
+      if state ~= "cache" then level = level + GLASS.beam * beam * (GLASS.ray[k] or 0) end
+
+      light.glints[k + 1] = glint
+
+      local angle = (SPOKE * k - turned) % 90
+      light.levels[k + 1] = math.max(0, math.min(1, level))
+      light.gold[k + 1] = math.max(0, 1 - math.min(angle, 90 - angle) / SPOKE)
+    end
+
+    light.warmth = state == "cache" and 0 or 0.22 + 0.04 * breath + 0.5 * light.wave
+    return light
+  end
+end
+
 local function build(ring, countText)
   if ring.ebonapiCarrier then
     countText:SetParent(ring.ebonapiCarrier)
@@ -203,7 +263,7 @@ local function build(ring, countText)
     records[#records + 1] = layer(ring, item, index, animated, path)
   end
 
-  EbonAPI.PrestigeStage.style(countText, { font = path .. "Chiffre.ttf", size = 38, color = { 250 / 255, 242 / 255, 217 / 255 }, outline = "OUTLINE" })
+  EbonAPI.PrestigeStage.style(countText, { font = path .. "Chiffre.ttf", size = COUNT_SIZE, color = { 250 / 255, 242 / 255, 217 / 255 }, outline = "OUTLINE" })
 
   local copyFrame = CreateFrame("Frame", nil, ring)
   copyFrame:SetAllPoints(ring)
@@ -229,7 +289,7 @@ local function build(ring, countText)
   engraveFrame:SetFrameLevel(ring:GetFrameLevel() + #list + 3)
   engraveFrame:SetAlpha(0)
   local engraveText = engraveFrame:CreateFontString(nil, "OVERLAY")
-  EbonAPI.PrestigeStage.style(engraveText, { font = path .. "Chiffre.ttf", size = 38, color = { 1, 209 / 255, 0 }, outline = "" })
+  EbonAPI.PrestigeStage.style(engraveText, { font = path .. "Chiffre.ttf", size = COUNT_SIZE, color = { 1, 209 / 255, 0 }, outline = "" })
   engraveText:SetPoint("CENTER", engraveFrame, "CENTER", 0, 0)
   engraveText:SetText(countText:GetText() or "")
   records[#records + 1] = holder(engraveFrame, "gravure", animated, 0, 0)
@@ -237,6 +297,35 @@ local function build(ring, countText)
   if not animated then return end
 
   local state = "cache"
+  local since = GetTime()
+
+  ring.ebonapiLight = projector(function() return state, GetTime() - since end)
+
+  local panes = {}
+  for _, record in ipairs(records) do
+    if record.name == "eclat-verre" then panes[#panes + 1] = record.frame end
+  end
+
+  local function gleam(glints)
+    for index, pane in ipairs(panes) do
+      local alpha = glints and glints[index] * GLASS.pane or 0
+      if pane.ebonapiAlpha ~= alpha then
+        pane.ebonapiAlpha = alpha
+        pane:SetAlpha(alpha)
+      end
+    end
+  end
+
+  local driver = CreateFrame("Frame", nil, ring)
+  driver:SetScript("OnUpdate", function() gleam(ring.ebonapiLight().glints) end)
+  driver.ebonapiRest = function() gleam() end
+
+  local function enter(name)
+    state = name
+    since = GetTime()
+    if state ~= "repos" then gleam() end
+  end
+
   local last
   local clocks = {}
   local openClock, secondClock, prestigeClock, prestigeDustClock
@@ -249,7 +338,7 @@ local function build(ring, countText)
     end
     for _, group in ipairs(clocks) do group:Stop() end
     copy.frame:Hide()
-    state = "cache"
+    enter("cache")
   end
 
   local function clock(ms, done)
@@ -263,7 +352,7 @@ local function build(ring, countText)
   local function isDust(record) return record.name == "poussiere-2" end
 
   local function opened()
-    state = "repos"
+    enter("repos")
     Anim.run(records, "rest", notDust)
     secondClock:Play()
   end
@@ -274,12 +363,12 @@ local function build(ring, countText)
 
   local function settled()
     copy.frame:Hide()
-    state = "repos"
+    enter("repos")
     Anim.run(records, "rest", notDust)
   end
 
   local function prestige(previous)
-    state = "prestige"
+    enter("prestige")
     for _, record in ipairs(records) do
       if record.rest then record.rest:Stop() end
     end
@@ -297,7 +386,7 @@ local function build(ring, countText)
   prestigeDustClock = clock(PRESTIGE_DUST_MS, second)
 
   local function opening()
-    state = "ouverture"
+    enter("ouverture")
     Anim.run(records, "open")
     openClock:Play()
   end
@@ -316,4 +405,5 @@ local function build(ring, countText)
   end)
 end
 
+Anim.place.rosace = PLACE
 EbonAPI.PrestigeAnimations.rosace = build

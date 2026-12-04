@@ -3,14 +3,7 @@ local _, ns = ...
 local box
 local boxLabel
 
-local function T(key, fallback)
-    local L = EbonBuilds.L
-    local value = L and L[key]
-    if type(value) == "string" and value ~= key then
-        return value
-    end
-    return fallback
-end
+local T = EbonBuilds.TextOr
 
 local function Managed()
     local automation = EbonBuilds.Automation

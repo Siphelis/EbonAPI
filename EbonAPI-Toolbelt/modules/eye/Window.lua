@@ -7,7 +7,6 @@ local FRAME_NAME = "EbonToolbeltEyeFrame"
 local WIDTH, HEIGHT = 460, 400
 local COL_W, ROW_H, LABEL_W = 56, 23, 176
 local ROW_Y0 = -106
-local MEDIA = "Interface\\AddOns\\EbonAPI-Toolbelt\\media\\"
 local TYPES = { 2, 4, 0, 7, 3, 9, 16, 1, 6, 11, 5, 15 }
 local frame
 local subscribed = false
@@ -59,20 +58,12 @@ local function Cell(parent, x, y)
     local b = CreateFrame("Frame", nil, parent)
     b:SetSize(34, 18)
     b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(b)
-    bg:SetTexCoord(0, 0.53125, 0, 0.6875)
     local mark = b:CreateTexture(nil, "ARTWORK")
     mark:SetSize(14, 14)
     mark:SetPoint("CENTER", b, "CENTER", 0, 0)
     mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     function b:SetState(state)
-        bg:SetTexture(MEDIA .. (state == "keep" and "cellule-vendu" or "cellule-vide"))
-        if state == "destroy" then
-            bg:SetVertexColor(0.55, 0.12, 0.12)
-        else
-            bg:SetVertexColor(1, 1, 1)
-        end
+        ns.PresetColumn.PaintCell(b, state)
         if state == "keep" then mark:Show() else mark:Hide() end
     end
     b:SetState("none")

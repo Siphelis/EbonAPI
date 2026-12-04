@@ -7,7 +7,6 @@ local FRAME_NAME = "EbonToolbeltVendorFrame"
 local WIDTH, HEIGHT = 460, 400
 local COL_W, ROW_H, LABEL_W = 56, 28, 176
 local ICON_SIZE = 32
-local MEDIA = "Interface\\AddOns\\EbonAPI-Toolbelt\\media\\"
 local ICON_SELL = "Interface\\Icons\\INV_Misc_Coin_01"
 local ICON_REPAIR = "Interface\\Icons\\Trade_BlackSmithing"
 local ICON_MERCHANT = "Interface\\Icons\\INV_Misc_Bag_10"
@@ -16,6 +15,7 @@ local view
 local subscribed = false
 local pending = false
 local lastIds = {}
+local lastSold = nil
 
 local function Say(text)
     DEFAULT_CHAT_FRAME:AddMessage(text)
@@ -67,16 +67,22 @@ function V.Save(key, value)
         Live()[key] = value
     end
     V.Refresh()
+    ns.SellSoon()
 end
 
 function V.SetMode(mode)
     Db().vendorMode = mode
+    ns.SellSoon()
 end
 
 function V.SetSell(on)
     Db().vendorSell = on
     if on and EbonAPI and EbonAPI.Actions and EbonAPI.Actions.SetToolbeltAutomation then
         EbonAPI.Actions.SetToolbeltAutomation({ sell = false })
+    end
+    if on then
+        lastSold = nil
+        ns.SellSoon()
     end
 end
 
@@ -94,10 +100,15 @@ function V.AutoSell()
             items[#items + 1] = it
         end
     end
-    local ids = ns.VendorRules.Compute(items, V.Settings())
-    if #ids > 0 then
-        EbonAPI.Actions.SellToolbeltList(ids)
+    local ids, count = ns.VendorRules.Compute(items, V.Settings())
+    if #ids == 0 then
+        lastSold = nil
+        return
     end
+    local signature = table.concat(ids, ",") .. ":" .. count
+    if signature == lastSold then return end
+    lastSold = signature
+    EbonAPI.Actions.SellToolbeltList(ids)
 end
 
 local function SetMatrixBit(classID, q, on)
@@ -136,7 +147,7 @@ local function IconButton(parent, texture, tipKey, onClick)
     b:SetSize(ICON_SIZE, ICON_SIZE)
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(b)
-    bg:SetTexture(MEDIA .. "bouton-icone")
+    bg:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     local tex = b:CreateTexture(nil, "ARTWORK")
     tex:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
     tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
@@ -159,15 +170,12 @@ local function Cell(parent, x, y, onClick)
     local b = CreateFrame("CheckButton", nil, parent)
     b:SetSize(34, 22)
     b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(b)
-    bg:SetTexCoord(0, 0.53125, 0, 0.6875)
     local mark = b:CreateTexture(nil, "ARTWORK")
     mark:SetSize(18, 18)
     mark:SetPoint("CENTER", b, "CENTER", 0, 0)
     mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     local function Paint(on)
-        bg:SetTexture(MEDIA .. (on and "cellule-vendu" or "cellule-vide"))
+        ns.PresetColumn.PaintCell(b, on and "keep" or "none")
         if on then mark:Show() else mark:Hide() end
     end
     local setChecked = b.SetChecked
@@ -220,7 +228,7 @@ end
 
 local function Build()
     local C = ns.PresetColumn
-    local f = C.Window(FRAME_NAME, WIDTH, HEIGHT, ns.L.TB_VENDOR_TITLE, "Interface\\Icons\\INV_Misc_Coin_02", "vendor-cadre")
+    local f = C.Window(FRAME_NAME, WIDTH, HEIGHT, ns.L.TB_VENDOR_TITLE, "Interface\\Icons\\INV_Misc_Coin_02")
     f.col = C.Create(f, { family = "vendor", getValues = Values, onActivate = V.Refresh })
     C.Place(f.col, f)
 
@@ -274,8 +282,7 @@ local function Build()
     for _, k in ipairs({ "copper", "silver", "gold" }) do
         local icon = f:CreateTexture(nil, "ARTWORK")
         icon:SetSize(16, 16)
-        icon:SetTexture(MEDIA .. "piece-" .. (k == "copper" and "cuivre" or k == "silver" and "argent" or "or"))
-        icon:SetTexCoord(0, 0.8125, 0, 0.8125)
+        icon:SetTexture("Interface\\MoneyFrame\\UI-" .. (k == "copper" and "Copper" or k == "silver" and "Silver" or "Gold") .. "Icon")
         local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         fs:SetJustifyH("RIGHT")
         if anchor then

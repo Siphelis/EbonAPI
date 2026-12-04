@@ -112,7 +112,6 @@ Views.newPastille = newPastille
 local function iconTexture(parent, name, key, layer)
   local texture = parent:CreateTexture(nil, layer or "OVERLAY")
 
-  texture:SetTexture(Bricks.media("icons"))
   Bricks.paint(texture, "SetVertexColor", key or "text")
   Views.setIcon(texture, name)
 
@@ -120,7 +119,7 @@ local function iconTexture(parent, name, key, layer)
 end
 
 function Views.setIcon(texture, name)
-  texture:SetTexCoord(Views.iconCoords(name))
+  Bricks.glyph(texture, name)
   texture.icon = name
 end
 

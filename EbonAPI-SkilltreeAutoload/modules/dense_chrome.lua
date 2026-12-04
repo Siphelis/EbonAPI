@@ -112,6 +112,15 @@ local function Arrange(rows)
     return out
 end
 
+function Chrome.OnArt()
+    local dressTree = EbonAPI.DressTree
+    return dressTree and dressTree.artPath and dressTree.artPath("ashTree") ~= nil or false
+end
+
+function Chrome.Bare()
+    return Chrome.OnArt() or EbonAPI.Skins.value("tree.paper.bare") == true
+end
+
 function Chrome.Create(parent, bottom)
     local frame = parent
     local chrome = { frame = frame, bottom = bottom, classButtons = {}, counters = {}, balanceTexts = {}, callbacks = {},
@@ -141,10 +150,23 @@ function Chrome.Create(parent, bottom)
         })
     end
 
+    local stripped = {}
+    local function Strip(piece, method, always)
+        local base = piece[method]
+        piece[method] = function(self)
+            base(self)
+            if always or Chrome.Bare() then EbonAPI.Bricks.unframe(self) end
+            if self == chrome.center then self:Layout() end
+        end
+        if not always then stripped[piece] = method end
+        piece[method](piece)
+    end
+
     local roundSize = EbonAPI.Skins.value(Common.get("stal.roundSizeKey"))
     local PAD, GAP = Dense("pad"), Dense("gap")
     local bar = Make("bare", frame, { width = roundSize + 2 * PAD })
     chrome.bar = bar
+    Strip(bar, "kitRefresh")
 
     local function Coords(button)
         local coords = ClassCoords(button.hub)
@@ -170,15 +192,6 @@ function Chrome.Create(parent, bottom)
         button:SetSize(roundSize, roundSize)
     end
     -- Icones de classe : pas de carre de fond ni de bordure du skin (survol, coche, pressé) ; seul le halo de classe reste.
-    -- Le bouton centre garde sa brique.
-    local function Unframed(button)
-        local base = button.Paint
-        button.Paint = function(self)
-            base(self)
-            EbonAPI.Bricks.unframe(self)
-        end
-        button:Paint()
-    end
     for index, hub in ipairs(hubs) do
         local button = Make("round", bar, {
             icon = Dense("hubIcon"),
@@ -186,7 +199,7 @@ function Chrome.Create(parent, bottom)
             onClick = function() Emit("class", hub.classId) end,
         })
         button.classId, button.hub = hub.classId, hub
-        Unframed(button)
+        Strip(button, "Paint", true)
         PlaceRound(button, index < centerRank and index or index + 1)
         Coords(button)
         button:HookScript("OnEnter", function()
@@ -211,6 +224,7 @@ function Chrome.Create(parent, bottom)
     })
     PlaceRound(center, centerRank)
     chrome.center = center
+    Strip(center, "Paint")
     center:HookScript("OnEnter", function() NS.Nav.CenterTip(center) end)
     center:HookScript("OnLeave", function()
         GameTooltip:Hide()
@@ -220,6 +234,7 @@ function Chrome.Create(parent, bottom)
 
     local slot = Make("bare", frame, { width = Dense("slotWidth") })
     chrome.slot = slot
+    Strip(slot, "kitRefresh")
     chrome.slotWidth = Dense("slotWidth")
     chrome.rightInset = 0
     chrome.leftInset = 0
@@ -405,6 +420,64 @@ function Chrome.Create(parent, bottom)
         for _, button in ipairs(self.classButtons) do PaintClass(button) end
     end
 
+    function chrome:Follow(element)
+        self.bottomItems[#self.bottomItems + 1] = element
+        if not frame:IsVisible() then element:Hide() end
+    end
+
+    local function Cross()
+        local cross = _G.CollectionsJournalCloseButton
+        local low = cross and cross:IsVisible() and cross:GetBottom()
+        return low and low * cross:GetEffectiveScale()
+    end
+
+    function chrome:Cut()
+        local top, low = EbonAPI.DressTree.artTop(), Cross()
+        local tree = EbonAPI.LivingTree.frame()
+        if not (top and low and tree) then return 0 end
+        return math.max(0, (top - low) / tree:GetEffectiveScale())
+    end
+
+    local MINI_LIFT = 80
+
+    function chrome:PlaceMini(mini)
+        local margin = Common.get("stal.miniMargin")
+        local dress = EbonAPI.DressTree
+        local inset = self.leftInset + self.rightInset
+        local left, right
+        if inset > 0 and Chrome.OnArt() then left, right = dress.artSides() end
+        local from, to, scale = slot:GetLeft(), slot:GetRight(), slot:GetEffectiveScale()
+        local docked = left and from and to and scale and scale > 0
+        local owner = docked and slot or frame
+        if mini:GetParent() ~= owner then
+            mini:SetParent(owner)
+            mini:SetFrameStrata(owner:GetFrameStrata())
+        end
+        mini:ClearAllPoints()
+        if docked then
+            left, right = math.max(left / scale, from), math.min(right / scale, to)
+            local room = right - left - GAP
+            local ratio = math.min(1, room / mini:GetWidth())
+            if ratio <= 0 then ratio = 1 end
+            mini:SetScale(ratio)
+            mini:SetPoint("BOTTOM", slot, "BOTTOMLEFT", ((left + right) / 2 - from) / ratio, margin / ratio)
+            EbonAPI.Kit.relevel(mini, slot:GetFrameLevel() + MINI_LIFT)
+        else
+            mini:SetScale(1)
+            mini:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", (self.viewRight or 0) - margin, margin)
+            EbonAPI.Kit.relevel(mini, frame:GetFrameLevel() + Common.get("stal.miniLevel"))
+        end
+        EbonAPI.Bricks.unframe(mini)
+        self.miniDocked = docked and mini or nil
+        if NS.UI and NS.UI.FitLists then NS.UI.FitLists() end
+    end
+
+    function chrome:Floor()
+        local mini = self.miniDocked
+        local top = mini and mini:GetTop()
+        return top and top * mini:GetEffectiveScale() or nil
+    end
+
     local function Dock(on)
         for _, element in ipairs(chrome.bottomItems) do
             if on then element:Show() else element:Hide() end
@@ -417,6 +490,7 @@ function Chrome.Create(parent, bottom)
     current = chrome
 
     function chrome:Layout(side, shown)
+        for piece, method in pairs(stripped) do piece[method](piece) end
         local left = side == "LEFT"
         local width = shown and self.slotWidth or 0
         self.leftInset = (shown and left) and width or 0

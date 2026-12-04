@@ -107,6 +107,22 @@ function Replace.hideChrome(frame, keys, extra, skipThumb)
   end
 end
 
+function Replace.ground(native, kind, hideNative, keep, opts)
+  if not native then
+    return
+  end
+
+  if Bricks.gameArt("art.game") then
+    hideNative(native, keep)
+
+    return
+  end
+
+  hideNative(native)
+
+  return Replace.wrap(native, kind, opts)
+end
+
 function Replace.restore(obj)
   local state = obj and hidden[obj]
 

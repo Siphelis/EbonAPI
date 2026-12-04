@@ -3,9 +3,7 @@ local Actions = EbonAPI.Actions
 local type, tostring, ipairs = type, tostring, ipairs
 local concat = table.concat
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
 Actions.define({
   name = "RequestRaidFinderData", cs = "REQUEST_RAID_FINDER_DATA",
@@ -58,30 +56,18 @@ Actions.define({
 
 Actions.define({
   name = "AnswerRaidFinder", cs = "REQUEST_RAID_FINDER_ANSWER",
-  check = function(accept)
-    if type(accept) ~= "boolean" then
-      return "accept must be true (enter the raid) or false (leave the queue)"
-    end
-  end,
+  check = Actions.kind("boolean", "accept must be true (enter the raid) or false (leave the queue)"),
   body = function(accept) return accept and "1" or "0" end,
 })
 
 Actions.define({
   name = "SearchRaidFinderReplacements", cs = "REQUEST_RAID_FINDER_SEARCH",
-  check = function(start)
-    if type(start) ~= "boolean" then
-      return "start must be true (start the search) or false (stop it)"
-    end
-  end,
+  check = Actions.kind("boolean", "start must be true (start the search) or false (stop it)"),
   body = function(start) return start and "1" or "0" end,
 })
 
 Actions.define({
   name = "TeleportRaidFinder", cs = "REQUEST_RAID_FINDER_TELEPORT",
-  check = function(into)
-    if type(into) ~= "boolean" then
-      return "into must be true (into the raid) or false (out of the raid)"
-    end
-  end,
+  check = Actions.kind("boolean", "into must be true (into the raid) or false (out of the raid)"),
   body = function(into) return into and "1" or "0" end,
 })

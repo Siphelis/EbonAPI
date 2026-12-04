@@ -8,10 +8,6 @@ Actions.define({
 
 Actions.define({
   name = "BuyClassNode", cs = "REQUEST_CLASS_NODE_BUY",
-  check = function(nodeId)
-    if type(nodeId) ~= "number" or nodeId ~= nodeId or nodeId % 1 ~= 0 or nodeId <= 0 then
-      return "the node id must be a positive integer"
-    end
-  end,
+  check = Actions.within(1, nil, "the node id must be a positive integer"),
   body = function(nodeId) return tostring(nodeId) end,
 })

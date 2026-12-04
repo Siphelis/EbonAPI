@@ -681,7 +681,7 @@ function RT.NoteQuestAbandoned(title, questId)
   RT.SetWantedKeys({ WantedKeyOf(tonumber(questId)) }, false)
 end
 
-RT.api:On("QUEST_ABANDONED", function(questId, title) RT.NoteQuestAbandoned(title, questId) end)
+RT.api:On("QUEST_ABANDONED", function(_, questId, title) RT.NoteQuestAbandoned(title, questId) end)
 
 function RT.GetBoardStatusText()
   local problem = RT.GetBoardProblem()

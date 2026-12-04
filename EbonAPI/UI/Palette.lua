@@ -14,7 +14,7 @@ local KEYS = Catalog.PALETTE
 local CLASSES = {
   background = { "bg", "bgSoft", "card", "checkbox", "headerBg", "navBg", "pageBg", "footerBg", "well", "menuBg" },
   foreground = { "text", "muted", "title" },
-  fixed = { "buttonText", "buttonDisabledText", "selectedText", "shadow", "success", "danger", "caution" },
+  fixed = { "buttonText", "buttonDisabledText", "selectedText", "shadow", "success", "danger", "caution", "frameFill", "frameInk", "readInk", "readTitle", "woodFill", "panelFill" },
   accent = {
     "border", "borderDim", "button", "buttonBorder", "buttonHover", "buttonDisabledBorder", "checkboxBorder",
     "checked", "thumb", "selected", "heading", "menu", "focus", "buttonHoverFill", "rowHover",

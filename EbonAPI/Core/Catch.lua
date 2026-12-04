@@ -31,9 +31,7 @@ Catch.internal = nil
 Catch.internalCount = 0
 Catch.lost = 0
 
-local function reportInternal(err)
-  pcall(EbonAPI.Problems.bug, "EbonAPI", "catch", tostring(err))
-end
+local reportInternal
 
 local function internal(err)
   Catch.internal = err
@@ -198,6 +196,7 @@ local function foreignName(message, lm, stack, ls)
   end
 
   if find(lm, "interface\\framexml", 1, true) or find(ls, "interface\\framexml", 1, true)
+    or find(lm, "interface\\sharedxml", 1, true) or find(ls, "interface\\sharedxml", 1, true)
     or find(lm, "blizzard_", 1, true) or find(ls, "blizzard_", 1, true) then
     return "Blizzard"
   end
@@ -282,6 +281,28 @@ local function remember(signature, value)
 
   bursts[signature] = value
   burstCount = burstCount + 1
+end
+
+local function reportInternalError(err)
+  local text = tostring(err)
+
+  if not folders then
+    build()
+  end
+
+  local addon, _, other = attribute(text, "")
+
+  if addon then
+    EbonAPI.Problems.bug(addon, "catch", text)
+  elseif other and match(text, "^.-:%d+:") then
+    foreign(other, text, time())
+  else
+    EbonAPI.Problems.bug("EbonAPI", "catch", text)
+  end
+end
+
+reportInternal = function(err)
+  pcall(reportInternalError, err)
 end
 
 local function bug(addon, message, stack, at, triggered, signature)

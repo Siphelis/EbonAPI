@@ -3,9 +3,7 @@ local Actions = EbonAPI.Actions
 local type, tostring, ipairs = type, tostring, ipairs
 local concat, sort = table.concat, table.sort
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
 local function positive(value)
   return integer(value) and value > 0

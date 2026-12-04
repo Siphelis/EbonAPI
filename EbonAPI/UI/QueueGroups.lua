@@ -418,12 +418,25 @@ function QueueGroups.build(parent, opts)
   end
 
   local function skinLine(line, st, mode)
-    local key = mode .. st.id
+    local game = Bricks.gameArt("art.game") and true or false
+    local key = mode .. st.id .. (game and "g" or "")
     if line.skinKey == key then
       return
     end
 
     line.skinKey = key
+    if game then
+      line:SetBackdrop(nil)
+      line.bg:Hide()
+      line.guide:Hide()
+      line.hover:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+      line.hover:SetBlendMode("ADD")
+      line.hover:SetVertexColor(1, 1, 1, 1)
+      return
+    end
+
+    line.hover:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+    line.hover:SetBlendMode("BLEND")
     if mode == "head" then
       line:SetBackdrop(backdropOf(st.shape, st.radius))
       tint(line, "SetBackdropColor", st.headBg, 1)

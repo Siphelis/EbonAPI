@@ -338,7 +338,7 @@ end
 
 local function creer(frame, K, nom, mode, d)
   local t = frame:CreateTexture(nil, "ARTWORK")
-  t:SetTexture(ART .. nom .. ".tga")
+  t:SetTexture(ART .. nom)
   t:SetBlendMode(mode)
   t:Hide()
   return { t = t, f = frame, K = K, s = false, d = d }

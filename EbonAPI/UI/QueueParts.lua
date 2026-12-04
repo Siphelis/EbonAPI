@@ -196,7 +196,21 @@ local function media(key, fallback)
   return value("media." .. key, fallback)
 end
 
+local ART_BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+local ART_THUMB = "Interface\\Buttons\\UI-SliderBar-Button-Horizontal"
+local ART_LINE = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+local ART_BACK = "Interface\\Tooltips\\UI-Tooltip-Background"
+local ART_EDGE = "Interface\\Tooltips\\UI-Tooltip-Border"
+
+local function artOn()
+  return Bricks.gameArt ~= nil and Bricks.gameArt("art.game") and true or false
+end
+
 local function look()
+  if artOn() then
+    return "game", 0, max(0, tonumber(value("widgets.queue.gap")) or 1)
+  end
+
   local ok, corners = pcall(Parameters.value, nil, "corners")
   local round = ok and tonumber(corners) or 0
   local shape = value("widgets.queue.shape")
@@ -223,7 +237,12 @@ local function backdropOf(shape, radius, edgeOnly)
   local backdrop = backdrops[id]
   if not backdrop then
     local solid = media("solid", "Interface\\Buttons\\WHITE8X8")
-    if shape == "round" then
+    if shape == "game" then
+      backdrop = {
+        bgFile = (not edgeOnly) and ART_BACK or nil, edgeFile = ART_EDGE, edgeSize = 10,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+      }
+    elseif shape == "round" then
       local edge = max(4, radius)
       local inset = floor(edge * 0.25)
       backdrop = {
@@ -269,7 +288,9 @@ local function shine(frame, on)
 end
 
 local function edgeColor(frame, shape, key, alpha)
-  if shape == "bevel" then
+  if shape == "game" then
+    frame:SetBackdropBorderColor(1, 1, 1, 1)
+  elseif shape == "bevel" then
     frame:SetBackdropBorderColor(0, 0, 0, 1)
   else
     tint(frame, "SetBackdropBorderColor", key, alpha)
@@ -358,6 +379,10 @@ local function pipPiece(parent)
   local frame = CreateFrame("Frame", nil, parent)
   local pips = piece({ frame = frame, mem = {}, steps = {} })
   local solid = media("solid", "Interface\\Buttons\\WHITE8X8")
+  if artOn() then
+    solid = ART_BAR
+  end
+
   for i = 1, PIPS do
     local step = frame:CreateTexture(nil, "ARTWORK")
     step:SetTexture(solid)
@@ -373,11 +398,13 @@ local function pipPiece(parent)
   function pips:Set(left, total, lane)
     local on, n = pipCount(left, total)
     local key = QueueParts.laneColor(lane)
-    if same(self.mem, on, n, key, hue(key), hue("muted")) then
+    if same(self.mem, on, n, key, hue(key), hue("muted"), artOn()) then
       return
     end
 
+    local sheet = artOn() and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8")
     for i, step in ipairs(self.steps) do
+      step:SetTexture(sheet)
       if i > n then
         step:Hide()
       else
@@ -424,7 +451,7 @@ function QueueParts.bar(parent)
   local bar = piece({ frame = frame, mem = {}, fraction = 0 })
   frame:SetWidth(tonumber(value("widgets.queue.bar.width")) or 60)
   bar.fill = frame:CreateTexture(nil, "ARTWORK")
-  bar.fill:SetTexture(media("solid", "Interface\\Buttons\\WHITE8X8"))
+  bar.fill:SetTexture(artOn() and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8"))
   frame:SetScript("OnSizeChanged", function()
     fillBar(bar)
   end)
@@ -441,15 +468,20 @@ function QueueParts.bar(parent)
     shape_frame(frame, shape, radius)
     tint(frame, "SetBackdropColor", shape == "bevel" and "shadow" or "borderDim", shape == "bevel" and 0.6 or 0.5)
     edgeColor(frame, shape, "borderDim", 0.5)
+    self.fill:SetTexture(shape == "game" and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8"))
     tint(self.fill, "SetVertexColor", key)
+    if self.fill.SetGradientAlpha and shape == "game" then
+      self.fill:SetGradientAlpha("VERTICAL", 1, 1, 1, 1, 1, 1, 1, 1)
+    end
+
     if self.fill.SetGradientAlpha and shape == "bevel" then
       local color = THEME[key]
       self.fill:SetGradientAlpha("VERTICAL", color[1] * 0.6, color[2] * 0.6, color[3] * 0.6, 1,
         min(1, color[1] * 1.2), min(1, color[2] * 1.2), min(1, color[3] * 1.2), 1)
     end
 
-    frame:SetHeight(tonumber(value("widgets.queue.bar.height")) or (shape == "bevel" and 8 or 6))
-    self.inset = shape == "round" and max(1, floor(radius / 3)) or 1
+    frame:SetHeight(tonumber(value("widgets.queue.bar.height")) or (shape == "game" and 12 or shape == "bevel" and 8 or 6))
+    self.inset = shape == "game" and 3 or shape == "round" and max(1, floor(radius / 3)) or 1
     self.fraction, self.shape = fraction, shape
     fillBar(self)
   end
@@ -476,6 +508,7 @@ function QueueParts.range(parent)
   range.mark:SetTexture(solid)
   range.mark:SetWidth(2)
   range.mark:SetHeight(10)
+  range.art = false
 
   function range:Set(avg, maximum, scale)
     avg, maximum = max(0, num(avg)), max(0, num(maximum))
@@ -487,8 +520,19 @@ function QueueParts.range(parent)
 
     local key = LEVEL_COLOR[QueueParts.level(maximum, QueueParts.LIMITS.range)]
     local width = frame:GetWidth() or 0
-    if same(self.mem, avg, maximum, scale, hue(key), width, hue("text")) then
+    local art = artOn()
+    if same(self.mem, avg, maximum, scale, hue(key), width, hue("text"), art) then
       return
+    end
+
+    if art ~= self.art then
+      local sheet = art and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8")
+      self.track:SetTexture(sheet)
+      self.fill:SetTexture(sheet)
+      self.mark:SetTexture(art and ART_THUMB or sheet)
+      self.mark:SetWidth(art and 16 or 2)
+      self.mark:SetHeight(art and 16 or 10)
+      self.art = art
     end
 
     local from = floor(min(1, avg / scale) * width + 0.5)
@@ -498,8 +542,13 @@ function QueueParts.range(parent)
     self.fill:SetWidth(max(1, to - from))
     tint(self.fill, "SetVertexColor", key, 0.6)
     self.mark:ClearAllPoints()
-    self.mark:SetPoint("LEFT", frame, "LEFT", min(max(0, width - 2), from), 0)
-    tint(self.mark, "SetVertexColor", "text")
+    if art then
+      self.mark:SetPoint("CENTER", frame, "LEFT", min(width, from), 0)
+      self.mark:SetVertexColor(1, 1, 1, 1)
+    else
+      self.mark:SetPoint("LEFT", frame, "LEFT", min(max(0, width - 2), from), 0)
+      tint(self.mark, "SetVertexColor", "text")
+    end
     self.color, self.from, self.to = key, from, to
   end
 
@@ -519,7 +568,7 @@ function QueueParts.ring(parent)
   local frame = CreateFrame("Frame", nil, parent)
   local ring = piece({ frame = frame, mem = {} })
   local size = tonumber(value("widgets.queue.ring.size")) or 36
-  local texture = media("ring", "Interface\\AddOns\\EbonAPI\\Media\\Ring.tga")
+  local texture = media("ring", "Interface\\AddOns\\EbonAPI\\Media\\Ring")
   frame:SetWidth(size)
   frame:SetHeight(size)
   ring.track = frame:CreateTexture(nil, "ARTWORK")
@@ -606,9 +655,31 @@ function QueueParts.chips(parent)
       chip.label:SetPoint("LEFT", button, "LEFT", 22, 0)
       chip.count:ClearAllPoints()
       chip.count:SetPoint("LEFT", chip.label, "RIGHT", 6, 0)
-      shape_frame(button, shape, radius)
-      tint(button, "SetBackdropColor", active and "focus" or "card", active and 0.2 or 0)
-      edgeColor(button, shape, active and "focus" or "borderDim", 1)
+      if shape == "game" then
+        if button.queueShape ~= "none" then
+          button:SetBackdrop(nil)
+          button.queueShape = "none"
+        end
+
+        if not button.line then
+          button.line = button:CreateTexture(nil, "BACKGROUND")
+          button.line:SetTexture(ART_LINE)
+          button.line:SetBlendMode("ADD")
+          button.line:SetAllPoints(button)
+          button:SetHighlightTexture(ART_LINE, "ADD")
+        end
+
+        hide_or_show(button.line, active)
+      else
+        if button.line then
+          button.line:Hide()
+        end
+
+        shape_frame(button, shape, radius)
+        tint(button, "SetBackdropColor", active and "focus" or "card", active and 0.2 or 0)
+        edgeColor(button, shape, active and "focus" or "borderDim", 1)
+      end
+
       local width = ceil(22 + (chip.label:GetStringWidth() or 0) + (item.count ~= nil and 6 + (chip.count:GetStringWidth() or 0) or 0) + 8)
       button:SetHeight(22)
       button:SetWidth(width)

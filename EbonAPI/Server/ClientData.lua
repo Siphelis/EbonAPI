@@ -1,6 +1,8 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.ClientData = {}
 
+EbonAPI.ClientData.FRAME_ART = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\FrameGeneral\\"
+
 local ClientData = EbonAPI.ClientData
 local EchoCatalog = EbonAPI.EchoCatalog
 local Handle = EbonAPI.Handle

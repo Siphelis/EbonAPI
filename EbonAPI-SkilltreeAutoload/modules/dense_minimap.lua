@@ -63,6 +63,16 @@ local function BuildIndex(mini)
     return true
 end
 
+local function HubTint(tex, hub)
+    if hub.token then
+        pcall(EbonAPI.Palette.paint, tex, "SetVertexColor", hub.token)
+    elseif type(hub.color) == "number" then
+        tex:SetVertexColor(EbonAPI.Palette.unpackColor(hub.color))
+    elseif type(hub.color) == "table" then
+        tex:SetVertexColor(hub.color[1] or hub.color.r or 1, hub.color[2] or hub.color.g or 1, hub.color[3] or hub.color.b or 1)
+    end
+end
+
 -- Cree les reperes de hubs (une seule fois) : points aux couleurs de classe, comme la maquette.
 local function BuildHubs(mini)
     local solid = mini.solid
@@ -71,14 +81,7 @@ local function BuildHubs(mini)
     for i = 1, #hubs do
         local px, py = Project(mini, hubs[i].x, hubs[i].y)
         local tex = NewTexture(mini.canvas, LEVEL_HUBS, Dense("hubKey"), solid)
-        local c = hubs[i].color
-        if hubs[i].token then
-            pcall(EbonAPI.Palette.paint, tex, "SetVertexColor", hubs[i].token)
-        elseif type(c) == "number" then
-            tex:SetVertexColor(EbonAPI.Palette.unpackColor(c))   -- couleur de classe de la maquette
-        elseif type(c) == "table" then
-            tex:SetVertexColor(c[1] or c.r or 1, c[2] or c.g or 1, c[3] or c.b or 1)
-        end
+        HubTint(tex, hubs[i])
         tex:SetSize(Dense("hubPx"), Dense("hubPx"))
         tex:SetPoint("CENTER", mini.canvas, "TOPLEFT", px, -py)
         mini.hubTex[i] = tex
@@ -95,16 +98,56 @@ local function CurrencyPaint(n)
     return true
 end
 
+local function Tint(texture, color, alpha)
+    EbonAPI.Palette.unpaint(texture, "SetVertexColor")
+    EbonAPI.Palette.unalpha(texture)
+    texture:SetVertexColor(color[1], color[2], color[3], alpha or 1)
+    texture:SetAlpha(alpha or 1)
+end
+
+local function Frame(mini, jewels)
+    if mini.jewels == jewels then return end
+    mini.jewels = jewels
+    local box, value, spec = mini.element, EbonAPI.Skins.value, EbonAPI.Common.get("stal.jewels")
+    local parts = { box.view, unpack(box.edges or {}) }
+    for _, part in ipairs(parts) do
+        if jewels then
+            Tint(part, spec.path, part == box.view and spec.miniView or spec.miniEdge)
+        else
+            Tint(part, spec.white)
+            EbonAPI.Palette.paint(part, "SetVertexColor", value("widgets.miniview." .. (part == box.view and "view" or "viewBorder")))
+            if part == box.view then EbonAPI.Palette.alpha(part, value("widgets.miniview.viewAlpha") or 1) end
+        end
+    end
+    for index, hub in ipairs(NS.Dense.Data.Hubs or {}) do
+        local tex = mini.hubTex[index]
+        local r, g, b = NS.HexToRGB(hub.color)
+        if jewels and r then
+            Tint(tex, { r * spec.miniHub, g * spec.miniHub, b * spec.miniHub })
+        else
+            HubTint(tex, hub)
+        end
+    end
+end
+
 -- Recolore les noeuds et les liens dont l'etat a change depuis le dernier passage (rien si rien n'a change).
 local function Paint(mini)
     local snap = mini.snapshot
     if not (mini.nodes and snap and snap.state) then return end
     local state = snap.state
     local nodes = mini.nodes
+    local jewels = NS.Dense.Jewels.On()
+    Frame(mini, jewels)
     for i = 1, mini.nodesDone do
         local n = nodes[i]
         local st = state[n.id] or "unknown"
-        if st ~= n.st then
+        local tone = jewels and NS.Dense.Jewels.NodeTone(NS.Dense.Data.ById[n.id], snap)
+        if tone then
+            if tone ~= n.st then
+                n.st = tone
+                Tint(n.tex, tone)
+            end
+        elseif st ~= n.st then
             n.st = st
             if not CurrencyPaint(n) then EbonAPI.Palette.paint(n.tex, "SetVertexColor", StateKey(st)) end
             n.tex:SetAlpha((st == "active" or st == "ready") and 1 or Dense("minimapIdleAlpha") or 1)
@@ -114,7 +157,13 @@ local function Paint(mini)
     for i = 1, mini.linksDone do
         local l = links[i]
         local lit = state[l.a] == "active" and state[l.b] == "active"
-        if lit ~= l.lit then
+        if jewels and NS.Dense.Data.ById[l.a] then
+            local tone = NS.Dense.Jewels.LinkTone(l.a, l.b, snap)
+            if tone ~= l.lit then
+                l.lit = tone
+                for j = 1, #l.tex do Tint(l.tex[j], tone) end
+            end
+        elseif lit ~= l.lit then
             l.lit = lit
             local key = lit and Dense("linkLitKey") or Dense("linkKey")
             for j = 1, #l.tex do EbonAPI.Palette.paint(l.tex[j], "SetVertexColor", key) end

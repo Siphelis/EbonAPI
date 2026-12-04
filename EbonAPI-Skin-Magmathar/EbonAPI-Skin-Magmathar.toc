@@ -11,4 +11,5 @@ Coeur.lua
 Rougeoiement.lua
 Gouttes.lua
 Coulee.lua
+Traces.lua
 Magmathar.lua

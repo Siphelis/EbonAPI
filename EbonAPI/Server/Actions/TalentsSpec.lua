@@ -2,15 +2,9 @@ local Actions = EbonAPI.Actions
 
 local type, tostring, concat = type, tostring, table.concat
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
-local function specCheck(index)
-  if not integer(index) or index < 1 or index > 5 then
-    return "the specialization index must be an integer from 1 to 5"
-  end
-end
+local specCheck = Actions.within(1, 5, "the specialization index must be an integer from 1 to 5")
 
 local function specBody(index)
   return tostring(index)

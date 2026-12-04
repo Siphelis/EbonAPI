@@ -45,6 +45,28 @@ local function integer(value)
   return type(value) == "number" and value == value and value % 1 == 0
 end
 
+Actions.integer = integer
+
+function Actions.within(low, high, message, optional)
+  return function(value)
+    if optional and value == nil then
+      return
+    end
+
+    if not integer(value) or value < low or high and value > high then
+      return message
+    end
+  end
+end
+
+function Actions.kind(wanted, message, optional)
+  return function(value)
+    if not (optional and value == nil) and type(value) ~= wanted then
+      return message
+    end
+  end
+end
+
 local function enqueue(cs, body)
   local number = type(cs) == "number" and cs or Opcodes.numberCS(cs) or Ebonhold.OpcodeCS(cs)
 
@@ -230,27 +252,21 @@ local function perks()
   return type(pe) == "table" and type(pe.Perks) == "table" and pe.Perks or {}
 end
 
+Actions.perks = perks
+
 local function runData()
   local ok, data = pcall(function() return _G.ProjectEbonhold.PlayerRunService.GetCurrentData() end)
 
   return ok and type(data) == "table" and data or {}
 end
 
-local function spellCheck(spellId)
-  if not integer(spellId) or spellId <= 0 then
-    return "the spell id must be a positive integer"
-  end
-end
+local spellCheck = Actions.within(1, nil, "the spell id must be a positive integer")
 
 Actions.spellCheck = spellCheck
 
 function Actions.spellBody(spellId) return tostring(spellId) end
 
-local function indexCheck(index)
-  if not integer(index) or index < 0 or index > 2 then
-    return "the card index must be 0, 1 or 2"
-  end
-end
+local indexCheck = Actions.within(0, 2, "the card index must be 0, 1 or 2")
 
 Actions.define({
   name = "RerollEchoes", cs = "REQUEST_REROLL", service = { "PerkService", "RequestReroll" },

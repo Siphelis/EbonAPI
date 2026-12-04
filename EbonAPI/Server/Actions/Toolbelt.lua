@@ -3,9 +3,7 @@ local Actions = EbonAPI.Actions
 local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostring
 local concat, format = table.concat, string.format
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
 local function mask(value)
   return integer(value) and value >= 0 and value <= 4294967295

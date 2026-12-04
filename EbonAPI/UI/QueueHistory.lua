@@ -67,9 +67,12 @@ end
 
 local function box(frame, shape, bgKey, edgeKey)
   local solid = S("media.solid", "Interface\\Buttons\\WHITE8X8")
-  local id = shape .. solid
+  local art = Bricks.gameArt("art.game")
+  local id = shape .. solid .. (art and "art" or "")
   if frame.stripShape ~= id then
-    if shape == "round" then
+    if art then
+      frame:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    elseif shape == "round" then
       frame:SetBackdrop({ bgFile = solid, edgeFile = S("media.rounded", solid), edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     else
       frame:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1 })
@@ -77,8 +80,13 @@ local function box(frame, shape, bgKey, edgeKey)
     frame.stripShape = id
   end
 
-  tint(frame, "SetBackdropColor", bgKey, 1)
-  tint(frame, "SetBackdropBorderColor", edgeKey, 1)
+  if art then
+    frame:SetBackdropColor(1, 1, 1, 1)
+    frame:SetBackdropBorderColor(1, 1, 1, 1)
+  else
+    tint(frame, "SetBackdropColor", bgKey, 1)
+    tint(frame, "SetBackdropBorderColor", edgeKey, 1)
+  end
 end
 
 -- The value of second `i` (1 to 300, oldest first) of a series, zero before the history starts.
@@ -309,7 +317,7 @@ function QueueStrips.history(parent, opts)
     local n = history and floor(num(history.seconds)) or 0
     n = max(0, min(n, SECONDS))
     local shape = self.shape
-    local solidKey = S("media.solid", "Interface\\Buttons\\WHITE8X8")
+    local solidKey = S("media.solid", "Interface\\Buttons\\WHITE8X8") .. (Bricks.gameArt("art.game") and "art" or "")
     local lists = history or {}
 
     for r, line in ipairs(self.rows) do

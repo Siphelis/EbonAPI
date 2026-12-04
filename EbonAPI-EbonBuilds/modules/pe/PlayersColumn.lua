@@ -37,10 +37,7 @@ local function text(key)
     return ns.L[key] or key
 end
 
-local function put(object, parent, x, y)
-    object:ClearAllPoints()
-    object:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-end
+local put = EbonBuilds.Put
 
 local function line(frame, y)
     local tex = frame:CreateTexture(nil, "ARTWORK")
@@ -236,8 +233,7 @@ function Column.Build(parent, view)
     column.favoriteStar:SetWidth(14)
     column.favoriteStar:SetHeight(14)
     column.favoriteStar:SetPoint("LEFT", column.favorites, "LEFT", 12, 0)
-    column.favoriteStar:SetTexture(EbonAPI.Bricks.media("icons"))
-    column.favoriteStar:SetTexCoord(EbonAPI.Bricks.glyphCoords("starOn"))
+    EbonAPI.Bricks.glyph(column.favoriteStar, "starOn")
     column.favoriteStar:SetVertexColor(1, 0.82, 0, 1)
     column.favoritesCount = counter(frame, FAVORITE_Y, function() return column.favoritesTotal end)
 

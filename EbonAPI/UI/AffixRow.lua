@@ -16,17 +16,7 @@ local MARGIN = 4
 local NONE_KEY = "AFFIX_ROW_NONE"
 local NONE = "none"
 
-local function tr(key, fallback)
-  if EbonAPI.L then
-    local text = EbonAPI.L[key]
-
-    if type(text) == "string" and text ~= "" and text ~= key then
-      return text
-    end
-  end
-
-  return fallback
-end
+local tr = EbonAPI.Lib.textOr
 local FALLBACK = {
   ["palette.text"] = 0xFFFFFF,
   ["palette.title"] = 0xFFD100,

@@ -34,6 +34,7 @@ RT.ROUTE_ICONS = { record = ICON_RECORD, play = ICON_PLAY, skip = ICON_SKIP, sto
 
 local routeWindow
 local rows = {}
+local rowList
 local expanded = {}
 local scrollOffset = 0
 local entries = {}
@@ -566,7 +567,7 @@ local function Scroll(delta)
 end
 
 local function CreateRow(index)
-  local row = Skin.Row(routeWindow.content, "AutoCallboardRouteRow" .. index, "LeftButtonUp", "RightButtonUp")
+  local row = Skin.Row(rowList, "AutoCallboardRouteRow" .. index, "LeftButtonUp", "RightButtonUp")
 
   row:SetScript("OnClick", OnRowClick)
   row:HookScript("OnEnter", function(self)
@@ -738,6 +739,7 @@ function RT.RefreshRouteWindow()
       row:SetPoint("RIGHT", routeWindow.content, "RIGHT", -ROW_RIGHT, 0)
       Skin.PaintRow(row, row.selected)
       row:Show()
+      EbonAPI.Bricks.reading(row)
     end
   end
 
@@ -854,10 +856,17 @@ function RT.CreateRouteWindow()
   routeWindow:EnableMouseWheel(true)
   routeWindow:SetScript("OnMouseWheel", function(_, delta) Scroll(-delta) end)
 
+  rowList = CreateFrame("Frame", nil, content)
+  rowList:SetFrameLevel(content:GetFrameLevel())
+  rowList:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -BodyTop())
+  rowList:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+
   for i = 1, VISIBLE_ROWS do
     rows[i] = CreateRow(i)
     rows[i]:Hide()
   end
+
+  EbonAPI.Bricks.reading(rowList)
 
   routeWindow:Hide()
 

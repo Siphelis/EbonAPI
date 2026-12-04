@@ -31,6 +31,7 @@ Core\QuestImportExport.lua
 Core\InstanceMatcher.lua
 Core\Board.lua
 UI\Skin.lua
+UI\Backdrop.lua
 Core\Util.lua
 Core\State.lua
 Core\Migration.lua
@@ -69,7 +70,8 @@ Features\RouteRecorder.lua
 Features\RoutePlayer.lua
 Features\RouteShare.lua
 UI\RouteArrow.lua
-UI\ArrowGallery.lua
+UI\ArrowCracks.lua
+UI\ArrowStyles.lua
 UI\RouteWindow.lua
 UI\RouteBrowsers.lua
 Features\Update.lua

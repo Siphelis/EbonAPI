@@ -91,6 +91,13 @@ local function newRow(self)
   row.fill:SetTexture(Bricks.media("solid"))
   row.fill:SetAllPoints(row)
   row.fill:Hide()
+  if Bricks.gameArt("art.game") then
+    row.game = true
+    row.fill:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    row.fill:SetBlendMode("ADD")
+    row.fill:SetVertexColor(1, 1, 1)
+    row.fill:SetAlpha(0.5)
+  end
   row.dot = QueueParts.dot(row)
   row.dot:Frame():SetPoint("LEFT", row, "LEFT", inset, 0)
   row.name = Bricks.text(row, "small", "text")
@@ -123,7 +130,10 @@ local function newRow(self)
   row:EnableMouse(true)
   row:SetScript("OnEnter", function(r)
     r.hovered = true
-    tint(r.fill, "SetVertexColor", value("kit.table.hover", "rowHover"))
+    if not r.game then
+      tint(r.fill, "SetVertexColor", value("kit.table.hover", "rowHover"))
+    end
+
     r.fill:Show()
     if self.opts.onEnter and r.who ~= nil then
       pcall(self.opts.onEnter, r.who)
@@ -354,6 +364,7 @@ function QueueStrips.activity(parent, opts)
   for i, column in ipairs(COLUMNS) do
     local header = Bricks.flatButton(frame.head)
 
+    header.hoverBand = true
     header.label:ClearAllPoints()
     header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
     header.label:SetPoint("RIGHT", header, "RIGHT", -(arrow + inset * 2), 0)

@@ -9,25 +9,24 @@ local RING = 2
 local HALO = DISC + 2 * RING
 local EDGE = DISC + 8
 local EDGE_CASE = 40
-local DEFAULT_RING = "Interface\\AddOns\\EbonAPI\\Media\\Ring.tga"
+local DEFAULT_RING = "Interface\\AddOns\\EbonAPI\\Media\\Ring"
+local GAME_RING = Bricks.GAME_RING
+local GAME_RIM = GAME_RING.file
+local GAME_RIM_COORDS = {
+  GAME_RING.left / GAME_RING.sheet, (GAME_RING.left + GAME_RING.side) / GAME_RING.sheet,
+  GAME_RING.top / GAME_RING.sheet, (GAME_RING.top + GAME_RING.side) / GAME_RING.sheet,
+}
+local GAME_RIM_SIZE = DISC + 6
 local GOLD_FALLBACK = 0xFFD100
 local NEUTRAL_FALLBACK = 0x808080
 local EMPTY_FALLBACK = 0x0D0D0D
 
 local ipairs, pairs, floor = ipairs, pairs, math.floor
-local type = type
+local type, unpack = type, unpack
 
 local instances = setmetatable({}, { __mode = "k" })
 
-local function general(key, fallback)
-  local found = Bricks.value(key)
-
-  if type(found) ~= "number" then
-    return fallback
-  end
-
-  return found
-end
+local general = Bricks.number
 
 local function solid()
   return Bricks.media("solid") or DEFAULT_SOLID
@@ -45,17 +44,7 @@ local function emptyColor()
   return Palette.unpackColor(floor(general("widgets.railDisc.empty", EMPTY_FALLBACK)))
 end
 
-local function tr(key, fallback)
-  if EbonAPI.L then
-    local text = EbonAPI.L[key]
-
-    if type(text) == "string" and text ~= "" and text ~= key then
-      return text
-    end
-  end
-
-  return fallback
-end
+local tr = EbonAPI.Lib.textOr
 
 local function layer(parent, drawLayer, r, g, b, path)
   local texture = parent:CreateTexture(nil, drawLayer)
@@ -96,6 +85,26 @@ local function classRGB(color)
   return color.r or color[1] or nr, color.g or color[2] or ng, color.b or color[3] or nb
 end
 
+local function edgeOf(edge)
+  if Bricks.gameArt("art.game") then
+    edge:SetWidth(GAME_RIM_SIZE)
+    edge:SetHeight(GAME_RIM_SIZE)
+    edge:SetTexture(GAME_RIM)
+    edge:SetTexCoord(unpack(GAME_RIM_COORDS))
+    edge:SetVertexColor(1, 1, 1, 1)
+
+    return
+  end
+
+  local er, eg, eb = emptyColor()
+
+  edge:SetWidth(EDGE)
+  edge:SetHeight(EDGE)
+  edge:SetTexture(Bricks.media("ring") or DEFAULT_RING)
+  edge:SetTexCoord(Bricks.caseCoords(EDGE_CASE))
+  edge:SetVertexColor(er, eg, eb, 1)
+end
+
 local function paint(self)
   local spec = self.spec
   local gr, gg, gb = goldColor()
@@ -126,12 +135,8 @@ local function paint(self)
       SetPortraitToTexture(self.kitDisc, path)
     end
 
-    local er, eg, eb = emptyColor()
-
     self.kitDisc:SetVertexColor(1, 1, 1, 1)
-    self.kitEdge:SetTexture(Bricks.media("ring") or DEFAULT_RING)
-    self.kitEdge:SetTexCoord(Bricks.caseCoords(EDGE_CASE))
-    self.kitEdge:SetVertexColor(er, eg, eb, 1)
+    edgeOf(self.kitEdge)
     self.kitEdge:Show()
     self.kitCaption:SetText(Kit.evaluate(self, spec.initials) or "")
 

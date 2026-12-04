@@ -13,11 +13,14 @@ Problems.declare("EbonAPI", "EBONAPI", {
 })
 
 local missingOpen = false
+local lastSource = nil
 
 function EchoCatalog.Database()
   local database = Ebonhold.PerkDatabase()
 
   if type(database) ~= "table" or next(database) == nil then
+    lastSource = nil
+
     if not missingOpen then
       Problems.report(Problems.new("EbonAPI", "ECHOES.CATALOG_MISSING", { reason = "source_missing" }))
       missingOpen = true
@@ -30,6 +33,8 @@ function EchoCatalog.Database()
     missingOpen = false
     Problems.restore("EbonAPI", "ECHOES.CATALOG_MISSING")
   end
+
+  lastSource = database
 
   return database
 end
@@ -264,6 +269,16 @@ end
 function EchoCatalog.GroupKey(spellId)
   if type(spellId) ~= "number" then
     return nil
+  end
+
+  local cache = groupsCache
+
+  if cache and cache.source == lastSource then
+    local key = cache.keys[spellId]
+
+    if key then
+      return key
+    end
   end
 
   local database, reason = EchoCatalog.Database()

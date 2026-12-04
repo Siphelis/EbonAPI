@@ -13,8 +13,8 @@ Bricks.CONTRACT.choice = { "SetItems", "SetValue", "GetValue", "SetCount", "SetW
 
 local SHAPES = { segment = true, chips = true }
 
-local function key(shape, name)
-  return S("widgets.choice." .. shape .. "." .. name)
+local function key(shape, name, reached)
+  return S("widgets.choice." .. shape .. "." .. (reached and "reached." or "") .. name)
 end
 
 local function validItems(owner, items, level)
@@ -48,6 +48,11 @@ local function validItems(owner, items, level)
     if item.count ~= nil and type(item.count) ~= "number" then
       error(format("EbonAPI: %s: choice item %d count expects a number, got %s", owner, index, tostring(item.count)),
         level + 1)
+    end
+
+    if item.reached ~= nil and type(item.reached) ~= "boolean" then
+      error(format("EbonAPI: %s: choice item %d reached expects a boolean, got %s", owner, index,
+        tostring(item.reached)), level + 1)
     end
   end
 end
@@ -91,13 +96,21 @@ end
 function BOX:Paint(chip)
   local shape = self:Shape()
   local selected = self.value ~= nil and chip.id == self.value
+  local reached = chip.reached
 
-  Bricks.frame(chip, key(shape, "frame"):lower(), selected and key(shape, "selected") or key(shape, "fill"),
-    key(shape, "border"))
+  Bricks.frame(chip, key(shape, "frame", reached):lower(),
+    selected and not reached and key(shape, "selected") or key(shape, "fill", reached),
+    key(shape, "border", reached))
   chip.selected = selected
 
   -- Same pair as the selected state of a Bricks button (fill "selected", text "selectedText").
-  Bricks.paint(chip.label, "SetTextColor", selected and "selectedText" or "text")
+  local ink = selected and "selectedText" or "text"
+
+  if reached then
+    ink = key(shape, "text", true)
+  end
+
+  Bricks.paint(chip.label, "SetTextColor", ink)
 end
 
 function BOX:Chip(index)
@@ -113,6 +126,9 @@ function BOX:Chip(index)
   chip = CreateFrame("Button", nil, self)
   chip.label = Bricks.text(chip, role, "text")
   chip.label:SetJustifyH("CENTER")
+  chip.check = chip:CreateTexture(nil, "OVERLAY")
+  chip.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  chip.check:Hide()
 
   if shape == "chips" then
     chip.count = Bricks.text(chip, role, key("chips", "count"))
@@ -128,8 +144,18 @@ function BOX:Chip(index)
   return chip
 end
 
+function BOX:IsReached(id)
+  for _, item in ipairs(self.items) do
+    if item.id == id then
+      return item.reached == true
+    end
+  end
+
+  return false
+end
+
 function BOX:Pick(id)
-  if id == nil or id == self.value then
+  if id == nil or id == self.value or self:IsReached(id) then
     return
   end
 
@@ -149,7 +175,9 @@ function BOX:Fill()
     local chip = self:Chip(index)
 
     chip.id = item.id
+    chip.reached = item.reached == true
     chip.label:SetText(item.text)
+    chip.check:SetShown(chip.reached)
 
     if chip.count then
       chip.count:SetText(item.count ~= nil and EbonAPI.Format.number(item.count) or "")
@@ -167,6 +195,10 @@ end
 
 -- Slack added to the measured text, in pixels, in case the font draws a little wider than it measures.
 local SLACK = 2
+
+function BOX:Icon()
+  return S("fonts." .. S("widgets.choice.font") .. ".size")
+end
 
 function BOX:Natural(chip, item, pad)
   -- A label that was given a width earlier measures only its wrapped line: free it before measuring.
@@ -186,6 +218,10 @@ function BOX:Place(chip, x, y, width, height, pad, item)
   chip:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
   chip:SetWidth(width)
   chip:SetHeight(height)
+
+  chip.check:ClearAllPoints()
+  chip.check:SetPoint("TOPRIGHT", chip, "TOPRIGHT", 1, 1)
+  chip.check:SetSize(self:Icon(), self:Icon())
   chip.label:ClearAllPoints()
   chip.label:SetWidth(max(1, width - 2 * pad))
 

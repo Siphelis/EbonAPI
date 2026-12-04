@@ -23,10 +23,7 @@ local bandTitle, codeBox, exportButton, message
 local cancelButton, saveButton
 local view
 
-local function T(key, fallback)
-    local L = EbonBuilds.L
-    return L and L[key] or fallback or key
-end
+local T = EbonBuilds.TextOrKey
 
 local function Kit(kind, parent, spec)
     return EbonBuilds.Widgets.Kit(kind, parent, spec)
@@ -238,7 +235,7 @@ local function ShowEntry(entry)
     Rate(entry)
     if state.view ~= "import" then
         local favorite = FavoriteId(entry) ~= nil
-        starIcon:SetTexCoord(EbonAPI.Bricks.glyphCoords(favorite and "starOn" or "star"))
+        EbonAPI.Bricks.glyph(starIcon, favorite and "starOn" or "star")
         star:Show()
     else
         star:Hide()
@@ -289,8 +286,7 @@ function Detail.Build(parent, owner)
     star:SetScript("OnClick", ToggleStar)
     starIcon = star:CreateTexture(nil, "OVERLAY")
     starIcon:SetAllPoints(star)
-    starIcon:SetTexture(EbonAPI.Bricks.media("icons"))
-    starIcon:SetTexCoord(EbonAPI.Bricks.glyphCoords("star"))
+    EbonAPI.Bricks.glyph(starIcon, "star")
     starIcon:SetVertexColor(1, 0.82, 0, 1)
 
     aimButton = Kit("button", panel, { text = AimLabel, onClick = ToggleAim })

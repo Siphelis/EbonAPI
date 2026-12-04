@@ -179,6 +179,29 @@ function EbonAPI.Skins.finishLayout(box, y)
   return y
 end
 
+local function inputFrame(field)
+  local parts = {}
+
+  for index, slice in ipairs({ { 0, 0.0625 }, { 0.0625, 0.9375 }, { 0.9375, 1 } }) do
+    local part = field:CreateTexture(nil, "BACKGROUND")
+
+    part:SetTexture("Interface\\Common\\Common-Input-Border")
+    part:SetTexCoord(slice[1], slice[2], 0, 0.625)
+    parts[index] = part
+  end
+
+  parts[1]:SetWidth(8)
+  parts[1]:SetPoint("TOPLEFT", field, "TOPLEFT", 0, 0)
+  parts[1]:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", 0, 0)
+  parts[3]:SetWidth(8)
+  parts[3]:SetPoint("TOPRIGHT", field, "TOPRIGHT", 0, 0)
+  parts[3]:SetPoint("BOTTOMRIGHT", field, "BOTTOMRIGHT", 0, 0)
+  parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT", 0, 0)
+  parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT", 0, 0)
+
+  return parts
+end
+
 local function panelButton(parent, B, template, name)
   local button = B.baseButton(parent, function(self)
     local state = "Up"
@@ -269,6 +292,12 @@ EbonAPI:RegisterSkin("Azeroth", {
     thumb = 0x8C6E3C,
     selected = 0x3263CC,
     selectedText = 0xFFFFFF,
+    frameFill = 0xFFFFFF,
+    frameInk = 0xFFFFFF,
+    woodFill = 0x8C8C8C,
+    readInk = 0x2B1B0E,
+    readTitle = 0x4A1A0A,
+    panelFill = 0x171730,
     text = 0xFFFFFF,
     muted = 0x9D9D9D,
     title = 0xFFD100,
@@ -306,15 +335,24 @@ EbonAPI:RegisterSkin("Azeroth", {
     grain = "Interface\\AddOns\\EbonAPI\\Media\\Grain",
     circle = "Interface\\AddOns\\EbonAPI\\Media\\Circle",
     chevron = "Interface\\AddOns\\EbonAPI\\Media\\Chevron",
-    ring = "Interface\\AddOns\\EbonAPI\\Media\\Ring.tga",
+    ring = "Interface\\AddOns\\EbonAPI\\Media\\Ring",
     rosace = "Interface\\AddOns\\EbonAPI\\Media\\Rosace\\",
-    icons = "Interface\\AddOns\\EbonAPI\\Media\\Icons.tga",
+    icons = "Interface\\AddOns\\EbonAPI\\Media\\Icons",
     sidebar = "Interface\\AddOns\\EbonAPI\\Media\\Sidebar",
     error = "Interface\\AddOns\\EbonAPI\\Media\\Error",
     warning = "Interface\\AddOns\\EbonAPI\\Media\\Warning",
     icon = "Interface\\Icons\\INV_Misc_Gear_01",
     addonIcon = "Interface\\Icons\\INV_Misc_QuestionMark",
     pointer = "Interface\\AddOns\\EbonAPI\\Media\\Pointer",
+    skin = {
+      echoes = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Echoes",
+      affixes = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Affixes",
+      playerBuilds = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\PlayerBuilds",
+      ashTree = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\AshTree",
+      prestige = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Prestige",
+      living = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\",
+      settings = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Settings",
+    },
   },
 
   border = {
@@ -325,12 +363,15 @@ EbonAPI:RegisterSkin("Azeroth", {
       background = "Interface\\DialogFrame\\UI-DialogBox-Background",
       edge = "Interface\\DialogFrame\\UI-DialogBox-Border",
       size = 32, inset = 11, tile = 32,
+      fill = "frameFill", ink = "frameInk",
     },
     small = {
       background = "Interface\\Tooltips\\UI-Tooltip-Background",
       edge = "Interface\\Tooltips\\UI-Tooltip-Border",
       size = 16, inset = 4, tile = 16,
+      fill = "panelFill", ink = "frameInk",
     },
+    wood = { background = "Interface\\AchievementFrame\\UI-Achievement-AchievementBackground", edge = "Interface\\AchievementFrame\\UI-Achievement-WoodBorder", size = 32, inset = 8, tile = 0, fill = "woodFill", ink = "frameInk" },
   },
 
   window = {
@@ -376,7 +417,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     title = { show = true, x = 2, y = 2, align = "CENTER", color = "heading", font = "normal" },
     banner = { texture = "Interface\\DialogFrame\\UI-DialogBox-Header", width = 300, height = 64, y = 12, pad = 16, titleY = 14 },
     version = { show = false, gap = 8, y = 1 },
-    search = { show = true, width = 160, height = 20, gap = 10, inset = 6, insetY = 2, position = "CONTROLS" },
+    search = { show = true, width = 160, height = 20, gap = 10, inset = 6, insetY = 2, position = "CONTROLS", dock = "nav" },
     reset = { brick = "close" },
     close = { brick = "native", show = true, size = 32, width = 32, y = 4, glyph = "", hover = 0xE81123, ink = 0x4D0000 },
     rule = { show = false, size = 1 },
@@ -404,6 +445,7 @@ EbonAPI:RegisterSkin("Azeroth", {
 
   panel = { button = { width = 240, height = 24 }, margin = 16, gap = 12 },
   gamemenu = { gap = 1 },
+  art = { game = true, parchment = true },
 
   nav = {
     width = 175,
@@ -430,14 +472,15 @@ EbonAPI:RegisterSkin("Azeroth", {
   },
 
   page = {
-    width = 600,
+    width = 739,
     height = 480,
     gutter = 16,
-    top = 46,
-    title = { show = true, y = 2, color = "heading", font = "large" },
+    top = 18,
+    title = { show = true, y = -26, color = "heading", font = "large" },
     description = { show = true, gap = 6, below = 4, color = "text", font = "small" },
     unit = 170,
     gap = { x = 14, y = 12 },
+    indent = 18,
     inset = { x = 6, y = 4 },
     layout = "FLOW",
     descriptions = "TOOLTIP",
@@ -512,11 +555,11 @@ EbonAPI:RegisterSkin("Azeroth", {
       edit = { width = 60, height = 16, y = 2 },
     },
     select = {
-      brick = "default", height = 42, top = 16, padding = 8,
+      brick = "native", height = 42, top = 16, padding = 8,
       arrow = { size = 12, right = 22, x = 6, y = 1, gray = false },
     },
     menu = {
-      brick = "list", color = "menuBg", row = 20, gap = 1, padding = 3, inset = 12, offset = 2, strata = "FULLSCREEN_DIALOG",
+      brick = "native", color = "menuBg", row = 20, gap = 1, padding = 3, inset = 12, offset = 2, strata = "FULLSCREEN_DIALOG",
       title = { font = "small", color = "heading", align = "LEFT" },
       native = { dress = true, border = "buttonBorder", text = "text", dim = "muted", check = "checked", arrow = "text", hover = "rowHover", font = "normal", checkGlyph = "x", arrowGlyph = ">", separator = "borderDim", markX = 0, markY = 0, levelBelow = 1 },
     },
@@ -555,9 +598,9 @@ EbonAPI:RegisterSkin("Azeroth", {
       metric = { pad = 4, inset = 1, gap = 4, iconSize = 12, chevronSize = 10, dotsWidth = 16, stateTrim = 4, stateShift = 2, pctWidth = 32, pctGap = 2, menuReserve = 18, checkReserve = 12, slotInset = 3, markLeft = 18, dotTop = 5, coinTop = 6, nameTop = 10, nameLines = 3, miniBar = 3, stripWidth = 3, coinGap = 6, doneWidth = 60, toggleMin = 20, cursorHeight = 16, levelStep = 2, listMargin = 8, doubleClick = 0.4, minBar = 0.01, nodesShare = 0.55, restShare = 0.42, percentSuffix = "%", countSeparator = " · ", unknown = "?" },
     },
     choice = {
-      brick = "default", font = "small",
-      segment = { height = 22, gap = 2, frame = "SMALL", fill = "well", border = "borderDim", selected = "selected" },
-      chips = { height = 20, gap = 4, frame = "SMALL", fill = "card", border = "borderDim", selected = "selected", count = "muted" },
+      brick = "default", font = "normal",
+      segment = { height = 22, gap = 2, frame = "SMALL", fill = "well", border = "borderDim", selected = "selected", reached = { frame = "SMALL", fill = "well", border = "focus", text = "checked" } },
+      chips = { height = 20, gap = 4, frame = "SMALL", fill = "card", border = "borderDim", selected = "selected", count = "muted", reached = { frame = "SMALL", fill = "card", border = "focus", text = "checked" } },
     },
     pill = {
       brick = "default", height = 16, frame = "SMALL", font = "small", fill = "card", border = "borderDim",
@@ -590,7 +633,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     },
     -- S2 (A99.T6): rowBrick = brick of the rows that replace the native list rows
     list = { selected = "selected", selectedAlpha = 0.5, rowBrick = "list" },
-    scroll = { brick = "default", width = 6, thumb = 40, step = 40, trackAlpha = 1, arrowUp = "^", arrowDown = "v", arrowPad = 0 },
+    scroll = { brick = "native", width = 16, thumb = 40, step = 40, trackAlpha = 1, arrowUp = "^", arrowDown = "v", arrowPad = 0 },
     cells = { shape = "bevel" },
     queue = {
       shape = "bevel", gap = 1,
@@ -614,14 +657,13 @@ EbonAPI:RegisterSkin("Azeroth", {
     frames = { enabled = false }, -- T10 (A99.T10): no skin turns the frames of the Journal on
     title = { top = -10, margin = 60, drop = -5 },
     tab = { trim = 18 },
-    prestige = { animation = "rosace", circleFrame = "FLAT", fill = "bg", border = "buttonBorder", barFill = "buttonBorder", barDesaturate = true, previewFill = "", text = "" },
+    prestige = { animation = "rosace", circleFrame = "FLAT", fill = "bg", border = "buttonBorder", barFill = "buttonBorder", barDesaturate = true, text = "" },
     bottom = { frame = "FLAT", height = 40, edge = 0, fill = "bgSoft", border = "borderDim" },
     search = { hide = false },
     piece = { frame = "LARGE", panel = "FLAT", bar = "FLAT", scroll = "FLAT", slot = "SMALL", fill = "bg", barBorder = "bg" }, -- S4 (A99.T9): barBorder = same key as the bar back: no frame
-    gauge = { text = 0xFFFFFF, outline = "OUTLINE", shadow = 0x000000, shadowAlpha = 1, shadowX = 1, shadowY = -1 },
     button = { frame = "SMALL", fill = "button", border = "buttonBorder" },
     banner = { frame = "FLAT", fill = "bg", border = "danger" },
-    paper = { frame = "FLAT", fill = "bg", border = "border" },
+    paper = { frame = "FLAT", fill = "bg", border = "border", bare = false },
     journal = {
       portraitSize = 78, portraitLeft = -14, portraitTop = 11, iconLeft = -6,
       portraitMargin = 2,
@@ -1073,26 +1115,171 @@ EbonAPI:RegisterSkin("Azeroth", {
     },
 
 
-    input = {
+    row = {
       native = function(parent, B)
-        local parts = {}
-        local box = B.inputBox(parent, function(field)
-          for index, slice in ipairs({ { 0, 0.0625 }, { 0.0625, 0.9375 }, { 0.9375, 1 } }) do
-            local part = field:CreateTexture(nil, "BACKGROUND")
+        local button = B.baseButton(parent, function(self)
+          local text = self.textKey or "text"
+          local lit = false
 
-            part:SetTexture("Interface\\Common\\Common-Input-Border")
-            part:SetTexCoord(slice[1], slice[2], 0, 0.625)
-            parts[index] = part
+          if self.selectedState then
+            text, lit = "selectedText", true
+          elseif self.disabledState then
+            text = "muted"
+          elseif self.hovered then
+            lit = true
           end
 
-          parts[1]:SetWidth(8)
-          parts[1]:SetPoint("TOPLEFT", field, "TOPLEFT", 0, 0)
-          parts[1]:SetPoint("BOTTOMLEFT", field, "BOTTOMLEFT", 0, 0)
-          parts[3]:SetWidth(8)
-          parts[3]:SetPoint("TOPRIGHT", field, "TOPRIGHT", 0, 0)
-          parts[3]:SetPoint("BOTTOMRIGHT", field, "BOTTOMRIGHT", 0, 0)
-          parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT", 0, 0)
-          parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT", 0, 0)
+          B.paint(self.label, "SetTextColor", text)
+          B.labelFont(self, text)
+          B.paint(self.glow, "SetVertexColor", self.selectedState and "selected" or "rowHover")
+          Lib.setShown(self.glow, lit)
+
+          if self.arrow then
+            B.paint(self.arrow, "SetVertexColor", text)
+          end
+        end)
+
+        button.role = "button"
+        button.mark = button:CreateTexture(nil, "BACKGROUND")
+        button.mark:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        button.mark:SetBlendMode("ADD")
+        button.mark:SetAllPoints(button)
+        B.paint(button.mark, "SetVertexColor", B.value("widgets.list.selected"))
+        B.alpha(button.mark, tonumber(B.value("widgets.list.selectedAlpha")) or 1)
+        button.mark:Hide()
+        button.glow = button:CreateTexture(nil, "BACKGROUND")
+        button.glow:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+        button.glow:SetBlendMode("ADD")
+        button.glow:SetAllPoints(button)
+        button.glow:Hide()
+        button.label:SetJustifyH("LEFT")
+        button:SetPadding(B.value("widgets.menu.inset"))
+
+        function button:SetMarked(marked)
+          self.markedState = marked and true or false
+          Lib.setShown(self.mark, self.markedState)
+        end
+
+        button:Visual()
+
+        return button
+      end,
+    },
+
+    select = {
+      native = function(parent, B)
+        return B.selectBox(parent, function(box)
+          local button = B.baseButton(box, function(self)
+            local text = self.disabledState and "muted" or "text"
+            local state = "Up"
+
+            if self.disabledState then
+              state = "Disabled"
+            elseif self.pressed then
+              state = "Down"
+            end
+
+            B.paint(self.label, "SetTextColor", text)
+            B.labelFont(self, text)
+            self.arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-" .. state)
+            Lib.setShown(self.glow, self.hovered and not self.disabledState)
+          end)
+
+          button.role = "button"
+          button.parts = inputFrame(button)
+          button.arrow = button:CreateTexture(nil, "ARTWORK")
+          button.arrow:SetWidth(24)
+          button.arrow:SetHeight(24)
+          button.arrow:SetPoint("RIGHT", button, "RIGHT", -2, 0)
+          button.glow = button:CreateTexture(nil, "OVERLAY")
+          button.glow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Highlight")
+          button.glow:SetBlendMode("ADD")
+          button.glow:SetAllPoints(button.arrow)
+          button.glow:Hide()
+          button.label:SetJustifyH("LEFT")
+          wirePress(button)
+
+          return button
+        end)
+      end,
+    },
+
+    scroll = {
+      native = function(parent, B)
+        local function dress(bar, orientation, scroll, step)
+          local vertical = orientation == "VERTICAL"
+
+          bar:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+
+          local thumb = bar:GetThumbTexture()
+
+          if vertical then
+            thumb:SetTexCoord(0.25, 0.75, 0.125, 0.875)
+            thumb:SetWidth(16)
+            thumb:SetHeight(24)
+          else
+            thumb:SetTexCoord(0.125, 0.75, 0.875, 0.75, 0.125, 0.25, 0.875, 0.25)
+            thumb:SetWidth(24)
+            thumb:SetHeight(16)
+          end
+
+          if not vertical then
+            return
+          end
+
+          local function arrow(name, anchor, other, direction)
+            local button = CreateFrame("Button", nil, bar)
+
+            button:SetWidth(18)
+            button:SetHeight(18)
+            button:SetPoint(anchor, bar, other, 0, 0)
+            button:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Up")
+            button:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Down")
+            button:SetDisabledTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Disabled")
+            button:SetHighlightTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Highlight")
+            button:GetHighlightTexture():SetBlendMode("ADD")
+            button:SetScript("OnClick", function()
+              bar:SetValue(bar:GetValue() + direction * step)
+            end)
+
+            return button
+          end
+
+          local up = arrow("Up", "BOTTOM", "TOP", -1)
+          local down = arrow("Down", "TOP", "BOTTOM", 1)
+
+          local function refresh()
+            local low, high = bar:GetMinMaxValues()
+            local value = bar:GetValue()
+
+            if value <= low then
+              up:Disable()
+            else
+              up:Enable()
+            end
+
+            if value >= high then
+              down:Disable()
+            else
+              down:Enable()
+            end
+          end
+
+          bar:HookScript("OnValueChanged", refresh)
+          bar:HookScript("OnShow", refresh)
+          bar:HookScript("OnMinMaxChanged", refresh)
+          refresh()
+        end
+
+        return B.scrollBox(parent, dress, B.value("widgets.scroll.width"), 18)
+      end,
+    },
+
+    input = {
+      native = function(parent, B)
+        local parts
+        local box = B.inputBox(parent, function(field)
+          parts = inputFrame(field)
         end)
 
         box.parts = parts

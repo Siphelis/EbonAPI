@@ -557,8 +557,8 @@ EbonAPI:RegisterSkin("Magmathar", {
     grain = MEDIA .. "Grain",
     circle = MEDIA .. "Circle",
     chevron = MEDIA .. "Chevron",
-    ring = MEDIA .. "Ring.tga",
-    icons = MEDIA .. "Icons.tga",
+    ring = MEDIA .. "Ring",
+    icons = MEDIA .. "Icons",
     sidebar = MEDIA .. "Sidebar",
     error = MEDIA .. "Error",
     warning = MEDIA .. "Warning",
@@ -576,15 +576,15 @@ EbonAPI:RegisterSkin("Magmathar", {
     },
     style = "TEXTURE",
     large = {
-      background = MATIERE .. "fond-fenetre.tga",
-      edge = MATIERE .. "bronze-fenetre.tga",
+      background = MATIERE .. "fond-fenetre",
+      edge = MATIERE .. "bronze-fenetre",
       size = 32,
       inset = 11,
       tile = 256,
     },
     small = {
-      background = MATIERE .. "panneau.tga",
-      edge = MATIERE .. "bronze-fin.tga",
+      background = MATIERE .. "panneau",
+      edge = MATIERE .. "bronze-fin",
       size = 16,
       inset = 4,
       tile = 256,
@@ -597,7 +597,7 @@ EbonAPI:RegisterSkin("Magmathar", {
       border = "border",
     },
     strata = "HIGH",
-    texture = MATIERE .. "fond-fenetre.tga",
+    texture = MATIERE .. "fond-fenetre",
     textureTile = 256,
     textureAlpha = 1,
     gradient = {
@@ -1665,14 +1665,6 @@ EbonAPI:RegisterSkin("Magmathar", {
     tab = {
       trim = 18,
     },
-    gauge = {
-      text = 0xE6DDD0,
-      outline = "OUTLINE",
-      shadow = 0x000000,
-      shadowAlpha = 1,
-      shadowX = 1,
-      shadowY = -1,
-    },
     button = {
       fill = "button",
       border = "buttonBorder",
@@ -1687,6 +1679,7 @@ EbonAPI:RegisterSkin("Magmathar", {
       fill = "bg",
       border = "border",
       frame = "FLAT",
+      bare = true,
     },
     prestige = {
       circleFrame = "LARGE",
@@ -1695,7 +1688,6 @@ EbonAPI:RegisterSkin("Magmathar", {
       border = "border",
       barFill = "selected",
       barDesaturate = true,
-      previewFill = "",
       text = "",
     },
     dense = {

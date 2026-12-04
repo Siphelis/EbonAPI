@@ -13,15 +13,7 @@ local HEIGHT, DISC, ECHO, GAP, SLOTS = 50, 32, 22, 4, 6
 local DEFAULT_WIDTH = 1200
 local instances = setmetatable({}, { __mode = "k" })
 
-local function hex(key, fallback)
-  local found = Bricks.value(key)
-
-  if type(found) ~= "number" then
-    return fallback
-  end
-
-  return found
-end
+local hex = Bricks.number
 
 local function paint(key, fallback, alpha)
   local r, g, b = Palette.unpackColor(floor(tonumber(hex(key, fallback)) or 0))
@@ -56,17 +48,7 @@ end
 local MISSING_KEY = "BUILD_ROW_MISSING"
 local MISSING_FALLBACK = "missing %d"
 
-local function tr(key, fallback)
-  if EbonAPI.L then
-    local text = EbonAPI.L[key]
-
-    if type(text) == "string" and text ~= "" and text ~= key then
-      return text
-    end
-  end
-
-  return fallback
-end
+local tr = EbonAPI.Lib.textOr
 
 local function checkSpec(owner, spec, level)
   if type(spec) ~= "table" then

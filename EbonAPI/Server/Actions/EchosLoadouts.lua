@@ -3,15 +3,9 @@ local Actions = EbonAPI.Actions
 local type, tostring, concat = type, tostring, table.concat
 local gsub = string.gsub
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
-local function perks()
-  local pe = _G.ProjectEbonhold
-
-  return type(pe) == "table" and type(pe.Perks) == "table" and pe.Perks or {}
-end
+local perks = Actions.perks
 
 local sanitizeName = EbonAPI.Actions.sanitize
 
@@ -54,11 +48,7 @@ Actions.define({
 Actions.define({
   name = "RequestSharedLoadouts", cs = "REQUEST_ECHO_LOADOUTS_SHARED",
   service = { "PerkService", "RequestSharedEchoLoadouts" },
-  check = function(class)
-    if class ~= nil and type(class) ~= "string" then
-      return "the class filter must be a string (a class token such as WARRIOR) or nil"
-    end
-  end,
+  check = Actions.kind("string", "the class filter must be a string (a class token such as WARRIOR) or nil", true),
   body = function(class)
     return (gsub(string.upper(tostring(class or "")), "[^A-Z]", ""))
   end,

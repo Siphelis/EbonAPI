@@ -2,9 +2,7 @@ local Actions = EbonAPI.Actions
 
 local type, tostring = type, tostring
 
-local function integer(value)
-  return type(value) == "number" and value == value and value % 1 == 0
-end
+local integer = Actions.integer
 
 local function itemCheck(bag, slot)
   if not integer(bag) or bag < 0 then
@@ -64,3 +62,13 @@ Actions.define({
 Actions.define({ name = "QueryLegendaryUpgrade", cs = "REQUEST_LEGENDARY_UPGRADE_INFO", check = upgradeCheck, body = upgradeBody })
 
 Actions.define({ name = "UpgradeLegendary", cs = "REQUEST_LEGENDARY_UPGRADE", check = upgradeCheck, body = upgradeBody })
+
+EbonAPI.Extraction = EbonAPI.Extraction or {}
+
+function EbonAPI.Extraction.PeText(key)
+  local pe = _G.ProjectEbonhold
+  local L = type(pe) == "table" and pe.L or nil
+  local text = type(L) == "table" and L[key] or nil
+  if type(text) == "string" then return text end
+  return key
+end

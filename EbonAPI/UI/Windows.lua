@@ -354,14 +354,14 @@ end
 Bricks.front = Windows.front
 Bricks.opened = Windows.front
 
-function Windows.create(id, name, group)
+function Windows.create(id, name, group, matter)
   local frame = containers[id]
 
   if frame then
     return frame
   end
 
-  frame = Bricks.Container(name)
+  frame = Bricks.Container(name, matter)
   frame.id = id
   frame.group = group
   frame.onMoved = moved

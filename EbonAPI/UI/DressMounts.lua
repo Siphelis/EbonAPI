@@ -21,6 +21,12 @@ end
 
 local hideButtonArt = Replace.hideButtonArt
 
+local GROUND = { YesMountsTex = true, NoMountsTex = true }
+
+local function ground(native, keep)
+  Replace.ground(native, "panel", hideChrome, keep)
+end
+
 local function swap(native, kind, opts, keep)
   if not native then
     return
@@ -188,17 +194,17 @@ local function dress()
 
   pcall(dressRows, journal)
 
-  swap(journal.LeftInset, "panel")
-  swap(journal.RightInset, "panel")
-  swap(journal.MountCount, "panel")
-  swap(journal.SubscriptionStatus, "panel")
+  ground(journal.LeftInset)
+  ground(journal.RightInset)
+  ground(journal.MountCount)
+  ground(journal.SubscriptionStatus)
 
   local display = journal.MountDisplay
 
   if display then
-    swap(display, "panel")
+    ground(display, GROUND)
 
-    if display.ShadowOverlay then
+    if display.ShadowOverlay and not Bricks.gameArt("art.game") then
       Replace.hide(display.ShadowOverlay)
     end
 

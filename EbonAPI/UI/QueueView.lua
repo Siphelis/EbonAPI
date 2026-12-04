@@ -810,7 +810,7 @@ local function build()
     return win
   end
 
-  win = Kit.window(OWNER, ID, { key = "QUEUEVIEW_TITLE", point = { "CENTER" } })
+  win = Kit.window(OWNER, ID, { key = "QUEUEVIEW_TITLE", point = { "CENTER" }, matter = "wood" })
 
   local legendHost = host(win, 1)
 

@@ -968,7 +968,14 @@ function Ebonhold.VerifyHooks()
   for marker, entry in pairs(hooked) do
     local target = resolve(entry.path)
 
-    if type(target) == "table" and target[entry.name] ~= entry.fn then
+    local pieces = EbonAPI.PerfPieces
+    local current = type(target) == "table" and target[entry.name]
+
+    if current and pieces then
+      current = pieces.original(target, entry.name, current)
+    end
+
+    if type(target) == "table" and current ~= entry.fn then
       wanted[marker] = { path = entry.shown, key = entry.key, hook = marker }
     end
   end

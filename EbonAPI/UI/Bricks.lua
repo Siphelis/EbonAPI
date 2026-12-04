@@ -71,6 +71,7 @@ Bricks.unalpha = Palette.unalpha
 Bricks.unpaint = Palette.unpaint
 
 local framed = setmetatable({}, WEAK)
+local framedKeys = setmetatable({}, WEAK)
 local shadows = setmetatable({}, WEAK)
 local roots = setmetatable({}, WEAK)
 local buttons = setmetatable({}, WEAK)
@@ -96,8 +97,23 @@ function Bricks.relevel()
   end
 end
 
+local CLIENT_MEDIA = {
+  chevron = "Interface\\ChatFrame\\ChatFrameExpandArrow",
+  circle = "Interface\\CharacterFrame\\TempPortraitAlphaMaskSmall",
+  error = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+  pointer = "Interface\\Minimap\\MinimapArrow",
+  warning = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew",
+}
+
 function Bricks.media(key)
-  return S("media." .. key)
+  local value = S("media." .. key)
+  local client = CLIENT_MEDIA[key]
+
+  if client and Bricks.gameArt("art.game") and value == Skins.default("media." .. key) then
+    return client
+  end
+
+  return value
 end
 
 Bricks.glyphs = {
@@ -114,6 +130,39 @@ end
 
 function Bricks.glyphCoords(name)
   return Bricks.caseCoords(Bricks.glyphs[name] or 63)
+end
+
+local CLIENT_GLYPHS = {
+  bag = { "Interface\\GossipFrame\\VendorGossipIcon" },
+  book = { "Interface\\GossipFrame\\TrainerGossipIcon" },
+  check = { "Interface\\Buttons\\UI-CheckBox-Check", 0.12, 0.88, 0.12, 0.88 },
+  close = { "Interface\\RaidFrame\\ReadyCheck-NotReady" },
+  cross = { "Interface\\RaidFrame\\ReadyCheck-NotReady" },
+  left = { "Interface\\MoneyFrame\\Arrow-Left-Up" },
+  lock = { "Interface\\LFGFrame\\UI-LFG-ICON-LOCK", 0, 0.72, 0, 0.88 },
+  play = { "Interface\\ChatFrame\\ChatFrameExpandArrow" },
+  plus = { "Interface\\GuildBankFrame\\UI-GuildBankFrame-NewTab", 0.22, 0.78, 0.22, 0.78 },
+  right = { "Interface\\MoneyFrame\\Arrow-Right-Up" },
+  star = { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", gray = true },
+  starOn = { "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
+  warn = { "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew" },
+}
+
+function Bricks.glyph(texture, name)
+  local sheet = Bricks.media("icons")
+  local art = CLIENT_GLYPHS[name]
+
+  if not art or not Bricks.gameArt("art.game") or sheet ~= Skins.default("media.icons") then
+    texture:SetTexture(sheet)
+    texture:SetTexCoord(Bricks.glyphCoords(name))
+    texture:SetDesaturated(false)
+
+    return
+  end
+
+  texture:SetTexture(art[1])
+  texture:SetTexCoord(art[2] or 0, art[3] or 1, art[4] or 0, art[5] or 1)
+  texture:SetDesaturated(art.gray or false)
 end
 
 local function flags(outline)
@@ -174,12 +223,67 @@ function Bricks.sound(key)
   end
 end
 
+local function gameArt(key)
+  local owner = Skins.origin(key)
+
+  return owner ~= nil and owner == Skins.chosen() and S(key) == true
+end
+
+Bricks.gameArt = gameArt
+
+Bricks.GAME_RING = { file = "Interface\\Minimap\\UI-Minimap-Border", left = 89.5, top = 26.5, side = 156, sheet = 256, ratio = 52 / 46, trim = 3 }
+
+function Bricks.gameRing(texture, anchor, disc)
+  local ring = Bricks.GAME_RING
+  local side = ring.side - 2 * ring.trim
+  local left, top = ring.left + ring.trim, ring.top + ring.trim
+  local size = disc * ring.ratio * side / ring.side
+
+  texture:ClearAllPoints()
+  texture:SetPoint("CENTER", anchor, "CENTER", 0, 0)
+  texture:SetWidth(size)
+  texture:SetHeight(size)
+  texture:SetTexture(ring.file)
+  texture:SetTexCoord(left / ring.sheet, (left + side) / ring.sheet, top / ring.sheet, (top + side) / ring.sheet)
+end
+
+local GAME_PANE = {
+  bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+  edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+  edgeSize = 16,
+  tile = true,
+  tileSize = 16,
+  insets = { left = 5, right = 5, top = 5, bottom = 5 },
+}
+
+local GAME_RIM = {
+  edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+  edgeSize = 12,
+  insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+
+local GAME_BAND = "Interface\\QuestFrame\\UI-QuestLogTitleHighlight"
+local GAME_ROW = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+local GAME_PARCHMENT_LEFT = "Interface\\QuestFrame\\UI-QuestLogDualPane-Left"
+local GAME_PARCHMENT_RIGHT = "Interface\\QuestFrame\\UI-QuestLogDualPane-Right"
+
 local flat = nil
 local rounded = {}
 local textured = {}
 
+local function opaqueGround(size)
+  return size == "large" and gameArt("art.game")
+    and Skins.origin("border.large.background") == Skins.chosen()
+    and S("border.large.background") == Skins.default("border.large.background")
+end
+
 local function texturedFor(style)
   local size = style == "small" and "small" or "large"
+
+  if style == "wood" and Skins.origin("border.wood.edge") == Skins.origin("border.large.edge") then
+    size = "wood"
+  end
+
   local backdrop = textured[size]
 
   if not backdrop then
@@ -188,13 +292,18 @@ local function texturedFor(style)
     local tile, inset = S(prefix .. "tile"), S(prefix .. "inset")
 
     backdrop = {
-      bgFile = background ~= "" and background or nil,
+      bgFile = opaqueGround(size) and Bricks.media("solid") or background ~= "" and background or nil,
       edgeFile = edge ~= "" and edge or nil,
       edgeSize = S(prefix .. "size"),
       tile = tile > 0,
       tileSize = tile > 0 and tile or nil,
       insets = { left = inset, right = inset, top = inset, bottom = inset },
     }
+
+    if size == "large" and edge == "Interface\\DialogFrame\\UI-DialogBox-Border" and inset == 11 then
+      backdrop.insets = { left = 11, right = 12, top = 12, bottom = 11 }
+    end
+
     textured[size] = backdrop
   end
 
@@ -202,6 +311,10 @@ local function texturedFor(style)
 end
 
 local function backdropFor(style)
+  if style ~= "flat" and style ~= "large" and gameArt("art.game") then
+    return GAME_PANE
+  end
+
   if style ~= "flat" and S("border.style") == "TEXTURE" then
     return texturedFor(style)
   end
@@ -239,11 +352,34 @@ local function backdropFor(style)
   return backdrop
 end
 
-function Bricks.frame(target, style, bgKey, borderKey)
-  framed[target] = style or "large"
-  target:SetBackdrop(backdropFor(framed[target]))
+local function tintFrame(target)
+  local style, bgKey, borderKey = framed[target], framedKeys[target][1], framedKeys[target][2]
+
+  if style ~= "flat" and S("border.style") == "TEXTURE"
+    and (bgKey == nil or bgKey == "bg") and (borderKey == nil or borderKey == "border" or borderKey == bgKey) then
+    local size = style == "small" and "small" or "large"
+
+    if style == "wood" and Skins.origin("border.wood.edge") == Skins.origin("border.large.edge") then
+      size = "wood"
+    end
+
+    local prefix = "border." .. size .. "."
+    local fill, ink = S(prefix .. "fill"), S(prefix .. "ink")
+
+    if fill and ink and fill ~= "" and ink ~= "" and Skins.origin(prefix .. "fill") == Skins.origin(prefix .. "edge") then
+      bgKey, borderKey = opaqueGround(size) and "bg" or fill, ink
+    end
+  end
+
   paint(target, "SetBackdropColor", bgKey or "bg")
   paint(target, "SetBackdropBorderColor", borderKey or "border")
+end
+
+function Bricks.frame(target, style, bgKey, borderKey)
+  framed[target] = style or "large"
+  framedKeys[target] = { bgKey, borderKey }
+  target:SetBackdrop(backdropFor(framed[target]))
+  tintFrame(target)
 
   return target
 end
@@ -511,6 +647,22 @@ local function decorate(frame)
   local decor = { fills = {}, pieces = {} }
   local solid = Bricks.media("solid")
 
+  if gameArt("art.game") then
+    local rim = CreateFrame("Frame", nil, frame)
+
+    rim:SetAllPoints(frame)
+    rim:SetBackdrop(GAME_RIM)
+    rim:EnableMouse(false)
+    decor.rim = rim
+    decorated[frame] = decor
+
+    for index = 1, #decorateWatchers do
+      pcall(decorateWatchers[index], frame)
+    end
+
+    return decor
+  end
+
   local orientation = S("window.gradient.orientation")
 
   if orientation ~= "NONE" then
@@ -558,6 +710,52 @@ local function decorate(frame)
 end
 
 Bricks.decorate = decorate
+
+local reads = setmetatable({}, WEAK)
+local SKIP = { Button = true, CheckButton = true, EditBox = true, Slider = true }
+
+local function readInkOf(node)
+  for _, region in ipairs({ node:GetRegions() }) do
+    if region.GetObjectType and region:GetObjectType() == "FontString" then
+      local r, g, b = region:GetTextColor()
+
+      if r and r > 0.95 and g > 0.78 and g < 0.88 and b < 0.1 then
+        paint(region, "SetTextColor", "readTitle")
+      else
+        paint(region, "SetTextColor", "readInk")
+      end
+    end
+  end
+
+  for _, child in ipairs({ node:GetChildren() }) do
+    if not SKIP[child:GetObjectType()] then
+      readInkOf(child)
+    end
+  end
+end
+
+function Bricks.reading(frame)
+  if not gameArt("art.parchment") then
+    return
+  end
+
+  if not reads[frame] then
+    local left = frame:CreateTexture(nil, "BACKGROUND")
+    local right = frame:CreateTexture(nil, "BACKGROUND")
+
+    left:SetTexture(GAME_PARCHMENT_LEFT)
+    right:SetTexture(GAME_PARCHMENT_RIGHT)
+    left:SetTexCoord(0.6816, 1, 0.1484, 0.793)
+    right:SetTexCoord(0, 0.5313, 0.1484, 0.793)
+    left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    left:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", 0, 0)
+    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    right:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 0, 0)
+    reads[frame] = { left, right }
+  end
+
+  readInkOf(frame)
+end
 
 function Bricks.decor(frame)
   return decorated[frame]
@@ -644,11 +842,17 @@ function Bricks.mosaic(target, y, unit)
 end
 
 function Bricks.apply()
+  textured = {}
+
   Palette.derive(Parameters.value(nil, "background"), Parameters.value(nil, "accent"),
     Parameters.value(nil, "opacity"))
 
   for target, style in pairs(framed) do
     target:SetBackdrop(backdropFor(style))
+
+    if framedKeys[target] then
+      tintFrame(target)
+    end
   end
 
   Palette.repaint()
@@ -1200,10 +1404,58 @@ local function listButton(parent, role, padding, align)
   return button
 end
 
+local function gameBand(button, texture)
+  local band = button:CreateTexture(nil, "ARTWORK")
+
+  band:SetTexture(texture)
+  band:SetBlendMode("ADD")
+  band:SetAllPoints(button)
+  band:Hide()
+  button.band = band
+
+  return band
+end
+
+local function gameTabVisual(button)
+  local band = button.band
+
+  Palette.unpaint(button.label, "SetTextColor")
+
+  if button.selectedState then
+    band:SetAlpha(1)
+    band:Show()
+    button.label:SetTextColor(1, 0.82, 0)
+  elseif button.disabledState then
+    band:Hide()
+    paint(button.label, "SetTextColor", "muted")
+  elseif button.hovered then
+    band:SetAlpha(0.5)
+    band:Show()
+    button.label:SetTextColor(1, 1, 1)
+  else
+    band:Hide()
+    paint(button.label, "SetTextColor", button.textKey or "text")
+  end
+
+  if button.arrow then
+    button.arrow:SetVertexColor(button.label:GetTextColor())
+  end
+end
+
 local function tabButton(parent, visual, bar)
   local button = baseButton(parent, visual)
 
   button.role = S("nav.tab.font")
+
+  if gameArt("art.game") then
+    gameBand(button, GAME_BAND)
+    button.Visual = gameTabVisual
+    button.label:SetJustifyH(S("nav.tab.align"))
+    button:SetPadding(S("nav.tab.padding"))
+    button:Visual()
+
+    return button
+  end
 
   if visual == fillVisual then
     Bricks.frame(button, "small", "button", "buttonBorder")
@@ -1241,6 +1493,42 @@ Bricks.register("execute", "default", fillButton)
 -- Option of the row bricks: a mark (solid texture, colour widgets.list.selected, opacity widgets.list.selectedAlpha) laid
 -- under the row, apart from SetSelected. Created once, on the first SetMarked(true).
 local function markable(row)
+  if gameArt("art.game") then
+    local band = gameBand(row, GAME_ROW)
+    local inner = row.Visual
+
+    function row:Visual()
+      inner(self)
+
+      if self.SetBackdropColor then
+        self:SetBackdropColor(0, 0, 0, 0)
+        self:SetBackdropBorderColor(0, 0, 0, 0)
+      end
+
+      if self.selectedState or self.markedState then
+        band:SetAlpha(1)
+        band:Show()
+      elseif self.hovered and not self.disabledState then
+        band:SetAlpha(0.5)
+        band:Show()
+      else
+        band:Hide()
+      end
+
+      if self.selectedState then
+        Palette.unpaint(self.label, "SetTextColor")
+        self.label:SetTextColor(1, 0.82, 0)
+      end
+    end
+
+    function row:SetMarked(marked)
+      self.markedState = marked and true or false
+      self:Visual()
+    end
+
+    return row
+  end
+
   function row:SetMarked(marked)
     marked = marked and true or false
     self.markedState = marked
@@ -1321,7 +1609,68 @@ Bricks.register("close", "flat", function(parent)
   return button
 end)
 
+local GAME_PANEL = "Interface\\Buttons\\UI-Panel-Button-"
+
+local function gamePanelVisual(button)
+  local pushed = button.pressedState and not button.disabledState
+
+  labelFont(button, "buttonText")
+  Palette.unpaint(button.label, "SetTextColor")
+  button.face:SetTexture(GAME_PANEL .. (button.disabledState and "Disabled" or (pushed and "Down" or "Up")))
+  if button.hoverBand and not button.band then
+    local band = button:CreateTexture(nil, "HIGHLIGHT")
+
+    band:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    band:SetBlendMode("ADD")
+    band:SetAllPoints(button)
+    band:Hide()
+    button.band = band
+  end
+
+  local live = button.hovered and not button.disabledState
+
+  Lib.setShown(button.glow, live and not button.hoverBand)
+
+  if button.band then
+    Lib.setShown(button.band, live and button.hoverBand)
+  end
+
+  if button.disabledState then
+    button.label:SetTextColor(0.5, 0.5, 0.5)
+  elseif button.hovered and not button.hoverBand then
+    button.label:SetTextColor(1, 1, 1)
+  else
+    button.label:SetTextColor(1, 0.82, 0)
+  end
+end
+
 function Bricks.flatButton(parent)
+  if gameArt("art.game") then
+    local panel = centered(baseButton(parent, gamePanelVisual))
+    local face = panel:CreateTexture(nil, "BACKGROUND")
+    local glow = panel:CreateTexture(nil, "HIGHLIGHT")
+
+    face:SetTexCoord(0, 0.625, 0, 0.6875)
+    face:SetAllPoints(panel)
+    glow:SetTexture(GAME_PANEL .. "Highlight")
+    glow:SetTexCoord(0, 0.625, 0, 0.6875)
+    glow:SetBlendMode("ADD")
+    glow:SetAllPoints(panel)
+    glow:Hide()
+    panel.face, panel.glow = face, glow
+    panel:HookScript("OnMouseDown", function(self)
+      self.pressedState = true
+      self:Visual()
+    end)
+    panel:HookScript("OnMouseUp", function(self)
+      self.pressedState = false
+      self:Visual()
+    end)
+    panel:Visual()
+
+    return panel
+  end
+
   local button = centered(baseButton(parent, flatVisual))
   local hover = button:CreateTexture(nil, "BACKGROUND")
 
@@ -1490,6 +1839,36 @@ Bricks.register("toggle", "box", function(parent)
     return box, size
   end)
 
+  if gameArt("art.game") then
+    local frame = row.box
+    local GAME_CHECK = "Interface\\Buttons\\UI-CheckBox-"
+    local face = frame:CreateTexture(nil, "BACKGROUND")
+    local light = frame:CreateTexture(nil, "HIGHLIGHT")
+
+    frame:SetBackdrop(nil)
+    face:SetTexture(GAME_CHECK .. "Up")
+    face:SetAllPoints(frame)
+    light:SetTexture(GAME_CHECK .. "Highlight")
+    light:SetBlendMode("ADD")
+    light:SetAllPoints(frame)
+    light:Hide()
+    row.mark:SetDesaturated(false)
+    row.mark:SetVertexColor(1, 1, 1)
+    row.mark:ClearAllPoints()
+    row.mark:SetAllPoints(frame)
+
+    function row:Visual()
+      Palette.unpaint(self.mark, "SetVertexColor")
+      self.mark:SetTexture(GAME_CHECK .. (self.disabledState and "Check-Disabled" or "Check"))
+      Lib.setShown(light, self.hovered and not self.disabledState)
+      Lib.setShown(self.mark, self.value)
+    end
+
+    row:SetValue(false)
+
+    return row
+  end
+
   function row:Visual()
     paint(self.box, "SetBackdropBorderColor", self.hovered and not self.disabledState and "buttonHover" or "checkboxBorder")
 
@@ -1575,6 +1954,26 @@ end
 local function flatRange(slider)
   local solid = Bricks.media("solid")
   local track = slider:CreateTexture(nil, "BACKGROUND")
+
+  if gameArt("art.game") then
+    local back = slider:CreateTexture(nil, "BACKGROUND")
+    local border = slider:CreateTexture(nil, "BORDER")
+
+    back:SetTexture("Interface\\Buttons\\UI-SliderBar-Background")
+    back:SetHeight(8)
+    back:SetPoint("LEFT", slider, "LEFT", 0, 0)
+    back:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+    border:SetTexture("Interface\\Buttons\\UI-SliderBar-Border")
+    border:SetHeight(16)
+    border:SetPoint("LEFT", slider, "LEFT", -4, 0)
+    border:SetPoint("RIGHT", slider, "RIGHT", 4, 0)
+    slider:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+
+    return {
+      track = back,
+      hover = function() end,
+    }
+  end
 
   track:SetTexture(solid)
   track:SetHeight(S("widgets.range.track"))
@@ -1733,7 +2132,7 @@ local function rangeBox(parent, dress)
   end
 
   local function barWidth()
-    if box.inline then
+    if box.inline or box.side then
       return box.inlineBar or 0
     end
 
@@ -1805,6 +2204,42 @@ local function rangeBox(parent, dress)
     end
 
     showFill(box.value or box.min)
+  end
+
+  function box:LabelWidth()
+    return ceil(title:GetStringWidth())
+  end
+
+  local function placeSide()
+    local gap = S("widgets.toggle.gap")
+    local editWidth = edit:GetWidth() or 0
+    local width = box:GetWidth() or 0
+    local labelWidth = max(floor(width * 0.4), box:LabelWidth())
+
+    box:SetHeight(max(S("widgets.range.edit.height"), S("widgets.range.bar"), S("widgets.range.thumb.height")))
+    box.inlineBar = max(0, width - labelWidth - editWidth - 2 * gap)
+
+    title:ClearAllPoints()
+    title:SetPoint("LEFT", box, "LEFT", 0, 0)
+    title:SetPoint("RIGHT", box, "LEFT", labelWidth, 0)
+    title:SetJustifyH("LEFT")
+    edit:ClearAllPoints()
+    edit:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+    slider:ClearAllPoints()
+    slider:SetPoint("LEFT", box, "LEFT", labelWidth + gap, 0)
+    slider:SetPoint("RIGHT", edit, "LEFT", -gap, 0)
+    slider:SetHeight(S("widgets.range.bar"))
+    low:Hide()
+    high:Hide()
+    showFill(box.value or box.min)
+  end
+
+  local function onSize()
+    if box.inline then
+      placeInline()
+    elseif box.side then
+      placeSide()
+    end
   end
 
   local function fit(value)
@@ -1942,9 +2377,7 @@ local function rangeBox(parent, dress)
       self:SetValue(self.value)
     end
 
-    if self.inline then
-      placeInline()
-    end
+    onSize()
   end
 
   function box:SetBubble(fn)
@@ -1961,9 +2394,7 @@ local function rangeBox(parent, dress)
     self.high:SetText(show(self.max))
     self.edit:SetText(show(self.value or self.min))
 
-    if self.inline then
-      placeInline()
-    end
+    onSize()
   end
 
   function box:SetInline(on, height)
@@ -1971,18 +2402,51 @@ local function rangeBox(parent, dress)
       self.inline, self.inlineHeight = true, height
       title:Hide()
       edit:Hide()
-      self:SetScript("OnSizeChanged", function()
-        if self.inline then
-          placeInline()
-        end
-      end)
+      low:Show()
+      high:Show()
+      self:SetScript("OnSizeChanged", onSize)
       placeInline()
     elseif self.inline then
       self.inline, self.inlineHeight = nil, nil
-      self:SetScript("OnSizeChanged", nil)
       title:Show()
       edit:Show()
+
+      if self.side then
+        placeSide()
+      else
+        self:SetScript("OnSizeChanged", nil)
+        placePlain()
+      end
+    end
+  end
+
+  function box:SetLabelSide(on)
+    on = on and true or false
+
+    if on == (self.side or false) then
+      return
+    end
+
+    self.side = on or nil
+
+    if self.inline then
+      return
+    end
+
+    if on then
+      self:SetScript("OnSizeChanged", onSize)
+      placeSide()
+    else
+      self:SetScript("OnSizeChanged", nil)
+      title:ClearAllPoints()
+      title:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+      title:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
+      title:SetJustifyH("CENTER")
+      edit:ClearAllPoints()
+      low:Show()
+      high:Show()
       placePlain()
+      edit:SetPoint("TOP", slider, "BOTTOM", 0, -S("widgets.range.edit.y"))
     end
   end
 
@@ -2082,11 +2546,18 @@ local function menuSeparator()
   local line = CreateFrame("Frame", nil, menu)
   local texture = line:CreateTexture(nil, "ARTIFACT")
 
-  texture:SetTexture("Interface\\Buttons\\WHITE8X8")
-  texture:SetHeight(1)
-  texture:SetPoint("LEFT", line, "LEFT", S("widgets.menu.inset"), 0)
-  texture:SetPoint("RIGHT", line, "RIGHT", -S("widgets.menu.inset"), 0)
-  paint(texture, "SetVertexColor", "borderDim")
+  if gameArt("art.game") then
+    texture:SetTexture("Interface\\QuestFrame\\UI-HorizontalBreak")
+    texture:SetHeight(32)
+    texture:SetPoint("LEFT", line, "LEFT", S("widgets.menu.inset"), 0)
+    texture:SetPoint("RIGHT", line, "RIGHT", -S("widgets.menu.inset"), 0)
+  else
+    texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+    texture:SetHeight(1)
+    texture:SetPoint("LEFT", line, "LEFT", S("widgets.menu.inset"), 0)
+    texture:SetPoint("RIGHT", line, "RIGHT", -S("widgets.menu.inset"), 0)
+    paint(texture, "SetVertexColor", "borderDim")
+  end
   line.texture = texture
 
   return line
@@ -2443,7 +2914,7 @@ function Bricks.dropArrow(button)
   return arrow
 end
 
-Bricks.register("select", "default", function(parent)
+function Bricks.selectBox(parent, dress)
   local box = CreateFrame("Frame", nil, parent)
   local top = S("widgets.select.top")
   local padding = S("widgets.select.padding")
@@ -2456,15 +2927,13 @@ Bricks.register("select", "default", function(parent)
   title:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
   title:SetJustifyH("LEFT")
 
-  local button = Bricks.create("button", box)
+  local button = dress(box)
 
   button:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
   button:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, -top)
   button.label:ClearAllPoints()
   button.label:SetPoint("LEFT", button, "LEFT", padding, 0)
   button.label:SetPoint("RIGHT", button, "RIGHT", -S("widgets.select.arrow.right"), 0)
-
-  Bricks.dropArrow(button)
 
   box.title, box.button, box.items = title, button, {}
 
@@ -2483,6 +2952,48 @@ Bricks.register("select", "default", function(parent)
 
   function box:SetTitle(text)
     self.title:SetText(text or "")
+  end
+
+  function box:LabelWidth()
+    return ceil(title:GetStringWidth())
+  end
+
+  local function placeSelect()
+    local width = box:GetWidth() or 0
+    local gap = S("widgets.toggle.gap")
+    local labelWidth = max(floor(width * 0.4), box:LabelWidth())
+
+    box:SetHeight(button:GetHeight() or S("widgets.select.height"))
+    title:ClearAllPoints()
+    title:SetPoint("LEFT", box, "LEFT", 0, 0)
+    title:SetPoint("RIGHT", box, "LEFT", labelWidth, 0)
+    button:ClearAllPoints()
+    button:SetPoint("LEFT", box, "LEFT", labelWidth + gap, 0)
+    button:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+  end
+
+  function box:SetLabelSide(on)
+    on = on and true or false
+
+    if on == (self.side or false) then
+      return
+    end
+
+    self.side = on or nil
+
+    if on then
+      self:SetScript("OnSizeChanged", placeSelect)
+      placeSelect()
+    else
+      self:SetScript("OnSizeChanged", nil)
+      box:SetHeight(S("widgets.select.height"))
+      title:ClearAllPoints()
+      title:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+      title:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
+      button:ClearAllPoints()
+      button:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+      button:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, -top)
+    end
   end
 
   function box:SetItems(items)
@@ -2511,6 +3022,16 @@ Bricks.register("select", "default", function(parent)
   end
 
   return box
+end
+
+Bricks.register("select", "default", function(parent)
+  return Bricks.selectBox(parent, function(box)
+    local button = Bricks.create("button", box)
+
+    Bricks.dropArrow(button)
+
+    return button
+  end)
 end)
 
 function Bricks.pickColor(r, g, b, a, hasAlpha, onChange)
@@ -2786,9 +3307,14 @@ end)
 local function rule(parent)
   local line = parent:CreateTexture(nil, "ARTWORK")
 
-  line:SetTexture(Bricks.media("solid"))
-  line:SetHeight(S("widgets.heading.size"))
-  paint(line, "SetVertexColor", "borderDim")
+  if gameArt("art.game") then
+    line:SetTexture("Interface\\QuestFrame\\UI-HorizontalBreak")
+    line:SetHeight(32)
+  else
+    line:SetTexture(Bricks.media("solid"))
+    line:SetHeight(S("widgets.heading.size"))
+    paint(line, "SetVertexColor", "borderDim")
+  end
 
   return line
 end
@@ -2914,7 +3440,7 @@ local function fillOf(row, sub)
   local texture = row:CreateTexture(nil, "BACKGROUND")
 
   texture:SetDrawLayer("BACKGROUND", sub)
-  texture:SetTexture(Bricks.media("solid"))
+  texture:SetTexture(gameArt("art.game") and "Interface\\Tooltips\\UI-Tooltip-Background" or Bricks.media("solid"))
   texture:SetAllPoints(row)
 
   return texture
@@ -3058,9 +3584,14 @@ Bricks.register("cardHeader", "default", function(header)
   local look = { inset = 4 }
   local line = header:CreateTexture(nil, "ARTWORK")
 
-  line:SetTexture(Bricks.media("solid"))
-  line:SetHeight(S("border.size"))
-  paint(line, "SetVertexColor", S("board.header.line"))
+  if gameArt("art.game") then
+    line:SetTexture("Interface\\QuestFrame\\UI-HorizontalBreak")
+    line:SetHeight(32)
+  else
+    line:SetTexture(Bricks.media("solid"))
+    line:SetHeight(S("border.size"))
+    paint(line, "SetVertexColor", S("board.header.line"))
+  end
 
   function look:SetInset(inset)
     self.inset = inset
@@ -3211,7 +3742,10 @@ function Bricks.scrollOn(native)
     end
 
     look[field .. "Native"] = button
-    Bricks.fadeNative(button, 0)
+
+    if not gameArt("art.game") then
+      Bricks.fadeNative(button, 0)
+    end
   end
 
   function look:Refresh()
@@ -3224,14 +3758,27 @@ function Bricks.scrollOn(native)
       bar:SetHeight(thickness)
     end
 
-    bar:SetThumbTexture(Bricks.media("solid"))
+    local art = gameArt("art.game")
+
+    bar:SetThumbTexture(art and "Interface\\Buttons\\UI-ScrollBar-Knob" or Bricks.media("solid"))
 
     local thumb = bar:GetThumbTexture()
 
     if thumb then
       thumb:SetWidth(vertical and thickness or S("widgets.scroll.thumb"))
       thumb:SetHeight(vertical and S("widgets.scroll.thumb") or thickness)
-      paint(thumb, "SetVertexColor", "thumb")
+
+      if not art then
+        paint(thumb, "SetVertexColor", "thumb")
+      end
+    end
+
+    if art then
+      if self.track then
+        self.track:Hide()
+      end
+
+      return
     end
 
     if not self.track then
@@ -3247,7 +3794,11 @@ function Bricks.scrollOn(native)
   function look:Dress()
     self.dressed = true
     self:Refresh()
-    self.track:Show()
+
+    if self.track and not gameArt("art.game") then
+      self.track:Show()
+    end
+
     arrow("ScrollUpButton", "up")
     arrow("ScrollDownButton", "down")
   end
@@ -3275,11 +3826,12 @@ end
 -- mode, and Shift + wheel goes across in BOTH; a view that cannot move further, or that the blocked
 -- function freezes (secure content in combat), hands the wheel to the scroll around it, in the same
 -- direction.
-Bricks.register("scroll", "default", function(parent)
+function Bricks.scrollBox(parent, dress, width, inset)
   local scroll = CreateFrame("ScrollFrame", nil, parent)
   local child = CreateFrame("Frame", nil, scroll)
-  local thickness = S("widgets.scroll.width")
+  local thickness = width or S("widgets.scroll.width")
   local step = S("widgets.scroll.step")
+  local pad = inset or 0
 
   child:SetWidth(1)
   child:SetHeight(1)
@@ -3290,24 +3842,44 @@ Bricks.register("scroll", "default", function(parent)
     local track = bar:CreateTexture(nil, "BACKGROUND")
 
     bar:SetOrientation(orientation)
-    track:SetTexture(Bricks.media("solid"))
-    track:SetAllPoints(bar)
-    Bricks.alpha(track, S("widgets.scroll.trackAlpha"))
-    paint(track, "SetVertexColor", "bgSoft")
-    bar:SetThumbTexture(Bricks.media("solid"))
+    if dress or gameArt("art.game") then
+      track:Hide()
+    end
 
-    local thumb = bar:GetThumbTexture()
+    if gameArt("art.game") and not dress then
+      bar:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
 
-    if thumb then
-      if orientation == "VERTICAL" then
-        thumb:SetWidth(thickness)
-        thumb:SetHeight(S("widgets.scroll.thumb"))
-      else
-        thumb:SetWidth(S("widgets.scroll.thumb"))
-        thumb:SetHeight(thickness)
+      local thumb = bar:GetThumbTexture()
+
+      if thumb then
+        if orientation == "VERTICAL" then
+          thumb:SetWidth(thickness)
+          thumb:SetHeight(S("widgets.scroll.thumb"))
+        else
+          thumb:SetWidth(S("widgets.scroll.thumb"))
+          thumb:SetHeight(thickness)
+        end
       end
+    elseif not dress then
+      track:SetTexture(Bricks.media("solid"))
+      track:SetAllPoints(bar)
+      Bricks.alpha(track, S("widgets.scroll.trackAlpha"))
+      paint(track, "SetVertexColor", "bgSoft")
+      bar:SetThumbTexture(Bricks.media("solid"))
 
-      paint(thumb, "SetVertexColor", "thumb")
+      local thumb = bar:GetThumbTexture()
+
+      if thumb then
+        if orientation == "VERTICAL" then
+          thumb:SetWidth(thickness)
+          thumb:SetHeight(S("widgets.scroll.thumb"))
+        else
+          thumb:SetWidth(S("widgets.scroll.thumb"))
+          thumb:SetHeight(thickness)
+        end
+
+        paint(thumb, "SetVertexColor", "thumb")
+      end
     end
 
     bar:SetMinMaxValues(0, 0)
@@ -3328,6 +3900,10 @@ Bricks.register("scroll", "default", function(parent)
 
       move(value)
     end)
+
+    if dress then
+      dress(bar, orientation, scroll, step)
+    end
 
     return bar
   end
@@ -3366,8 +3942,8 @@ Bricks.register("scroll", "default", function(parent)
 
     self.bar:ClearAllPoints()
     self.bar:SetWidth(thickness)
-    self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, 0)
-    self.bar:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, corner)
+    self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -pad)
+    self.bar:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, corner + pad)
     self.hbar:ClearAllPoints()
     self.hbar:SetHeight(thickness)
     self.hbar:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0)
@@ -3503,6 +4079,10 @@ Bricks.register("scroll", "default", function(parent)
   place(scroll)
 
   return scroll
+end
+
+Bricks.register("scroll", "default", function(parent)
+  return Bricks.scrollBox(parent)
 end)
 
 -- A multi-line field scrolls: its EditBox moves into a scroll brick inside the framed field, takes
@@ -3616,7 +4196,7 @@ function Bricks.drag(frame)
   return frame
 end
 
-function Bricks.Container(name)
+function Bricks.Container(name, matter)
   local frame = CreateFrame("Frame", name, UIParent)
 
   frame:SetFrameStrata(S("window.strata"))
@@ -3624,7 +4204,7 @@ function Bricks.Container(name)
   frame:EnableMouse(true)
   Bricks.drag(frame)
 
-  Bricks.frame(frame, "large", "bg", "border")
+  Bricks.frame(frame, matter == "wood" and "wood" or "large", "bg", "border")
   frame.decor = decorate(frame)
   frame.shadow = Bricks.shadow(frame)
   roots[frame] = true
@@ -3705,3 +4285,13 @@ Bricks.register("slot", "default", function(box)
 
   return look
 end)
+
+function Bricks.number(key, fallback)
+  local found = Bricks.value(key)
+
+  if type(found) ~= "number" then
+    return fallback
+  end
+
+  return found
+end

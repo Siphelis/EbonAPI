@@ -17,15 +17,7 @@ local type = type
 
 local instances = setmetatable({}, { __mode = "k" })
 
-local function general(key, fallback)
-  local found = Bricks.value(key)
-
-  if type(found) ~= "number" then
-    return fallback
-  end
-
-  return found
-end
+local general = Bricks.number
 
 local function solid()
   return Bricks.media("solid") or DEFAULT_SOLID

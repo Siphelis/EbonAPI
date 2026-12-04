@@ -28,13 +28,6 @@ local function ApplyState(nextState)
   RT.RefreshOptions()
 end
 
-function RT.SaveControlFrameShown(shown)
-  if not state or state.buttonShown == shown then
-    return
-  end
-
-  state.buttonShown = shown and true or false
-end
 
 local function GetCharacterProfileKey()
   local playerName = UnitName and UnitName("player") or "Unknown"

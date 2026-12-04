@@ -81,7 +81,9 @@ D.register(517, { name = "SEND_LEGENDARY_UPGRADE_RESULT", family = "Extraction",
       return { ok = true, newEntry = n }
     elseif status == "FAIL" then
       if rest == "" then rest = nil end
-      return { ok = false, reason = rest }
+      local result = { ok = false, reason = rest }
+      if rest then result.pattern = REASON_PATTERNS[normalizeReason(rest)] end
+      return result
     end
     return nil, "statut inconnu"
   end })

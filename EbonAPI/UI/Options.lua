@@ -10,11 +10,11 @@ local format, lower, find, concat = string.format, string.lower, string.find, ta
 local sort = table.sort
 
 local TYPES = {
-  color = true, description = true, execute = true, group = true, header = true,
+  color = true, description = true, execute = true, frame = true, group = true, header = true,
   input = true, range = true, select = true, toggle = true,
 }
 
-local TYPE_LIST = "color, description, execute, group, header, input, range, select, toggle"
+local TYPE_LIST = "color, description, execute, frame, group, header, input, range, select, toggle"
 
 local VALUED = { color = true, input = true, range = true, select = true, toggle = true }
 
@@ -37,6 +37,10 @@ local function callable(value)
   return kind == "function" or kind == "string"
 end
 
+local function mistyped(where, field, value, expected)
+  return format("%s %s must be %s, got %s", where, field, expected, type(value))
+end
+
 local function check(option, path, seen, has)
   local where = path == "" and "the options table" or format('option "%s"', path)
 
@@ -56,24 +60,82 @@ local function check(option, path, seen, has)
 
   local name = option.name
 
-  if type(name) ~= "string" and type(name) ~= "function" then
+  if kind ~= "frame" and type(name) ~= "string" and type(name) ~= "function" then
     return where .. " needs a name (string or function), got " .. type(name)
   end
 
   if option.desc ~= nil and type(option.desc) ~= "string" and type(option.desc) ~= "function" then
-    return where .. " desc must be a string or a function, got " .. type(option.desc)
+    return mistyped(where, "desc", option.desc, "a string or a function")
   end
 
   if option.order ~= nil and type(option.order) ~= "number" and type(option.order) ~= "function" then
-    return where .. " order must be a number or a function, got " .. type(option.order)
+    return mistyped(where, "order", option.order, "a number or a function")
   end
 
   if option.width ~= nil and not WIDTHS[option.width] and type(option.width) ~= "number" then
     return where .. ' width must be "half", "normal", "double", "full" or a number, got ' .. tostring(option.width)
   end
 
+  if option.labelLeft ~= nil then
+    if type(option.labelLeft) ~= "boolean" then
+      return mistyped(where, "labelLeft", option.labelLeft, "a boolean")
+    end
+
+    if kind ~= "range" and kind ~= "select" and kind ~= "execute" then
+      return format("%s (%s) labelLeft is only for range, select and execute", where, kind)
+    end
+  end
+
+  if option.buttonText ~= nil then
+    if type(option.buttonText) ~= "string" then
+      return mistyped(where, "buttonText", option.buttonText, "a string")
+    end
+
+    if kind ~= "execute" then
+      return format("%s (%s) buttonText is only for execute", where, kind)
+    end
+  end
+
+  if option.row ~= nil then
+    if type(option.row) ~= "string" and type(option.row) ~= "number" then
+      return mistyped(where, "row", option.row, "a string or a number")
+    end
+
+    if kind == "group" then
+      return where .. " (group) cannot have a row"
+    end
+  end
+
+  if option.dock ~= nil then
+    if option.dock ~= "bottom" then
+      return mistyped(where, "dock", option.dock, '"bottom"')
+    end
+
+    if kind == "group" then
+      return where .. " (group) cannot have a dock"
+    end
+  end
+
+  if option.indent ~= nil and (type(option.indent) ~= "number" or option.indent < 1 or option.indent % 1 ~= 0) then
+    return where .. " indent must be a positive integer, got " .. tostring(option.indent)
+  end
+
+  if option.column ~= nil and option.column ~= 1 and option.column ~= 2 then
+    return where .. " column must be 1 or 2, got " .. tostring(option.column)
+  end
+
+  if option.columns ~= nil then
+    if type(option.columns) ~= "number" or option.columns < 1 or option.columns % 1 ~= 0 then
+      return where .. " columns must be a positive integer, got " .. tostring(option.columns)
+    end
+
+    if kind ~= "group" then
+      return format("%s (%s) columns is only for a group or a page", where, kind)
+    end
+  end
+
   if option.handler ~= nil and type(option.handler) ~= "table" then
-    return where .. " handler must be a table, got " .. type(option.handler)
+    return mistyped(where, "handler", option.handler, "a table")
   end
 
   for field in pairs(METHODS) do
@@ -84,7 +146,7 @@ local function check(option, path, seen, has)
       local list = field == "values" and type(value) == "table"
 
       if not boolean and not list then
-        return format("%s %s must be a function or a method name, got %s", where, field, type(value))
+        return mistyped(where, field, value, "a function or a method name")
       end
     end
   end
@@ -139,11 +201,19 @@ local function check(option, path, seen, has)
     end
 
     if option.sorting ~= nil and type(option.sorting) ~= "table" and type(option.sorting) ~= "function" then
-      return where .. " (select) sorting must be a table or a function, got " .. type(option.sorting)
+      return format("%s (select) sorting must be a table or a function, got %s", where, type(option.sorting))
     end
   elseif kind == "execute" then
     if not inherited.func then
       return where .. " (execute) needs a func, on itself or on a parent group"
+    end
+  elseif kind == "frame" then
+    if type(option.build) ~= "function" then
+      return format("%s (frame) build must be a function, got %s", where, type(option.build))
+    end
+
+    if type(option.height) ~= "number" and type(option.height) ~= "function" then
+      return format("%s (frame) height must be a number or a function, got %s", where, type(option.height))
     end
   end
 
@@ -443,7 +513,7 @@ local function walk(node, needle, found)
 
     if kind == "group" then
       walk(child, needle, found)
-    elseif kind ~= "header" and kind ~= "description" then
+    elseif kind ~= "header" and kind ~= "description" and kind ~= "frame" then
       if find(lower(Options.name(child)), needle, 1, true) then
         found[#found + 1] = child
       end

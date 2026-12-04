@@ -30,19 +30,47 @@ function ns.Loot()
     return card and card.loot or nil
 end
 
+local SELL_QUIET = 0.5
+
+local function AutoSell()
+    if ns.Vendor and ns.Vendor.AutoSell then
+        ns.Vendor.AutoSell()
+    end
+end
+
+local seller = CreateFrame("Frame")
+seller:Hide()
+seller:SetScript("OnUpdate", function(self, elapsed)
+    self.wait = self.wait - elapsed
+    if self.wait > 0 then return end
+    self:Hide()
+    if not UnitAffectingCombat("player") then
+        AutoSell()
+    end
+end)
+
+function ns.SellSoon()
+    seller.wait = SELL_QUIET
+    seller:Show()
+end
+
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, event, addonName)
     if event == "PLAYER_REGEN_ENABLED" then
-        if ns.Vendor and ns.Vendor.AutoSell then
-            pcall(ns.Vendor.AutoSell)
-        end
+        AutoSell()
+        return
+    end
+
+    if event == "BAG_UPDATE" then
+        ns.SellSoon()
         return
     end
 
     if addonName ~= ns.FOLDER then return end
     self:UnregisterEvent("ADDON_LOADED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
+    self:RegisterEvent("BAG_UPDATE")
 
     local lang = ns.Strings[GetLocale()] or ns.Strings.enUS
     setmetatable(lang, { __index = ns.Strings.enUS })

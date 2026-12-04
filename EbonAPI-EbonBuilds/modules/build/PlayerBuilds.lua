@@ -6,14 +6,7 @@ local roleCache = setmetatable({}, { __mode = "k" })
 local echoRoleCache = {}
 local EMPTY_ROLES = {}
 
-local function T(key, fallback)
-    local L = EbonBuilds.L
-    local value = L and L[key]
-    if type(value) == "string" and value ~= key then
-        return value
-    end
-    return fallback
-end
+local T = EbonBuilds.TextOr
 
 local function roleKeys()
     if not roleSet then

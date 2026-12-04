@@ -12,28 +12,79 @@ local DT_MAX = 0.05
 local DIM = 0.55
 local ROLES = { want = true, drop = true }
 
-local PROVIDERS = {}
-local marks = setmetatable({}, { __mode = "k" })
-local live = {}
-local liveCount = 0
-local driver
 local turns = {}
 
-function EchoMark.register(skinName, provider)
-  if type(skinName) ~= "string" or skinName == "" then
-    error("EbonAPI: EchoMark.register: skinName expects a non empty text", 2)
+function EchoMark.core(label, moves)
+  local providers = {}
+  local marks = setmetatable({}, { __mode = "k" })
+  local live = {}
+  local liveCount = 0
+  local driver
+
+  local function register(skinName, provider)
+    if type(skinName) ~= "string" or skinName == "" then
+      error("EbonAPI: " .. label .. ".register: skinName expects a non empty text", 2)
+    end
+
+    if type(provider) ~= "table" or type(provider.build) ~= "function" then
+      error(format("EbonAPI: %s.register: %s: provider expects a table with a build function", label, skinName), 2)
+    end
+
+    providers[skinName] = provider
   end
 
-  if type(provider) ~= "table" or type(provider.build) ~= "function" then
-    error(format("EbonAPI: EchoMark.register: %s: provider expects a table with a build function", skinName), 2)
+  local function available()
+    return providers[Skins.active()] ~= nil
   end
 
-  PROVIDERS[skinName] = provider
+  local function tick(_, elapsed)
+    local dt = min(elapsed, DT_MAX)
+
+    for index = 1, liveCount do
+      local mark = live[index]
+
+      if mark.host:IsVisible() then
+        mark.engine.step(dt)
+      end
+    end
+  end
+
+  local function relist()
+    local count = 0
+
+    for _, mark in pairs(marks) do
+      if moves(mark) then
+        count = count + 1
+        live[count] = mark
+      end
+    end
+
+    for index = count + 1, liveCount do
+      live[index] = nil
+    end
+
+    liveCount = count
+
+    if count > 0 then
+      if not driver then
+        driver = CreateFrame("Frame", nil, UIParent)
+        driver:SetScript("OnUpdate", tick)
+      end
+
+      driver:Show()
+    elseif driver then
+      driver:Hide()
+    end
+  end
+
+  return providers, marks, relist, register, available
 end
 
-function EchoMark.available()
-  return PROVIDERS[Skins.active()] ~= nil
-end
+local PROVIDERS, marks, relist
+
+PROVIDERS, marks, relist, EchoMark.register, EchoMark.available = EchoMark.core("EchoMark", function(mark)
+  return mark.role and mark.engine and mark.moving
+end)
 
 function EchoMark.turned(degrees)
   local key = floor((degrees or 0) + 0.5) % 360
@@ -90,46 +141,6 @@ local function dim(mark, on)
     end
 
     icon:SetVertexColor(1, 1, 1)
-  end
-end
-
-local function tick(_, elapsed)
-  local dt = min(elapsed, DT_MAX)
-
-  for index = 1, liveCount do
-    local mark = live[index]
-
-    if mark.host:IsVisible() then
-      mark.engine.step(dt)
-    end
-  end
-end
-
-local function relist()
-  local count = 0
-
-  for _, mark in pairs(marks) do
-    if mark.role and mark.engine and mark.moving then
-      count = count + 1
-      live[count] = mark
-    end
-  end
-
-  for index = count + 1, liveCount do
-    live[index] = nil
-  end
-
-  liveCount = count
-
-  if count > 0 then
-    if not driver then
-      driver = CreateFrame("Frame", nil, UIParent)
-      driver:SetScript("OnUpdate", tick)
-    end
-
-    driver:Show()
-  elseif driver then
-    driver:Hide()
   end
 end
 

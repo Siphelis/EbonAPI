@@ -203,7 +203,6 @@ function RT.SetMinimapShown(shown)
 end
 
 local function MinimapTip(lines)
-  lines:Add(L.MINIMAP_TOOLTIP_LEFT_CLICK, "text")
   lines:Add(L.MINIMAP_TOOLTIP_RIGHT_CLICK, "text")
   lines:Add(L.MINIMAP_TOOLTIP_DRAG, "muted")
 end
@@ -222,14 +221,6 @@ local function CreateMinimapButton()
     onClick = function(_, mouseButton)
       if mouseButton == "RightButton" then
         RT.ShowSettings()
-        return
-      end
-
-      if controlFrame and controlFrame:IsShown() then
-        controlFrame:Hide()
-      elseif controlFrame then
-        RT.SaveControlFrameShown(true)
-        controlFrame:Show()
       end
     end,
   }), "AutoCallboardMinimapButton")
@@ -269,29 +260,20 @@ local function CreateControlFrame()
   controlFrame = Skin.Window("AutoCallboardFrame", {
     title = ADDON_TITLE,
     noEsc = true,
+    close = false,
     movable = true,
     point = SavedButtonPoint(),
     width = RT.controlCollapsedWidth,
     height = RT.controlCollapsedHeight,
     buttons = {
-      { text = "?", onClick = function() RT.ShowAddonHelp("about") end, tipTitle = "UI_HELP" },
       { icon = GEAR_TEXTURE, onClick = function() RT.ShowSettings() end, tipTitle = "UI_SETTINGS" },
     },
   })
+  RT.DressBackdrop(controlFrame)
   RT.controlFrame = controlFrame
-  controlFrame.helpButton = controlFrame.headButtons[1]
-  controlFrame.settingsButton = controlFrame.headButtons[2]
   RT.SyncOverlayFrameLevels()
   controlFrame:HookScript("OnShow", function()
-    RT.SaveControlFrameShown(true)
     RT.SyncOverlayFrameLevels()
-    end)
-  controlFrame:HookScript("OnHide", function()
-    RT.SaveControlFrameShown(false)
-
-    if RT.HideDebugWindow then
-      RT.HideDebugWindow()
-    end
     end)
 end
 
@@ -314,12 +296,6 @@ local function CreateUpdateButton()
     end,
   })
   controlFrame.updateButton:Hide()
-end
-
-local function CreateHeaderButtons()
-  controlFrame.closeButton.onClick = function()
-    controlFrame:Hide()
-  end
 end
 
 local function CreateCallboardLabelButton(anchor)
@@ -365,15 +341,9 @@ end
 
 local function CreateCallboardButton()
   CreateControlFrame()
-  CreateHeaderButtons()
   CreateUpdateButton()
   CreateToolbar()
-
-  if state.buttonShown then
-    controlFrame:Show()
-  else
-    controlFrame:Hide()
-  end
+  controlFrame:Show()
 end
 
 RT.CreateCallboardButton = CreateCallboardButton

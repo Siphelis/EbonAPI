@@ -15,10 +15,13 @@ PerfPage.LIMITS = {
   minRows = 4,
   mapHeight = 260,
   panelWidth = 180,
+  panelShare = 0.3,
   panelGap = 16,
   panelRows = 8,
   defaultDuration = 300,
   nameWidth = 92,
+  nameShare = 0.32,
+  footerLift = 22,
   valueWidth = 56,
   secondsPerMinute = 60,
   progressTicker = "perf.page.progress",
@@ -112,10 +115,12 @@ function PerfPage.relayout(root)
   y = y + shown.contentHeight + gap
 
   zones.footer:SetWidth(width)
+  y = y + zones.footer.contentHeight + limit("footerLift")
+  y = max(y, state.height or 0)
+
   zones.footer:ClearAllPoints()
-  zones.footer:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -y)
+  zones.footer:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", 0, limit("footerLift"))
   zones.footer:Show()
-  y = y + zones.footer.contentHeight
 
   root:SetWidth(width)
   root:SetHeight(y)
@@ -407,11 +412,12 @@ function PerfPage.shown(root)
   askRestore(runInfo())
 end
 
-function PerfPage.build(parent, width)
+function PerfPage.build(parent, width, height)
   local existing = PerfPage.instances[parent]
 
   if existing then
     existing.perf.width = width
+    existing.perf.height = height
     PerfPage.relayout(existing)
 
     return existing
@@ -424,6 +430,7 @@ function PerfPage.build(parent, width)
   local state = {
     view = "dashboard",
     width = width,
+    height = height,
     runState = nil,
     tiles = {},
     zones = {},
@@ -506,11 +513,11 @@ local function levelColor(row)
 end
 
 -- Ranking: addon name, proportional track, value of the current tab (CPU / Memory / Growth).
-local function boardSpecs()
+local function boardSpecs(tableWidth)
   local L = EbonAPI.L
 
   return {
-    { id = "title", text = L.PERFPAGE_COL_ADDON, width = limit("nameWidth") },
+    { id = "title", text = L.PERFPAGE_COL_ADDON, width = max(limit("nameWidth"), floor(tableWidth * limit("nameShare"))) },
     { id = "track", text = "", bar = "bar", sort = false },
     { id = "value", text = "", width = limit("valueWidth"), align = "RIGHT", color = levelColor },
   }
@@ -608,8 +615,12 @@ local function buildBoard(root, state)
     return RAW[state.mapTab] and state.mapTab or "cpu"
   end
 
+  local function panelWidth()
+    return max(limit("panelWidth"), floor(state.width * limit("panelShare")))
+  end
+
   local function gridWidth()
-    return max(1, state.width - limit("panelWidth") - limit("panelGap"))
+    return max(1, state.width - panelWidth() - limit("panelGap"))
   end
 
   local function panelRow(index)
@@ -675,7 +686,7 @@ local function buildBoard(root, state)
   local function fit()
     local count = min(max(#grid:Sorted(), limit("minRows")), limit("maxRows"))
     local height = (count + 1) * rowHeight + S("border.size")
-    local panel, panelX = limit("panelWidth"), gridWidth() + limit("panelGap")
+    local panel, panelX = panelWidth(), gridWidth() + limit("panelGap")
 
     if grid:GetHeight() ~= height then
       grid:SetHeight(height)
@@ -805,7 +816,7 @@ local function buildBoard(root, state)
 
   grid = Kit.create(OWNER, "table", zone, {
     width = gridWidth(),
-    columns = boardSpecs(),
+    columns = boardSpecs(gridWidth()),
     rows = {},
     onSelect = function(_, row)
       if row and row.id ~= nil then
@@ -819,7 +830,7 @@ local function buildBoard(root, state)
     end,
   })
 
-  chart = Kit.create(OWNER, "chart", zone, { width = limit("panelWidth") })
+  chart = Kit.create(OWNER, "chart", zone, { width = panelWidth() })
   panelName = Bricks.text(zone, "small", "text")
   panelName:SetJustifyH("LEFT")
 

@@ -44,11 +44,19 @@ function TormentSlider.setOn(on)
   if ProjectEbonhold and ProjectEbonhold.HardmodeUI and ProjectEbonhold.HardmodeUI.Refresh then
     ProjectEbonhold.HardmodeUI.Refresh()
   end
+
+  if ProjectEbonhold and ProjectEbonhold.DungeonFinder and ProjectEbonhold.DungeonFinder.RefreshSelector then
+    ProjectEbonhold.DungeonFinder.RefreshSelector()
+  end
 end
 
 local function isTormentFrame(parent)
   if not parent or not parent.GetParent then
     return false
+  end
+
+  if _G.ProjectEbonholdLFDTormentPanel ~= nil and parent == _G.ProjectEbonholdLFDTormentPanel then
+    return true
   end
 
   local canvas = parent:GetParent()
@@ -75,10 +83,6 @@ local function habillage(parent, cfg, frame)
     return
   end
 
-  if not TormentSlider.isOn() then
-    return
-  end
-
   local ladder = frame.ladder
 
   if type(ladder) ~= "table" or type(ladder.GetPoint) ~= "function" or type(ladder.GetWidth) ~= "function" then
@@ -96,54 +100,71 @@ local function habillage(parent, cfg, frame)
     return
   end
 
-  local maxTier = cfg.GetMax()
+  local slider = nil
 
-  if type(maxTier) ~= "number" or maxTier < 2 then
-    return
+  local function sync(self)
+    local maxTier = cfg.GetMax()
+
+    if not TormentSlider.isOn() or type(maxTier) ~= "number" or maxTier < 2 then
+      if slider then
+        slider:Hide()
+        ladder:Show()
+      end
+
+      return
+    end
+
+    if not slider then
+      slider = Kit.create("EbonAPI", "range", frame, {
+        min = 1,
+        max = maxTier,
+        step = 1,
+        width = ladder:GetWidth(),
+        inline = true,
+        height = ladder:GetHeight(),
+        value = self.value,
+        format = shortLabel,
+        onChange = function(_, v)
+          cfg.OnSelect(clampTier(cfg, v))
+        end,
+        bubble = function(v)
+          local tier = clampTier(cfg, v)
+          local name = shortLabel(tier)
+
+          if type(cfg.GetName) == "function" then
+            name = cfg.GetName(tier)
+          end
+
+          if type(cfg.GetColor) == "function" then
+            local r, g, b = cfg.GetColor(tier)
+
+            return name, r, g, b
+          end
+
+          return name
+        end,
+      })
+
+      slider:SetPoint("TOPLEFT", ladder, "TOPLEFT", 0, 0)
+      frame.tormentSlider = slider
+    elseif slider.spec.max ~= maxTier then
+      slider.spec.max = maxTier
+      slider:Refresh()
+    end
+
+    ladder:Hide()
+    slider:Show()
+    slider:SetValue(self.value)
   end
-
-  local point, relative, relPoint, x, y = ladder:GetPoint(1)
-
-  local slider = Kit.create("EbonAPI", "range", frame, {
-    min = 1,
-    max = maxTier,
-    step = 1,
-    width = ladder:GetWidth(),
-    inline = true,
-    height = ladder:GetHeight(),
-    value = frame.value,
-    format = shortLabel,
-    onChange = function(_, v)
-      cfg.OnSelect(clampTier(cfg, v))
-    end,
-    bubble = function(v)
-      local tier = clampTier(cfg, v)
-      local name = shortLabel(tier)
-
-      if type(cfg.GetName) == "function" then
-        name = cfg.GetName(tier)
-      end
-
-      if type(cfg.GetColor) == "function" then
-        local r, g, b = cfg.GetColor(tier)
-
-        return name, r, g, b
-      end
-
-      return name
-    end,
-  })
-
-  slider:SetPoint(point, relative, relPoint, x, y)
-  ladder:Hide()
-  frame.tormentSlider = slider
 
   local setValue = frame.SetValue
 
   frame.SetValue = function(self, tier)
     setValue(self, tier)
-    slider:SetValue(self.value)
+    sync(self)
   end
+
+  sync(frame)
 end
 
 local installed = false

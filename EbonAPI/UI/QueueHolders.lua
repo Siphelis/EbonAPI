@@ -134,6 +134,35 @@ function QueueTable.holders(parent, opts)
   rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -rowHeight)
   rule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -rowHeight)
 
+  local GAME_ROW = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+  local gameMode
+
+  local function gameOn()
+    return Bricks.gameArt and Bricks.gameArt("art.game") and true or false
+  end
+
+  local function dressHead()
+    local on = gameOn()
+    if gameMode == on then
+      return
+    end
+
+    gameMode = on
+    if on then
+      for index = 1, #head do
+        head[index]:SetTextColor(1, 0.82, 0)
+      end
+      rule:SetTexture(solid)
+      rule:SetVertexColor(0.5, 0.5, 0.5, 0.8)
+    else
+      for index = 1, #head do
+        Palette.paint(head[index], "SetTextColor", "muted")
+      end
+      rule:SetTexture(solid)
+      Palette.paint(rule, "SetVertexColor", "borderDim")
+    end
+  end
+
   local empty = Bricks.text(frame, "small", "muted")
   empty:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -rowHeight - 4)
   empty:SetText(MARK)
@@ -205,13 +234,23 @@ function QueueTable.holders(parent, opts)
 
     row:SetScript("OnEnter", function(self)
       self.hover:Show()
-      Palette.paint(self.hover, "SetVertexColor", S("kit.table.hover", "bgSoft"))
+      if self.game then
+        self.hover:SetTexture(GAME_ROW)
+        self.hover:SetTexCoord(0, 1, 0, 1)
+        self.hover:SetVertexColor(1, 1, 1, 0.5)
+        self.name:SetTextColor(1, 0.82, 0)
+      else
+        Palette.paint(self.hover, "SetVertexColor", S("kit.table.hover", "bgSoft"))
+      end
       if opts.onEnter and self.peer ~= nil then
         opts.onEnter(self.peer)
       end
     end)
     row:SetScript("OnLeave", function(self)
       self.hover:Hide()
+      if self.game then
+        Palette.paint(self.name, "SetTextColor", "heading")
+      end
       if opts.onLeave then
         opts.onLeave()
       end
@@ -226,7 +265,8 @@ function QueueTable.holders(parent, opts)
   end
 
   local function dress(row, style, index)
-    local id = style .. (index % 2)
+    local game = gameOn()
+    local id = style .. (index % 2) .. (game and "g" or "")
     if row.dressed == id and row.dressedShape == shapeOf() then
       return
     end
@@ -235,6 +275,18 @@ function QueueTable.holders(parent, opts)
     row.line:Hide()
     row.fill:Hide()
     row:SetBackdrop(nil)
+    if row.game and not game then
+      row.hover:SetTexture(solid)
+      row.hover:SetVertexColor(1, 1, 1, 1)
+      row.hover:Hide()
+      Palette.paint(row.name, "SetTextColor", "heading")
+    end
+
+    row.game = game
+    if game then
+      return
+    end
+
     if style == "line" then
       Palette.paint(row.line, "SetVertexColor", "borderDim")
       row.line:Show()
@@ -264,6 +316,12 @@ function QueueTable.holders(parent, opts)
 
     row.peer = data.peer
     dress(row, style, index)
+    if row.game then
+      local pill = row.state:Frame()
+      if pill.SetBackdrop then
+        pill:SetBackdrop(nil)
+      end
+    end
 
     if mem.peer ~= peer or mem.list ~= list then
       mem.peer = peer
@@ -311,6 +369,7 @@ function QueueTable.holders(parent, opts)
   function holders:Redraw()
     local list = (holders.widths and holders.laidWidth == frame:GetWidth()) and holders.widths or layout()
     local style = styleOf()
+    dressHead()
     local total = #holders.list
     local shown = visible()
     holders.offset = max(0, min(holders.offset, total - shown))

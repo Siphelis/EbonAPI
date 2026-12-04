@@ -20,11 +20,10 @@ local BAR_W = 3
 local BAG_TEXTURE = "Interface\\Icons\\INV_Misc_Bag_10"
 local NEUTRAL = "Interface\\Buttons\\WHITE8X8"
 local BAG_TAB = "bag"
-local MEDIA = "Interface\\AddOns\\EbonAPI-Toolbelt\\media\\"
 local CELL = {
-    empty = MEDIA .. "cellule-vide",
-    sold = MEDIA .. "cellule-vendu",
-    locked = MEDIA .. "cellule-verrou",
+    empty = { 0, 0, 0, 0.35 },
+    sold = { 0.788, 0.635, 0.153, 0.3 },
+    locked = { 0, 0, 0, 0.35 },
 }
 
 local EDGE = {
@@ -198,7 +197,6 @@ function B.Create(parent, opts)
         b:SetSize(ICON, ICON)
         b.cell = b:CreateTexture(nil, "BACKGROUND")
         b.cell:SetAllPoints(b)
-        b.cell:SetTexCoord(0, 0.53125, 0, 0.6875)
         b.tex = b:CreateTexture(nil, "ARTWORK")
         b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
         b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
@@ -250,11 +248,11 @@ function B.Create(parent, opts)
             setGray(b.tex, locked or not chosen)
         end
         if locked then
-            b.cell:SetTexture(CELL.locked)
+            b.cell:SetTexture(unpack(CELL.locked))
         elseif chosen then
-            b.cell:SetTexture(CELL.sold)
+            b.cell:SetTexture(unpack(CELL.sold))
         else
-            b.cell:SetTexture(CELL.empty)
+            b.cell:SetTexture(unpack(CELL.empty))
         end
         if locked then
             b:SetAlpha(0.4)

@@ -272,9 +272,7 @@ local function frameOf(name)
   return Ebonhold.Frame(name)
 end
 
-local function isType(object, kind)
-  return type(object) == "table" and type(object.GetObjectType) == "function" and object:GetObjectType() == kind
-end
+local isType = EbonAPI.Lib.isType
 
 local framed = {}
 local worn = {}

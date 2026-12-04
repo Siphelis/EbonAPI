@@ -132,7 +132,7 @@ end
 
 -- Bouton de noeud (cree une fois, jamais plus de MAX_BUTTONS)
 local function NewButton(self)
-    local btn = CreateFrame("Button", nil, self.content)
+    local btn = CreateFrame("Button", nil, self.layers.nodes)
     btn:RegisterForClicks("AnyUp")
     btn.border = btn:CreateTexture(nil, "BORDER")
     btn.border:SetTexture(Dense("linkTexStraight"))
@@ -145,17 +145,20 @@ local function NewButton(self)
     ApplyFont(btn.rank)
     EbonAPI.Palette.paint(btn.rank, "SetTextColor", Dense("rankKey"))
     btn:SetScript("OnEnter", function(b)
+        if NS.Dense.Jewels.Hidden() then return end
         self.hoverId = b.id
         NS.Overlay.NodeHalo(b, b.currency)   -- pièce de halo unique (overlay.lua), même qu'en vue standard
+        if NS.Dense.Jewels.On() then NS.Dense.Jewels.Path(self, b.id, true) end
         Call(self.hoverFn, b.id, b)
     end)
     btn:SetScript("OnLeave", function(b)
         if self.hoverId == b.id then self.hoverId = nil end
-        if b.halo then b.halo:Hide() end
+        NS.Overlay.HideNodeHalo(b)
+        NS.Dense.Jewels.Path(self)
         Call(self.hoverFn, nil)
     end)
     btn:SetScript("OnClick", function(b, button)
-        if self.moved then return end
+        if self.moved or NS.Dense.Jewels.Hidden() then return end
         Call(self.clickFn, b.id, button)
     end)
     btn:SetScript("OnMouseDown", function(_, button) self:BeginDrag(button) end)
@@ -205,19 +208,29 @@ local function ConfigureButton(self, btn, id, node, sx, sy, snap, size, showText
     btn.currency = node.currency
     btn:ClearAllPoints()
     btn:SetPoint("CENTER", self.content, "TOPLEFT", sx, -sy)
-    btn:SetSize(size, size)
-    local iconMode = size >= Dense("iconMinPx")
-    PaintFill(btn, state, iconMode, iconMode and NS.Dense.Data.IconOf(id) or nil)
-    PaintKey(btn.border, StateKey(state))
+    local jewels = NS.Dense.Jewels.On()
+    if jewels then
+        if not (btn.styled == id and btn.styledRev == self.rev and btn.styledZoom == self.zoom and btn.jewel.on) then
+            NS.Dense.Jewels.Button(btn, id, node, snap, self.zoom)
+            btn.styled, btn.styledRev, btn.styledZoom = id, self.rev, self.zoom
+        end
+    else
+        NS.Dense.Jewels.Undress(btn)
+        btn:SetSize(size, size)
+        local iconMode = size >= Dense("iconMinPx")
+        PaintFill(btn, state, iconMode, iconMode and NS.Dense.Data.IconOf(id) or nil)
+        PaintKey(btn.border, StateKey(state))
+    end
 
-    if showText and snap.max and (snap.max[id] or 0) > 0 then
+    if jewels then
+    elseif showText and snap.max and (snap.max[id] or 0) > 0 then
         btn.rank:SetText(tostring(snap.rank and snap.rank[id] or 0) .. "/" .. tostring(snap.max[id]))
         btn.rank:Show()
     else
         btn.rank:Hide()
     end
 
-    if snap.pending and snap.pending[id] then
+    if not jewels and snap.pending and snap.pending[id] then
         local t = Texture(btn, "pendingTex", "OVERLAY")
         t:SetAllPoints(btn.icon)
         PaintKey(t, Dense("pendingKey"))
@@ -235,26 +248,76 @@ local function ConfigureButton(self, btn, id, node, sx, sy, snap, size, showText
     btn:Show()
 end
 
+local function Edge(a, b) return a * 100000 + b end
+
+local function Keep(list, shown, count, keyOf, wanted)
+    local held, taken, free = {}, {}, {}
+    for i = 1, shown do
+        local key = list[i] and list[i][keyOf]
+        if key then held[key] = list[i] end
+    end
+    local first = {}
+    for i = 1, count do
+        local piece = held[wanted(i)]
+        if piece and not taken[piece] then first[i], taken[piece] = piece, true end
+    end
+    for i = 1, #list do
+        if not taken[list[i]] then free[#free + 1] = list[i] end
+    end
+    local at = 0
+    for i = 1, count do
+        local piece = first[i]
+        if not piece then
+            at = at + 1
+            piece = free[at]
+        end
+        if not piece then
+            count = i - 1
+            break
+        end
+        list[i] = piece
+    end
+    local i = count
+    for rest = at + 1, #free do
+        i = i + 1
+        list[i] = free[rest]
+    end
+end
+
 -- Place un lien (droit : WHITE8x8 ; incline : link_line + TexCoord a 8 valeurs, comme PE)
-local function PlaceLink(self, tex, x1, y1, x2, y2, lit)
+local function PlaceLink(self, tex, x1, y1, x2, y2, lit, a, b)
     local dx, dy = x2 - x1, -(y2 - y1)
     local len = sqrt(dx * dx + dy * dy)
     if len < Common.get("stal.linkMinLength") then return false end
     local w = lit and Dense("linkLitPx") or Dense("linkPx")
+    local path, factor
     tex:ClearAllPoints()
     tex:SetPoint("CENTER", self.content, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
-    PaintKey(tex, lit and Dense("mapLinkLitKey") or Dense("linkKey"))
-    if abs(dy) < Common.get("stal.linkAxisTolerance") or abs(dx) < Common.get("stal.linkAxisTolerance") then
+    if a and tex.key == Edge(a, b) and tex.keyRev == self.rev and tex.keyZoom == self.zoom then
+        tex.ends = { x1, y1, x2, y2 }
+        return true
+    end
+    tex.key = a and Edge(a, b) or nil
+    tex.keyRev, tex.keyZoom = self.rev, self.zoom
+    if a then
+        w, path, factor = NS.Dense.Jewels.Link(tex, a, b, self.snap or {}, self.zoom)
+        tex.ends = { x1, y1, x2, y2 }
+    else
+        tex.child, tex.lit, tex.tone = nil, nil, nil
+        PaintKey(tex, lit and Dense("mapLinkLitKey") or Dense("linkKey"))
+    end
+    if not path and (abs(dy) < Common.get("stal.linkAxisTolerance") or abs(dx) < Common.get("stal.linkAxisTolerance")) then
         tex:SetTexture(Dense("linkTexStraight"))
         tex:SetTexCoord(0, 1, 0, 1)
         if abs(dy) < Common.get("stal.linkAxisTolerance") then tex:SetSize(len, w) else tex:SetSize(w, len) end
         return true
     end
-    if self.tiltedMissing then return false end
+    if self.tiltedMissing and not path then return false end
     local c, s = dx / len, dy / len
     local hw = (len * abs(c) + w * abs(s)) / 2
     local hh = (len * abs(s) + w * abs(c)) / 2
-    local ku, kv = 1 / (len * Dense("linkTexFactor")), 1 / (w * Dense("linkTexFactor"))
+    factor = factor or Dense("linkTexFactor")
+    local ku, kv = 1 / (len * factor), 1 / (w * factor)
     local function uv(qx, qy)
         return 0.5 + (qx * c + qy * s) * ku, 0.5 - (qy * c - qx * s) * kv
     end
@@ -262,7 +325,7 @@ local function PlaceLink(self, tex, x1, y1, x2, y2, lit)
     local llx, lly = uv(-hw, -hh)
     local urx, ury = uv(hw, hh)
     local lrx, lry = uv(hw, -hh)
-    tex:SetTexture(Dense("linkTexTilted"))
+    tex:SetTexture(path or Dense("linkTexTilted"))
     tex:SetTexCoord(ulx, uly, llx, lly, urx, ury, lrx, lry)
     tex:SetSize(hw * 2, hh * 2)
     return true
@@ -296,7 +359,7 @@ local function OwnToken()
     return token
 end
 
--- Aura (sous les liens, sur content) + icone et anneau (cadre hubLayer, sous les boutons de noeuds).
+-- Aura (sous les liens, sur content) + icone et anneau (couche hubs, sous les boutons de noeuds).
 local function LayoutCenter(self)
     local pan = self.pan
     if pan then return pan.x, pan.y, pan.spanX, pan.spanY end
@@ -306,6 +369,8 @@ end
 local function PanCovers(pan, x, y)
     return pan and math.abs(x - pan.x) <= pan.spanX and math.abs(y - pan.y) <= pan.spanY
 end
+
+function Methods:Bound(x, y) return ClampCenter(x, y) end
 
 function Methods:LayoutHubs(vw, vh, k, z)
     local hubs = NS.Dense.Data and NS.Dense.Data.Hubs or {}
@@ -322,9 +387,9 @@ function Methods:LayoutHubs(vw, vh, k, z)
         if sx + size > 0 and sx - size < vw and sy + size > 0 and sy - size < vh and size >= 4 then
             if not piece then
                 piece = {}
-                piece.icon = self.hubLayer:CreateTexture(nil, "ARTWORK")
+                piece.icon = self.layers.hubs:CreateTexture(nil, "ARTWORK")
                 piece.icon:SetTexture(Dense("hubIcon"))
-                piece.ring = self.hubLayer:CreateTexture(nil, "OVERLAY")
+                piece.ring = self.layers.hubs:CreateTexture(nil, "OVERLAY")
                 piece.ring:SetTexture(Dense("hubRing"))
                 local coords = (_G.CLASS_BUTTONS and _G.CLASS_BUTTONS[hub.token])
                     or (_G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[hub.token])
@@ -339,9 +404,15 @@ function Methods:LayoutHubs(vw, vh, k, z)
             piece.ring:SetPoint("CENTER", piece.icon, "CENTER", 0, 0)
             piece.icon:Show()
             piece.ring:Show()
+            if NS.Dense.Jewels.On() then
+                NS.Dense.Jewels.Hub(self, piece, hub, sx, sy, Common.get("stal.jewels").hubRadius * k)
+            elseif piece.halo then
+                piece.halo:Hide()
+            end
         elseif piece then
             piece.icon:Hide()
             piece.ring:Hide()
+            if piece.halo then piece.halo:Hide() end
         end
     end
 end
@@ -393,8 +464,18 @@ function Methods:Layout()
         end
         ids = kept
     end
+    local jewels = NS.Dense.Jewels.On()
+    local far = jewels and NS.Dense.Jewels.Far(z)
+    if jewels then NS.Dense.Jewels.Attach(self, NewButton) end
+    if far then
+        NS.Dense.Jewels.Gems(self, ids, function(node) return halfW + (node.x - cx) * k, halfH - (node.y - cy) * k end, z)
+        ids = {}
+    else
+        NS.Dense.Jewels.NoGems(self)
+    end
     local n = #ids
-    local count = min(n, Common.get("stal.maxButtons"))
+    local cap = jewels and Common.get("stal.jewels").buttons or Common.get("stal.maxButtons")
+    local count = min(n, cap)
     local size = max(Dense("nodeMinPx"), Dense("nodeSize") * z)
     local showText = z >= Dense("textMinZoom")
     local pool = self.buttons
@@ -407,15 +488,17 @@ function Methods:Layout()
             pool[i] = btn
         end
     end
+    for i = #pool + 1, count do
+        local btn = NewButton(self)
+        btn:Hide()
+        pool[i] = btn
+    end
+    if jewels then Keep(pool, self.nodesShown, count, "styled", function(i) return Pick(ids, i, n, cap) end) end
     for i = 1, count do
-        local id = Pick(ids, i, n, Common.get("stal.maxButtons"))
+        local id = Pick(ids, i, n, cap)
         local node = Data.ById[id]
         if node then
             local btn = pool[i]
-            if not btn then
-                btn = NewButton(self)
-                pool[i] = btn
-            end
             ConfigureButton(self, btn, id, node, halfW + (node.x - cx) * k, halfH - (node.y - cy) * k,
                 snap, size, showText)
         else
@@ -427,6 +510,7 @@ function Methods:Layout()
         if pool[i] then pool[i]:Hide() end
     end
     self.nodesShown = count
+    self:SyncButtonLevels()
     if HasFilter(self) and self.hoverId ~= nil then
         local hovered = false
         for i = 1, count do
@@ -440,27 +524,39 @@ function Methods:Layout()
             Call(self.hoverFn, nil)
         end
     end
-    self:SyncButtonLevels()
-
     -- liens en vue
     local links = LinksOf(Data, x0, y0, x1, y1)
     local ln = #links
     local tex, used = self.linkTex, 0
     local rank = snap.rank or {}
-    for i = 1, min(ln, Common.get("stal.maxLinks")) do
-        local link = Pick(links, i, ln, Common.get("stal.maxLinks"))
+    local most = jewels and Common.get("stal.jewels").links or Common.get("stal.maxLinks")
+    if jewels then
+        local total = min(ln, most)
+        for i = #tex + 1, total do
+            tex[i] = NS.Dense.Jewels.LinkOwner(self, i):CreateTexture(nil, "BACKGROUND")
+            tex[i]:Hide()
+        end
+        Keep(tex, self.linksShown, total, "key", function(i)
+            local link = Pick(links, i, ln, most)
+            if type(link) == "number" then link = Data.Links[link] end
+            local a, b = LinkEnds(link)
+            return a and b and Edge(a, b)
+        end)
+    end
+    for i = 1, min(ln, most) do
+        local link = Pick(links, i, ln, most)
         if type(link) == "number" then link = Data.Links[link] end
         local a, b = LinkEnds(link)
         local na, nb = a and Data.ById[a], b and Data.ById[b]
         if na and nb and Matches(self, na) and Matches(self, nb) then
             local t = tex[used + 1]
             if not t then
-                t = self.content:CreateTexture(nil, "BACKGROUND")
+                t = NS.Dense.Jewels.LinkOwner(self, used + 1):CreateTexture(nil, "BACKGROUND")
                 tex[used + 1] = t
             end
             local lit = (rank[a] or 0) > 0 and (rank[b] or 0) > 0
             if PlaceLink(self, t, halfW + (na.x - cx) * k, halfH - (na.y - cy) * k,
-                halfW + (nb.x - cx) * k, halfH - (nb.y - cy) * k, lit) then
+                halfW + (nb.x - cx) * k, halfH - (nb.y - cy) * k, lit, jewels and a, b) then
                 used = used + 1
                 t:Show()
             end
@@ -470,6 +566,7 @@ function Methods:Layout()
         if tex[i] then tex[i]:Hide() end
     end
     self.linksShown = used
+    if not self.pan then self.calm = count end
     self.laid = { snap = self.snap, cx = self.cx, cy = self.cy, zoom = z, vw = vw, vh = vh, pan = self.pan }
 end
 
@@ -481,15 +578,11 @@ function Methods:SetFilter(text)
     self:Layout()
 end
 
--- Boutons de noeud au-dessus de content : la vue (ScrollFrame, souris) est au-dessus de content ; un bouton reste
--- sous la vue si la surface a ete remontee apres sa creation (content suit la vue, ses enfants non).
 function Methods:SyncButtonLevels()
-    local level = self.content:GetFrameLevel() + 1
+    local level = self.content:GetFrameLevel() + 2
     local first = self.buttons[1]
-    if not first or first:GetFrameLevel() == level then return end   -- tous les boutons partagent le meme niveau
-    for _, btn in ipairs(self.buttons) do
-        btn:SetFrameLevel(level)
-    end
+    if not first or first:GetFrameLevel() == level then return end
+    for _, btn in ipairs(self.buttons) do btn:SetFrameLevel(level) end
 end
 
 function Methods:SetView(cx, cy, zoom, defer)
@@ -516,7 +609,7 @@ function Methods:SetView(cx, cy, zoom, defer)
     for _, fn in ipairs(self.viewFns) do Call(fn, self.cx, self.cy, self.zoom) end
 end
 
--- Controle « - 60 % + » en haut a gauche DANS la carte : l'element Kit « zoom » ; chaque + ou - avance d'un cran
+-- Controle « - 60 % + » dans la barre du bas, a droite : l'element Kit « zoom » ; chaque + ou - avance d'un cran
 -- de la molette (NS.View.WheelZoom) ; cree seulement a la demande (jamais dans Create, que les essais de la carte appellent
 -- sans Kit) ; la molette met l'element a jour (SetValue ne rappelle pas onChange).
 function Methods:UpdateZoomText()
@@ -527,16 +620,9 @@ function Methods:ZoomBy(notches)
     self:SetView(self.cx, self.cy, (NS.View.WheelZoom(self.zoom, notches)))
 end
 
-local function ApplyZoomLevel(self, gauge)
+local function ApplyZoomLevel(self)
     local control = self.zoomControl
-    local level = self.view:GetFrameLevel() + Common.get("stal.controlLevel")
-    local dress = EbonAPI.DressTree
-    local surface = gauge and dress and type(dress.surface) == "function" and dress.surface() or nil
-    if surface and surface.GetFrameLevel then
-        -- Meme rangee que la jauge habillee (niveau surface + tree.gaugeLevel) : le controle passe devant la plaque de la jauge,
-        -- qui deborde de son cadre, sinon il reste cache dessous dans les skins a plaque large.
-        level = math.max(level, surface:GetFrameLevel() + Common.get("tree.gaugeLevel") + 1)
-    end
+    local level = self.zoomBottom:GetFrameLevel() + 1
     -- SetFrameLevel ne touche pas les enfants : les boutons - et + (crees au niveau d'origine) resteraient SOUS le fond du
     -- controle. Chaque descendant suit donc le decalage de niveau du controle.
     local shift = level - control:GetFrameLevel()
@@ -550,47 +636,31 @@ local function ApplyZoomLevel(self, gauge)
     control:SetFrameLevel(level)
 end
 
--- Le controle de zoom se place du cote OPPOSE au panneau STAL (gauche si le panneau est a droite, droite sinon).
+-- Le controle de zoom est toujours dans la barre du bas, a droite, quel que soit le skin.
 function Methods:PlaceZoomControl()
     local control = self.zoomControl
     if not control then return end
-    local gauge = self.zoomGaugeFn()
-    local parent = gauge and self.zoomRoot or self.view
-    local reparented = parent ~= control:GetParent()
-    if reparented then
-        control:SetParent(parent)
+    local dock = self.zoomBottom
+    if dock ~= control:GetParent() then
+        control:SetParent(dock)
         self.zoomAnchor = nil
-        ApplyZoomLevel(self, gauge)
+        ApplyZoomLevel(self)
     end
-    local mirrored = NS.Nav.Side() == "LEFT"
-    local point, relativeTo, relativePoint, x, y
-    if gauge then
-        local gap = Common.get("stal.zoomGaugeGap")
-        if mirrored then
-            point, relativeTo, relativePoint, x, y = "LEFT", gauge, "RIGHT", gap, 0
-        else
-            point, relativeTo, relativePoint, x, y = "RIGHT", gauge, "LEFT", -gap, 0
-        end
-    elseif mirrored then
-        point, relativeTo, relativePoint, x, y = "TOPRIGHT", self.view, "TOPRIGHT", -Dense("zoomMargin"), -Dense("zoomMargin")
-    else
-        point, relativeTo, relativePoint, x, y = "TOPLEFT", self.view, "TOPLEFT", Dense("zoomMargin"), -Dense("zoomMargin")
-    end
+    local x = -Dense("pad")
     local last = self.zoomAnchor
-    if last and last[1] == point and last[2] == relativeTo and last[3] == relativePoint and last[4] == x and last[5] == y then return end
-    self.zoomAnchor = { point, relativeTo, relativePoint, x, y }
+    if last and last[1] == dock and last[2] == x then return end
+    self.zoomAnchor = { dock, x }
     control:ClearAllPoints()
-    control:SetPoint(point, relativeTo, relativePoint, x, y)
+    control:SetPoint("RIGHT", dock, "RIGHT", x, 0)
 end
 
-function Methods:AttachZoomControl(api, root, readGauge)
+function Methods:AttachZoomControl(api, bottom)
     if self.zoomControl then return self.zoomControl end
     local view = self.view
-    self.zoomRoot, self.zoomGaugeFn = root, readGauge
-    local gauge = readGauge()
+    self.zoomBottom = bottom
     local zoomMin, zoomMax, zoomRatio = NS.View.ZoomLimits()
     local button, gap = EbonAPI.Bricks.value("widgets.zoom.height"), EbonAPI.Bricks.value("widgets.zoom.gap")
-    local control = api:Create("zoom", gauge and root or view, {
+    local control = api:Create("zoom", view, {
         width = 2 * button + 2 * gap + Common.get("stal.zoomReadout"),
         value = self.zoom, min = zoomMin, max = zoomMax, step = zoomRatio,
         onChange = function(value)
@@ -601,7 +671,7 @@ function Methods:AttachZoomControl(api, root, readGauge)
     })
     self.zoomControl = control
     self:PlaceZoomControl()
-    ApplyZoomLevel(self, gauge)
+    ApplyZoomLevel(self)
     return control
 end
 
@@ -651,6 +721,7 @@ function Methods:Refresh(snapshot)
         if laid.vw == vw and laid.vh == vh then return end
     end
     if snapshot then self.snap = snapshot end
+    self.rev = self.rev + 1
     self:Layout()
 end
 
@@ -769,12 +840,18 @@ function Methods:WheelStep()
     if notches == 0 then return end
     local vw, vh = ViewSize(self)
     local z = self.zoom
-    local zn = NS.View.WheelZoom(z, notches)
+    local zn = NS.View.WheelZoom(self.zoomTo or z, notches)
     if zn == z then return end
     local mx, my = Cursor(self.view)
     local ax, ay = mx - self.view:GetLeft(), self.view:GetTop() - my
     local k, kn = Common.get("stal.spacingScale") * z, Common.get("stal.spacingScale") * zn
     local px, py = self.cx + (ax - vw / 2) / k, self.cy - (ay - vh / 2) / k
+    if NS.Dense.Jewels.On() and not (NS.Dense.Jewels.Far(z) or NS.Dense.Jewels.Far(zn)) then
+        NS.Dense.Jewels.Glide(self, px, py, ax, ay, zn)
+        return
+    end
+    self.anim:SetScript("OnUpdate", nil)
+    self.zoomTo = nil
     self:SetView(px - (ax - vw / 2) / kn, py + (ay - vh / 2) / kn, zn)
 end
 
@@ -783,6 +860,8 @@ function Methods:BeginDrag(button)
     Abandon()
     self.dragging = true
     self.moved = false
+    self.anim:SetScript("OnUpdate", nil)
+    self.zoomTo, self.speedX, self.speedY, self.speedAt = nil, nil, nil, nil
     self.dragX, self.dragY = Cursor(self.view)
     self.dragCx, self.dragCy = self.cx, self.cy
     self.view:SetScript("OnUpdate", function(_, elapsed) self:DragStep(elapsed) end)
@@ -801,13 +880,24 @@ function Methods:DragStep(elapsed)
     if not self.moved and abs(dx) < Common.get("stal.dragThreshold") and abs(dy) < Common.get("stal.dragThreshold") then return end
     self.moved = true
     local k = Common.get("stal.spacingScale") * self.zoom
-    self:SetView(self.dragCx - dx / k, self.dragCy - dy / k, self.zoom)
+    local now = GetTime()
+    local gap = now - (self.speedAt or 0)
+    local tx, ty = ClampCenter(self.dragCx - dx / k, self.dragCy - dy / k)
+    if gap > 0 and gap < 0.2 then
+        self.speedX = 0.5 * (self.speedX or 0) + 0.5 * (tx - self.cx) / gap
+        self.speedY = 0.5 * (self.speedY or 0) + 0.5 * (ty - self.cy) / gap
+    end
+    self.speedAt = now
+    NS.Dense.Jewels.Slide(self, tx, ty)
+    self:SetView(tx, ty, self.zoom)
 end
 
 function Methods:EndDrag(button)
     if button ~= "LeftButton" and button ~= "RightButton" then return end
+    local coast = self.dragging and self.moved
     self.dragging = false
     self.view:SetScript("OnUpdate", nil)
+    if coast and not NS.Dense.Jewels.Coast(self) then NS.Dense.Jewels.Settle(self) end
 end
 
 -- Recentrage court par OnUpdate (frame creee une fois a Create, script pose seulement pendant le mouvement)
@@ -839,6 +929,8 @@ function Methods:Destroy()
     self.hoverFn, self.clickFn, self.snap, self.marks, self.viewFns = nil, nil, nil, nil, {}
 end
 
+local LAYERS = { "linkShelves", "hubs", "gems", "nodes", "effects" }
+
 function Map.Create(parent)
     local self = setmetatable({}, Meta)
     local view = CreateFrame("ScrollFrame", nil, parent)
@@ -851,10 +943,14 @@ function Map.Create(parent)
     self.wheelFrame, self.wheelNotches = CreateFrame("Frame", nil, view), 0
     self.onWheel = function() self:WheelStep() end
     self.hubPieces = {}
-    self.hubLayer = CreateFrame("Frame", nil, content)
-    self.hubLayer:SetAllPoints(content)
+    self.layers = {}
+    for _, name in ipairs(LAYERS) do
+        local layer = CreateFrame("Frame", nil, content)
+        layer:SetAllPoints(content)
+        self.layers[name] = layer
+    end
     self.buttons, self.linkTex, self.viewFns = {}, {}, {}
-    self.nodesShown, self.linksShown = 0, 0
+    self.nodesShown, self.linksShown, self.rev = 0, 0, 0
     self.zoom, self.cx, self.cy = Dense("defaultZoom"), 0, 0
     view:SetScript("OnMouseWheel", function(_, delta) self:Wheel(delta) end)
     view:SetScript("OnMouseDown", function(_, button) self:BeginDrag(button) end)

@@ -6,8 +6,10 @@ end
 
 local CONTENT = { icon = true, petTypeIcon = true, typeIcon = true, Icon = true, texture = true, favorite = true, LockIcon = true }
 
-local function hideChrome(frame)
-  Replace.hideChrome(frame, CONTENT, nil, true)
+local GROUND = { YesPetsTex = true, NoPetsTex = true }
+
+local function hideChrome(frame, keep)
+  Replace.hideChrome(frame, CONTENT, keep, true)
 end
 
 local placer = Replace.placer()
@@ -80,28 +82,24 @@ local function dress()
 
   for _, inset in ipairs({ left or false, right or false }) do
     if inset then
-      Replace.wrap(inset, "panel")
-      hideChrome(inset)
+      Replace.ground(inset, "panel", hideChrome)
     end
   end
 
   for _, band in ipairs({ count or false, status or false }) do
     if band then
-      Replace.wrap(band, "panel", { style = Replace.look("tree.piece.panel") })
-      hideChrome(band)
+      Replace.ground(band, "panel", hideChrome, nil, { style = Replace.look("tree.piece.panel") })
     end
   end
 
   local display = journal.PetDisplay
   if display then
-    hideChrome(display)
-    Replace.wrap(display, "panel")
+    Replace.ground(display, "panel", hideChrome, GROUND)
     widenModel(display)
   end
 
   if scroll then
-    Replace.wrap(scroll, "scroll")
-    hideChrome(scroll)
+    Replace.ground(scroll, "scroll", hideChrome)
     hideChrome(scroll.scrollBar or _G.PetJournalListScrollFrameScrollBar)
     scrollLooks:dress(scroll.scrollBar or _G.PetJournalListScrollFrameScrollBar)
 

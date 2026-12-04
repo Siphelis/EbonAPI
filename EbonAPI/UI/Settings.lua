@@ -986,8 +986,8 @@ Settings.tree = {
         page = {
           type = "description", order = 1, fontSize = "medium", view = "kit",
           name = T("UI_PERF"),
-          build = function(parent, width)
-            return EbonAPI.PerfPage.build(parent, width)
+          build = function(parent, width, height)
+            return EbonAPI.PerfPage.build(parent, width, height)
           end,
         },
       },

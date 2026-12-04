@@ -46,7 +46,53 @@ local tint = EbonAPI.QueueStrips.tint
 
 local hide_or_show = EbonAPI.QueueParts.hideOrShow
 
+local GAME_CARD = {
+  bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+  edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+  edgeSize = 16,
+  tile = true,
+  tileSize = 16,
+  insets = { left = 5, right = 5, top = 5, bottom = 5 },
+}
+
+local GAME_BUTTON_UP = "Interface\\Buttons\\UI-Panel-Button-Up"
+local GAME_BUTTON_DOWN = "Interface\\Buttons\\UI-Panel-Button-Down"
+
+local function gameButtonFace(button)
+  if not Bricks.gameArt("art.game") then
+    return
+  end
+
+  button.gameFace = button:CreateTexture(nil, "ARTWORK")
+  button.gameFace:SetAllPoints(button)
+  button.gameFace:SetTexture(GAME_BUTTON_UP)
+  button.gameFace:SetTexCoord(0, 0.625, 0, 0.6875)
+
+  local setFill, setEdge = button.SetBackdropColor, button.SetBackdropBorderColor
+  button.SetBackdropColor = function(self, r, g, b)
+    setFill(self, r, g, b, 0)
+  end
+  button.SetBackdropBorderColor = function(self, r, g, b)
+    setEdge(self, r, g, b, 0)
+  end
+  setFill(button, 0, 0, 0, 0)
+  setEdge(button, 0, 0, 0, 0)
+end
+
+local function chooseButton(button, on)
+  button:SetSelected(on)
+
+  if button.gameFace then
+    button.gameFace:SetTexture(on and GAME_BUTTON_DOWN or GAME_BUTTON_UP)
+    button.gameFace:SetTexCoord(0, 0.625, 0, 0.6875)
+  end
+end
+
 local function shapeOf()
+  if Bricks.gameArt("art.game") then
+    return "game"
+  end
+
   local shape = value("widgets.cards.shape")
   if SHAPES[shape] then
     return shape
@@ -67,7 +113,9 @@ local function backdropOf(shape)
   if not backdrop then
     local solid = value("media.solid", "Interface\\Buttons\\WHITE8X8")
     local rounded = value("media.rounded", solid)
-    if shape == "round" then
+    if shape == "game" then
+      backdrop = GAME_CARD
+    elseif shape == "round" then
       backdrop = { bgFile = solid, edgeFile = rounded, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } }
     elseif shape == "pill" then
       backdrop = { bgFile = solid, edgeFile = rounded, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
@@ -219,6 +267,14 @@ end
 
 local function paintShape(card, shape)
   card:SetBackdrop(backdropOf(shape))
+
+  if shape == "game" then
+    card:SetBackdropColor(1, 1, 1, 1)
+    card:SetBackdropBorderColor(1, 1, 1, 1)
+    card.shape = shape
+    return
+  end
+
   tint(card, "SetBackdropColor", "card", shape == "flat" and 0.6 or 0.9)
   if shape == "flat" or shape == "pill" then
     tint(card, "SetBackdropBorderColor", "card", 0)
@@ -345,6 +401,7 @@ function QueueCards.lanes(parent, opts)
   local last
   local function segment(group, key, textKey, onClick)
     local button = Bricks.create("button", bar)
+    gameButtonFace(button)
     button:SetLabel(word(textKey))
     button:SetPadding(10)
     button:Fit()
@@ -425,10 +482,10 @@ function QueueCards.lanes(parent, opts)
   end
 
   local function refreshButtons()
-    view.buttons.cards:SetSelected(view.mode == "cards")
-    view.buttons.list:SetSelected(view.mode == "list")
+    chooseButton(view.buttons.cards, view.mode == "cards")
+    chooseButton(view.buttons.list, view.mode == "list")
     for _, key in ipairs(SORTS) do
-      view.buttons[key]:SetSelected(view.sort == key)
+      chooseButton(view.buttons[key], view.sort == key)
     end
   end
 

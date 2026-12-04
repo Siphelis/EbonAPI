@@ -14,8 +14,8 @@ local L = EbonAPI.L
 local Problems = EbonAPI.Problems
 
 local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostring
-local floor, max, min = math.floor, math.max, math.min
-local format, concat, lower, upper, sub = string.format, table.concat, string.lower, string.upper, string.sub
+local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local format, concat, lower = string.format, table.concat, string.lower
 local remove = table.remove
 
 local S = Skins.value
@@ -34,7 +34,7 @@ local HISTORY = 50
 Window.NAME = NAME
 
 local main, header, nav, page, footer, navScroll
-local searchBox, searchHint, closeButton, searchWindow
+local searchBox, searchHint, closeButton, searchWindow, searchHome
 local mainView = nil
 local views = {}
 local pageWindows = {}
@@ -122,6 +122,25 @@ local function read(node)
   return Options.name(node), desc, Options.isDisabled(node)
 end
 
+local function tip(widget, name, desc, disabled)
+  widget:SetDisabledState(disabled)
+  widget.tipTitle, widget.tipBody = name, desc
+end
+
+local function textWidth(option, available, widget)
+  return min(available, max(widthOf(option, available), widget:TextWidth()))
+end
+
+local function sideWidth(option, width, available, widget)
+  if not option.labelLeft then
+    return width
+  end
+
+  local need = widget:LabelWidth() + S("widgets.toggle.gap") + floor(width * 0.6)
+
+  return min(available, max(width, need))
+end
+
 function builders.toggle(node, parent, available, pools)
   local name, desc, disabled = read(node)
   local value = Options.get(node)
@@ -129,13 +148,12 @@ function builders.toggle(node, parent, available, pools)
 
   widget:SetLabel(name)
   widget:SetValue(value)
-  widget:SetDisabledState(disabled)
-  widget.tipTitle, widget.tipBody = name, desc
+  tip(widget, name, desc, disabled)
   widget.onToggle = function(checked)
     apply(node, checked)
   end
 
-  local width = min(available, max(widthOf(node.option, available), widget:TextWidth()))
+  local width = textWidth(node.option, available, widget)
 
   widget:SetWidth(width)
 
@@ -152,12 +170,13 @@ function builders.range(node, parent, available, pools)
   local width = widthOf(option, available)
   local widget = pools.range:acquire(parent)
 
-  widget:SetWidth(width)
   widget:SetTitle(name)
+  width = sideWidth(option, width, available, widget)
+  widget:SetWidth(width)
+  widget:SetLabelSide(option.labelLeft)
   widget:SetRange(low, high, step, option.isPercent)
   widget:SetValue(value)
-  widget:SetDisabledState(disabled)
-  widget.tipTitle, widget.tipBody = name, desc
+  tip(widget, name, desc, disabled)
   widget.onCommit = function(committed)
     apply(node, max(option.min, min(option.max, committed)))
   end
@@ -172,12 +191,13 @@ function builders.select(node, parent, available, pools)
   local width = widthOf(node.option, available)
   local widget = pools.select:acquire(parent)
 
-  widget:SetWidth(width)
   widget:SetTitle(name)
+  width = sideWidth(node.option, width, available, widget)
+  widget:SetWidth(width)
+  widget:SetLabelSide(node.option.labelLeft)
   widget:SetItems(items)
   widget:SetValue(value)
-  widget:SetDisabledState(disabled)
-  widget.tipTitle, widget.tipBody = name, desc
+  tip(widget, name, desc, disabled)
   widget.onPick = function(picked)
     apply(node, picked)
   end
@@ -192,29 +212,55 @@ function builders.color(node, parent, available, pools)
 
   widget:SetLabel(name)
   widget:SetColor(r, g, b, a)
-  widget:SetDisabledState(disabled)
   widget.hasAlpha = node.option.hasAlpha and true or false
-  widget.tipTitle, widget.tipBody = name, desc
+  tip(widget, name, desc, disabled)
   widget.onPick = function(nr, ng, nb, na)
     apply(node, nr, ng, nb, na)
   end
 
-  local width = min(available, max(widthOf(node.option, available), widget:TextWidth()))
+  local width = textWidth(node.option, available, widget)
 
   widget:SetWidth(width)
 
   return widget, width, widget:GetHeight()
 end
 
+local viewOfPools = setmetatable({}, { __mode = "k" })
+
+local function hostPath(node)
+  return table.concat(node.path, ".")
+end
+
+local function sideHost(node, parent, pools)
+  local view = viewOfPools[pools]
+  local frames = view and view.frames
+  local path = hostPath(node) .. "#side"
+
+  if frames and frames[path] then
+    frames[path]:Hide()
+    frames[path]:SetParent(nil)
+    frames[path] = nil
+  end
+
+  local host = CreateFrame("Frame", nil, parent)
+
+  if frames then
+    frames[path] = host
+  end
+
+  return host
+end
+
 function builders.execute(node, parent, available, pools)
   local name, desc, disabled = read(node)
+  local option = node.option
+  local side = option.labelLeft and option.buttonText ~= nil and option.buttonText ~= name or false
   local widget = pools.execute:acquire(parent)
 
-  widget:SetLabel(name)
+  widget:SetLabel(side and option.buttonText or name)
   widget:SetHeight(S("widgets.execute.height"))
   widget:SetSelected(false)
-  widget:SetDisabledState(disabled)
-  widget.tipTitle, widget.tipBody = name, desc
+  tip(widget, name, desc, disabled)
   widget.onClick = function()
     local ok, err = pcall(Options.run, node)
 
@@ -225,9 +271,36 @@ function builders.execute(node, parent, available, pools)
     Window.refresh()
   end
 
-  local width = widget:Fit(min(available, max(widthOf(node.option, available), widget:TextWidth())))
+  if not side then
+    local width = widget:Fit(min(available, max(widthOf(option, available), widget:TextWidth())))
 
-  return widget, width, widget:GetHeight()
+    return widget, width, widget:GetHeight()
+  end
+
+  local width = widthOf(option, available)
+  local gap = S("widgets.toggle.gap")
+  local host = sideHost(node, parent, pools)
+  local title = Bricks.text(host, "small", "heading")
+
+  title:SetText(name or "")
+
+  local labelWidth = max(floor(width * 0.4), ceil(title:GetStringWidth()))
+  local buttonWidth = widget:Fit(max(1, min(width - labelWidth - gap, widget:TextWidth())))
+  local total = labelWidth + gap + buttonWidth
+
+  host:SetWidth(total)
+  host:SetHeight(widget:GetHeight())
+  title:SetText(name or "")
+  title:SetJustifyH("LEFT")
+  title:SetWordWrap(false)
+  title:SetPoint("LEFT", host, "LEFT", 0, 0)
+  title:SetPoint("RIGHT", host, "LEFT", labelWidth, 0)
+  widget:SetParent(host)
+  widget:ClearAllPoints()
+  widget:SetPoint("LEFT", host, "LEFT", labelWidth + gap, 0)
+  host.tipTitle, host.tipBody = name, desc
+
+  return host, total, host:GetHeight()
 end
 
 function builders.input(node, parent, available, pools)
@@ -249,8 +322,7 @@ function builders.input(node, parent, available, pools)
   widget:SetTitle(name)
   widget:SetLines(lines)
   widget:SetValue(value)
-  widget:SetDisabledState(disabled)
-  widget.tipTitle, widget.tipBody = name, desc
+  tip(widget, name, desc, disabled)
   widget.onCommit = function(text)
     apply(node, text)
   end
@@ -266,12 +338,6 @@ function builders.header(node, parent, available, pools)
   widget:SetLabel(name)
 
   return widget, available, widget:GetHeight(), true
-end
-
-local viewOfPools = setmetatable({}, { __mode = "k" })
-
-local function hostPath(node)
-  return table.concat(node.path, ".")
 end
 
 function builders.description(node, parent, available, pools)
@@ -310,9 +376,46 @@ function builders.description(node, parent, available, pools)
   return widget, available, height, true
 end
 
+function builders.frame(node, parent, available, pools)
+  local option = node.option
+  local view = viewOfPools[pools]
+  local path = hostPath(node)
+  local frames = view and view.frames
+
+  if frames and frames[path] then
+    frames[path]:Hide()
+    frames[path]:SetParent(nil)
+    frames[path] = nil
+  end
+
+  local height = option.height
+
+  if type(height) == "function" then
+    height = height(available)
+  end
+
+  local frame = option.build(parent, available)
+
+  if not frame then
+    return nil
+  end
+
+  if frames then
+    frames[path] = frame
+  end
+
+  frame:ClearAllPoints()
+  frame:SetParent(parent)
+  frame:SetWidth(available)
+  frame:SetHeight(height)
+  frame:Show()
+
+  return frame, available, height, true
+end
+
 local layoutList
 
-local function placeGroup(title, list, parent, left, top, width, pools)
+local function placeGroup(title, list, parent, left, top, width, pools, columns)
   local group = pools.group:acquire(parent)
   local padding = S("widgets.group.padding")
 
@@ -320,7 +423,7 @@ local function placeGroup(title, list, parent, left, top, width, pools)
   group:SetLabel(title)
   group:SetPoint("TOPLEFT", parent, "TOPLEFT", left, -top)
 
-  local inner = layoutList(list, group.box, padding, padding, width - padding * 2, false, pools)
+  local inner = layoutList(list, group.box, padding, padding, width - padding * 2, false, pools, columns)
 
   group:SetInnerHeight(max(inner, 0) + padding * 2 - S("page.gap.y"))
 
@@ -339,12 +442,91 @@ local function inlineDesc(child)
   return nil
 end
 
-layoutList = function(list, parent, left, top, width, skipNavGroups, pools)
+local function rowItems(list, skipNavGroups)
+  local items = {}
+  local last
+
+  for _, child in ipairs(list) do
+    local option = child.option
+    local row = option.type ~= "group" and option.row or nil
+    local dock = option.type ~= "group" and option.dock or nil
+
+    if row ~= nil and last and last.row == row and last.dock == dock then
+      last[#last + 1] = child
+    elseif row ~= nil then
+      last = { child, row = row, dock = dock }
+      items[#items + 1] = last
+    else
+      last = nil
+
+      if option.type ~= "group" or not skipNavGroups or option.inline then
+        items[#items + 1] = { child, dock = dock }
+      end
+    end
+  end
+
+  return items
+end
+
+local function columnsOf(list, columns, width)
+  if columns ~= 2 then
+    return nil
+  end
+
+  local gapX = S("page.gap.x")
+  local columnWidth = floor((width - gapX) / 2)
+
+  if columnWidth < S("page.unit") then
+    return nil
+  end
+
+  local split = { {}, {} }
+
+  for _, child in ipairs(list) do
+    local column = child.option.column == 2 and 2 or 1
+    local bucket = split[column]
+
+    bucket[#bucket + 1] = child
+  end
+
+  return split, columnWidth, gapX
+end
+
+layoutList = function(list, parent, left, top, width, skipNavGroups, pools, columns, minHeight)
+  local split, columnWidth, columnGap = columnsOf(list, columns, width)
+
+  if split then
+    local filled = (#split[1] > 0 and 1 or 0) + (#split[2] > 0 and 1 or 0)
+    local tallest = 0
+
+    if filled == 1 then
+      return layoutList(#split[1] > 0 and split[1] or split[2], parent, left, top, width, skipNavGroups, pools, nil, minHeight)
+    end
+
+    for index = 1, 2 do
+      local height = layoutList(split[index], parent, left + (index - 1) * (columnWidth + columnGap), top,
+        columnWidth, skipNavGroups, pools)
+
+      tallest = max(tallest, height)
+    end
+
+    return tallest
+  end
+
   local gapX, gapY = S("page.gap.x"), S("page.gap.y")
   local stacked = S("page.layout") == "LIST"
   local mode = S("page.descriptions")
   local below = S("page.description.below")
   local x, y, rowHeight = 0, 0, 0
+  local track
+
+  local function put(widget, px, py)
+    widget:SetPoint("TOPLEFT", parent, "TOPLEFT", px, -py)
+
+    if track then
+      track[#track + 1] = { widget, px, py }
+    end
+  end
 
   local function breakRow()
     if x > 0 then
@@ -353,64 +535,173 @@ layoutList = function(list, parent, left, top, width, skipNavGroups, pools)
     end
   end
 
-  for _, child in ipairs(list) do
+  local function indentOf(child)
+    return min((child.option.indent or 0) * S("page.indent"), max(width - S("page.unit"), 0))
+  end
+
+  local function buildChild(child)
+    local ok, widget, used, height, full = pcall(builders[child.option.type], child, parent, width - indentOf(child), pools)
+
+    if not ok then
+      report(widget, child, "build")
+      return nil
+    end
+
+    return widget, used, height, full
+  end
+
+  local function placeRow(members)
+    local built = {}
+
+    for _, child in ipairs(members) do
+      local widget, used, height, full = buildChild(child)
+
+      if widget then
+        local indent = indentOf(child)
+
+        built[#built + 1] = { widget = widget, used = (full and width - indent or used) + indent, indent = indent,
+          height = height, kind = child.option.type }
+      end
+    end
+
+    local index = 1
+
+    while index <= #built do
+      local line, total = {}, 0
+
+      while built[index] and (#line == 0 or total + gapX + built[index].used <= width) do
+        total = total + (#line > 0 and gapX or 0) + built[index].used
+        line[#line + 1] = built[index]
+        index = index + 1
+      end
+
+      local spare = width - total
+
+      if spare > 0 then
+        for _, entry in ipairs(line) do
+          if entry.kind == "range" then
+            entry.used = entry.used + spare
+            entry.widget:SetWidth(entry.used - entry.indent)
+            break
+          end
+        end
+      end
+
+      local lineX, lineHeight = 0, 0
+
+      for _, entry in ipairs(line) do
+        put(entry.widget, left + lineX + entry.indent, top + y)
+        lineX = lineX + entry.used + gapX
+        lineHeight = max(lineHeight, entry.height)
+      end
+
+      y = y + lineHeight + gapY
+    end
+  end
+
+  local function placeOne(child)
     local kind = child.option.type
 
     if kind == "group" then
-      if not skipNavGroups or child.option.inline then
-        breakRow()
+      breakRow()
 
-        local ok, height = pcall(function()
-          return placeGroup(Options.name(child), Options.children(child), parent, left, top + y, width, pools)
-        end)
+      local indent = indentOf(child)
 
-        if ok then
-          y = y + height + gapY
-        else
-          report(height, child, "group")
-        end
+      local ok, height = pcall(function()
+        return placeGroup(Options.name(child), Options.children(child), parent, left + indent, top + y, width - indent, pools,
+          child.option.columns)
+      end)
+
+      if ok then
+        y = y + height + gapY
+      else
+        report(height, child, "group")
       end
-    else
-      local builder = builders[kind]
-      local ok, widget, used, height, full = pcall(builder, child, parent, width, pools)
 
-      if not ok then
-        report(widget, child, "build")
-      elseif widget then
-        local desc = mode ~= "TOOLTIP" and INLINE[kind] and inlineDesc(child)
-        local alone = full or stacked or desc
+      return
+    end
 
-        if mode == "INLINE" then
-          widget.tipBody = nil
+    local widget, used, height, full = buildChild(child)
+    local indent = indentOf(child)
+
+    if widget then
+      used = used + indent
+
+      local desc = mode ~= "TOOLTIP" and INLINE[kind] and inlineDesc(child)
+      local alone = full or stacked or desc
+
+      if mode == "INLINE" then
+        widget.tipBody = nil
+      end
+
+      if alone or (x > 0 and x + used > width) then
+        breakRow()
+      end
+
+      put(widget, left + x + indent, top + y)
+
+      if alone then
+        y = y + height
+
+        if desc then
+          local note = pools.description:acquire(parent)
+          local noteHeight = note:SetContent(desc, width - indent, S("page.description.font"), S("page.description.color"))
+
+          put(note, left + indent, top + y + below)
+          y = y + below + noteHeight
         end
 
-        if alone or (x > 0 and x + used > width) then
-          breakRow()
-        end
-
-        widget:SetPoint("TOPLEFT", parent, "TOPLEFT", left + x, -(top + y))
-
-        if alone then
-          y = y + height
-
-          if desc then
-            local note = pools.description:acquire(parent)
-            local noteHeight = note:SetContent(desc, width, S("page.description.font"), S("page.description.color"))
-
-            note:SetPoint("TOPLEFT", parent, "TOPLEFT", left, -(top + y + below))
-            y = y + below + noteHeight
-          end
-
-          y = y + gapY
-        else
-          x = x + used + gapX
-          rowHeight = max(rowHeight, height)
-        end
+        y = y + gapY
+      else
+        x = x + used + gapX
+        rowHeight = max(rowHeight, height)
       end
     end
   end
 
+  local function placeItem(item)
+    if item.row ~= nil then
+      breakRow()
+      placeRow(item)
+    else
+      placeOne(item[1])
+    end
+  end
+
+  local docked = {}
+
+  for _, item in ipairs(rowItems(list, skipNavGroups)) do
+    if item.dock == "bottom" then
+      docked[#docked + 1] = item
+    else
+      placeItem(item)
+    end
+  end
+
   breakRow()
+
+  if #docked > 0 then
+    track = {}
+
+    for _, item in ipairs(docked) do
+      placeItem(item)
+    end
+
+    breakRow()
+
+    local lift = (minHeight or 0) - top - y
+
+    if lift > 0 then
+      for _, entry in ipairs(track) do
+        entry[1]:ClearAllPoints()
+        entry[1]:SetPoint("TOPLEFT", parent, "TOPLEFT", entry[2], -(entry[3] + lift))
+      end
+
+      y = y + lift
+    end
+
+    track = nil
+  end
 
   return y
 end
@@ -760,7 +1051,7 @@ local function drawStrip(strip, entries)
 end
 
 local function newView(id, parent, closable, card)
-  local view = { id = id, pools = {}, hosts = {} }
+  local view = { id = id, pools = {}, hosts = {}, frames = {} }
 
   viewOfPools[view.pools] = view
   local width, height = S("page.width"), S("page.height")
@@ -859,6 +1150,12 @@ end
 local function releaseView(view)
   for _, pool in pairs(view.pools) do
     pool:releaseAll()
+  end
+
+  for path, frame in pairs(view.frames) do
+    frame:Hide()
+    frame:SetParent(nil)
+    view.frames[path] = nil
   end
 
   view.hostsUsed = {}
@@ -983,7 +1280,7 @@ local function renderView(view)
       view.title:SetText(Options.name(node))
       view.desc:SetText(okDesc and desc or "")
       crumbs = crumbsOf(node)
-      height = layoutList(Options.children(node), view.scroll.child, 0, 0, view.childWidth, node.parent == nil, view.pools)
+      height = layoutList(Options.children(node), view.scroll.child, 0, 0, view.childWidth, node.parent == nil, view.pools, node.option.columns, view.visibleHeight)
     else
       view.title:SetText("")
       view.desc:SetText("")
@@ -1384,6 +1681,27 @@ local function layoutNav(right)
 
   Lib.setShown(panel, not navHidden)
 
+  local docked = searchBox ~= nil and S("header.search.show") and S("header.search.dock") == "nav" and Skins.origin("header.search.dock") == Skins.chosen()
+  local scrollTop = 0
+
+  if docked then
+    local padding, searchHeight = S("nav.padding"), S("header.search.height")
+
+    searchBox:SetParent(panel)
+    searchBox:ClearAllPoints()
+    searchBox:SetPoint("TOPLEFT", panel, "TOPLEFT", padding, -padding)
+    searchBox:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -(padding + S("nav.inset")), -padding)
+    searchBox:SetHeight(searchHeight)
+    scrollTop = searchHeight + S("window.spacing")
+  elseif searchBox and searchBox:GetParent() == panel then
+    searchHome()
+  end
+
+  navScroll:ClearAllPoints()
+  navScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -scrollTop)
+  navScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+  navScroll:SetView(S("nav.width") - S("nav.inset"), S("page.height") - scrollTop)
+
   if panel.divider then
     panel.divider:ClearAllPoints()
     panel.divider:SetPoint("TOP" .. inner, panel, "TOP" .. inner, 0, 0)
@@ -1407,6 +1725,51 @@ local function rollUp()
   end
 
   main:Resize(main:GetWidth(), S("header.height"))
+end
+
+local groundParts = nil
+
+local function arrangeGround(width, wanted)
+  local base = wanted and EbonAPI.DressTree.artPath("settings")
+
+  if not base then
+    if groundParts then
+      groundParts[1]:Hide()
+      groundParts[2]:Hide()
+    end
+
+    EbonAPI.SettingsAmbience.hide()
+
+    return
+  end
+
+  if not groundParts then
+    groundParts = {}
+
+    for index = 1, 2 do
+      groundParts[index] = main:CreateTexture(nil, "BORDER")
+      groundParts[index]:SetTexCoord(0, 1, 0, 1)
+    end
+  end
+
+  local backdrop = main:GetBackdrop()
+  local insets = backdrop and backdrop.insets or {}
+  local left, right, top = insets.left or 0, insets.right or 0, insets.top or 0
+  local inner = width - left - right
+  local first = inner * 512 / 1024
+  local second = inner * 64 / 1024
+
+  groundParts[1]:SetTexture(base .. "1")
+  groundParts[2]:SetTexture(base .. "2")
+  groundParts[1]:ClearAllPoints()
+  groundParts[1]:SetPoint("TOPLEFT", main, "TOPLEFT", left, -top)
+  groundParts[1]:SetSize(inner, first)
+  groundParts[2]:ClearAllPoints()
+  groundParts[2]:SetPoint("TOPLEFT", main, "TOPLEFT", left, -top - first)
+  groundParts[2]:SetSize(inner, second)
+  groundParts[1]:Show()
+  groundParts[2]:Show()
+  EbonAPI.SettingsAmbience.show(main, base, left, top, inner)
 end
 
 local function arrange()
@@ -1478,6 +1841,8 @@ local function arrange()
   if nav.panel.divider then
     Lib.setShown(nav.panel.divider, navHere and pageHere and not navHidden)
   end
+
+  arrangeGround(width, columns and not shaded)
 
   if shaded then
     rollUp()
@@ -1825,17 +2190,25 @@ local function buildHeader()
   searchBox:SetWidth(S("header.search.width"))
   searchBox:SetHeight(S("header.search.height"))
 
-  if position == "CENTER" then
-    searchBox:SetPoint("CENTER", frame, "CENTER", 0, 0)
-  elseif position == "OPPOSITE" then
-    local other = left and "RIGHT" or "LEFT"
+  searchHome = function()
+    searchBox:SetParent(frame)
+    searchBox:ClearAllPoints()
+    searchBox:SetWidth(S("header.search.width"))
+    searchBox:SetHeight(S("header.search.height"))
 
-    searchBox:SetPoint(other, frame, other, -sign * edge, 0)
-  elseif anchor then
-    searchBox:SetPoint(from, anchor, left and "TOPRIGHT" or "TOPLEFT", left and gap or -gap, 0)
-  else
-    searchBox:SetPoint(from, frame, from, sign * edge, closeY)
+    if position == "CENTER" then
+      searchBox:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    elseif position == "OPPOSITE" then
+      local other = left and "RIGHT" or "LEFT"
+
+      searchBox:SetPoint(other, frame, other, -sign * edge, 0)
+    elseif anchor then
+      searchBox:SetPoint(from, anchor, left and "TOPRIGHT" or "TOPLEFT", left and gap or -gap, 0)
+    else
+      searchBox:SetPoint(from, frame, from, sign * edge, closeY)
+    end
   end
+  searchHome()
 
   searchBox:SetAutoFocus(false)
   Bricks.font(searchBox, "small")
@@ -2520,13 +2893,11 @@ local function installGameMenu()
 
   local padding = nil
 
-  -- Buttons that are not "the button above EbonAPI": EbonAPI itself and the closing group.
   local function skipped(child)
     return child == button or child == logout or child == GameMenuButtonQuit
       or child == GameMenuButtonContinue
   end
 
-  -- Lowest visible regular button that sits above the EbonAPI button (hidden ones ignored).
   local function previous()
     local found, edge = nil, nil
     local floor = button:GetBottom()
@@ -2544,7 +2915,6 @@ local function installGameMenu()
     return found, edge
   end
 
-  -- Standard spacing between two menu buttons, measured on Log Out -> Quit (fallback: token).
   local function step()
     local quit = GameMenuButtonQuit
     local measured = quit and quit:IsShown() and logout:GetBottom() and quit:GetTop()
@@ -2557,10 +2927,6 @@ local function installGameMenu()
     return S("gamemenu.gap")
   end
 
-  -- The button sits just above Log Out. Log Out keeps its first anchor region (never
-  -- re-pointed, so no cycle with other addons chaining on it) and only its y offset moves.
-  -- The offset is corrected from measured positions (no running total), so it converges and
-  -- leaves no empty band between the previous button and EbonAPI.
   local function place()
     local point, relative, relativePoint, x, y = logout:GetPoint(1)
 

@@ -250,6 +250,80 @@ local function detailsText(entry)
   return (gsub(concat(lines, "\n"), "|", "||"))
 end
 
+local function bodyText(entry)
+  local parts = {}
+
+  parts[#parts + 1] = Palette.code(COLORS[entry.class] or "muted") .. Problems.text(entry) .. "|r"
+
+  if entry.cause then
+    parts[#parts + 1] = format(L.CENTER_SHEET_CAUSE, Problems.text(entry.cause))
+  end
+
+  local origin = format(L.CENTER_SHEET_ORIGIN, tostring(entry.addon), tostring(EbonAPI.ModuleLoader.owns(entry.addon) and EbonAPI.version
+    or entry.versions and entry.versions.addon or "?"))
+
+  if entry.where then
+    origin = origin .. "\n" .. format(L.CENTER_SHEET_WHERE, tostring(entry.where))
+  end
+
+  parts[#parts + 1] = origin
+
+  local first, last = entry.first or entry.at, entry.last or entry.at
+
+  if (entry.count or 1) == 1 then
+    parts[#parts + 1] = format(L.CENTER_SHEET_ONCE, stamp(last))
+  else
+    parts[#parts + 1] = format(L.CENTER_SHEET_COUNT, entry.count, stamp(first), stamp(last))
+  end
+
+  if entry.neighbors and #entry.neighbors > 0 then
+    local names = {}
+
+    for index, name in ipairs(entry.neighbors) do
+      names[index] = "  " .. tostring(name)
+    end
+
+    parts[#parts + 1] = L.CENTER_SHEET_NEIGHBORS .. ":\n" .. gsub(concat(names, "\n"), "|", "||")
+  end
+
+  return concat(parts, "\n")
+end
+
+local function readingHost(textOf)
+  return function(parent, width)
+    local Kit, NAME = EbonAPI.Kit, EbonAPI.name
+    local root = CreateFrame("Frame", nil, parent)
+    local note = Kit.create(NAME, "text", root, {
+      width = width,
+      text = function()
+        local entry = sheetEntry()
+
+        return entry and textOf(entry) or ""
+      end,
+    })
+
+    root:SetWidth(width)
+    note:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
+
+    function root:GetHeight()
+      note.spec.width = self:GetWidth()
+      note:Refresh()
+
+      local height = math.max(1, note:GetHeight() or 1)
+
+      self:SetHeight(height)
+
+      if EbonAPI.Bricks and EbonAPI.Bricks.reading then
+        EbonAPI.Bricks.reading(self)
+      end
+
+      return height
+    end
+
+    return root
+  end
+end
+
 local function sheet(entry)
   local args, order = {}, 0
 
@@ -259,52 +333,10 @@ local function sheet(entry)
     args[key] = node
   end
 
-  local function line(key, text)
-    add(key, { type = "description", fontSize = "medium", name = text })
-  end
-
-  line("what", function()
-    return Palette.code(COLORS[entry.class] or "muted") .. Problems.text(entry) .. "|r"
-  end)
-
-  if entry.cause then
-    line("cause", function()
-      return format(L.CENTER_SHEET_CAUSE, Problems.text(entry.cause))
-    end)
-  end
-
-  line("origin", function()
-    local text = format(L.CENTER_SHEET_ORIGIN, tostring(entry.addon), tostring(EbonAPI.ModuleLoader.owns(entry.addon) and EbonAPI.version
-      or entry.versions and entry.versions.addon or "?"))
-
-    if entry.where then
-      text = text .. "\n" .. format(L.CENTER_SHEET_WHERE, tostring(entry.where))
-    end
-
-    return text
-  end)
-
-  line("count", function()
-    local first, last = entry.first or entry.at, entry.last or entry.at
-
-    if (entry.count or 1) == 1 then
-      return format(L.CENTER_SHEET_ONCE, stamp(last))
-    end
-
-    return format(L.CENTER_SHEET_COUNT, entry.count, stamp(first), stamp(last))
-  end)
-
-  if entry.neighbors and #entry.neighbors > 0 then
-    line("neighbors", function()
-      local names = {}
-
-      for index, name in ipairs(entry.neighbors) do
-        names[index] = "  " .. tostring(name)
-      end
-
-      return L.CENTER_SHEET_NEIGHBORS .. ":\n" .. gsub(concat(names, "\n"), "|", "||")
-    end)
-  end
+  add("body", {
+    type = "description", fontSize = "medium", view = "kit", name = "",
+    build = readingHost(bodyText),
+  })
 
   add("toggle", {
     type = "execute", name = function()
@@ -318,9 +350,10 @@ local function sheet(entry)
   })
 
   if Center.details then
-    line("details", function()
-      return detailsText(entry)
-    end)
+    add("details", {
+      type = "description", fontSize = "medium", view = "kit", name = "",
+      build = readingHost(detailsText),
+    })
   end
 
   add("copy", {

@@ -25,15 +25,7 @@ local MISSING_DEFAULT = "il vous manque %d"
 local COUNT_KEY = "buildCard.count"
 local COUNT_DEFAULT = "%d Échos"
 
-local function pick(key, fallback)
-  local found = Bricks.value(key)
-
-  if type(found) ~= "number" then
-    return fallback
-  end
-
-  return found
-end
+local pick = Bricks.number
 
 local function widget(name, fallback)
   return pick("widgets.buildCard." .. name, fallback)
@@ -117,8 +109,7 @@ local function newIcon(box)
   icon.lock:SetWidth(10)
   icon.lock:SetHeight(10)
   icon.lock:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
-  icon.lock:SetTexture(Bricks.media("icons"))
-  icon.lock:SetTexCoord(Bricks.glyphCoords("lock"))
+  Bricks.glyph(icon.lock, "lock")
   icon:Hide()
 
   return icon

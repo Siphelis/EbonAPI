@@ -200,104 +200,46 @@ function Parameters.setStatusShown(name, value)
   return true
 end
 
-function Parameters.backgroundAnimations()
-  if not held() then
+local function toggle(key, title)
+  local setter, getter = "set" .. title, "Get" .. title
+
+  Parameters[key] = function()
+    if not held() then
+      return true
+    end
+
+    return store.account[key] ~= false
+  end
+
+  Parameters[setter] = function(value)
+    if not held() then
+      return false
+    end
+
+    local shown = value and true or false
+
+    if Parameters[key]() == shown then
+      return false
+    end
+
+    store.account[key] = shown
+    EbonAPI:Emit("PARAMETER_CHANGED", key, shown)
+
     return true
   end
 
-  return store.account.backgroundAnimations ~= false
-end
-
-function Parameters.setBackgroundAnimations(value)
-  if not held() then
-    return false
+  EbonAPI[getter] = function(_)
+    return Parameters[key]()
   end
 
-  local shown = value and true or false
-
-  if Parameters.backgroundAnimations() == shown then
-    return false
+  Handle[getter] = function(_)
+    return Parameters[key]()
   end
-
-  store.account.backgroundAnimations = shown
-  EbonAPI:Emit("PARAMETER_CHANGED", "backgroundAnimations", shown)
-
-  return true
 end
 
-function EbonAPI:GetBackgroundAnimations()
-  return Parameters.backgroundAnimations()
-end
-
-function Handle:GetBackgroundAnimations()
-  return Parameters.backgroundAnimations()
-end
-
-function Parameters.huntAnimation()
-  if not held() then
-    return true
-  end
-
-  return store.account.huntAnimation ~= false
-end
-
-function Parameters.setHuntAnimation(value)
-  if not held() then
-    return false
-  end
-
-  local shown = value and true or false
-
-  if Parameters.huntAnimation() == shown then
-    return false
-  end
-
-  store.account.huntAnimation = shown
-  EbonAPI:Emit("PARAMETER_CHANGED", "huntAnimation", shown)
-
-  return true
-end
-
-function EbonAPI:GetHuntAnimation()
-  return Parameters.huntAnimation()
-end
-
-function Handle:GetHuntAnimation()
-  return Parameters.huntAnimation()
-end
-
-function Parameters.prestigeAnimation()
-  if not held() then
-    return true
-  end
-
-  return store.account.prestigeAnimation ~= false
-end
-
-function Parameters.setPrestigeAnimation(value)
-  if not held() then
-    return false
-  end
-
-  local shown = value and true or false
-
-  if Parameters.prestigeAnimation() == shown then
-    return false
-  end
-
-  store.account.prestigeAnimation = shown
-  EbonAPI:Emit("PARAMETER_CHANGED", "prestigeAnimation", shown)
-
-  return true
-end
-
-function EbonAPI:GetPrestigeAnimation()
-  return Parameters.prestigeAnimation()
-end
-
-function Handle:GetPrestigeAnimation()
-  return Parameters.prestigeAnimation()
-end
+toggle("backgroundAnimations", "BackgroundAnimations")
+toggle("huntAnimation", "HuntAnimation")
+toggle("prestigeAnimation", "PrestigeAnimation")
 
 function Parameters.setOwn(addon, name, value)
   local mine = own[addon]

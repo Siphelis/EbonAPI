@@ -6,9 +6,10 @@ local RT = AutoCallboardRuntime
 local WINDOW_NAME = "AutoCallboardRouteArrow"
 local ARROW_TEXTURE = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Arrow]]
 
-local SHEET_W = 2048
-local SHEET_H = 1024
-local COLUMNS = 10
+local SHEET_W = 1024
+local SHEET_H = 512
+local COLUMNS = 5
+local SHEET_FRAMES = 15
 local CELL_W = 200
 local CELL_H = 152
 local STORED_FRAMES = 60
@@ -114,8 +115,15 @@ end
 
 function RT.PaintArrowSheet(texture, angle)
   local cell, mirrored = RT.RouteArrowFrame(angle)
-  local column = math.fmod(cell, COLUMNS)
-  local row = math.floor(cell / COLUMNS)
+  local sheet = math.floor(cell / SHEET_FRAMES) + 1
+  local frame = cell - (sheet - 1) * SHEET_FRAMES
+  local column = math.fmod(frame, COLUMNS)
+  local row = math.floor(frame / COLUMNS)
+
+  if texture.acbSheet ~= sheet then
+    texture.acbSheet = sheet
+    texture:SetTexture(ARROW_TEXTURE .. sheet)
+  end
 
   local left = (column * CELL_W) / SHEET_W
   local right = ((column + 1) * CELL_W) / SHEET_W
@@ -130,7 +138,7 @@ function RT.PaintArrowSheet(texture, angle)
 end
 
 function RT.ArrowSheetTexture()
-  return ARROW_TEXTURE
+  return ARROW_TEXTURE .. 1
 end
 
 function RT.ArrowSheetSize(boxWidth)

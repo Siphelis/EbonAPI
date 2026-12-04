@@ -17,6 +17,7 @@ local installed = false
 local reported = false
 local active = false
 local wasBusy = false
+local waiting = false
 local reserved = 0
 local panel, scroll, child, search, settings, toggle, bar, abandonButton, cancelButton, abandonProxy, cancelProxy
 
@@ -353,6 +354,22 @@ local function buildBar()
   bar:Hide()
 end
 
+local function awaitPanel()
+  local map = api("WorldMapFrame")
+
+  if waiting or not map or not map.HookScript then
+    return
+  end
+
+  waiting = true
+
+  map:HookScript("OnShow", function()
+    if not installed then
+      Lib.safeCall(QuestLogSelect.install)
+    end
+  end)
+end
+
 function QuestLogSelect.install()
   if installed then
     return
@@ -369,8 +386,12 @@ function QuestLogSelect.install()
   local map = manager and manager.WorldMap
 
   if not panel then
-    missing = "DragonUIWorldMapQuestLog"
-  elseif not scroll then
+    awaitPanel()
+
+    return
+  end
+
+  if not scroll then
     missing = "DragonUIWorldMapQuestList"
   elseif not search then
     missing = "DragonUIWorldMapQuestSearch"

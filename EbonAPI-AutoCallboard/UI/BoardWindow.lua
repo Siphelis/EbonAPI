@@ -48,9 +48,7 @@ local function VoletMoving()
 end
 local redrawBoard
 
-local function IsType(object, kind)
-  return type(object) == "table" and type(object.GetObjectType) == "function" and object:GetObjectType() == kind
-end
+local IsType = EbonAPI.Lib.isType
 
 local QuestKey = Core.questIndexKey
 

@@ -1,6 +1,6 @@
 local EbonAPI = _G.EbonAPI
 EbonAPI.PrestigeAnimations = {}
-EbonAPI.PrestigeShared = {}
+EbonAPI.PrestigeShared = { place = {} }
 EbonAPI.PrestigeShared.run = function(records, key, pick)
   for _, record in ipairs(records) do
     if record[key] and (not pick or pick(record)) then record[key]:Play() end
@@ -15,21 +15,14 @@ local animated
 local slots = {}
 local placer = Replace.placer()
 local lifted = {}
-local max = math.max
+local max, sqrt, tan = math.max, math.sqrt, math.tan
+local SCREEN_HEIGHT = 0.6
+local raised = 0
 
 local function value(token) return EbonAPI.Skins.value(token) end
 
 local function look(token)
   return { style = Replace.look(token), bg = value("tree.prestige.fill"), border = value("tree.prestige.border") }
-end
-
-local function previewLook()
-  local spec = look("tree.piece.panel")
-  local key = value("tree.prestige.previewFill")
-
-  if key ~= "" then spec.bg = key end
-
-  return spec
 end
 
 local function texturePath(region)
@@ -50,11 +43,30 @@ local function copyPoint(from, to)
   if p then to:SetPoint(p, rel, rp, x, y) end
 end
 
+local function lowerCounts()
+  for text, home in pairs(lifted) do
+    text:SetParent(home.parent)
+
+    if home.circle then
+      text:ClearAllPoints()
+      text:SetPoint("CENTER", home.circle, "CENTER", 0, 0)
+    end
+  end
+
+  lifted = {}
+end
+
 local function countOf(frame, circle)
+  if frame.ebonapiCount then return frame.ebonapiCount end
+
   for _, region in ipairs({ frame:GetRegions() }) do
     if region.GetObjectType and region:GetObjectType() == "FontString" then
-      local _, relative = region:GetPoint(1)
-      if relative == circle then return region end
+      local point, relative = region:GetPoint(1)
+      if relative == circle and point == "CENTER" then
+        frame.ebonapiCount = region
+
+        return region
+      end
     end
   end
 end
@@ -102,11 +114,36 @@ local function restoreBackdrops()
   for _, t in ipairs(tinted) do
     t.region:SetVertexColor(t.c[1], t.c[2], t.c[3], t.c[4])
     t.region:SetDesaturated(t.desaturated)
+
+    if t.texture then
+      t.region:SetTexture(t.texture)
+      t.region:SetTexCoord(unpack(t.coords))
+    end
   end
   tinted = {}
 end
 
+local function gameFill(region)
+  local theme = EbonAPI.Palette.THEME[EbonAPI.Common.get("prestige.gameFill")]
+  local r, g, b, a = region:GetVertexColor()
+
+  tinted[#tinted + 1] = {
+    region = region, c = { r or 1, g or 1, b or 1, a or 1 }, desaturated = false,
+    texture = region:GetTexture(), coords = { region:GetTexCoord() },
+  }
+  region:SetTexture(EbonAPI.Common.get("prestige.gameFillTexture"))
+  region:SetTexCoord(0, 1, 0, 1)
+  region:SetDesaturated(false)
+  region:SetVertexColor(theme[1], theme[2], theme[3], 1)
+end
+
 local function tintFill(region)
+  if EbonAPI.Bricks.gameArt("art.game") then
+    gameFill(region)
+
+    return
+  end
+
   local theme = EbonAPI.Palette.THEME[value("tree.prestige.barFill")]
   if not (theme and region.GetVertexColor and region.SetVertexColor) then return end
   local r, g, b, a = region:GetVertexColor()
@@ -128,42 +165,232 @@ local function inkTexts(frame)
   for _, sub in ipairs({ frame:GetChildren() }) do inkTexts(sub) end
 end
 
-local function fillPreview(preview, piece)
-  local margin = max(EbonAPI.Bricks.insetOf(piece), tonumber(value("border.size")) or 0)
-  local holder = preview.ebonapiTextHolder
+local CAMERAS = {
+  bloodelffemale = { 0.9477, 3.5509, 0.0631, 0.9875, -0.3613, 0.0585, 0.94, 0, 0.429 },
+  bloodelfmale = { 0.8693, 4.3965, -0.0835, 0.8622, -0.3774, -0.0827, 1.0166, -0.006, 0.237 },
+  chimerafiremount = { 0.97, 10.6613, 0, 2.1323, 0, 0, 2.1323, -0.406, 0.803 },
+  draeneifemale = { 0.9477, 4.5342, -0.0184, 1.0621, 0.0336, -0.0167, 1.1574, 0, 0.394 },
+  draeneimale = { 0.8799, 5.2636, -0.1067, 1.7762, 0.4872, -0.1065, 1.2779, 0.001, 0.597 },
+  dwarffemale = { 1.0638, 2.6699, -0.0308, 0.92, -0.0734, -0.0355, 0.7842, -0.001, 0.265 },
+  dwarfmale = { 0.9887, 2.9191, -0.0031, 1.1029, -0.0796, -0.0078, 0.7656, -0.021, 0.256 },
+  firehawk_mount = { 0.97, 8.4078, -0.0575, 1.214, -3.3471, -0.4618, 1.1961, -0.04, 3.6 },
+  fireravengodmount = { 0.97, 6.8516, 0.075, 4.366, 0.1725, 0.0672, 1.7914, -0.008, 0.348 },
+  gnomefemale = { 0.8395, 2.1625, 0.0015, 0.6334, -0.0799, -0.0078, 0.4939, -0.006, 0.113 },
+  gnomemale = { 0.796, 2.4853, 0, 0.6426, -0.0029, 0, 0.5138, -0.004, 0.188 },
+  humanfemale = { 1.0691, 2.9983, 0.0338, 0.9474, -0.3629, -0.0015, 0.8888, -0.002, 0.188 },
+  humanmale = { 0.9799, 3.6585, 0.0338, 0.9227, -0.3644, 0.0291, 0.9873, -0.001, 0.337 },
+  ironjuggernautmount = { 0.97, 4.4444, 0, 1.6667, -0.0556, 0, 0.6944, -0.021, 0.666 },
+  lavahorse = { 0.97, 8.0446, 0.0599, 1.4459, -0.3945, 0.0501, 1.4115, -0.002, 0.972 },
+  nightelffemale = { 0.8321, 4.7887, 0.0069, 1.1504, -0.363, 0.0013, 1.0917, 0.001, 0.289 },
+  nightelfmale = { 0.8693, 5.0312, 0, 1.1263, -0.3612, 0.0013, 1.2077, -0.005, 0.407 },
+  orcfemale = { 0.9766, 3.656, -0.0135, 1.1091, -0.3406, -0.0162, 1.0045, -0.007, 0.359 },
+  orcmale = { 0.9197, 4.212, 0.0146, 1.0945, -0.0633, 0.0175, 1.073, -0.007, 0.612 },
+  ragnarosmount = { 0.97, 8.5765, -0.4977, 0.3751, 0.3098, -0.3161, 2.2678, 0.027, 0 },
+  ridingphoenix2 = { 0.97, 7.2614, 0.0043, 4.1815, -0.3457, -0.0045, 1.698, 0.194, 0.745 },
+  scourgefemale = { 0.9477, 3.6632, 0, 0.8614, 0.039, 0.0013, 0.9348, -0.011, 0.214 },
+  scourgemale = { 0.9556, 3.4601, -0.087, 0.8423, -0.3644, -0.0917, 0.9068, -0.011, 0.113 },
+  taurenfemale = { 0.9755, 3.9586, 0.0154, 1.6486, 0.0285, 0.017, 1.0657, -0.004, 0.329 },
+  taurenmale = { 0.8799, 4.4317, -0.0213, 1.0861, 0.252, -0.021, 1.0086, -0.011, 0.472 },
+  trollfemale = { 0.9638, 4.4476, -0.051, 1.4769, 0.0032, -0.051, 1.1991, 0.002, 0.321 },
+  trollmale = { 0.7959, 5.0333, 0, 1.4785, -0.0684, 0, 1.1668, 0.006, 0.271 },
+}
 
-  if not holder then
-    holder = CreateFrame("Frame", nil, preview)
-    holder:SetAllPoints(preview)
-    holder:EnableMouse(false)
-    preview.ebonapiTextHolder = holder
+local scenes = {}
+local view = {}
+
+local function cameraOf(model)
+  local path = model:GetModel()
+  local name = type(path) == "string" and path:lower():match("([^\\/]+)%.%w+$")
+  return name and CAMERAS[name]
+end
+
+local function sizeOf(region)
+  return region:GetRight() - region:GetLeft(), region:GetTop() - region:GetBottom()
+end
+
+local function pixelSpan(fov, width, height)
+  return tan(fov / (2 * sqrt(1 + (width / height) ^ 2))) / height
+end
+
+local function screenUnit()
+  local ratio = GetScreenWidth() / GetScreenHeight()
+  return 1 / (SCREEN_HEIGHT * sqrt(1 + ratio * ratio))
+end
+
+local function placeModel(model)
+  local scene = scenes[model]
+  local camera = scene and scene.camera
+  if not camera then return end
+
+  if model:GetFacing() == 0 then
+    model:SetPosition(0, 0, 0)
+    return
   end
 
-  local level = preview:GetFrameLevel()
+  local preview, area = scene.preview, scene.area
+  local px, py = preview:GetCenter()
+  local ax, ay = area:GetCenter()
+  if not (px and ax) then return end
 
-  for _, sub in ipairs({ preview:GetChildren() }) do
-    local kind = sub:GetObjectType()
+  local fov, cx, cy, cz, tx, ty, tz, low, foot = unpack(camera)
+  local fx, fy, fz = tx - cx, ty - cy, tz - cz
+  local distance = sqrt(fx * fx + fy * fy + fz * fz)
+  fx, fy, fz = fx / distance, fy / distance, fz / distance
+
+  local flat = sqrt(fx * fx + fy * fy)
+  local rx, ry = fy / flat, -fx / flat
+  local ux, uy, uz = ry * fz, -rx * fz, rx * fy - ry * fx
+
+  local living = EbonAPI.LivingPage
+  local reward, name = living.reward(model)
+  local grow = reward and reward.scale or 1
+  local near = pixelSpan(fov, sizeOf(preview))
+  local far = pixelSpan(fov, sizeOf(area))
+  local ratio = near / far
+  local unit = screenUnit()
+  local zoom = (model.zoom or 0) / unit
+  local depth = distance + zoom * fx
+  local push = (ratio / grow - 1) * depth
+  local span = 2 * depth * near / grow
+  local line = reward and living.restLine(reward)
+
+  if line then
+    local away = ratio * distance / grow
+    local standX, standY = -foot * fx / flat - cx, -foot * fy / flat - cy
+    local standZ = low - cz
+    local ground = away - distance + standX * fx + standY * fy + standZ * fz
+    local height = (py - ay) * 2 * away * far + standX * ux + standY * uy + standZ * uz
+    local lift = (line - ay - height / (2 * ground * far)) * ground / away
+
+    py = py + lift
+  end
+
+  local right = (px - ax) * span
+  local up = (py - ay) * span
+
+  if reward then
+    view.cx, view.cy, view.cz = cx, cy, cz
+    view.fx, view.fy, view.fz = fx, fy, fz
+    view.rx, view.ry = rx, ry
+    view.ux, view.uy, view.uz = ux, uy, uz
+    view.low = low
+    view.zoom, view.push, view.right, view.up, view.near = zoom, push, right, up, far
+    view.x, view.y, view.distance = ax, ay, distance
+    living.cast(model, reward, name, view)
+  end
+
+  model:SetPosition(
+    (zoom + fx * push + rx * right + ux * up) * unit,
+    (fy * push + ry * right + uy * up) * unit,
+    (fz * push + uz * up) * unit
+  )
+end
+
+local function fitModel(model)
+  local scene = scenes[model]
+  if not scene then return end
+
+  local preview, area = scene.preview, scene.area
+  local pager = EbonAPI.Common.get("prestige.pagerHeight")
+  local left, right, top, bottom = 0, 0, 0, pager
+  local host = preview
+
+  scene.camera = cameraOf(model)
+
+  if scene.camera and area:GetLeft() and preview:GetLeft() then
+    host = area
+    left = preview:GetLeft() - area:GetLeft()
+    right = area:GetRight() - preview:GetRight()
+    top = area:GetTop() - preview:GetTop()
+    bottom = preview:GetBottom() + pager - area:GetBottom()
+  else
+    scene.camera = nil
+  end
+
+  placer.place(model, {
+    { "TOPLEFT", host, "TOPLEFT" },
+    { "BOTTOMRIGHT", host, "BOTTOMRIGHT" },
+  })
+  model:SetHitRectInsets(left, right, top, bottom)
+  model:SetFrameLevel(max(0, scene.frame:GetFrameLevel() - 1))
+  EbonAPI.LivingPage.model(model)
+end
+
+local function fitModels()
+  for model in pairs(scenes) do fitModel(model) end
+end
+
+local function openScene(frame, preview)
+  local journal = frame:GetParent()
+  local inset = EbonAPI.Common.get("prestige.sceneInset")
+  local edges = EbonAPI.Common.get("prestige.previewEdges")
+  local area = frame.ebonapiScene
+
+  placer.place(preview, {
+    { "TOPLEFT", frame, "TOPLEFT", edges.left, -edges.top },
+    { "BOTTOMRIGHT", frame, "BOTTOMRIGHT", -edges.right, edges.bottom },
+  })
+
+  placer.place(preview.header, {
+    { "TOP", preview, "TOP", 0, edges.top - EbonAPI.Common.get("prestige.headerTop") },
+  })
+
+  if not preview.ebonapiSceneHooked then
+    preview.ebonapiSceneHooked = true
+    preview:HookScript("OnSizeChanged", fitModels)
+  end
+
+  if not area then
+    area = CreateFrame("Frame", nil, frame)
+    area:SetPoint("TOPLEFT", journal, "TOPLEFT", inset, -inset)
+    area:SetPoint("BOTTOMRIGHT", journal, "BOTTOMRIGHT", -inset, inset)
+    area:EnableMouse(false)
+    frame.ebonapiScene = area
+  end
+
+  local level = journal:GetFrameLevel() + 2
+
+  if frame:GetFrameLevel() < level then
+    raised = level - frame:GetFrameLevel()
+    frame:SetFrameLevel(level)
+  end
+
+  for _, model in ipairs({ preview:GetChildren() }) do
+    local kind = model:GetObjectType()
 
     if kind == "PlayerModel" or kind == "DressUpModel" then
-      placer.place(sub, {
-        { "TOPLEFT", preview, "TOPLEFT", margin, -margin },
-        { "BOTTOMRIGHT", preview, "BOTTOMRIGHT", -margin, margin },
-      })
-      level = max(level, sub:GetFrameLevel())
+      scenes[model] = { frame = frame, preview = preview, area = area, level = model:GetFrameLevel() - frame:GetFrameLevel() }
+
+      if not model.ebonapiSceneHooked then
+        model.ebonapiSceneHooked = true
+        hooksecurefunc(model, "SetCreature", fitModel)
+        hooksecurefunc(model, "SetUnit", fitModel)
+        model:HookScript("OnShow", fitModel)
+      end
+
+      model:SetScript("OnUpdateModel", placeModel)
+      fitModel(model)
     end
   end
 
-  holder:SetFrameLevel(level + 2)
-  holder:Show()
+  EbonAPI.LivingPage.scene({ page = frame, previous = preview.prevBtn, next = preview.nextBtn })
+end
 
-  for _, name in ipairs({ "header", "title", "pagerText" }) do
-    local text = preview[name]
-
-    if text and text.SetParent then
-      lifted[text] = lifted[text] or text:GetParent()
-      text:SetParent(holder)
-    end
+local function closeScene()
+  for model, scene in pairs(scenes) do
+    model:SetScript("OnUpdateModel", nil)
+    model:SetPosition(model.zoom or 0, 0, 0)
+    model:SetHitRectInsets(0, 0, 0, 0)
+    model:SetFrameLevel(scene.frame:GetFrameLevel() + scene.level)
   end
+  scenes = {}
+  EbonAPI.LivingPage.closeScene()
+
+  local frame = _G.EbonholdPrestigeFrame
+  if frame and raised > 0 then
+    frame:SetFrameLevel(max(0, frame:GetFrameLevel() - raised))
+  end
+  raised = 0
 end
 
 local function setRing(frame)
@@ -172,7 +399,11 @@ local function setRing(frame)
   local region, w, h = circle.region, circle.w, circle.h
   local animation = value("tree.prestige.animation")
   local build = animation ~= "" and EbonAPI.PrestigeAnimations[animation]
+
+  lowerCounts()
+
   local count = build and countOf(frame, region)
+  local place = EbonAPI.PrestigeShared.place[animation]
   local fixed = frame.ebonapiPrestigeFixed
   local ring = frame.ebonapiPrestigeRing
 
@@ -181,24 +412,33 @@ local function setRing(frame)
     animated = nil
   end
 
-  for text, parent in pairs(lifted) do
-    text:SetParent(parent)
-  end
-  lifted = {}
-
   if count then
     if fixed then fixed:Hide() end
     if not ring then
       ring = CreateFrame("Frame", nil, frame)
       frame.ebonapiPrestigeRing = ring
     end
-    ring:SetSize(w, h)
     ring:ClearAllPoints()
-    copyPoint(region, ring)
-    lifted[count] = lifted[count] or count:GetParent()
+    lifted[count] = { parent = count:GetParent(), circle = place and region }
+
+    if place then
+      ring:SetSize(w * place.scale, h * place.scale)
+      ring:SetPoint("CENTER", region, "CENTER", 0, place.lift)
+    else
+      ring:SetSize(w, h)
+      copyPoint(region, ring)
+    end
+
     build(ring, count)
+
+    if place then
+      count:ClearAllPoints()
+      count:SetPoint("CENTER", ring, "CENTER", 0, 0)
+    end
+
     ring:Show()
     animated = ring
+    EbonAPI.LivingPage.scene({ circle = ring })
 
     if not ring.ebonapiStillHooked then
       ring.ebonapiStillHooked = true
@@ -236,6 +476,7 @@ local function setRing(frame)
       Replace.piece(fixed, "frame", look("tree.prestige.circleFrame"))
     end
     fixed:Show()
+    EbonAPI.LivingPage.scene({ circle = fixed })
   end
 end
 
@@ -261,12 +502,11 @@ local function dress()
     local kind = child:GetObjectType()
     if sized(w, h, "prestige.deal") then
       fadeBackdrop(child)
-      Replace.piece(child, "panel", look("tree.piece.panel"))
       inkTexts(child)
     elseif sized(w, h, "prestige.preview") then
       inkTexts(child)
       fadeBackdrop(child)
-      fillPreview(child, Replace.piece(child, "panel", previewLook()))
+      openScene(frame, child)
       for _, sub in ipairs({ child:GetChildren() }) do
         if sub:GetObjectType() == "Button" and sized(sub:GetWidth(), sub:GetHeight(), "prestige.previewButton") then
           Replace.piece(sub, "button")
@@ -275,7 +515,10 @@ local function dress()
     elseif sized(w, h, "prestige.button") and kind == "Button" then
       Replace.hideChrome(child)
       Replace.piece(child, "button")
+      EbonAPI.LivingPage.scene({ button = child })
     elseif sized(w, h, "prestige.bar") then
+      EbonAPI.LivingPage.scene({ bar = child })
+
       if child:GetObjectType() == "StatusBar" then
         if not child.kitNative then
           EbonAPI.Kit.create("EbonAPI", "progress", child:GetParent(), { bar = child })
@@ -295,10 +538,6 @@ local function dress()
             end
           end
         end)
-        laid(child, "progress", child:GetParent(), function(overlay)
-          copyPoint(child, overlay)
-          overlay:SetFrameLevel(max(0, child:GetFrameLevel() - 1))
-        end):Show()
       end
 
       for _, bubble in ipairs({ child:GetChildren() }) do
@@ -327,11 +566,9 @@ local function undress()
     fixed.ebonapiDrawn = nil
   end
 
-  for text, parent in pairs(lifted) do
-    text:SetParent(parent)
-  end
-  lifted = {}
+  lowerCounts()
 
+  closeScene()
   placer.giveBack()
 
   for _, slot in pairs(slots) do
