@@ -2024,6 +2024,10 @@ KINDS.tabs = function(owner, parent, spec)
   frame.strip:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
   frame.strip:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
   frame.strip:SetHeight(height)
+  frame.strip:SetScript("OnShow", function()
+    frame:kitLayoutTabs()
+    frame:kitSize()
+  end)
   frame.tabs, frame.pages, frame.order = {}, {}, {}
 
   function frame:kitSize()
