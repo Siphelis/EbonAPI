@@ -48,7 +48,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 | Control width unit | the skin's `page.unit`, 170 pixels in Azeroth, from 60 to 600 |
 | Pages remembered for back and forward | 50 |
 | Tabs open at once in the page strip | the skin's `page.strip.tabs`, 1 to 12, 1 in Azeroth. With 1, no tab is remembered. When there are more, the oldest other tab closes |
-| Kit elements | 28, listed in [Elements](elements.md) |
+| Kit elements | 29, listed in [Elements](elements.md) |
 | Kit `layout` | `VERTICAL`, `HORIZONTAL`, `GRID`, `FLOW`, `NONE` |
 | Kit `move` | `ALWAYS`, `SHIFT`, `HANDLE`, `NONE` |
 | Kit `combat` | `HIDE`, `FADE` |
@@ -66,8 +66,8 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 
 | | Limit |
 | --- | --- |
-| Skin parameters | 504, listed in [Skin parameters](skin-parameters.md): 8 player settings, 33 palette colors and 463 others |
-| Brick slots | 17 |
+| Skin parameters | 503, listed in [Skin parameters](skin-parameters.md): 8 player settings, 35 palette colors and 460 others |
+| Brick slots | 34 |
 | Colors | whole number 0x000000 to 0xFFFFFF; palette transparency 0 to 1 |
 | Contrast | `contrast.minimum` 1 to 21 (4.5 in Azeroth), `contrast.light` 0 to 1 (0.96), `contrast.dark` 0 to 1 (0.04) |
 | Skin choice | read once per session, at EbonAPI's own load: a new skin applies at the next reload of the interface |
@@ -78,17 +78,22 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 
 | | Limit |
 | --- | --- |
-| Queue pace | one line every 0.15 seconds, shared by every addon. Server messages go before channel and whisper lines |
-| Channel and whisper queue | 500 lines waiting; a call that would go beyond returns `false` |
+| Queue pace | one item every 0.15 seconds (`SEND_INTERVAL`), shared by every addon. Server messages go before channel and whisper lines |
+| Channel and whisper queue | 500 items waiting (`PEER_CAP`; a body takes one item per part); a call that would go beyond returns `false`. A body of several parts is also refused when the parts of its addon already waiting would pass 250 (`LANE_CAP`) |
+| Small lines | several one-line channel messages leave grouped in one line (`EA2`) of 255 bytes at most (`LINE_MAX`); a one-line message is never held behind the parts of a long body |
+| After a chat message of the player | 1 second without a channel line (`CHAT_PAUSE`) |
 | Server messages | never refused for lack of room |
 | Offline hold | 60 seconds without whispers to a player reported not found |
+| "Player not found" line hidden | answer to a whisper EbonAPI sent in the last 5 minutes or during the offline hold, or to an addon message any addon whispered to that player in the last 5 seconds; shown once for each chat whisper (`/w`) the game could not deliver in the last 5 seconds |
 
 ## Server
 
 | | Limit |
 | --- | --- |
-| Outgoing message | 240 bytes for the opcode (as digits), one separator byte and the body together |
-| Incoming message | 400 parts at most. It is dropped when no new part arrives for 20 seconds (`STREAM_TIMEOUT`) |
+| Outgoing message | 240 bytes for the opcode (as digits), the tab and the body together: a message within it goes as one. A longer one is cut: its body goes in slices of 180 bytes, one message per slice, through the queue, in order |
+| Outgoing body | 4095 slices at most, 737,100 bytes; a call beyond raises an error, and an action reports it as `ACTION.NOT_SENT` |
+| Incoming message | 400 parts at most, always put together. It is dropped when no new part arrives for 20 seconds (`STREAM_TIMEOUT`). A message the client has just sent does not count as one |
+| Request without an answer | `SERVER.NO_ANSWER` is reported when the answer to `REFRESH_PERKS` (330) or `REFRESH_BUILDS` (340) has not come within 10 seconds |
 | `api:RequestServer` throttle | none unless you pass a `minInterval` above 0 |
 | Soul Ashes amount | a whole number up to 18,446,744,073,709,551,615; a message with a larger amount is rejected |
 
@@ -101,6 +106,7 @@ The opcodes are listed in the [Server guide](../guides/server.md#opcodes).
 | Packets per body | 16 |
 | Body | about 3,600 bytes with short names; the error message gives the exact figure. It cannot contain `\|` |
 | Reassembly | 30 seconds without a new part |
+| First join of the channel | when the client restores it, else 30 seconds after login |
 
 ## Whispers
 
@@ -116,7 +122,12 @@ The opcodes are listed in the [Server guide](../guides/server.md#opcodes).
 | --- | --- |
 | Text | 32,768 bytes |
 | State | whole number from 0 to 9,007,199,254,740,991 |
-| Announce | 2 seconds after joining the channel, 15 seconds after a change (later changes do not extend the wait), manual once every 30 seconds |
+| Direct sending of a change | 5 seconds after the first change (`DIRECT_DELAY`); a text that fits in 16 packets goes with it (`U`), a bigger one goes as key and state (`N`) |
+| Direct budget | 48 channel lines per 60 seconds (`DIRECT_BUDGET`, `DIRECT_WINDOW`) |
+| Announcement | once, 2 seconds after joining the channel (`JOIN_DELAY`); held at most 60 seconds while exchanges run (`ANNOUNCE_HOLD`); manual once every 30 seconds (`MANUAL_COOLDOWN`) |
+| Fetching | 8 at a time (`FETCH_WINDOW`), 4 per player (`FETCH_PER_PEER`), 30 seconds before asking another holder (`FETCH_TIMEOUT`) |
+| Serving | 2 requests at a time per holder (`SERVE_MAX`) |
+| Catching up | every 2 minutes (`ROUND_INTERVAL`), with one player heard in the last 10 minutes (`PEER_TTL`) who still differs |
 
 ## Echo profile
 
@@ -124,10 +135,11 @@ The opcodes are listed in the [Server guide](../guides/server.md#opcodes).
 | --- | --- |
 | Classes | 1 to 10 |
 | Slots | 1 to 20 |
-| Echoes per build | 150, stacks up to 63; extra echoes are dropped |
+| Echoes per build | 150; extra echoes are dropped |
 | Locked echoes per build | 150; extra ids are dropped |
 | Ban lists | 20 lists of 150 echoes; extra lists and ids are dropped |
-| Echo spell ids | 200000 to 204095 |
+| Echo spell ids | 200000 to 204095; any other id is left out of a compact text |
+| Stacks | 0 to 63; more is written as 63 |
 
 ## Numbers and sizes
 
@@ -141,7 +153,11 @@ The opcodes are listed in the [Server guide](../guides/server.md#opcodes).
 | | Limit |
 | --- | --- |
 | New session | after 10 minutes away |
-| Update notice | once per session and per version |
+| Update notice | once per connection of a character and per version; a reload of the interface does not bring it back once answered |
 | Trace | the last 128 entries kept; the window shows the last 30 |
-| Performance reports kept | 20 per addon, the oldest is removed |
+| Performance sessions recorded | no limit, the most recent first. They are kept for the game session only and are erased at the next load |
+| Performance page, live values | refreshed every second while the page is open; nothing runs when it is closed |
+| Performance "Measure" session | reads the CPU of every addon every 0.5 seconds, and the memory of every addon at the start, at the end and every 30 seconds in between |
+| Performance freezes | a frame longer than 100 ms counts as a freeze; the last 30 are kept |
+| Problems kept | about 200 entries; older ones are pruned |
 | Debug target in the window | `EbonAPI` until the player chooses another addon |

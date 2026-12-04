@@ -38,9 +38,14 @@ sequenceDiagram
     Note over Bob: fn("Alice", body, "MyAddon", "HELLO")
 ```
 
-**Joining.** EbonAPI joins the channel once an addon uses it, shortly after login. `CHANNEL_JOINED` then fires with the channel's number; it is sticky, so subscribing late still calls you at once. If the game drops the channel, `CHANNEL_LOST` fires and EbonAPI joins again on its own. If the player already uses every channel slot the game allows, EbonAPI keeps trying, prints this warning in chat and records it in **Diagnostics → Reports → Trace**: `channel ebonapi not joined after 4 requests: the client may have no channel slot left; still trying`.
+**Joining.** EbonAPI joins the channel once an addon uses it. After login, the client rejoins the channels of the last session by itself, a few seconds later; a join sent before that would register the channel twice and break the player's outgoing chat. So when the channel is already there, restored by the client or kept through a `/reload`, EbonAPI takes it at once, as soon as it appears; otherwise its first join waits: it is sent 30 seconds after login. `CHANNEL_JOINED` then fires with the channel's number; it is sticky, so subscribing late still calls you at once. If the game drops the channel, `CHANNEL_LOST` fires and EbonAPI joins again on its own. If the player already uses every channel slot the game allows, EbonAPI keeps trying, reports it on the **Problems** page, never in the chat: `the Ebonhold channel is not joined after 4 attempts (31 s)`. The report clears by itself once the channel is joined.
 
 **Sending.** `api:Say(op, body)` returns `true` when your body is queued. When nothing is queued it returns `false` and a second value that says why: `"not_joined"` when the channel is not joined yet (your body is not kept; EbonAPI asks to join), or `"full"` when the queue has no room for the whole body. Wait for `CHANNEL_JOINED` before you call it, as the example does. A body that breaks a rule below raises an error whatever the state of the channel. A queued body leaves at one item every 0.15 seconds. An item is one part of a body, so a long body takes several items and a moment to go out.
+
+**What leaves first.** The queue is shared by every addon and works on two rules:
+
+- **A small line is never held behind a long message.** A one-line message goes out between the parts of a long body (and before them), and the players with a message waiting take turns, so a long body of one addon does not block the short messages of the others.
+- **The player's chat goes first.** After a message the player sends in a chat window, EbonAPI sends nothing on the channel for 1 second (`CHAT_PAUSE`).
 
 **Receiving.** Your function gets `fn(sender, body, addon, op)`. `sender` is the character name without the realm. A long body is delivered once, complete. If its parts stop arriving for 30 seconds, it is discarded.
 
@@ -71,7 +76,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `CHANNEL_JOINED` | channel number | yes | the channel is joined, at login and after each loss |
 | `CHANNEL_LOST` | | no | the game dropped the channel; EbonAPI joins again |
-| `SEND_FAILED` | `"channel"`, the raw line EbonAPI tried to send (a part of your body with EbonAPI's header in front) | no | the game refused an item when EbonAPI sent it |
+| `SEND_FAILED` | `"channel"`, the raw line EbonAPI tried to send (a part of your body with EbonAPI's header in front) | no | the game refused an item when EbonAPI sent it, or a long body was cut short (also fires for whispers, with the kind `"whisper"`) |
 
 ## Limits
 
@@ -79,7 +84,10 @@ sequenceDiagram
 | --- | --- |
 | Body size | about 3,600 bytes with short names; the error message gives the exact figure |
 | Incomplete body | discarded after 30 seconds without a new part |
-| Queue | 500 waiting items for channel messages and whispers together (a body takes one item per part), one item leaving every 0.15 seconds |
+| First join after login | as soon as the client restores the channel; when it does not, EbonAPI joins 30 seconds after login |
+| Queue | 500 waiting items for channel messages and whispers together (`PEER_CAP`; a body takes one item per part), one item leaving every 0.15 seconds (`SEND_INTERVAL`); a body of several parts is refused when the parts of its addon already waiting would pass 250 (`LANE_CAP`) |
+| Line size | 255 bytes at most per line (`LINE_MAX`); a body is cut in at most 16 parts |
+| After a chat message of the player | 1 second without a channel line (`CHAT_PAUSE`) |
 
 ### Error messages
 
@@ -95,7 +103,7 @@ sequenceDiagram
 `Say` with an invalid op raises the same op message as `OnChannel`, starting with `EbonAPI.Channel.say`.
 
 !!! tip "🎮 Try it"
-    **Diagnostics → Reports → Status** in the EbonAPI window shows the channel line: `channel ebonapi: joined (index 5, for 120s)` once joined, `channel ebonapi: joining... (2 requests)` while joining, `channel ebonapi: not needed by any consumer` when no addon uses it. **Diagnostics → Reports → Trace**, with the **Trace filter** on `chan`, lists the messages received, with their addon, op and size.
+    Send problems appear in the **Problems** page; switch on **Show network errors** there to see them on screen.
 
 ## See also
 

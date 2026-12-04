@@ -5,7 +5,7 @@ Build your addon's own windows from ready-made elements. They take the look of t
 ## What it does
 
 - `api:Window` creates a window for your addon. The player moves it, and it opens at the same place next time.
-- 28 elements, from buttons to tables, go into a window, into a `group`, `panel`, `bar`, `grid` or tab page, or onto any frame of yours.
+- 56 elements, from buttons to tables, go into a window, into a `group`, `panel`, `bar`, `grid` or tab page, or onto any frame of yours, such as the window of ProjectEbonhold's Hero's Call Board: its `card` and `cardHeader` look like the board's own rows and headers, and a `stack` lists them with the header of the group being read pinned at the top.
 - Every element follows the player's skin. Give an element a translation key (the name of one of your `api:Locale` texts) instead of a text, and it changes language with the player.
 - Dialogs, menus, notifications, keyboard shortcuts and drag and drop are ready to use.
 - Secure elements cast spells, use items and run macros; EbonAPI applies the combat rules of the game for you.
@@ -87,6 +87,7 @@ local win = api:Window(id, fields)
 | Field | Default | Effect |
 | --- | --- | --- |
 | `text` or `key` | | the title: a text, a function that returns it, or a translation key |
+| `close` | `true` | `false` builds the title bar without a close button: the window has no `close` and only `Hide` closes it |
 | `header` | `true` | a title bar with a close button; `false` gives a bare window |
 | `buttons` | | a list of extra header buttons, each with the fields of a `button`, or of an `icon` when it has `icon` |
 | `layout` | `"VERTICAL"` | how the elements are placed, see [Layouts](#layouts) |
@@ -107,6 +108,7 @@ local win = api:Window(id, fields)
 | `win:Open()`, `win:Close()`, `win:Toggle()` | show, hide, or switch; in combat they act at once, except for a window that holds a secure element or has `combat = "HIDE"`: it waits for the end of the fight, and only the last request counts (three `Toggle` in combat make one change) |
 | `win:SetTitle(text)` | a new title, also when the window was created with a translation key |
 | `win:SetShaded(state)` | `true` keeps only the title bar, `false` shows the content again; it does nothing on a window without a header |
+| `win:InnerWidth()` | the width between the window's margins, without the scroll bar: the width of its content, or more when the title bar needs more room |
 | `win:Add(kind, fields)` | adds an element and returns it |
 | `win:Clear()` | removes every element, with their timers and keyboard shortcuts |
 | `win:Children()` | the list of its elements |
@@ -150,7 +152,24 @@ local label = api:Create("text", MyAddonFrame, { key = "READY" })
 
 - `container:Add(kind, fields)` adds an element to a window, a `group`, a `panel`, a `bar`, a `grid` or a tab page, and places it. These are the containers.
 - `api:Create(kind, parent, fields)` creates an element on any frame. You place it, with `point` or with the frame's own methods. When `parent` is a Kit container, it behaves like `Add`.
-- `api:Elements()` lists the 28 kinds. Each one is described in [Elements](../reference/elements.md).
+- `api:Elements()` lists the kinds, 56 today. Each one is described in [Elements](../reference/elements.md).
+
+The Kit also ships nine ready-made pieces for build and echo windows: echo tile, affix tile, affix slot, check box, weight row, code box, build card, build row and rail disc. Like the other elements, you create them with `api:Create` on any frame and place them yourself, and they draw the same way under every skin. Their fields are described in [Pieces](../reference/elements.md#pieces).
+
+### Marks on buttons
+
+Two helpers draw a small animated mark on a button you already have. They draw only under a skin that provides the mark (today, Azeroth); under any other skin they do nothing.
+
+| Call | Returns | What it does |
+| --- | --- | --- |
+| `EbonAPI.BuildMark.attach(button, anchor?, size?)` | the mark | prepares the button for a build mark; `size` is 32 by default |
+| `EbonAPI.BuildMark.set(button, selected, active)` | `true`, or `false` if the button was not attached or the skin has no mark | shows the build as selected, active, both or neither |
+| `EbonAPI.BuildMark.state(button)` | `selected, active` | the last state set, `false, false` if none |
+| `EbonAPI.EchoMark.attach(button, anchor?, size?, icon?)` | the mark | prepares the button for an echo mark |
+| `EbonAPI.EchoMark.set(button, role)` | `true`, or `false` if the button was not attached or the skin has no mark | `role` is `"want"`, `"drop"` or `nil` to clear |
+| `EbonAPI.EchoMark.role(button)` | the role or `nil` | the last role set |
+
+Any other `role` raises `EbonAPI: EchoMark.set: role expects want, drop or nil, got <value>`.
 
 #### Fields every element takes
 
@@ -166,7 +185,7 @@ local label = api:Create("text", MyAddonFrame, { key = "READY" })
 | `width`, `height` | a fixed size |
 | `point` | `{ point, relativeTo, relativePoint, x, y }`; used when you create the element with `api:Create` on your own frame, or in a container whose layout is `NONE`; the other layouts place the element themselves |
 
-These fields belong to `button`, `secure`, `icon`, `slot` and `handle`; any other kind refuses `onClick`, `menu` and `shortcut`. The elements that hold a value (`toggle`, `range`, `select`, `color`, `input`) report changes through `onChange` instead. (`link` works on every kind.)
+These fields belong to `button`, `secure`, `icon`, `slot`, `handle` and `card`; any other kind refuses `onClick`, `menu` and `shortcut`. The elements that hold a value (`toggle`, `range`, `select`, `color`, `input`) report changes through `onChange` instead. (`link` works on every kind.)
 
 | Field | Effect |
 | --- | --- |
@@ -192,126 +211,14 @@ win:Add("button", {
 
 `lines:Add(text, color?, wrap?)` adds a line in the color `color` (`"text"` by default); `true` as `wrap` lets a long line break. `lines:Pair(left, right, leftColor?, rightColor?)` adds two texts on one line, `"text"` on the left and `"muted"` on the right by default. Colors are palette names, such as `"heading"`, `"text"` or `"muted"`; the full list is in [Skin parameters](../reference/skin-parameters.md#palette). An unknown color raises an error; inside a `tip` function, it is reported in the game's error display. The title of the tooltip is the text of the element.
 
-#### Saves
+#### Icon buttons
 
-`saves` shows a collection of saved items (a list of builds, loadouts or presets) in a narrow panel, 240 pixels wide by default. You give it data and functions; the skin draws it. Every item is a cell with a ring that shows its state and progress, its name and one button. A click on a cell chooses it and opens a drawer with the details; a double-click activates it.
+A `button` with `glyph` is a square button with only an icon, no text. Use a `tip` so the player knows what it does. The names and all the fields are in [button](../reference/elements.md#button).
 
 ```lua
-local saves = panel:Add("saves", {
-  view = "grid",
-  sort = "cost",
-  grouped = false,
-  width = 240,
-  empty = "No saves yet.",
-  onActivate = function(id) Load(id) end,
-  onMenu = function(id, anchor) OpenMenu(id, anchor) end,
-  onView = function(view) MyAddonDB.view = view end,
-  onSort = function(sort, grouped) MyAddonDB.sort, MyAddonDB.grouped = sort, grouped end,
-})
-
-saves:SetModel({
-  balance = 20259189,
-  groups = {
-    {
-      id = "raid",
-      name = "Raid",
-      items = {
-        {
-          id = "a1", name = "Tank", state = "step", owned = 0.56, now = 0.07,
-          text = "Now: 91 nodes", nodes = { owned = 288, total = 512 },
-          remaining = 55400000, need = 111000, count = 91, progressive = true,
-          canActivate = true, tip = "Tank build\nNext step: 111 k",
-        },
-      },
-    },
-  },
-})
+win:Add("button", { glyph = "plus", tip = "Add", onClick = addEcho })
+win:Add("button", { glyph = "import", tip = "Import", onClick = importBuild })
 ```
-
-| Field | Default | Effect |
-| --- | --- | --- |
-| `onActivate`, `onMode`, `onMenu`, `onGroupMenu`, `onHover`, `onLeave`, `onNew`, `onSelect`, `onView`, `onSort` | | functions, all optional; see below. Anything else but a function raises `EbonAPI: MyAddon: onActivate expects a function, got <value>`. An error inside one is reported to your addon and the widget goes on |
-| `view` | the skin's `widgets.saves.view` | `"list"`, `"grid"` or `"gauge"`; anything else raises `EbonAPI: MyAddon: saves view expects list, grid or gauge, got <value>` |
-| `detail` | the skin's `widgets.saves.detail` | `"inline"` opens the drawer under the cell, `"dock"` at the bottom of the panel; the grid always uses `"dock"`. Anything else raises `EbonAPI: MyAddon: saves detail expects inline or dock, got <value>` |
-| `sort` | `"name"` | `"name"` (natural order), `"pct"` (the most acquired first) or `"cost"` (the cheapest next step first); anything else raises `EbonAPI: MyAddon: saves sort expects name, pct or cost, got <value>` |
-| `grouped` | `true` | `false` shows one list without group titles; a boolean only |
-| `width` | the skin's `widgets.saves.width` | the width the panel wants, in pixels, kept between 160 and 400 (`saves:PreferredWidth()`) |
-| `empty` | `""` | the text shown when the model holds no item; a text only |
-
-Functions of your addon:
-
-| Function | Called when |
-| --- | --- |
-| `onActivate(id)` | double-click, Enter, or the play button of a cell |
-| `onMode(id)` | the player flips the "Progressive" switch of the drawer, or presses `M` |
-| `onMenu(id, anchor)` | right-click on a cell; `anchor` is the cell, to attach your menu to |
-| `onGroupMenu(groupId, anchor)` | the player presses the dots button of a group title |
-| `onHover(id, frame)`, `onLeave()` | the mouse enters and leaves a cell (to highlight what the save touches) |
-| `onNew()` | the player presses the "+" button |
-| `onSelect(id)` | the player chooses a cell, by mouse or by keyboard |
-| `onView(view)` | the player picks another view; keep it and give it back as `view` next time |
-| `onSort(sort, grouped)` | the player picks another sort or switches the groups; keep them too |
-
-The model, given by `saves:SetModel(model)`:
-
-| Field | Meaning |
-| --- | --- |
-| `balance` | the number you have to spend, or `nil` when unknown. With `sort = "cost"` and `grouped = false`, a line "You have 20,3 M Soul Ashes" is inserted before the first item whose `need` is above `balance` |
-| `groups` | list of `{ id, name, items }`, in the order shown. A group `id` is never `""`, except for the group of the items that have none; that group is hidden when it is empty. A click on a title folds or unfolds its group |
-
-An item takes these fields:
-
-| Item field | Meaning |
-| --- | --- |
-| `id` | required, unique in the whole model, never `""` |
-| `name` | the text shown; the search ignores case and accents and also looks in the name of the group |
-| `state` | required: `"active"` (is the one in use), `"ready"` (can be activated at once), `"step"` (activated in several steps), `"short"` (too expensive: a padlock), `"blocked"` (a warning triangle) or `"error"` (unreadable: a cross) |
-| `owned` | required, the share of the total already acquired, from 0 to 1 |
-| `now` | the share more that one click would activate, from 0 to 1 |
-| `text` | the state in clear, already translated, for the drawer |
-| `nodes` | `{ owned, total }`, shown as "288 / 512 nodes" |
-| `remaining` | the cost left (a number), `nil` when active or unreadable |
-| `need` | the key of the `"cost"` sort: `0` when active, a very large number when unreadable, else the cost of the next step |
-| `count` | the number of things one activation does; the button of the drawer reads "Activate · 91" |
-| `progressive` | `true` shows a lightning bolt on the cell and sets the "Progressive" switch |
-| `marked` | a problem text: the cell gets a warning triangle and this text leads its tooltip |
-| `canActivate`, `why` | `false` hides the play button and a double-click shows `why` on the status line and in the error display |
-| `tip` | the body of the tooltip, several lines |
-
-A model that is not a table with `groups`, an item without `id`, a duplicate `id`, an unknown `state`, or an `owned` or `now` outside 0 to 1 is not drawn: the problem is reported to your addon and the widget keeps its previous model.
-
-Methods:
-
-| Method | Effect |
-| --- | --- |
-| `saves:SetModel(model)` | gives the data and redraws; keeps the chosen item if its `id` is still there, the folded groups, the scroll position and the focus |
-| `saves:SetView(view)`, `saves:SetDetail(detail)` | change the view or the drawer place, with the values of the fields above |
-| `saves:SetSort(sort, grouped)` | changes the sort; `grouped` stays as it is when `nil` |
-| `saves:SetStatus(text, kind)` | shows `text` on the status line (two lines at most) for 9 seconds; `kind` is `nil`, `"ok"` (green) or `"bad"` (red). `nil` or `""` brings back the reminder "Click: details · Double-click: activate · Right-click: menu" |
-| `saves:SetHeight(height)` | the height of the whole widget |
-| `saves:Select(id)` | chooses an item and opens its drawer; `nil` clears the choice |
-| `saves:Selected()` | the `id` of the chosen item, or `nil` |
-| `saves:Refresh()` | redraws from the model |
-| `saves:PreferredWidth()` | the width the widget wants, from `width` or the skin |
-| `saves:SetReduced(on)` | `true` folds the widget into one line (a drop-down of the items, two arrows to step through them, the play button); `false` brings the full display back. Your addon decides when, usually from a button of its own |
-| `saves:Focus()` | takes the keyboard, as a click in the widget does |
-
-The tool bar holds three buttons for the views, a magnifier, a sort button and a "+" button. The magnifier opens a field with the count of matches ("3/11") and a cross; some skins keep it open. The sort button picks name, progress or cost, and switches the groups on or off. The list shows one line per item with a small ring, the grid shows square cells, the gauge shows lines with a progress bar.
-
-The keyboard works after a click in the widget and stops when the mouse leaves it, on **Esc**, or when the widget hides, so the game keys come back:
-
-| Key | Effect |
-| --- | --- |
-| Up, Down | choose the previous or next item; in the grid, one row up or down |
-| Left, Right | in the grid only: the previous or next item |
-| Enter | activate the chosen item |
-| Space | open or close the drawer (chooses the first item when none is chosen) |
-| `M` | flip the "Progressive" switch of the chosen item |
-| Esc | closes the drawer; with the drawer closed, gives the keyboard back |
-
-The Menu key and Shift+F10 do not open the menu: it opens on a right-click on a cell, from the dots button of the drawer and from the dots button of a group title.
-
-In the search field, Up and Down change the chosen item, Enter activates it and Esc closes the field.
 
 #### Refreshing
 
@@ -366,8 +273,12 @@ api:Dialog({
 | `maxLetters` | the longest text the field accepts |
 | `choices` | a list to choose from: `{ text = ..., value = ... }` or `{ key = ..., value = ... }`; a choice without `value` is not selected at first; the accept button stays grey until a row is clicked, or until `value` matches a choice; the list scrolls past 6 rows in the default skin |
 | `value` | the choice selected at first |
+| `content` | `function(box)`, called at every opening, after the text and before the choices, the field and the buttons; `box` is an empty vertical container of the Kit (`box:Add(kind, fields)`, `Clear`, `Children`, `Layout`), kept as `EbonAPIKitDialog.content`; an element added without `width` is as wide as the dialog inside its margins; the dialog is as tall as the text, the box and the buttons together, and follows the box when an element in it changes its height, such as a tree that opens; an error in the function is reported and the dialog opens anyway; anything else than a function raises an error. A dialog with `content` takes the rich presentation, below |
+| `danger` | `true` gives the accept button the skin's danger tone (`kit.dialog.danger.color` and `.border`), for a choice that cannot be undone; the cancel button keeps its look, and the next dialog without `danger` takes the tone off |
 | `onAccept` | `function(value)`: the typed text, the chosen value, or `nil` (also for a chosen choice that has no `value`) |
 | `onCancel` | `function(value)`, called by the cancel button, by **Esc**, and when another dialog opens, with the same `value` each time: the typed text, else the chosen value, else `nil` |
+
+**Rich presentation.** A dialog with `content` is `kit.dialog.wide` pixels wide (440 in the default skin) instead of `kit.dialog.width` (320), with margins of `kit.dialog.rich.padding` (16) and gaps of `kit.dialog.rich.spacing` (10). Its title and its text start on the left, in the font, color and alignment of `kit.dialog.rich.title.*` and `kit.dialog.rich.text.*`: a large title in the heading color, then a small muted text in the default skin; an empty text takes no room. The buttons sit on the right, accept last, cancel on its left. A dialog without `content` keeps its centered look.
 
 One dialog shows at a time: opening another one cancels the first. **Esc** cancels the dialog. Three shortcuts cover the common cases:
 
@@ -390,6 +301,8 @@ api:OpenMenu({
 ```
 
 `api:OpenMenu(items, anchor?)` opens the menu under `anchor`, as wide as `anchor`, or at the cursor. Without `anchor`, a menu already open closes first, so a second call elsewhere opens the menu at the new place of the cursor. It returns `true`, or `false` when `items` is not a table. An element's `menu` field opens the same menu on a right-click.
+
+A click outside the menu, with any mouse button, closes it, and the click still reaches what is under the cursor. A click on `anchor` is left to `anchor`, so the button that opened the menu closes it. The click that opened the menu, and a drag that starts in the menu, close nothing.
 
 | Item field | Effect |
 | --- | --- |
@@ -432,7 +345,7 @@ The `shortcut` element reads `Refresh key: None` while no key is set, and `Press
 
 ### Drag and drop
 
-A `list` or `tree` item can be dragged when it has a `drag` value, and so can a `slot` with `drag`; a `drag` of `false` or `nil` means it cannot be dragged. A small box with the text of the source follows the cursor. An element of the same addon with an `onDrop` field receives it:
+A `list` or `tree` item can be dragged when it has a `drag` value, and so can a `slot`, a `card` or a `cardHeader` with `drag`; a `drag` of `false` or `nil` means it cannot be dragged, and a disabled `card` or `cardHeader` cannot be dragged either. A small box with the text of the source follows the cursor; for a `card`, its title. The click that ends the drag of a `cardHeader` does not reach its `onClick`. An element of the same addon with an `onDrop` field receives it:
 
 ```lua
 local routes = win:Add("list", {
@@ -482,13 +395,14 @@ The Kit emits no event.
 | `win:Open()`, `win:Close()`, `win:Toggle()` | | the window | |
 | `win:SetTitle(text)` | text | the window | |
 | `win:SetShaded(state)` | `true` or `false` | the window | |
+| `win:InnerWidth()` | | a number | |
 | `win:Refresh()` | | the window | |
 | `element:Refresh()` | | the element | |
 | `element:SetBadge(text)` | text, number, `true` or `nil` | the element | |
 | `element:Owner()` | | the name of your addon | |
 | `api:Elements()` | | sorted list of the kinds | |
 | `api:RefreshUI()` | | | |
-| `api:Dialog(fields)` | fields | the dialog | fields not a table; a choice that is not a table |
+| `api:Dialog(fields)` | fields | the dialog | fields not a table; a choice that is not a table; `content` that is not a function |
 | `api:Confirm(text, onYes?, onNo?)` | text, functions | the dialog | |
 | `api:Prompt(text, default?, onAccept?, onCancel?)` | text, text, functions | the dialog | |
 | `api:CopyBox(text, title?)` | text, title | the dialog | |
@@ -505,7 +419,7 @@ These are raised as written, with your addon's name in place of `MyAddon`:
 - `EbonAPI: MyAddon: api:Window expects an id of letters, digits or _, got <id>`, and the same text with `api:SetShortcut`.
 - `EbonAPI: MyAddon: api:Window expects a table, got <type>`
 - `EbonAPI: MyAddon: scroll expects NONE, VERTICAL, HORIZONTAL or BOTH, got <value>`
-- `EbonAPI: MyAddon: unknown element "<kind>" (known: <the 28 kinds>)`
+- `EbonAPI: MyAddon: unknown element "<kind>" (known: <the 56 kinds>)`
 - `EbonAPI: MyAddon: element "<kind>" expects a table, got <type>`
 - `EbonAPI: MyAddon: a secure element cannot be created during combat`
 - `EbonAPI: MyAddon: SetOrientation expects VERTICAL, HORIZONTAL, GRID, FLOW or NONE, got <value>`
@@ -529,6 +443,13 @@ These are raised as written, with your addon's name in place of `MyAddon`:
 - `EbonAPI: MyAddon: api:Dialog choices expects tables with text and value, got <value> at <index>`
 - `EbonAPI: MyAddon: api:Notify expects a table, got <type>`
 - `EbonAPI: MyAddon: api:Dialog expects a table, got <type>`
+- `EbonAPI: MyAddon: api:Dialog content expects a function, got <type>`
+- `EbonAPI: MyAddon: maxRows expects a number, got <value>`
+- `EbonAPI: MyAddon: maxRows expects a whole number of at least 1, got <value>`
+- `EbonAPI: MyAddon: size expects small, medium or large, got <value>`
+- `EbonAPI: MyAddon: border expects a palette color, got <value> (known: <the palette colors>)`
+- `EbonAPI: MyAddon: list item tag expects a text or a number, got <value>`
+- `EbonAPI: MyAddon: list item tagColor "<name>" is not a palette color (known: <the palette colors>)`
 - `EbonAPI: MyAddon: api:AfterCombat expects a function, got <type>`
 
 All of them are listed in [Errors](../reference/errors.md#kit).
@@ -538,7 +459,7 @@ All of them are listed in [Errors](../reference/errors.md#kit).
 | | Value |
 | --- | --- |
 | Window and shortcut ids | letters, digits and `_` |
-| Element kinds | the 28 of [Elements](../reference/elements.md) |
+| Element kinds | the 56 that `api:Elements()` lists, described in [Elements](../reference/elements.md) |
 | `layout` | `VERTICAL`, `HORIZONTAL`, `GRID`, `FLOW`, `NONE` |
 | `move` | `ALWAYS`, `SHIFT`, `HANDLE`, `NONE` |
 | `combat` | `HIDE`, `FADE` |

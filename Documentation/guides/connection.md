@@ -4,7 +4,7 @@ Tell EbonAPI who your addon is when you get your handle: its icon, its project p
 
 ## What it does
 
-- `EbonAPI:NewAddon` takes a fourth argument: the **connection options** `icon`, `url`, `updates` and `version`.
+- `EbonAPI:NewAddon` takes a fourth argument: the **connection options** `icon`, `url`, `updates`, `version` and `globals`.
 - Your addon gets a **card** under **Connected addons** in the EbonAPI window: icon, name, version, the `## Notes` and `## Author` lines of your `.toc`, a newer version when one was seen, and buttons to your settings and your project page.
 - Your icon is the default icon of your minimap button and of your notifications.
 - `api:OpenLink` opens a link in the player's browser when the Ebonhold client can, or copies it otherwise.
@@ -27,7 +27,7 @@ This gives MyAddon an icon and a **Project page** button on its card, and lets E
 `EbonAPI:NewAddon(name, major, minor, options?)` returns your handle. It is the object you call every service on, `api` in these pages.
 
 - `name` is the name of your addon's folder. It has 1 to 32 letters, digits or `_`.
-- `major` and `minor` are the lowest EbonAPI version your addon accepts. When EbonAPI is older, `NewAddon` returns `nil` and the player sees a chat line such as `[EbonAPI] EbonAPI 1.0.0 is too old for MyAddon, which needs 1.2.`. Leave both out to accept the current version.
+- `major` and `minor` are the lowest EbonAPI version your addon accepts. When EbonAPI is older, `NewAddon` returns `nil` and the player sees a red line in the game's error frame (`UIErrorsFrame`) such as `MyAddon needs EbonAPI 1.2, but this is EbonAPI 1.0.0: update EbonAPI`. The same problem is listed on the **Problems** page of the EbonAPI window. Leave both out to accept the current version.
 - `options` is the table of connection options below. It is optional, and so is each option.
 - Calling `NewAddon` again with the same name, from any file of your addon, gives back the same handle. A later call with options sets the ones it gives and keeps the others.
 
@@ -39,9 +39,11 @@ This gives MyAddon an icon and a **Project page** button on its card, and lets E
 | `url` | text | the page of your project, where players download it |
 | `updates` | boolean | `true` declares your version for update notices, as `api:Version` does |
 | `version` | text | the version declared with `updates`; without it, EbonAPI reads the `## Version` line of your `.toc`. `version` needs `updates = true` |
+| `globals` | table | a list of the global names your addon creates, such as `{ "MyAddonFrame" }`; an error raised in one of them is shown as yours on the **Problems** page |
 
 - `icon` is used as given: a name without `\` or `/` is looked for in `Interface\Icons`, anything else is a path. EbonAPI does not check that the file exists.
-- `updates = true` needs a version in the form `major.minor.patch` with an optional `-N` suffix, such as `1.2.0` or `1.2.0-3`. The [Versions](versions.md) guide explains the notice.
+- `globals` is a list of texts. Give it only if your addon exposes globals that other code may call.
+- `updates = true` needs a version in the form `major.minor.patch` with an optional `-N` suffix, such as `1.2.0` or `1.2.0-3`. The [Versions](versions.md) guide explains the notice. An EbonAPI module (a folder `EbonAPI-*`) follows the version of EbonAPI: `updates` does nothing for it.
 - An unknown option, a value of the wrong kind, an empty text or `version` without `updates = true` is a contract error. See [Errors](../reference/errors.md#handle-and-events).
 
 !!! note
@@ -114,7 +116,7 @@ The feature `openLink` is present when the client can open or copy, once EbonAPI
 | | Value |
 | --- | --- |
 | Addon name | 1 to 32 letters, digits or `_` |
-| Options | `icon`, `url`, `updates`, `version` |
+| Options | `icon`, `url`, `updates`, `version`, `globals` |
 | Version text | `major.minor.patch`, with an optional `-N` suffix (N = digits), 20 characters |
 
 !!! tip "🎮 Try it"

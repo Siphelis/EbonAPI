@@ -116,5 +116,20 @@ Datasets are readable across addons. An addon that wants the board of `Notes` re
 local text, state = api:GetShared("board", "Notes")
 ```
 
+To list the names of your own datasets, or those of another addon, call `api:SharedNames()` or `api:SharedNames("Notes")`.
+
+## Errors you may meet
+
+`api:Share` stops with a message when something is wrong. The message starts with `EbonAPI: <your addon>:`.
+
+| Message | Meaning | Example |
+|---|---|---|
+| `share key "my board" contains ... (allowed: letters, digits and "_")` | The name has a character that is not a letter, a digit or `_`. The name is also limited to 32 characters. | Use `"my_board"`, not `"my board"`. |
+| `state must be a whole number, got nil` | The state is not a number. | `api:Share("board", nil, "hi")` fails. Pass `time()`. |
+| `state 1.5 is not a whole number` | The state has decimals or is negative. | Use `math.floor(x)`. |
+| `text must be a string, got nil` | The text is missing. | Use `""` to retire a dataset. |
+| `text is 40000 bytes long (maximum 32768)` | The text is too long. | Cut it before you share it. |
+| `text differs but the state is still 1700000000 (raise the state to share a new text)` | You shared a new text with the same state. | Clicking **Publish** twice in the same second does this when the state is `time()`. Use a state that grows, such as a counter. |
+
 !!! tip "🎮 Try it"
-    Two characters on two accounts: click the minimap button, choose **Publish a message** on one and type `hello`. Click **Share now**, then open the board on the other character after a few seconds. The shares line of **Esc → EbonAPI → Diagnostics → Reports → Status** counts what was received. **Trace**, with **Trace filter** on `share`, shows the exchange step by step.
+    Two characters on two accounts: click the minimap button, choose **Publish a message** on one and type `hello`. Click **Share now**, then open the board on the other character after a few seconds.

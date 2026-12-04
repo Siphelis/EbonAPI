@@ -83,4 +83,4 @@ button = api:MinimapButton({
 5. The minimap button shows the number of notes as its badge; a click opens or closes the window. The player can group it in EbonAPI's button or hide it from the card of RouteNotes.
 
 !!! tip "🎮 Try it"
-    Click the minimap button, add two notes, then right-click one of them. Choose French in **Language**, under **Esc → EbonAPI → General**: the title, the button and the menu change language at once.
+    Click the minimap button, add two notes, then right-click one of them. The language follows your game client, with English as fallback: the title, the button and the menu change language at once.

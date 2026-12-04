@@ -1,9 +1,9 @@
 # Run board
 
-A window with two tabs. **Run** shows the Soul Ashes, rerolls and freezes of the current run as bars. **Builds** lists the Echo builds in a table the player can sort, with the active one marked. Everything updates by itself when the server sends new values.
+A window with two tabs. **Run** shows the Soul Ashes, rerolls and freezes of the current run as bars. **Builds** lists the player's Echo loadouts in a table the player can sort, with the active one marked; the wishlists are left out. Everything updates by itself when the server sends new values.
 
 ```lua title="RunBoard.lua"
-local api = EbonAPI:NewAddon("RunBoard", 1, 0, { icon = "INV_Misc_Book_09" })
+local api = EbonAPI:NewAddon("RunBoard", 2, 3, { icon = "INV_Misc_Book_09" })
 
 if not api then
   return
@@ -79,13 +79,15 @@ buildPage:Add("table", {
     local rows = {}
     local _, activeSlot = State.activeBuild()
 
-    for _, build in ipairs(State.sortedBuilds() or {}) do
-      rows[#rows + 1] = {
-        slot = build.slot,
-        name = build.name,
-        echoes = #State.BuildEchoes(build),
-        active = build.slot == activeSlot and "*" or "",
-      }
+    for _, build in ipairs(State.sortedBuilds()) do
+      if build.kind == "live" then
+        rows[#rows + 1] = {
+          slot = build.slot,
+          name = build.name,
+          echoes = #State.BuildEchoes(build),
+          active = build.slot == activeSlot and "*" or "",
+        }
+      end
     end
 
     return rows
@@ -118,8 +120,9 @@ api:MinimapButton({
 3. The four server events call `win:Refresh()`, which redraws every element of the window, in both tabs. They are sticky: a sticky event remembers its last value and hands it to anyone who subscribes later. So `refresh` also runs once as soon as it subscribes, with the values already received, and the window is filled even when the player logs in during a run.
 4. The events are subscribed **after** the elements exist, since a sticky event may call `refresh` inside `api:On`.
 5. The status line hides itself once run data has arrived, through its `hidden` function.
-6. A click on a column header sorts the builds by that column; **Active** keeps `sort = false`, sorting by a star would mean nothing.
-7. The minimap button opens and closes the window, and its tooltip shows the ashes without opening it.
+6. `State.sortedBuilds()` lists every entry by slot, loadouts and wishlists together. The table keeps only the entries with `kind == "live"`, the loadouts the player plays, and leaves the wishlists out. `State.BuildEchoes(build)` returns the echoes of one build as a list, so `#` gives their number. See [Server](../guides/server.md#builds).
+7. A click on a column header sorts the builds by that column; **Active** keeps `sort = false`, sorting by a star would mean nothing.
+8. The minimap button opens and closes the window, and its tooltip shows the ashes without opening it.
 
 !!! tip "🎮 Try it"
     Click the minimap button, then open **Builds** and click **Echoes** twice: the builds sort by their number of echoes, then in the other order. Change your active build in the game: the star moves at once.

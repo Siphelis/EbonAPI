@@ -5,22 +5,23 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 | Section | Parameters |
 | --- | --- |
 | [Player settings](#player-settings) | 8 |
-| [Palette](#palette) | 33 |
+| [Palette](#palette) | 41 |
 | [Contrast](#contrast) | 7 |
 | [Fonts](#fonts) | 16 |
-| [Media](#media) | 15 |
-| [Borders](#borders) | 15 |
-| [Window](#window) | 29 |
-| [Windows](#windows) | 8 |
+| [Media](#media) | 23 |
+| [Borders](#borders) | 26 |
+| [Window](#window) | 31 |
+| [Windows](#windows) | 11 |
 | [Game menu](#game-menu) | 5 |
-| [Header](#header) | 50 |
+| [Art](#art) | 2 |
+| [Header](#header) | 54 |
 | [Footer](#footer) | 14 |
 | [Column](#column) | 45 |
-| [Page](#page) | 46 |
-| [Controls](#controls) | 88 |
-| [Kit](#kit) | 85 |
-| [Saves](#saves) | 30 |
-| [Chat](#chat) | 10 |
+| [Page](#page) | 47 |
+| [Controls](#controls) | 384 |
+| [Kit](#kit) | 158 |
+| [Board](#board) | 77 |
+| [Skill tree and journal](#skill-tree-and-journal) | 129 |
 
 ## Player settings
 
@@ -39,14 +40,15 @@ The eight parameters of the **Appearance** page. A skin gives their starting val
 
 ## Palette
 
-The colors of the interface, by name. Elements, the Kit and other parameters refer to them by these names, such as `heading` or `muted`. A color may carry an alpha: `{ 0xRRGGBB, alpha }`.
+The colors of the interface, by name. Elements, the Kit and other parameters refer to them by these names, such as `heading` or `muted`. A color may carry an alpha: `{ 0xRRGGBB, alpha }`. `menuBg` is the background of the menus when `widgets.menu.color` names it, as in Azeroth. `well`, `frameFill`, `frameInk`, `readInk`, `readTitle`, `woodFill` and `panelFill` are the fills and inks of frames and panels; `caution` is the warning color.
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
-| `palette.bg` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0xFFFFFF` |
-| `palette.bgSoft` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x0C0C1A, 0.9 }` |
-| `palette.card` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x191919, 0.6 }` |
-| `palette.border` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0xFFFFFF` |
+| `palette.bg` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x000000` |
+| `palette.bgSoft` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x0C0C1A, 1 }` |
+| `palette.well` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x0C0C1A, 0.9 }` |
+| `palette.card` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x191919, 1 }` |
+| `palette.border` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x000000` |
 | `palette.borderDim` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x666666` |
 | `palette.button` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x2A1A0A` |
 | `palette.buttonBorder` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x8C6E3C` |
@@ -73,9 +75,16 @@ The colors of the interface, by name. Elements, the Kit and other parameters ref
 | `palette.navBg` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x000000, 0.35 }` |
 | `palette.pageBg` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x000000, 0 }` |
 | `palette.footerBg` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x000000, 0 }` |
+| `palette.menuBg` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x000000, 0.8 }` |
 | `palette.success` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x40FF40` |
+| `palette.danger` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0xFF4444` |
 | `palette.caution` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0xFF9900` |
-| `palette.well` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `{ 0x0C0C1A, 0.9 }` |
+| `palette.frameFill` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0xFFFFFF` |
+| `palette.frameInk` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0xFFFFFF` |
+| `palette.readInk` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x2B1B0E` |
+| `palette.readTitle` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x4A1A0A` |
+| `palette.woodFill` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x8C8C8C` |
+| `palette.panelFill` | color `0xRRGGBB`, or `{ 0xRRGGBB, alpha }` | `0x171730` |
 
 ## Contrast
 
@@ -131,14 +140,22 @@ The textures EbonAPI draws with, such as the plain texture of fills, the arrow o
 | `media.grain` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Grain"` |
 | `media.circle` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Circle"` |
 | `media.chevron` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Chevron"` |
-| `media.ring` | texture path, or `""` for none | `"Interface\AddOns\EbonAPI\Media\Ring.tga"` |
-| `media.icons` | texture path, or `""` for none | `"Interface\AddOns\EbonAPI\Media\Icons.tga"` |
 | `media.sidebar` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Sidebar"` |
 | `media.error` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Error"` |
 | `media.warning` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Warning"` |
 | `media.icon` | texture path, or `""` for none | `"Interface\\Icons\\INV_Misc_Gear_01"` |
 | `media.addonIcon` | texture path, or `""` for none | `"Interface\\Icons\\INV_Misc_QuestionMark"` |
 | `media.pointer` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Pointer"` |
+| `media.ring` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Ring"` |
+| `media.rosace` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Rosace\\"` |
+| `media.icons` | the icon sheet a skin can replace: a 128×128 image, 8×8 cells of 16 px, same cell order as the default sheet (cell 0 at top left) | `"Interface\\AddOns\\EbonAPI\\Media\\Icons"` |
+| `media.skin.echoes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Echoes"` |
+| `media.skin.affixes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Affixes"` |
+| `media.skin.playerBuilds` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\PlayerBuilds"` |
+| `media.skin.ashTree` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\AshTree"` |
+| `media.skin.prestige` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Prestige"` |
+| `media.skin.living` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\"` |
+| `media.skin.settings` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Settings"` |
 
 ## Borders
 
@@ -161,6 +178,17 @@ The borders of frames: flat, rounded with the player's `corners`, or drawn from 
 | `border.small.size` | whole number, 1 to 64 | `16` |
 | `border.small.inset` | whole number, 0 to 32 | `4` |
 | `border.small.tile` | whole number, 0 to 256 | `16` |
+| `border.large.fill` | palette name | `"frameFill"` |
+| `border.large.ink` | palette name | `"frameInk"` |
+| `border.small.fill` | palette name | `"panelFill"` |
+| `border.small.ink` | palette name | `"frameInk"` |
+| `border.wood.background` | texture path, or `""` for none | `"Interface\\AchievementFrame\\UI-Achievement-AchievementBackground"` |
+| `border.wood.edge` | texture path, or `""` for none | `"Interface\\AchievementFrame\\UI-Achievement-WoodBorder"` |
+| `border.wood.size` | whole number, 1 to 64 | `32` |
+| `border.wood.inset` | whole number, 0 to 32 | `8` |
+| `border.wood.tile` | whole number, 0 to 256 | `0` |
+| `border.wood.fill` | palette name | `"woodFill"` |
+| `border.wood.ink` | palette name | `"frameInk"` |
 
 ## Window
 
@@ -173,6 +201,7 @@ The EbonAPI window: margins, layer, background texture and gradient, shadow, fro
 | `window.card.border` | palette name | `"border"` |
 | `window.strata` | `BACKGROUND`, `DIALOG`, `FULLSCREEN`, `FULLSCREEN_DIALOG`, `HIGH`, `LOW`, `MEDIUM`, `TOOLTIP` | `"HIGH"` |
 | `window.texture` | texture path, or `""` for none | `""` |
+| `window.textureTile` | whole number, 0 to 1024 | `0` |
 | `window.textureAlpha` | number, 0 to 1 | `1` |
 | `window.gradient.orientation` | `HORIZONTAL`, `NONE`, `VERTICAL` | `"NONE"` |
 | `window.gradient.color` | palette name | `"text"` |
@@ -185,6 +214,7 @@ The EbonAPI window: margins, layer, background texture and gradient, shadow, fro
 | `window.shadow.x` | number, -32 to 32 | `0` |
 | `window.shadow.y` | number, -32 to 32 | `0` |
 | `window.shadow.level` | whole number, -8 to 0 | `-1` |
+| `window.shadow.attached` | `true` or `false` | `false` |
 | `window.glass.enabled` | `true` or `false` | `false` |
 | `window.glass.tint` | color `0xRRGGBB` | `0xFFFFFF` |
 | `window.glass.darken` | number, 0 to 1 | `0.35` |
@@ -208,7 +238,10 @@ Which parts of the EbonAPI window open in windows of their own, and how windows 
 | `windows.detach.nav` | `true` or `false` | `false` |
 | `windows.detach.page` | `true` or `false` | `false` |
 | `windows.detach.pages` | `true` or `false` | `false` |
+| `windows.detach.footer` | `true` or `false` | `false` |
 | `windows.detach.list` | list of texts | `{}` |
+| `windows.tile.content` | `true` or `false` | `false` |
+| `windows.tilePages` | list of texts: the content frame of each journal page, `+` joins frames whose union is the content | `{ "skillTreeInset", "ProjectEbonholdEchoJournalMyRunInset+ProjectEbonholdEchoJournalCatalogInset", "WardrobeCollectionFrame", "MountJournal", "PetJournal", "EbonholdPrestigeFrame" }` |
 | `windows.gap` | whole number, 0 to 60 | `8` |
 | `windows.snap` | whole number, 0 to 60 | `12` |
 | `windows.cascade` | whole number, 0 to 120 | `24` |
@@ -224,6 +257,15 @@ The EbonAPI button in the game's Esc menu, and the EbonAPI page of the game's in
 | `panel.margin` | number, 0 to 60 | `16` |
 | `panel.gap` | number, 0 to 60 | `12` |
 | `gamemenu.gap` | number, 0 to 20 | `1` |
+
+## Art
+
+Which artwork of the game and of ProjectEbonhold stays visible.
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `art.game` | `true` or `false` | `true` |
+| `art.parchment` | `true` or `false` | `true` |
 
 ## Header
 
@@ -244,6 +286,8 @@ The title bar of the EbonAPI window: title, banner, version, search box, close b
 | `header.banner.width` | whole number, 16 to 1024 | `300` |
 | `header.banner.height` | whole number, 8 to 256 | `64` |
 | `header.banner.y` | number, -100 to 100 | `12` |
+| `header.banner.pad` | whole number, 0 to 200 | `16` |
+| `header.banner.titleY` | number, -100 to 100 | `14` |
 | `header.version.show` | `true` or `false` | `false` |
 | `header.version.gap` | number, 0 to 60 | `8` |
 | `header.version.y` | number, -20 to 20 | `1` |
@@ -254,6 +298,8 @@ The title bar of the EbonAPI window: title, banner, version, search box, close b
 | `header.search.inset` | number, 0 to 30 | `6` |
 | `header.search.insetY` | number, 0 to 20 | `2` |
 | `header.search.position` | `CENTER`, `CONTROLS`, `OPPOSITE` | `"CONTROLS"` |
+| `header.search.dock` | `header`, `nav` | `"nav"` |
+| `header.reset.brick` | brick name, slot `reset` | `"close"` |
 | `header.close.show` | `true` or `false` | `true` |
 | `header.close.size` | whole number, 10 to 60 | `32` |
 | `header.close.y` | number, -60 to 160 | `4` |
@@ -361,12 +407,13 @@ The page of the EbonAPI window: size, title, descriptions, the layout of options
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
-| `page.width` | whole number, 200 to 1600 | `600` |
+| `page.width` | whole number, 200 to 1600 | `739` |
 | `page.height` | whole number, 150 to 1200 | `480` |
 | `page.gutter` | whole number, 0 to 60 | `16` |
-| `page.top` | whole number, 0 to 200 | `46` |
+| `page.top` | whole number, 0 to 200 | `18` |
 | `page.title.show` | `true` or `false` | `true` |
-| `page.title.y` | number, -40 to 40 | `2` |
+| `page.title.y` | number, -40 to 40 | `-26` |
+| `page.indent` | whole number, 0 to 120 | `18` |
 | `page.description.show` | `true` or `false` | `true` |
 | `page.description.gap` | number, 0 to 40 | `6` |
 | `page.unit` | whole number, 60 to 600 | `170` |
@@ -410,7 +457,7 @@ The page of the EbonAPI window: size, title, descriptions, the layout of options
 
 ## Controls
 
-The controls of the pages and of the Kit: tooltips, buttons, check boxes, sliders, drop-downs, menus, color swatches, text fields, headings, texts, groups and scroll bars. Each `brick` parameter chooses the brick of its slot, see [Bricks](../guides/skins.md#bricks).
+The controls of the pages and of the Kit: tooltips, buttons, check boxes, sliders, drop-downs, menus, color swatches, text fields, headings, texts, groups, scroll bars, lists, Echo tiles, build cards and the pieces of the Kit and of the modules. Each `brick` parameter chooses the brick of its slot, see [Bricks](../guides/skins.md#bricks).
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
@@ -428,6 +475,7 @@ The controls of the pages and of the Kit: tooltips, buttons, check boxes, slider
 | `widgets.toggle.mark` | number, -16 to 20 | `3` |
 | `widgets.toggle.markTexture` | texture path, or `""` for none | `""` |
 | `widgets.toggle.roundKnob` | `true` or `false` | `false` |
+| `widgets.toggle.knob` | palette name | `"thumb"` |
 | `widgets.toggle.gap` | number, 0 to 40 | `2` |
 | `widgets.toggle.margin` | number, 0 to 40 | `2` |
 | `widgets.toggle.switch.width` | whole number, 10 to 120 | `28` |
@@ -446,7 +494,7 @@ The controls of the pages and of the Kit: tooltips, buttons, check boxes, slider
 | `widgets.range.fill` | `true` or `false` | `false` |
 | `widgets.range.fillColor` | palette name | `"checked"` |
 | `widgets.range.roundThumb` | `true` or `false` | `false` |
-| `widgets.select.brick` | brick name, slot `select` | `"default"` |
+| `widgets.select.brick` | brick name, slot `select` | `"native"` |
 | `widgets.select.height` | whole number, 20 to 160 | `42` |
 | `widgets.select.top` | number, 0 to 60 | `16` |
 | `widgets.select.padding` | number, 0 to 40 | `8` |
@@ -454,16 +502,32 @@ The controls of the pages and of the Kit: tooltips, buttons, check boxes, slider
 | `widgets.select.arrow.right` | number, 0 to 60 | `22` |
 | `widgets.select.arrow.x` | number, 0 to 40 | `6` |
 | `widgets.select.arrow.y` | number, -20 to 20 | `1` |
+| `widgets.select.arrow.gray` | `true` or `false` | `false` |
 | `widgets.menu.row` | whole number, 10 to 60 | `20` |
 | `widgets.menu.gap` | whole number, 0 to 20 | `1` |
 | `widgets.menu.padding` | whole number, 0 to 30 | `3` |
 | `widgets.menu.inset` | number, 0 to 40 | `12` |
 | `widgets.menu.offset` | number, -20 to 40 | `2` |
 | `widgets.menu.strata` | `BACKGROUND`, `DIALOG`, `FULLSCREEN`, `FULLSCREEN_DIALOG`, `HIGH`, `LOW`, `MEDIUM`, `TOOLTIP` | `"FULLSCREEN_DIALOG"` |
-| `widgets.menu.brick` | brick name, slot `row` | `"list"` |
+| `widgets.menu.brick` | brick name, slot `row` | `"native"` |
+| `widgets.menu.color` | palette name | `"menuBg"` |
 | `widgets.menu.title.font` | `small`, `normal`, `large` or `button` | `"small"` |
 | `widgets.menu.title.color` | palette name | `"heading"` |
 | `widgets.menu.title.align` | `CENTER`, `LEFT`, `RIGHT` | `"LEFT"` |
+| `widgets.menu.native.dress` | `true` or `false`: dress the game's drop-down lists, such as the Filter menus of the Collections tabs | `true` |
+| `widgets.menu.native.border` | palette name | `"buttonBorder"` |
+| `widgets.menu.native.text` | palette name | `"text"` |
+| `widgets.menu.native.dim` | palette name | `"muted"` |
+| `widgets.menu.native.check` | palette name | `"checked"` |
+| `widgets.menu.native.arrow` | palette name | `"text"` |
+| `widgets.menu.native.hover` | palette name | `"rowHover"` |
+| `widgets.menu.native.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `widgets.menu.native.checkGlyph` | text | `"x"` |
+| `widgets.menu.native.arrowGlyph` | text | `">"` |
+| `widgets.menu.native.separator` | palette name | `"borderDim"` |
+| `widgets.menu.native.markX` | whole number, -20 to 20 | `0` |
+| `widgets.menu.native.markY` | whole number, -20 to 20 | `0` |
+| `widgets.menu.native.levelBelow` | whole number, 0 to 20 | `1` |
 | `widgets.color.brick` | brick name, slot `color` | `"default"` |
 | `widgets.color.height` | whole number, 10 to 80 | `22` |
 | `widgets.color.size` | whole number, 6 to 60 | `18` |
@@ -481,6 +545,29 @@ The controls of the pages and of the Kit: tooltips, buttons, check boxes, slider
 | `widgets.input.bottom` | whole number, 0 to 40 | `2` |
 | `widgets.input.gap` | whole number, 0 to 20 | `2` |
 | `widgets.heading.brick` | brick name, slot `heading` | `"default"` |
+| `widgets.choice.brick` | brick name, slot `choice` | `"default"` |
+| `widgets.choice.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `widgets.choice.segment.height` | whole number, 16 to 48 | `22` |
+| `widgets.choice.segment.gap` | whole number, 0 to 10 | `2` |
+| `widgets.choice.segment.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.choice.segment.fill` | palette name | `"well"` |
+| `widgets.choice.segment.border` | palette name | `"borderDim"` |
+| `widgets.choice.segment.selected` | palette name | `"selected"` |
+| `widgets.choice.segment.reached.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.choice.segment.reached.fill` | palette name | `"well"` |
+| `widgets.choice.segment.reached.border` | palette name | `"focus"` |
+| `widgets.choice.segment.reached.text` | palette name | `"checked"` |
+| `widgets.choice.chips.height` | whole number, 14 to 40 | `20` |
+| `widgets.choice.chips.gap` | whole number, 0 to 12 | `4` |
+| `widgets.choice.chips.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.choice.chips.fill` | palette name | `"card"` |
+| `widgets.choice.chips.border` | palette name | `"borderDim"` |
+| `widgets.choice.chips.selected` | palette name | `"selected"` |
+| `widgets.choice.chips.count` | palette name | `"muted"` |
+| `widgets.choice.chips.reached.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.choice.chips.reached.fill` | palette name | `"card"` |
+| `widgets.choice.chips.reached.border` | palette name | `"focus"` |
+| `widgets.choice.chips.reached.text` | palette name | `"checked"` |
 | `widgets.heading.height` | whole number, 10 to 80 | `22` |
 | `widgets.heading.gap` | number, 0 to 60 | `8` |
 | `widgets.heading.lines` | `AFTER`, `BOTH`, `NONE` | `"BOTH"` |
@@ -497,11 +584,295 @@ The controls of the pages and of the Kit: tooltips, buttons, check boxes, slider
 | `widgets.group.color` | palette name | `"heading"` |
 | `widgets.group.font` | `small`, `normal`, `large` or `button` | `"normal"` |
 | `widgets.group.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
-| `widgets.scroll.brick` | brick name, slot `scroll` | `"default"` |
-| `widgets.scroll.width` | whole number, 1 to 40 | `6` |
+| `widgets.scroll.brick` | brick name, slot `scroll` | `"native"` |
+| `widgets.scroll.width` | whole number, 1 to 40 | `16` |
 | `widgets.scroll.thumb` | whole number, 4 to 200 | `40` |
 | `widgets.scroll.step` | whole number, 1 to 400 | `40` |
 | `widgets.scroll.trackAlpha` | number, 0 to 1 | `1` |
+| `widgets.scroll.arrowUp` | text | `"^"` |
+| `widgets.scroll.arrowDown` | text | `"v"` |
+| `widgets.scroll.arrowPad` | whole number, 0 to 40 | `0` |
+| `widgets.list.selected` | palette name | `"selected"` |
+| `widgets.list.selectedAlpha` | number, 0 to 1 | `0.5` |
+| `widgets.list.rowBrick` | `fill`, `list` | `"list"` |
+| `widgets.checkBox.fill` | color `0xRRGGBB` | `0x0D0D0D` |
+| `widgets.railDisc.neutral` | color `0xRRGGBB` | `0x808080` |
+| `widgets.railDisc.empty` | color `0xRRGGBB` | `0x0D0D0D` |
+| `widgets.buildCard.selectedFill` | color `0xRRGGBB` | `0x0D1A40` |
+| `widgets.buildCard.empty` | color `0xRRGGBB` | `0x666666` |
+| `widgets.buildCard.avatar` | color `0xRRGGBB` | `0x595966` |
+| `widgets.buildCard.missing` | color `0xRRGGBB` | `0xE6594D` |
+| `widgets.buildCard.back` | color `0xRRGGBB` | `0x14141A` |
+| `widgets.buildRow.neutral` | color `0xRRGGBB` | `0x737380` |
+| `widgets.buildRow.fillNormal` | color `0xRRGGBB` | `0x141724` |
+| `widgets.buildRow.fillSelected` | color `0xRRGGBB` | `0x1A295C` |
+| `widgets.buildRow.edgeNormal` | color `0xRRGGBB` | `0x594D1F` |
+| `widgets.buildRow.hole` | color `0xRRGGBB` | `0x0D0D14` |
+| `widgets.buildRow.missing` | color `0xRRGGBB` | `0xE6594D` |
+| `widgets.cells.shape` | `bevel`, `round`, `square` | `"bevel"` |
+| `widgets.cards.shape` | `bevel`, `flat`, `line`, `pill`, `round`, `square` | `"bevel"` |
+| `widgets.cards.gap` | whole number, 0 to 30 | `6` |
+| `widgets.cards.pad` | whole number, 0 to 30 | `8` |
+| `widgets.strip.shape` | `bevel`, `flat`, `pill`, `round`, `square` | `"bevel"` |
+| `widgets.strip.label` | whole number, 20 to 300 | `84` |
+| `widgets.strip.height` | whole number, 10 to 80 | `26` |
+| `widgets.strip.gap` | whole number, 0 to 30 | `6` |
+| `widgets.strip.tile` | whole number, 20 to 300 | `74` |
+| `widgets.stacked.brick` | brick name, slot `stacked` | `"default"` |
+
+### Echo tile
+
+The tile of an Echo, with its disc, ring and book. `disc.0` to `disc.3` and `ring.0` to `ring.3` are the images of the four qualities.
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `widgets.echoTile.markColor` | color `0xRRGGBB` | `0x9A6B33` |
+| `widgets.echoTile.stacksColor` | color `0xRRGGBB` | `0xC8C8C8` |
+| `widgets.echoTile.missingFill` | color `0xRRGGBB` | `0x5A1414` |
+| `widgets.echoTile.missingBorder` | color `0xRRGGBB` | `0xE03A3A` |
+| `widgets.echoTile.round` | `true` or `false` | `true` |
+| `widgets.echoTile.nameQualityColor` | `true` or `false` | `true` |
+| `widgets.echoTile.disc.0` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_quality_0"` |
+| `widgets.echoTile.disc.1` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_quality_1"` |
+| `widgets.echoTile.disc.2` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_quality_2"` |
+| `widgets.echoTile.disc.3` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_quality_3"` |
+| `widgets.echoTile.ring.0` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_border_quality_0"` |
+| `widgets.echoTile.ring.1` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_border_quality_1"` |
+| `widgets.echoTile.ring.2` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_border_quality_2"` |
+| `widgets.echoTile.ring.3` | texture path, or `""` for none | `"Interface\\AddOns\\ProjectEbonhold\\assets\\perk_border_quality_3"` |
+| `widgets.echoTile.book` | texture path, or `""` for none | `"Interface\\Icons\\INV_Misc_Book_09"` |
+| `widgets.echoTile.width` | whole number, 20 to 200 | `60` |
+| `widgets.echoTile.height` | whole number, 20 to 300 | `84` |
+| `widgets.echoTile.nameTop` | whole number, 0 to 200 | `58` |
+| `widgets.echoTile.nameHeight` | whole number, 8 to 100 | `24` |
+| `widgets.echoTile.discScale` | number, 0.5 to 3 | `1.2` |
+| `widgets.echoTile.iconScale` | number, 0.3 to 2 | `0.8` |
+| `widgets.echoTile.ringScale` | number, 0.5 to 6 | `110 / 32` (about 3.44) |
+| `widgets.echoTile.ringShift` | number, -10 to 10 | `2` |
+| `widgets.echoTile.markScale` | number, 0.1 to 1 | `0.4` |
+| `widgets.echoTile.bookScale` | number, 0 to 1 | `11 / 36` (about 0.31) |
+| `widgets.echoTile.bookCorner` | number, -6 to 10 | `2` |
+
+### Summary tiles, pills, counters and small pieces
+
+Pieces the Kit and the modules draw: summary tiles, pills, tiles, counters, round buttons, zoom controls, mini maps, tip cards and the map of days. A `frame` is the frame size of the piece.
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `widgets.synthesis.brick` | brick name, slot `synthesis` | `"slots"` |
+| `widgets.synthesis.tile.width` | whole number, 80 to 400 | `150` |
+| `widgets.synthesis.tile.height` | whole number, 30 to 120 | `54` |
+| `widgets.synthesis.gap` | whole number, 0 to 30 | `6` |
+| `widgets.synthesis.label.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.synthesis.value.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `widgets.synthesis.group.color` | palette name | `"heading"` |
+| `widgets.synthesis.fill` | palette name | `"card"` |
+| `widgets.synthesis.border` | palette name | `"borderDim"` |
+| `widgets.synthesis.selected` | palette name | `"focus"` |
+| `widgets.pill.brick` | brick name, slot `pill` | `"default"` |
+| `widgets.pill.height` | whole number, 10 to 32 | `16` |
+| `widgets.pill.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.pill.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.pill.fill` | palette name | `"card"` |
+| `widgets.pill.border` | palette name | `"borderDim"` |
+| `widgets.pill.ok` | palette name | `"success"` |
+| `widgets.pill.warn` | palette name | `"caution"` |
+| `widgets.pill.bad` | palette name | `"danger"` |
+| `widgets.pill.info` | palette name | `"focus"` |
+| `widgets.tile.brick` | brick name, slot `tile` | `"default"` |
+| `widgets.tile.width` | whole number, 80 to 400 | `150` |
+| `widgets.tile.height` | whole number, 30 to 160 | `64` |
+| `widgets.tile.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.tile.fill` | palette name | `"card"` |
+| `widgets.tile.border` | palette name | `"borderDim"` |
+| `widgets.tile.accent` | palette name | `"focus"` |
+| `widgets.tile.label.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.tile.value.font` | `small`, `normal`, `large` or `button` | `"large"` |
+| `widgets.tile.sub.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.tile.gauge.height` | whole number, 2 to 20 | `6` |
+| `widgets.tile.gauge.fill` | palette name | `"checked"` |
+| `widgets.tile.gauge.back` | palette name | `"bgSoft"` |
+| `widgets.tile.gauge.warn` | palette name | `"caution"` |
+| `widgets.tile.gauge.bad` | palette name | `"danger"` |
+| `widgets.bare.brick` | brick name, slot `bare` | `"default"` |
+| `widgets.bare.frame` | `FLAT`, `LARGE`, `SMALL` | `"FLAT"` |
+| `widgets.bare.fill` | palette name | `"bg"` |
+| `widgets.bare.border` | palette name | `"borderDim"` |
+| `widgets.bare.borderSize` | whole number, 0 to 8 | `1` |
+| `widgets.counter.brick` | brick name, slot `counter` | `"default"` |
+| `widgets.counter.height` | whole number, 12 to 48 | `22` |
+| `widgets.counter.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.counter.fill` | palette name | `"card"` |
+| `widgets.counter.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.counter.text` | palette name | `"text"` |
+| `widgets.counter.dot` | whole number, 4 to 24 | `10` |
+| `widgets.counter.inset` | whole number, 0 to 12 | `3` |
+| `widgets.counter.trim` | number, 0 to 0.45 | `0.07` |
+| `widgets.counter.tint` | color `0xRRGGBB` | `0xFFFFFF` |
+| `widgets.counter.token.gold` | palette name | `"caution"` |
+| `widgets.counter.token.silver` | palette name | `"muted"` |
+| `widgets.counter.token.copper` | palette name | `"danger"` |
+| `widgets.counter.token.ash` | palette name | `"muted"` |
+| `widgets.counter.token.shard` | palette name | `"selected"` |
+| `widgets.counter.token.essence` | palette name | `"success"` |
+| `widgets.counter.token.artisan` | palette name | `"caution"` |
+| `widgets.round.brick` | brick name, slot `round` | `"default"` |
+| `widgets.round.size` | whole number, 16 to 64 | `28` |
+| `widgets.round.fill` | palette name | `"card"` |
+| `widgets.round.border` | palette name | `"borderDim"` |
+| `widgets.round.activeFill` | palette name | `"selected"` |
+| `widgets.round.activeBorder` | palette name | `"focus"` |
+| `widgets.round.text` | palette name | `"text"` |
+| `widgets.round.activeText` | palette name | `"selectedText"` |
+| `widgets.round.hover` | palette name | `"rowHover"` |
+| `widgets.zoom.brick` | brick name, slot `zoom` | `"default"` |
+| `widgets.zoom.height` | whole number, 14 to 40 | `22` |
+| `widgets.zoom.gap` | whole number, 0 to 16 | `4` |
+| `widgets.zoom.fill` | palette name | `"card"` |
+| `widgets.zoom.border` | palette name | `"borderDim"` |
+| `widgets.zoom.text` | palette name | `"text"` |
+| `widgets.zoom.button` | palette name | `"button"` |
+| `widgets.miniview.brick` | brick name, slot `miniview` | `"default"` |
+| `widgets.miniview.width` | whole number, 60 to 400 | `190` |
+| `widgets.miniview.height` | whole number, 40 to 300 | `198` |
+| `widgets.miniview.fill` | palette name | `"bg"` |
+| `widgets.miniview.border` | palette name | `"border"` |
+| `widgets.miniview.view` | palette name | `"focus"` |
+| `widgets.miniview.viewBorder` | palette name | `"focus"` |
+| `widgets.miniview.dot` | palette name | `"heading"` |
+| `widgets.miniview.viewAlpha` | number, 0 to 1 | `0.2` |
+| `widgets.miniview.showDot` | `true` or `false` | `false` |
+| `widgets.tipcard.brick` | brick name, slot `tipcard` | `"default"` |
+| `widgets.tipcard.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.tipcard.fill` | palette name | `"card"` |
+| `widgets.tipcard.border` | palette name | `"borderDim"` |
+| `widgets.tipcard.title` | palette name | `"heading"` |
+| `widgets.tipcard.text` | palette name | `"text"` |
+| `widgets.tipcard.muted` | palette name | `"muted"` |
+| `widgets.tipcard.width` | whole number, 120 to 480 | `220` |
+| `widgets.tipcard.padding` | whole number, 2 to 24 | `8` |
+| `widgets.map.brick` | brick name, slot `map` | `"default"` |
+| `widgets.map.gap` | whole number, 0 to 8 | `1` |
+| `widgets.map.frame` | `FLAT`, `LARGE`, `SMALL` | `"FLAT"` |
+| `widgets.map.border` | palette name | `"borderDim"` |
+| `widgets.map.label.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.map.label.min` | whole number, 16 to 200 | `36` |
+| `widgets.map.accent.fill` | palette name | `"focus"` |
+| `widgets.map.gray.low` | palette name | `"bgSoft"` |
+| `widgets.map.gray.high` | palette name | `"buttonBorder"` |
+
+### Queue
+
+The queue views: pills, dots, bars, rings, groups and tables.
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `widgets.queue.shape` | `bevel`, `round`, `square` | `"bevel"` |
+| `widgets.queue.radius` | whole number, 0 to 16 | no value in Azeroth |
+| `widgets.queue.gap` | whole number, 0 to 20 | `1` |
+| `widgets.queue.pill.height` | whole number, 8 to 40 | `16` |
+| `widgets.queue.pill.pad` | whole number, 0 to 20 | `6` |
+| `widgets.queue.dot.size` | whole number, 4 to 24 | `8` |
+| `widgets.queue.bar.width` | whole number, 20 to 300 | `60` |
+| `widgets.queue.bar.height` | whole number, 2 to 24 | no value in Azeroth |
+| `widgets.queue.range.width` | whole number, 20 to 300 | `80` |
+| `widgets.queue.ring.size` | whole number, 12 to 96 | `36` |
+| `widgets.queue.ring.compact` | whole number, 12 to 48 | `22` |
+| `widgets.queue.ring.color` | palette name | `"success"` |
+| `widgets.queue.counter.size` | whole number, 12 to 64 | `29` |
+| `widgets.queue.band.label.size` | number, 6 to 40 | `10.5` |
+| `widgets.queue.band.value.size` | number, 6 to 40 | `20` |
+| `widgets.queue.band.sub1.size` | number, 6 to 40 | `11.5` |
+| `widgets.queue.band.sub2.size` | number, 6 to 40 | `10.5` |
+| `widgets.queue.group.headHeight` | whole number, 16 to 80 | `34` |
+| `widgets.queue.group.rowHeight` | whole number, 12 to 60 | `24` |
+| `widgets.queue.group.headBg` | palette name | `"card"` |
+| `widgets.queue.group.headEdge` | palette name | `"borderDim"` |
+| `widgets.queue.group.bodyBg` | palette name | `"bgSoft"` |
+| `widgets.queue.group.edgeAlpha` | number, 0 to 1 | no value in Azeroth |
+| `widgets.queue.group.guide` | `true` or `false` | no value in Azeroth |
+| `widgets.queue.table.row` | whole number, 10 to 80 | `28` |
+| `widgets.queue.table.style` | `card`, `flat`, `line`, `pill`, `plain`, `zebra` | no value in Azeroth |
+| `widgets.queue.table.gap` | whole number, 0 to 12 | no value in Azeroth |
+
+### Saves
+
+The Saves panel of the skill tree: rows, cells, groups, the drawer and the sizes of its views.
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `widgets.saves.brick` | brick name, slot `saves` | `"default"` |
+| `widgets.saves.tiled` | `true` or `false` | `false` |
+| `widgets.saves.view` | `gauge`, `grid`, `list` | `"grid"` |
+| `widgets.saves.detail` | `dock`, `inline` | `"dock"` |
+| `widgets.saves.denseTipAnchor` | `ANCHOR_BOTTOMLEFT`, `ANCHOR_BOTTOMRIGHT`, `ANCHOR_CURSOR`, `ANCHOR_LEFT`, `ANCHOR_RIGHT`, `ANCHOR_TOPLEFT`, `ANCHOR_TOPRIGHT` | `"ANCHOR_LEFT"` |
+| `widgets.saves.denseTipGap` | number, -100 to 100 | `0` |
+| `widgets.saves.width` | whole number, 160 to 400 | `240` |
+| `widgets.saves.fold` | number, 0 to 2 | `0.3` |
+| `widgets.saves.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `widgets.saves.small.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `widgets.saves.row.height` | whole number, 20 to 48 | `28` |
+| `widgets.saves.row.gap` | whole number, 0 to 10 | `2` |
+| `widgets.saves.row.frame` | `FLAT`, `LARGE`, `SMALL` | `"FLAT"` |
+| `widgets.saves.row.fill` | palette name | `"well"` |
+| `widgets.saves.row.border` | palette name | `"borderDim"` |
+| `widgets.saves.row.hover` | palette name | `"rowHover"` |
+| `widgets.saves.row.selected` | palette name | `"selected"` |
+| `widgets.saves.cell.size` | whole number, 36 to 80 | `50` |
+| `widgets.saves.cell.gap` | whole number, 0 to 12 | `5` |
+| `widgets.saves.cell.frame` | `FLAT`, `LARGE`, `SMALL` | `"FLAT"` |
+| `widgets.saves.cell.fill` | palette name | `"card"` |
+| `widgets.saves.group.frame` | `FLAT`, `LARGE`, `SMALL` | `"FLAT"` |
+| `widgets.saves.group.fill` | palette name | `"card"` |
+| `widgets.saves.group.color` | palette name | `"heading"` |
+| `widgets.saves.group.upper` | `true` or `false` | `false` |
+| `widgets.saves.drawer.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
+| `widgets.saves.drawer.fill` | palette name | `"well"` |
+| `widgets.saves.drawer.border` | palette name | `"borderDim"` |
+| `widgets.saves.owned` | palette name | `"heading"` |
+| `widgets.saves.now` | palette name | `"success"` |
+| `widgets.saves.later` | palette name | `"caution"` |
+| `widgets.saves.ring.size` | whole number, 12 to 32 | `18` |
+| `widgets.saves.ring.big` | whole number, 24 to 64 | `38` |
+| `widgets.saves.dot.size` | whole number, 4 to 24 | `8` |
+| `widgets.saves.dot.border` | palette name | `"borderDim"` |
+| `widgets.saves.coin.size` | whole number, 4 to 24 | `6` |
+| `widgets.saves.coin.border` | palette name | `"borderDim"` |
+| `widgets.saves.coin.line` | `true` or `false` | `false` |
+| `widgets.saves.metric.pad` | whole number, 0 to 20 | `4` |
+| `widgets.saves.metric.inset` | whole number, 0 to 5 | `1` |
+| `widgets.saves.metric.gap` | whole number, 0 to 20 | `4` |
+| `widgets.saves.metric.iconSize` | whole number, 4 to 32 | `12` |
+| `widgets.saves.metric.chevronSize` | whole number, 4 to 32 | `10` |
+| `widgets.saves.metric.dotsWidth` | whole number, 8 to 40 | `16` |
+| `widgets.saves.metric.stateTrim` | whole number, 0 to 12 | `4` |
+| `widgets.saves.metric.stateShift` | whole number, 0 to 12 | `2` |
+| `widgets.saves.metric.pctWidth` | whole number, 16 to 64 | `32` |
+| `widgets.saves.metric.pctGap` | whole number, 0 to 12 | `2` |
+| `widgets.saves.metric.menuReserve` | whole number, 0 to 40 | `18` |
+| `widgets.saves.metric.checkReserve` | whole number, 0 to 30 | `12` |
+| `widgets.saves.metric.slotInset` | whole number, 0 to 12 | `3` |
+| `widgets.saves.metric.markLeft` | whole number, 0 to 40 | `18` |
+| `widgets.saves.metric.dotTop` | whole number, 0 to 20 | `5` |
+| `widgets.saves.metric.coinTop` | whole number, 0 to 20 | `6` |
+| `widgets.saves.metric.nameTop` | whole number, 0 to 30 | `10` |
+| `widgets.saves.metric.nameLines` | whole number, 1 to 6 | `3` |
+| `widgets.saves.metric.miniBar` | whole number, 1 to 10 | `3` |
+| `widgets.saves.metric.stripWidth` | whole number, 1 to 10 | `3` |
+| `widgets.saves.metric.coinGap` | whole number, 0 to 20 | `6` |
+| `widgets.saves.metric.doneWidth` | whole number, 20 to 120 | `60` |
+| `widgets.saves.metric.toggleMin` | whole number, 8 to 60 | `20` |
+| `widgets.saves.metric.cursorHeight` | whole number, 8 to 40 | `16` |
+| `widgets.saves.metric.levelStep` | whole number, 0 to 5 | `2` |
+| `widgets.saves.metric.listMargin` | whole number, 0 to 30 | `8` |
+| `widgets.saves.metric.doubleClick` | number, 0.1 to 2 (seconds between two clicks of a double click) | `0.4` |
+| `widgets.saves.metric.minBar` | number, 0 to 1 | `0.01` |
+| `widgets.saves.metric.nodesShare` | number, 0.1 to 1 | `0.55` |
+| `widgets.saves.metric.restShare` | number, 0.1 to 1 | `0.42` |
+| `widgets.saves.metric.percentSuffix` | text | `"%"` |
+| `widgets.saves.metric.countSeparator` | text | `" · "` |
+| `widgets.saves.metric.unknown` | text | `"?"` |
+| `saves.hoverMarginAdd` | number, -100 to 100 (pixels added to the hover zone of the Saves list) | `0` |
 
 ## Kit
 
@@ -509,6 +880,25 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
+| `kit.quality.0` | color `0xRRGGBB` | `0x9D9D9D` |
+| `kit.quality.1` | color `0xRRGGBB` | `0xFFFFFF` |
+| `kit.quality.2` | color `0xRRGGBB` | `0x1EFF00` |
+| `kit.quality.3` | color `0xRRGGBB` | `0x0070DD` |
+| `kit.quality.4` | color `0xRRGGBB` | `0xA335EE` |
+| `kit.quality.5` | color `0xRRGGBB` | `0xFF8000` |
+| `kit.quality.6` | color `0xRRGGBB` | `0xE6CC80` |
+| `kit.category.offensive` | color `0xRRGGBB` | `0xE05A4E` |
+| `kit.category.defensive` | color `0xRRGGBB` | `0x4A9BE0` |
+| `kit.category.resource` | color `0xRRGGBB` | `0x4CC26A` |
+| `kit.category.utility` | color `0xRRGGBB` | `0xF08A28` |
+| `kit.category.mobility` | color `0xRRGGBB` | `0xB06AE0` |
+| `kit.affix.equipped` | color `0xRRGGBB` | `0x4DC26B` |
+| `kit.affix.none` | color `0xRRGGBB` | `0x808080` |
+| `kit.followLevel` | whole number, 0 to 100 | `1` |
+| `kit.followAbove` | `true` or `false` | `true` |
+| `kit.followLevelInside` | whole number, 0 to 200 | `40` |
+| `kit.followLevelBase` | whole number, 0 to 200 | `40` |
+| `kit.releaseLevel` | whole number, 0 to 20 | `1` |
 | `kit.padding` | whole number, 0 to 40 | `8` |
 | `kit.spacing` | whole number, 0 to 40 | `6` |
 | `kit.inset` | whole number, 0 to 20 | `4` |
@@ -531,6 +921,14 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.badge.level` | whole number, 1 to 10 | `3` |
 | `kit.badge.color` | palette name | `"focus"` |
 | `kit.badge.text` | palette name | `"selectedText"` |
+| `kit.band.height` | whole number, 12 to 60 | `22` |
+| `kit.band.alpha` | number, 0 to 1 | `0.35` |
+| `kit.band.text` | palette name | `"text"` |
+| `kit.tag.color` | palette name | `"borderDim"` |
+| `kit.tag.text` | palette name | `"text"` |
+| `kit.tag.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `kit.tag.padding` | whole number, 0 to 20 | `8` |
+| `kit.questlog.check` | whole number, 8 to 32 | `18` |
 | `kit.progress.height` | whole number, 4 to 60 | `14` |
 | `kit.progress.color` | palette name | `"checked"` |
 | `kit.progress.background` | palette name | `"bgSoft"` |
@@ -539,6 +937,19 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.slot` | whole number, 10 to 80 | `24` |
 | `kit.indent` | whole number, 0 to 60 | `12` |
 | `kit.list` | whole number, 40 to 800 | `200` |
+| `kit.collection.color` | palette name | `"bgSoft"` |
+| `kit.collection.border` | palette name | `"borderDim"` |
+| `kit.collection.padding` | whole number, 0 to 30 | `4` |
+| `kit.rows.action` | whole number, 8 to 60 | `18` |
+| `kit.rows.fill` | palette name | `"checked"` |
+| `kit.rows.fillAlpha` | number, 0 to 1 | `0.3` |
+| `kit.rows.mark` | palette name | `"danger"` |
+| `kit.rows.markAlpha` | number, 0 to 1 | `0.2` |
+| `kit.rows.suffix` | palette name | `"muted"` |
+| `kit.rows.medium.height` | whole number, 10 to 80 | `24` |
+| `kit.rows.medium.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `kit.rows.large.height` | whole number, 10 to 80 | `30` |
+| `kit.rows.large.font` | `small`, `normal`, `large` or `button` | `"large"` |
 | `kit.scroll.width` | whole number, 40 to 2000 | `320` |
 | `kit.scroll.height` | whole number, 40 to 2000 | `240` |
 | `kit.table.row` | whole number, 10 to 60 | `18` |
@@ -546,11 +957,22 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.table.column` | whole number, 10 to 200 | `20` |
 | `kit.table.selected` | palette name | `"selected"` |
 | `kit.table.hover` | palette name | `"rowHover"` |
+| `kit.table.indent` | whole number, 0 to 40 | `14` |
+| `kit.table.bar.height` | whole number, 2 to 20 | `6` |
+| `kit.table.bar.fill` | palette name | `"checked"` |
+| `kit.table.bar.back` | palette name | `"bgSoft"` |
+| `kit.table.group.fill` | palette name | `"card"` |
+| `kit.table.group.chevron` | palette name | `"text"` |
 | `kit.toast.width` | whole number, 100 to 600 | `260` |
 | `kit.toast.duration` | number, 1 to 30 | `4` |
 | `kit.toast.top` | whole number, 0 to 600 | `120` |
 | `kit.toast.icon` | whole number, 12 to 64 | `24` |
 | `kit.toast.fade` | number, 0 to 5 | `0.5` |
+| `kit.problem.alert.width` | whole number, 100 to 600 | `300` |
+| `kit.problem.alert.max` | whole number, 1 to 10 | `3` |
+| `kit.problem.alert.color` | palette name | `"bgSoft"` |
+| `kit.problem.discreet.duration` | number, 1 to 30 | `6` |
+| `kit.problem.discreet.quiet` | number, 0 to 3600 | `60` |
 | `kit.drag` | whole number, 0 to 60 | `12` |
 | `kit.ghost.width` | whole number, 20 to 600 | `170` |
 | `kit.ghost.color` | palette name | `"selected"` |
@@ -566,6 +988,17 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.chart.height` | whole number, 20 to 400 | `60` |
 | `kit.chart.background` | palette name | `"bgSoft"` |
 | `kit.chart.border` | palette name | `"borderDim"` |
+| `kit.chart.column` | palette name | `"bgSoft"` |
+| `kit.chart.label` | palette name | `"muted"` |
+| `kit.chart.value` | palette name | `"text"` |
+| `kit.chart.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `kit.chart.line` | whole number, 8 to 40 | `14` |
+| `kit.chart.series.s1` | color `0xRRGGBB` | `0xFFD100` |
+| `kit.chart.series.s2` | color `0xRRGGBB` | `0x0070DD` |
+| `kit.chart.series.s3` | color `0xRRGGBB` | `0xA335EE` |
+| `kit.chart.series.s4` | color `0xRRGGBB` | `0x1EFF00` |
+| `kit.chart.series.s5` | color `0xRRGGBB` | `0xFF8000` |
+| `kit.chart.others` | color `0xRRGGBB` | `0x9D9D9D` |
 | `kit.dialog.width` | whole number, 160 to 800 | `320` |
 | `kit.dialog.copy` | whole number, 20 to 400 | `80` |
 | `kit.dialog.button` | whole number, 20 to 200 | `80` |
@@ -576,6 +1009,17 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.dialog.title.font` | `small`, `normal`, `large` or `button` | `"normal"` |
 | `kit.dialog.title.color` | palette name | `"heading"` |
 | `kit.dialog.title.align` | `CENTER`, `LEFT`, `RIGHT` | `"CENTER"` |
+| `kit.dialog.wide` | whole number, 160 to 900 | `440` |
+| `kit.dialog.rich.padding` | whole number, 0 to 60 | `16` |
+| `kit.dialog.rich.spacing` | whole number, 0 to 40 | `10` |
+| `kit.dialog.rich.title.font` | `small`, `normal`, `large` or `button` | `"large"` |
+| `kit.dialog.rich.title.color` | palette name | `"heading"` |
+| `kit.dialog.rich.title.align` | `CENTER`, `LEFT`, `RIGHT` | `"LEFT"` |
+| `kit.dialog.rich.text.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `kit.dialog.rich.text.color` | palette name | `"muted"` |
+| `kit.dialog.rich.text.align` | `CENTER`, `LEFT`, `RIGHT` | `"LEFT"` |
+| `kit.dialog.danger.color` | palette name | `"danger"` |
+| `kit.dialog.danger.border` | palette name | `"danger"` |
 | `kit.minimap.brick` | brick name, slot `minimap` | `"native"` |
 | `kit.minimap.size` | whole number, 16 to 48 | `31` |
 | `kit.minimap.inset` | whole number, 0 to 16 | `4` |
@@ -595,56 +1039,240 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.animation` | number, 0 to 2 | `0.15` |
 | `kit.rescale.delay` | number, 0 to 1 | `0.01` |
 
-## Saves
+## Board
 
-The `saves` element of the Kit ([Kit](../guides/kit.md#saves)): a list of saved items drawn as rows, square cells or gauges, with a drawer for the chosen one. A skin that sets none of them inherits them from its parent. `view` and `detail` are only the starting values; the player's own choice, which the addon keeps, wins over them. In the grid the drawer is always docked. `search` keeps the search field open. `row.*` dresses the rows of the list and the gauges (`row.hover` is the hovered row, `row.selected` the chosen one), `cell.*` the cells of the grid, `group.*` the titles and the card around the items of a group (`group.upper` writes the titles in capitals), `drawer.*` the drawer. The ring of a state takes `owned` for the share acquired, `now` for the share a click would activate (and for an active save) and `later` for the lightning bolt of a progressive save; `ring.size` is the ring of a row and `ring.big` that of the drawer.
-
-| Parameter | Accepts | Default |
-| --- | --- | --- |
-| `widgets.saves.brick` | brick `saves`: `default` | "default" |
-| `widgets.saves.view` | `list`, `grid` or `gauge` | "grid" |
-| `widgets.saves.detail` | `inline` or `dock` | "dock" |
-| `widgets.saves.search` | `true` or `false` | `false` |
-| `widgets.saves.width` | whole number, 160 to 400 | `240` |
-| `widgets.saves.font` | `small`, `normal`, `large` or `button` | "normal" |
-| `widgets.saves.small.font` | `small`, `normal`, `large` or `button` | "small" |
-| `widgets.saves.row.height` | whole number, 20 to 48 | `28` |
-| `widgets.saves.row.gap` | whole number, 0 to 10 | `2` |
-| `widgets.saves.row.frame` | `FLAT`, `LARGE`, `SMALL` | "FLAT" |
-| `widgets.saves.row.fill` | palette name | "well" |
-| `widgets.saves.row.border` | palette name | "borderDim" |
-| `widgets.saves.row.hover` | palette name | "rowHover" |
-| `widgets.saves.row.selected` | palette name | "selected" |
-| `widgets.saves.cell.size` | whole number, 36 to 80 | `50` |
-| `widgets.saves.cell.gap` | whole number, 0 to 12 | `5` |
-| `widgets.saves.cell.frame` | `FLAT`, `LARGE`, `SMALL` | "SMALL" |
-| `widgets.saves.cell.fill` | palette name | "card" |
-| `widgets.saves.group.frame` | `FLAT`, `LARGE`, `SMALL` | "FLAT" |
-| `widgets.saves.group.fill` | palette name | "card" |
-| `widgets.saves.group.color` | palette name | "heading" |
-| `widgets.saves.group.upper` | `true` or `false` | `false` |
-| `widgets.saves.drawer.frame` | `FLAT`, `LARGE`, `SMALL` | "SMALL" |
-| `widgets.saves.drawer.fill` | palette name | "well" |
-| `widgets.saves.drawer.border` | palette name | "borderDim" |
-| `widgets.saves.owned` | palette name | "heading" |
-| `widgets.saves.now` | palette name | "success" |
-| `widgets.saves.later` | palette name | "caution" |
-| `widgets.saves.ring.size` | whole number, 12 to 32 | `18` |
-| `widgets.saves.ring.big` | whole number, 24 to 64 | `38` |
-
-## Chat
-
-The colors of the chat lines EbonAPI prints. Addons read them, as color codes, in `EbonAPI.Log.COLOR`.
+ProjectEbonhold's Hero's Call Board (the window `EbonholdCallboardFrame`), dressed by the skin, and the [cards](elements.md#card) of the Kit, which look like its rows. `board.dress` is `false` in Azeroth, whose look is already the board's, and `true` in AutoCallboard and every skin that starts from it. Each other parameter has its value in Azeroth: a skin that writes none of them dresses the board with its fonts, palette and bricks. See [Dressing the Hero's Call Board](../guides/skins.md#dressing-the-heros-call-board).
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
-| `chat.prefix` | color `0xRRGGBB` | `0x8A6FD4` |
-| `chat.text` | color `0xRRGGBB` | `0xD1D1F6` |
-| `chat.error` | color `0xRRGGBB` | `0xFF4444` |
-| `chat.warn` | color `0xRRGGBB` | `0xFF9900` |
-| `chat.success` | color `0xRRGGBB` | `0x40FF40` |
-| `chat.highlight` | color `0xRRGGBB` | `0xFFD200` |
-| `chat.muted` | color `0xRRGGBB` | `0x9090A0` |
-| `chat.gold` | color `0xRRGGBB` | `0xFFD700` |
-| `chat.silver` | color `0xRRGGBB` | `0xC7C7CF` |
-| `chat.copper` | color `0xRRGGBB` | `0xEDA55F` |
+| `board.dress` | `true` or `false` | `false` |
+| `board.portrait` | `true` or `false` | `true` |
+| `board.frame` | `FLAT`, `LARGE`, `SMALL` | `"LARGE"` |
+| `board.color` | palette name | `"bg"` |
+| `board.border` | palette name | `"border"` |
+| `board.title.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `board.title.color` | palette name | `"heading"` |
+| `board.title.align` | `CENTER`, `SIDE` | `"CENTER"` |
+| `board.title.x` | number, -60 to 200 | `20` |
+| `board.title.y` | number, 0 to 60 | `15` |
+| `board.name.font` | `small`, `normal`, `large` or `button` | `"large"` |
+| `board.name.color` | palette name | `"text"` |
+| `board.heading.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `board.heading.color` | palette name | `"text"` |
+| `board.text.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `board.text.color` | palette name | `"text"` |
+| `board.note.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `board.note.color` | palette name | `"heading"` |
+| `board.objective.done` | palette name | `"muted"` |
+| `board.header.height` | whole number, 10 to 60 | `20` |
+| `board.header.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `board.header.color` | palette name | `"heading"` |
+| `board.header.line` | palette name | `"heading"` |
+| `board.header.fold` | number, 0 to 2 | `0.3` |
+| `board.header.room` | whole number, 0 to 40 | `8` |
+| `board.row.height` | whole number, 20 to 120 | `46` |
+| `board.row.gap` | whole number, 0 to 40 | `4` |
+| `board.row.icon` | whole number, 12 to 64 | `30` |
+| `board.row.font` | `small`, `normal`, `large` or `button` | `"normal"` |
+| `board.panel.color` | palette name | `"bgSoft"` |
+| `board.panel.border` | palette name | `"borderDim"` |
+| `board.strip.color` | palette name | `"card"` |
+| `board.strip.rule` | palette name | `"borderDim"` |
+| `board.tab.idle` | palette name | `"button"` |
+| `board.tab.border` | palette name | `"buttonBorder"` |
+| `board.tab.padding` | whole number, 0 to 40 | `4` |
+| `board.button.idle` | palette name | `"card"` |
+| `board.art.frame` | `true` or `false` | `true` |
+| `board.card.brick` | brick name, slot `card` | `"default"` |
+| `board.cardHeader.brick` | brick name, slot `cardHeader` | `"default"` |
+| `board.picture.brick` | brick name, slot `picture` | `"default"` |
+| `board.slot.brick` | brick name, slot `slot` | `"default"` |
+| `board.pe.row` | whole number, 20 to 120 | `46` |
+| `board.pe.gap` | whole number, 0 to 20 | `4` |
+| `board.pe.head` | whole number, 10 to 60 | `20` |
+| `board.pe.portrait.size` | whole number, 20 to 120 | `60` |
+| `board.pe.portrait.left` | whole number, -20 to 40 | `7` |
+| `board.pe.portrait.top` | whole number, -40 to 20 | `-6` |
+| `board.pe.portrait.inset` | whole number, 0 to 10 | `2` |
+| `board.pe.star.size` | whole number, 6 to 40 | `14` |
+| `board.pe.star.x` | whole number, -20 to 20 | `6` |
+| `board.pe.star.y` | whole number, -20 to 20 | `3` |
+| `board.pe.star.color` | palette name | `"heading"` |
+| `board.pe.toggle.size` | whole number, 6 to 40 | `14` |
+| `board.pe.toggle.x` | whole number, -20 to 20 | `2` |
+| `board.pe.toggle.y` | whole number, -20 to 20 | `2` |
+| `board.pe.toggle.color` | palette name | `"heading"` |
+| `board.pe.toggle.open` | text | `"-"` |
+| `board.pe.toggle.close` | text | `"+"` |
+| `board.pe.frame.margin` | whole number, 0 to 30 | `10` |
+
+What each one dresses:
+
+| Parameter | On the board |
+| --- | --- |
+| `board.portrait` | `false` hides the round portrait in the top left corner |
+| `board.frame`, `board.color`, `board.border` | the backdrop that replaces the stretched quest log frame, in the frame size of the skin (`LARGE` as the windows of EbonAPI), with the window's decor and shadow (`window.*`) |
+| `board.title.*` | the title "Hero's Call Board": `CENTER` from the top middle, `SIDE` from the top left corner, `x` and `y` pixels away |
+| `board.name.*` | the title of the contract shown in the detail |
+| `board.heading.*` | "Objectives" and "Rewards" |
+| `board.text.*` | the text of the contract, the objectives and the gold; the text of an empty tab takes `board.text.font` and `board.note.color` |
+| `board.note.*` | the band: item level, caches opened and the resets; the text of the cache bar takes `board.text.color`, the line under the contract's text the palette's `meta` |
+| `board.objective.done` | an objective done, which ProjectEbonhold greys |
+| `board.header.*` | the group headers of the list ("Today - Durotar"), their line and their height; `board.header.fold` is the time a [stack](elements.md#stack) takes to fold or open a group, in seconds, 0 for none; `board.header.room` the pixels left under a pinned header before what scrolls is cut, in a stack and on the board's list |
+| `board.row.*` | the rows of the list: height, gap above each row, size of the icon, font of the title; the line under the title takes `board.note.font` |
+| `board.panel.*` | the backdrop of the detail, over its quest paper |
+| `board.strip.*` | the band of Objectives and Rewards and its top line |
+| `board.tab.idle`, `board.button.idle` | the plate EbonAPI lays under the brick of each tab and of each button of ProjectEbonhold (Accept, Claim All, Close), whatever the brick: it hides what ProjectEbonhold draws there, so a brick without a fill of its own never shows the original text twice |
+| `board.art.frame` | `false` leaves the picture of the detail without a frame |
+| `board.tab.border`, `board.tab.padding` | the border color of the tabs of ProjectEbonhold and the padding around their text |
+| `board.pe.*` | the rows, portrait, star and fold button of ProjectEbonhold's own board: row height and gap, header height, portrait size and position, star and button size, position and color, the signs of the fold button, and the margin of the frame |
+| `board.*.brick` | the bricks of the rows, of the headers, of the frame of the picture and of the reward slots, see [Bricks](../guides/skins.md#bricks) |
+
+The cache bar takes `kit.progress.*`, the scroll bar of the list `widgets.scroll.width`, `thumb` and `trackAlpha`, the buttons the brick of `widgets.button.brick`, the cross the brick of `header.close.brick` with `header.close.width`, `size` and `glyph`, the tabs under the window the brick of `nav.tab.brick`, the tooltips of the board `widgets.tooltip.skinned`.
+
+## Skill tree and journal
+
+The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) and the dense skill tree. `FRAME` means `LARGE`, `SMALL` or `FLAT`. `palette key` means the name of a palette color. The footer tiles of the journal are listed with the other tiles in [Windows](#windows).
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `tree.stack.levelStep` | whole number, 0 to 5: frame levels the tree chrome, surface and bottom frame sit above the native frame | `1` |
+| `tree.stack.compact` | whole number, 10 to 10000: frame levels of waste tolerated between the lowest and the highest window before the order is packed again | `500` |
+| `tree.frames.enabled` | `true` or `false` | `false` |
+| `tree.title.top` | number, -60 to 60 | `-10` |
+| `tree.title.margin` | whole number, 0 to 200 | `60` |
+| `tree.title.drop` | number, -60 to 60 | `-5` |
+| `tree.tab.trim` | whole number, 0 to 60 | `18` |
+| `tree.search.hide` | `true` or `false` | `false` |
+| `tree.piece.frame` | `FRAME` | `"LARGE"` |
+| `tree.piece.panel` | `FRAME` | `"FLAT"` |
+| `tree.piece.bar` | `FRAME` | `"FLAT"` |
+| `tree.piece.scroll` | `FRAME` | `"FLAT"` |
+| `tree.piece.slot` | `FRAME` | `"SMALL"` |
+| `tree.piece.fill` | palette key | `"bg"` |
+| `tree.piece.barBorder` | palette key; the same key as the bar back draws no frame | `"bg"` |
+| `tree.bottom.frame` | `FRAME` | `"FLAT"` |
+| `tree.bottom.height` | whole number, 16 to 100 | `40` |
+| `tree.bottom.edge` | whole number, 0 to 40 | `0` |
+| `tree.bottom.fill` | palette key | `"bgSoft"` |
+| `tree.bottom.border` | palette key | `"borderDim"` |
+| `tree.button.frame` | `FRAME` | `"SMALL"` |
+| `tree.button.fill` | palette key | `"button"` |
+| `tree.button.border` | palette key | `"buttonBorder"` |
+| `tree.banner.frame` | `FRAME` | `"FLAT"` |
+| `tree.banner.fill` | palette key | `"bg"` |
+| `tree.banner.border` | palette key | `"danger"` |
+| `tree.paper.frame` | `FRAME` | `"FLAT"` |
+| `tree.paper.fill` | palette key | `"bg"` |
+| `tree.paper.border` | palette key | `"border"` |
+| `tree.paper.bare` | `true` or `false` | `false` |
+| `tree.prestige.circleFrame` | `FRAME` | `"FLAT"` |
+| `tree.prestige.animation` | text: `""` for none, or the name of an animation a skin registers in `EbonAPI.PrestigeAnimations` (an unknown name is none) | `"rosace"` |
+| `tree.prestige.fill` | palette key | `"bg"` |
+| `tree.prestige.border` | palette key | `"buttonBorder"` |
+| `tree.prestige.barFill` | text: a palette color name; `""` keeps the native art | `"buttonBorder"` |
+| `tree.prestige.barDesaturate` | `true` or `false` | `true` |
+| `tree.prestige.text` | text: palette key of the texts of the Prestige panels; `""` keeps the native color | `""` |
+| `tree.journal.height` | whole number, 400 to 1200 | `608` |
+| `tree.journal.footerHeight` | whole number, 10 to 200 | `36` |
+| `tree.journal.footer.SkillTree` | list of texts: global names of the native pieces placed in the footer tile | `{ "skillTreeBottomBar" }` |
+| `tree.journal.footer.Transmog` | list of texts, as above | `{ "WardrobeTransmogFrame.ApplyButton" }` |
+| `tree.journal.footer.Mounts` | list of texts, as above | `{ "MountJournal.MountButton" }` |
+| `tree.journal.footer.Companions` | list of texts, as above | `{ "PetJournal.SummonButton" }` |
+| `tree.journal.tabs` | list of texts | `{ "Echoes", "SkillTree", "Transmog", "Mounts", "Companions", "Prestige" }` |
+| `tree.journal.portraitSize` | whole number, 20 to 200 | `78` |
+| `tree.journal.portraitLeft` | number, -100 to 100 | `-14` |
+| `tree.journal.portraitTop` | number, -100 to 100 | `11` |
+| `tree.journal.iconLeft` | number, -100 to 100 | `-6` |
+| `tree.journal.portraitMargin` | whole number, 0 to 20 | `2` |
+| `tree.journal.ringColor` | text | `""` |
+| `tree.journal.ringInset` | whole number, 0 to 20: pixels the ring disc spans beyond the icon on each side | `2` |
+| `tree.journal.fadeAlpha` | number, 0 to 1 | `0` |
+| `journal.tab.seat.leftAdd` | whole number, -50 to 50 | `0` |
+| `journal.tab.seat.topAdd` | whole number, -50 to 50 | `0` |
+| `journal.tab.seat.rightAdd` | whole number, -50 to 50 | `0` |
+| `journal.tab.seat.bottomAdd` | whole number, -50 to 50 | `0` |
+| `journal.tab.textPadAdd` | whole number, -50 to 50 | no value in Azeroth |
+| `journal.title.gapAdd` | whole number, -50 to 50 | `0` |
+
+### Dense tree
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `tree.dense.pad` | whole number, 0 to 20 | `4` |
+| `tree.dense.gap` | whole number, 0 to 20 | `4` |
+| `tree.dense.zoomMargin` | whole number, 0 to 40 | `8` |
+| `tree.dense.viewMargin` | whole number, 0 to 200 | `24` |
+| `tree.dense.minZoom` | number, 0.01 to 1 | `0.09` |
+| `tree.dense.maxZoom` | number, 1 to 10 | `2.0` |
+| `tree.dense.zoomStep` | number, 1.01 to 2 | `1.12` |
+| `tree.dense.defaultZoom` | number, 0.05 to 5 | `0.6` |
+| `tree.dense.textMinZoom` | number, 0 to 5 | `0.45` |
+| `tree.dense.hubSize` | whole number, 16 to 256 | `96` |
+| `tree.dense.hubMax` | whole number, 1 to 40 | `12` |
+| `tree.dense.hubAuraMargin` | number, 0.5 to 3 | `1.25` |
+| `tree.dense.hubAuraOwn` | number, 0 to 1 | `0.45` |
+| `tree.dense.hubAuraOther` | number, 0 to 1 | `0.16` |
+| `tree.dense.hubIconScale` | number, 0.2 to 2 | `0.94` |
+| `tree.dense.hubRingScale` | number, 0.5 to 2 | `1.12` |
+| `tree.dense.hubRadius` | whole number, 50 to 3000 | `400` |
+| `tree.dense.hubKey` | palette key | `"heading"` |
+| `tree.dense.hubPx` | whole number, 1 to 16 | `4` |
+| `tree.dense.centerIcon` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01"` |
+| `tree.dense.centerGlow` | texture path | `"Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"` |
+| `tree.dense.hubAura` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_aura"` |
+| `tree.dense.hubRing` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring"` |
+| `tree.dense.hubIcon` | texture path | `"Interface\\TargetingFrame\\UI-Classes-Circles"` |
+| `tree.dense.nodeHaloTex` | texture path | `"Interface\\Buttons\\WHITE8x8"` |
+| `tree.dense.normalHaloTex` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring_glow"` |
+| `tree.dense.currencyAsh` | texture path | `"Interface\\Icons\\inv_soulash"` |
+| `tree.dense.currencyShard` | texture path | `"Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost"` |
+| `tree.dense.currencyEssence` | texture path | `"Interface\\Icons\\inv_misc_supersoulash"` |
+| `tree.dense.currencyArtisan` | texture path | `"Interface\\Icons\\ability_argus_soulbombdebufflarge"` |
+| `tree.dense.nodeSize` | whole number, 8 to 128 | `30` |
+| `tree.dense.nodePx` | whole number, 1 to 8 | `2` |
+| `tree.dense.nodeMinPx` | whole number, 1 to 16 | `3` |
+| `tree.dense.iconMinPx` | whole number, 1 to 64 | `16` |
+| `tree.dense.borderPx` | whole number, 0 to 8 | `1` |
+| `tree.dense.presetGrow` | whole number, 0 to 32 | `3` |
+| `tree.dense.haloGrow` | whole number, 0 to 64 | `2` |
+| `tree.dense.nodeHaloGrow` | whole number, 0 to 64 | `2` |
+| `tree.dense.maxDots` | whole number, 1 to 32 | `8` |
+| `tree.dense.dotStep` | number, 1 to 10 | `3` |
+| `tree.dense.dotMin` | number, 0 to 10 | `1.5` |
+| `tree.dense.dotSize` | number, 0.5 to 8 | `1` |
+| `tree.dense.linkPx` | whole number, 1 to 16 | `2` |
+| `tree.dense.linkLitPx` | whole number, 1 to 16 | `2` |
+| `tree.dense.linkTexStraight` | texture path | `"Interface\\Buttons\\WHITE8x8"` |
+| `tree.dense.linkTexTilted` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\link_line"` |
+| `tree.dense.linkTexFactor` | number, 0.5 to 2 | `32 / 30` |
+| `tree.dense.linkKey` | palette key | `"borderDim"` |
+| `tree.dense.linkLitKey` | palette key | `"success"` |
+| `tree.dense.mapLinkLitKey` | palette key | `"heading"` |
+| `tree.dense.stateActive` | palette key | `"success"` |
+| `tree.dense.stateReady` | palette key | `"heading"` |
+| `tree.dense.stateNopoints` | palette key | `"caution"` |
+| `tree.dense.stateLocked` | palette key | `"borderDim"` |
+| `tree.dense.stateUnknown` | palette key | `"muted"` |
+| `tree.dense.presetKey` | palette key | `"danger"` |
+| `tree.dense.pendingKey` | palette key | `"caution"` |
+| `tree.dense.rankKey` | palette key | `"text"` |
+| `tree.dense.noticeKey` | palette key | `"caution"` |
+| `tree.dense.fillKey` | palette key | `"bgSoft"` |
+| `tree.dense.pendingAlpha` | number, 0 to 1 | `0.55` |
+| `tree.dense.haloAlpha` | number, 0 to 1 | `0.8` |
+| `tree.dense.normalHaloAlpha` | number, 0 to 1 | `1` |
+| `tree.dense.minimapIdleAlpha` | number, 0 to 1 | `1` |
+| `tree.dense.lockedAlpha` | number, 0 to 1 | `0.6` |
+| `tree.dense.fillLockedAlpha` | number, 0 to 1 | `0.5` |
+| `tree.dense.noticeHeight` | whole number, 8 to 60 | `20` |
+| `tree.dense.slotWidth` | whole number, 100 to 600 | `240` |
+| `tree.dense.tipIcon` | whole number, 8 to 64 | `16` |
+| `tree.dense.tipColor` | color `0xRRGGBB` | `0xFFD100` |
+| `tree.dense.navTipFallback` | color `0xRRGGBB` | `0xFFFFFF` |
+
+## Retired sections
+
+EbonAPI 2.3.0 no longer reads the `chat` section, which held the colors of `EbonAPI.Log.COLOR`. A skin written for an older version that still has one loads all the same: the section is ignored. Messages now take the palette's `success` color and the warning icon `media.warning`.
+
+The ten `chat.*` keys (`prefix`, `text`, `error`, `warn`, `success`, `highlight`, `muted`, `gold`, `silver`, `copper`) are still declared in the Catalog (Catalog.lua lines 973-982) but have no effect.

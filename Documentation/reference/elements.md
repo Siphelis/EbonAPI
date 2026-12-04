@@ -1,6 +1,6 @@
 # Elements
 
-The 28 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu`, `shortcut` and `link` are listed there apart, for `button`, `secure`, `icon`, `slot` and `handle`), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
+The 56 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu`, `shortcut` and `link` are listed there apart, for `button`, `secure`, `icon`, `slot`, `handle` and `card`), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
 
 Sizes marked "the skin's" come from the player's skin; the value given is the one of the default skin. A **unit** is the skin's `page.unit`, 170 pixels by default.
 
@@ -46,7 +46,8 @@ api:Locale({
 | Collections | [list](#list), [tree](#tree), [table](#table) |
 | Display | [progress](#progress), [chart](#chart), [arrow](#arrow), [model](#model) |
 | Moving things | [slot](#slot), [handle](#handle) |
-| Saved items | [saves](#saves) |
+| Board | [card](#card), [cardHeader](#cardheader), [stack](#stack) |
+| Pieces | [echoTile](#echotile), [affixTile](#affixtile), [affixSlot](#affixslot), [checkBox](#checkbox), [weightRow](#weightrow), [codeBox](#codebox), [buildCard](#buildcard), [buildRow](#buildrow), [railDisc](#raildisc) |
 
 ## Actions
 
@@ -57,12 +58,24 @@ A button with a text. Its width follows the text unless you give `width`.
 | Field | Effect |
 | --- | --- |
 | `minWidth` | the smallest width |
+| `glyph` | the name of an icon from the EbonAPI icon sheet. When set, the button is square, shows only the icon, and has no text. |
+
+The icon takes the color of your skin. An unknown icon name raises an error.
+
+Names for `glyph`: `list`, `grid`, `gauge`, `import`, `sort`, `plus`, `close`, `check`, `play`, `half`, `lock`, `warn`, `cross`, `bolt`, `dots`, `left`, `right`, `star`, `starOn`, `share`, `bag`, `book`.
+
+`share`: two arrows over a tray, for a button that opens import and export.
+
+```lua
+win:Add("button", { glyph = "plus", onClick = addEcho })
+win:Add("button", { glyph = "import", tip = "Import", onClick = importBuild })
+```
 
 `onClick(element, mouseButton)` receives `"LeftButton"` or `"RightButton"`; with a `menu`, the right-click opens the menu instead.
 
 ### secure
 
-A button that casts a spell, uses an item or runs a macro when the player clicks it with the left button. `onClick` is still called after a click; with a `menu`, the right-click opens the menu instead.
+A button that casts a spell, uses an item or runs a macro when the player clicks it with the left button. `onClick` is still called after a click; with a `menu`, the right-click opens the menu instead. It looks like a [button](#button): the skin's `button` brick draws both (see [Skins: Bricks](../guides/skins.md#bricks)).
 
 | Field | Effect |
 | --- | --- |
@@ -142,6 +155,9 @@ A slider with a number field.
 | `get`, `value` | `min` | the value |
 | `onChange` | | `function(element, value)`, when the player releases the slider or types a number and presses **Enter** |
 | `width` | one unit | |
+| `inline` | | `true` puts the slider on one line: the `min` mark at the left end, the `max` mark at the right end, centred vertically; the title and the number field are hidden, and the slider takes the room between the marks |
+| `height` | the bar's height, with `inline` | the height of the line when `inline` is `true` (`inline` is ignored otherwise) |
+| `bubble` | | `function(value)` returning the text, then optionally the red, green and blue values (0 to 1) of its colour (the text colour by default); a bubble above the thumb shows while the player drags the slider and while the pointer is over the bar, and it replaces the element's description tooltip; if it raises, the error is reported once and no bubble is shown |
 
 The value is rounded to `step` and kept between `min` and `max`. `onChange` is not called when the value did not change. A number typed in the field may use a comma, and a `%` sign is ignored; **Esc** puts the previous value back.
 
@@ -178,6 +194,21 @@ A text field with a title.
 | `width` | one unit by default |
 
 A one-line field calls `onChange` on **Enter**; **Esc** puts the previous text back. A multi-line field calls it when it loses the focus; **Enter** goes to the next line. `onChange` is not called when the text did not change.
+
+### choice
+
+A row of options, one button each: equal segments, or chips that wrap to the next line.
+
+| Field | Effect |
+| --- | --- |
+| `shape` | `"segment"` (equal segments on one line) or `"chips"` (chips that wrap); any other value raises an error |
+| `items` | a list of `{ id, text, count?, reached? }`: `id` (a string or a number, unique in the list), `text` (a string), `count` (a number, shown after the text of a chip), `reached` (a boolean) |
+| `value` | the `id` selected at first; an `id` that is not in `items` raises an error |
+| `onChange` | `function(id)`, after the player picks an option |
+
+An item with `reached = true` is an option already reached: it cannot be picked, it shows a check mark before its text, and it takes the skin's `reached` colours instead of the selected ones. A click on the selected option, or on a reached one, does nothing. `onChange` is not called for it.
+
+A `reached` that is not a boolean raises `EbonAPI: MyAddon: choice item 2 reached expects a boolean, got yes`. The look of a reached option comes from the skin keys `widgets.choice.segment.reached.*` and `widgets.choice.chips.reached.*` (`frame`, `fill`, `border`, `text`).
 
 ## Text
 
@@ -237,6 +268,7 @@ Elements side by side. Its size fits its content unless you give `width` or `hei
 | --- | --- |
 | `frame` | a frame around it: `"LARGE"`, `"SMALL"` or `"FLAT"`, in any case |
 | `padding` | the margin inside the frame, the skin's by default (8 with a frame, 0 without) |
+| `color`, `border` | palette names for the background and the border of the frame, `kit.bar.color` and `kit.bar.border` of the skin by default; any other name raises `EbonAPI: MyAddon: color expects a palette color, got <value> (known: ...)` or the same for `border` |
 
 ### grid
 
@@ -278,8 +310,9 @@ tabs:AddTab("builds", { key = "BUILDS" })
 | `element:AddTab(id, fields)` | the page, a container | adds a tab; `id` is a string or a number, and one already used raises `AddTab id "x" is already used`; `fields` takes `text` or `key` for its label (the id by default), `hidden` (`true`, `false` or a function) and the fields of a container, `width` and `height` included |
 | `element:Select(id)` | the element | shows that tab; an unknown id does nothing; during combat, if the tabs hold a secure element, it waits for the end of the fight |
 | `element:Selected()` | the id | the id of the tab shown, `nil` without tabs |
+| `element:StripHeight()` | the height | the height of the row of buttons, all its lines included |
 
-`onSelect(element, id)` is called every time a tab is chosen, by the player or by `Select`, even when it is already shown. The first tab added is shown first. A tab with `hidden` shows neither its button nor its page, and `Select` cannot choose it; `hidden` is read again at every `AddTab`, `Select` and refresh.
+`onSelect(element, id)` is called every time a tab is chosen, by the player or by `Select`, even when it is already shown. The first tab added is shown first. A tab with `hidden` shows neither its button nor its page, and `Select` cannot choose it; `hidden` is read again at every `AddTab`, `Select` and refresh. With `wrap = true` and a numeric `width`, buttons that do not fit on one line go onto the next line and the pages start under the whole strip; without `wrap`, the buttons stay on a single line.
 
 ## Collections
 
@@ -302,7 +335,10 @@ win:Add("list", {
 | Field | Effect |
 | --- | --- |
 | `items` | the list of items, or a function that returns it; a list is read at the first refresh only, a function at every refresh |
-| `rowHeight` | the height of a row, the skin's by default (20) |
+| `rowHeight` | the height of a row, the skin's by default (20); it wins over `size` |
+| `size` | `"small"`, `"medium"` or `"large"`, in any case: the height and the font of the rows, from `kit.rows.medium.*` and `kit.rows.large.*` of the skin (24 pixels in the normal font, 30 in the large one, in the default skin); `"small"` is the default look; anything else raises `EbonAPI: MyAddon: size expects small, medium or large, got <value>` |
+| `frame` | `"LARGE"`, `"SMALL"` or `"FLAT"`, in any case: the list sits on the skin's collection background (`kit.collection.color` and `.border`), its rows inside a margin of `kit.collection.padding` (4), counted in the height that `maxRows` gives; anything else raises `EbonAPI: MyAddon: frame expects flat, small or large, got <value>` |
+| `maxRows` | a whole number of at least 1: the list is as tall as its visible rows, up to `maxRows` rows, then it scrolls; `height` is ignored; a tree that opens or closes a branch changes its height and its container is laid out again; anything else raises `EbonAPI: MyAddon: maxRows expects a number, got <value>` or `EbonAPI: MyAddon: maxRows expects a whole number of at least 1, got <value>` |
 | `empty`, `emptyKey` | the text shown when there is no item; `emptyKey` is a key of your translations |
 | `menu` | the menu of a right-click on an item: a list, or `function(item)` that returns one; an error in the function is reported and the click goes on as a normal click; a disabled item has no menu |
 | `drag` | `function(item)` returning what the item carries when dragged; `nil` or `false` means it cannot be dragged; if it raises, the error is reported and only that item cannot be dragged |
@@ -314,7 +350,12 @@ win:Add("list", {
 | Item field | Effect |
 | --- | --- |
 | `text`, `key` | the label |
-| `color` | a palette name for the label; any other name raises `EbonAPI: MyAddon: list item color "x" is not a palette color (known: ...)`, at creation and in `SetItems` or `SetNodes`, before anything is stored |
+| `color` | a palette name for the label, or a color of the game, `{ r = 1, g = 0.82, b = 0 }` (0 to 1), for the label and the prefix; the selected and the disabled rows keep the skin's colors; any other name raises `EbonAPI: MyAddon: list item color "x" is not a palette color (known: ...)`, and a table that is not a color raises `EbonAPI: MyAddon: list item color is not a palette color or an { r, g, b } color (r, g and b are numbers from 0 to 1)`, at creation and in `SetItems` or `SetNodes`, before anything is stored |
+| `prefix` | a short text or a number before the label, after the check box; the prefixes of all the rows share one column, as wide as the widest of them, measured; a row without prefix keeps its label where it was; a prefix of another type raises `EbonAPI: MyAddon: list item prefix expects a text or a number, got <value>` |
+| `suffix` | a text at the right end of the row, the label stops before it; another type raises `EbonAPI: MyAddon: list item suffix expects a text, got <value>` |
+| `suffixColor` | a palette name for the suffix, `muted` by default; any other name raises `EbonAPI: MyAddon: list item suffixColor "x" is not a palette color (known: ...)` |
+| `tag` | a short text or a number in a pill at the right end of the row, such as a count or a state; the suffix moves to its left and the label stops before both; another type raises `EbonAPI: MyAddon: list item tag expects a text or a number, got <value>` |
+| `tagColor` | a palette name for the pill, `kit.tag.color` of the skin by default; its text takes `kit.tag.text`; any other name raises `EbonAPI: MyAddon: list item tagColor "x" is not a palette color (known: ...)` |
 | `checked` | `true` or `false` shows a check box before the label; the list writes the new value back into the item |
 | `disabled` | `true` greys the item and ignores its clicks |
 | `tip` | the tooltip text of the row |
@@ -462,65 +503,715 @@ A round grip. Dragging it with the left button moves the window that holds it, u
 | --- | --- | --- |
 | `size` | the skin's, 12 | width and height |
 
-## Saved items
+## Board
 
-### saves
-
-A collection of saved items (builds, loadouts, presets) in a narrow panel, 240 pixels wide by default. Every item is a cell with a ring that shows its state and progress, its name and one button; a click chooses it and opens a drawer with the details, a double-click activates it. You give it data and functions; the skin draws it. The model, the item fields, the keyboard and an example are in [Saves](../guides/kit.md#saves).
+The rows and the group headers of ProjectEbonhold's Hero's Call Board, as the Kit builds them. They are drawn by the skin's `card` and `cardHeader` bricks, the very bricks that dress the board's own rows (see [Dressing the Hero's Call Board](../guides/skins.md#dressing-the-heros-call-board)): under Azeroth they have the board's art, under a skin that dresses the board they look like its dressed rows. Their sizes are the skin's `board.row.*` and `board.header.*`.
 
 ```lua
-local saves = panel:Add("saves", {
-  view = "list",
-  sort = "name",
-  empty = "No saves yet.",
-  onActivate = function(id) Load(id) end,
-  onMenu = function(id, anchor) OpenMenu(id, anchor) end,
+api:Create("card", EbonholdCallboardFrame.content, {
+  width = 292,
+  icon = "Interface\\LFGFrame\\LFGICON-KALIMDOR",
+  round = true,
+  badge = "daily",
+  title = "Bounty: Razormane Battleguard",
+  sub = "Daily 0/4",
+  checked = false,
+  onCheck = function(element, checked) api:Debug("take", checked) end,
+  menu = { { key = "ROUTE", onClick = function() end } },
 })
-saves:SetModel({ groups = { { id = "raid", name = "Raid", items = {
-  { id = "a1", name = "Tank", state = "ready", owned = 1, text = "Ready", canActivate = true },
-} } } })
+```
+
+### card
+
+A row of the board: an icon, round or square, with a state badge, a title, a line under it, and an optional check box on the right. Two units wide and the skin's `board.row.height` high, 46 pixels by default. The title and the line under it stop before the check box. The check box is never taller than the card: a skin's box taller than it is made smaller, keeping its proportions. It hands the mouse back to the card, so the card keeps its hover while the mouse is on the box.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `icon` | a question mark | a name from `Interface\Icons` or a texture path, or a function that returns it |
+| `round` | | `true` draws the icon round, like the portraits of the board, in the ring of the brick; otherwise square and trimmed |
+| `badge` | | `"take"`, `"daily"`, `"active"`, `"dailyActive"` or `"ready"`, the badges of the board (! to take, blue when daily, ? in progress, a check ready to claim), or a function that returns one; `nil` shows none. Any other text raises `EbonAPI: MyAddon: badge expects take, daily, active, dailyActive or ready, got x` |
+| `title` | the text of `text` or `key` | the title, or a function that returns it; it is also the title of the tooltip |
+| `sub` | | the line under the title, or a function that returns it; it may hold color codes |
+| `checked` | | `true` or `false` shows the check box, checked or not, or a function that returns it; a fixed value is read at the first refresh only |
+| `selected` | | `true` draws the card selected, or a function that returns it; a fixed value is read at the first refresh only |
+| `onCheck` | | `function(element, checked)` after the player clicks the check box |
+| `drag` | | what the card carries when dragged with the left button, or a function that returns it; `nil` or `false` means it cannot be dragged, and so does a disabled card; see [Drag and drop](../guides/kit.md#drag-and-drop) |
+| `onDrop` | | `function(element, payload, source, item)` when another element of your addon is dropped on the card |
+| `width`, `height` | | the size |
+
+`onClick(element, mouseButton)` receives `"LeftButton"` or `"RightButton"`; with a `menu`, the right-click opens the menu instead. A disabled card is fainter and ignores its clicks.
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetSelected(selected)` | the element | draws the card selected or not |
+| `element:SetChecked(checked)` | the element | checks the box or not, without calling `onCheck` |
+| `element:SetDisabledState(disabled)` | nothing | greys the card and its check box |
+
+### cardHeader
+
+A group header of the board's list: its text and a line after it, with an optional check box on the right and an optional count on the left of the box; the line stops 4 pixels before them. Two units wide and the skin's `board.header.height` high, 20 pixels by default. The check box is never taller than the header: Azeroth's box of 26 pixels is made 20 pixels high, keeping its proportions.
+
+| Field | Effect |
+| --- | --- |
+| `text`, `key` | the text |
+| `checked` | `true` or `false` shows the check box, or a function that returns it; a fixed value is read at the first refresh only |
+| `count` | a short text or a number shown in the muted color on the left of the check box, such as `3/12`, or a function that returns it, read at every refresh; `nil` or `""` shows none |
+| `onCheck` | `function(element, checked)` after the player clicks the check box |
+| `drag` | what the header carries when dragged with the left button, or a function that returns it; `nil` or `false` means it cannot be dragged; see [Drag and drop](../guides/kit.md#drag-and-drop) |
+| `onDrop` | `function(element, payload, source, item)` when another element of your addon is dropped on the header. With `drag` or `onDrop`, the header takes the mouse |
+| `open` | `true` or `false` shows the chevron of a fold before the text, turned down when open and right when closed, or a function that returns it, read at every refresh; `nil` shows none. The chevron is the `media.chevron` of the trees, `nav.tree.chevron` pixels wide, in the color of the header's text |
+| `onClick` | `function(element, mouseButton)` on a click, `"LeftButton"` or `"RightButton"`; with a `menu`, the right-click opens the menu instead. A click that ends a drag of the header does not count |
+| `menu` | the menu of a right-click, as for a [button](#button) |
+| `width`, `height` | the size |
+
+The header is a Button. It takes the mouse when it has `drag`, `onDrop`, `onClick` or `menu`. A header with `open` does not fold anything by itself: your `onClick` changes what you show, a [stack](#stack) for instance.
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetChecked(checked)` | the element | checks the box or not, without calling `onCheck` |
+| `element:SetDisabledState(disabled)` | nothing | greys the check box |
+
+### stack
+
+A list that stacks cards and headers one under the other, as the board stacks its rows, scrolls, and keeps the header of the group being read pinned at the top, like `position: sticky` in CSS. You hand it items in their order; it builds an element for each one with the function of its kind, places it, and reuses it at the next `SetItems`.
+
+```lua
+local stack = api:Create("stack", page.list, {
+  kinds = {
+    header = function(parent) return api:Create("cardHeader", parent, { text = function(e) return e.label end }) end,
+    card = function(parent) return api:Create("card", parent, { title = function(e) return e.label end }) end,
+  },
+  fill = function(element, item) element.label = item.label end,
+})
+stack:SetPoint("TOPLEFT", page.list, "TOPLEFT", 0, 0)
+stack:SetPoint("BOTTOMRIGHT", page.list, "BOTTOMRIGHT", 0, 0)
+stack:SetView(290, 440)
+stack:SetItems({
+  { key = "daily", kind = "header", header = true, label = "Daily" },
+  { key = 7001, kind = "card", label = "Bounty: Razormane Battleguard" },
+})
 ```
 
 | Field | Default | Effect |
 | --- | --- | --- |
-| `view` | the skin's `widgets.saves.view` | `"list"`, `"grid"` or `"gauge"` |
-| `detail` | the skin's `widgets.saves.detail` | `"inline"` opens the drawer under the cell, `"dock"` at the bottom of the panel; the grid always uses `"dock"` |
-| `sort` | `"name"` | `"name"`, `"pct"` or `"cost"` |
-| `grouped` | `true` | `false` shows one list without group titles |
-| `width` | the skin's `widgets.saves.width` | the width the panel wants, kept between 160 and 400 |
-| `empty` | `""` | the text shown when the model holds no item |
+| `kinds` | required | the kinds of items, each a `function(parent)` that builds an element of the Kit, or any frame with a `Refresh` method, on `parent` |
+| `fill` | | `function(element, item)` before the element is refreshed: give it what it shows from the item |
+| `finish` | | `function(element, item)` after the element is refreshed |
+| `pin` | `true` | `false` never pins a header |
+| `spacing` | `board.row.gap` | pixels between two elements |
+| `width`, `height` | | the size of the stack; the view is given by `SetView` |
 
-Callbacks, all optional, called under protection (an error is reported to your addon and the widget goes on):
+An item is a table with a `key`, unique in the list, and a `kind` of `kinds`; `header = true` makes it a header that pins; every other field is yours and reaches `fill`. A stack without `kinds`, or with a `kinds` that is not a table of functions, raises `EbonAPI: MyAddon: stack expects kinds, a table of functions that build an element`; an item without a key or a kind raises `EbonAPI: MyAddon: SetItems: item 3 needs a key and a kind`, two items with the same key `EbonAPI: MyAddon: SetItems: item 4 has the key of item 2`, and an item of a kind not in `kinds`, `EbonAPI: MyAddon: stack item kind "x" is not in kinds`. A refused `SetItems` changes nothing.
 
-| Callback | Called when |
-| --- | --- |
-| `onActivate(id)` | double-click, Enter, or the play button of a cell |
-| `onMode(id)` | the "Progressive" switch of the drawer, or the `M` key |
-| `onMenu(id, anchor)` | right-click on a cell, or the dots button of the drawer |
-| `onGroupMenu(groupId, anchor)` | the dots button of a group title |
-| `onHover(id, frame)`, `onLeave()` | the mouse enters and leaves a cell |
-| `onNew()` | the "+" button |
-| `onSelect(id)` | the player chooses a cell, by mouse or keyboard |
-| `onView(view)` | the player picks another view |
-| `onSort(sort, grouped)` | the player picks another sort or switches the groups |
+**Pinned headers.** Once a header reaches the top of the view, it stays there while its group scrolls under it; when the next header comes up to it, the next one pushes it up and takes its place. What scrolls under the pinned header is cut `board.header.room` pixels under it, 8 by default, so the header keeps its own look, transparent, under every skin: no band of color is laid under it. That room opens as the header starts to pin, one pixel per pixel scrolled, so nothing jumps. The pinned header is a copy, built with the function of its kind and filled with the same item, so its clicks, its check box, its tooltip, its drag and its drop do what the real one does; the real one is the one that scrolled away above the view. While the next header pushes, a second copy stands in its place and the real one is faded out. Before the first header, nothing is pinned. The bar of the scroll and its wheel stay those of the skin's `scroll` brick, over the whole height of the stack.
+
+**Folding.** `SetItems(items, { animate = true })` moves from what was shown to the new items in `board.header.fold` seconds, 0.3 by default, fast at first and slower at the end: the elements kept slide to their new place, the ones gone leave at once, the new ones appear at the end. That is how a group folds: hand the items without the cards of the group closed. A stack that is hidden, or a `board.header.fold` of 0, places everything at once. A `SetItems` without `animate` while a fold moves, with the same keys in the same order and the same heights, only refreshes what the elements show and lets the fold end; any other `SetItems` ends the fold at once first. `offset` names the place to scroll to, in pixels from the top of the stack, or a `function(stack)` that returns it once the new items are placed, with `stack:LayoutTop(key)`; the scroll moves there with the rest.
 
 | Method | Returns | Effect |
 | --- | --- | --- |
-| `saves:SetModel(model)` | the element | gives the data and redraws; keeps the chosen item, the folded groups, the scroll and the focus |
-| `saves:SetView(view)`, `saves:SetDetail(detail)` | the element | change the view or the drawer place |
-| `saves:SetSort(sort, grouped)` | the element | changes the sort; `grouped` stays as it is when `nil` |
-| `saves:SetStatus(text, kind)` | the element | shows `text` on the status line for 9 seconds; `kind` is `nil`, `"ok"` or `"bad"` |
-| `saves:SetHeight(height)` | the element | the height of the whole widget |
-| `saves:Select(id)`, `saves:Selected()` | the element, an `id` or `nil` | chooses an item and opens its drawer; the `id` of the chosen one |
-| `saves:Refresh()` | the element | redraws from the model |
-| `saves:PreferredWidth()` | a number | the width the widget wants, from `width` or the skin |
-| `saves:SetReduced(on)` | the element | folds the widget into one line (a drop-down of the items, two arrows, the play button), or brings the full display back |
-| `saves:Focus()` | the element | takes the keyboard, as a click in the widget does |
+| `stack:SetItems(items, options)` | the stack | shows the items; `options.animate`, `options.offset`, and `options.tail`, pixels of room the scroll keeps under the items for a mark of your own, such as a note under the last card |
+| `stack:SetView(width, height)` | the stack | the size of the view, without the room of the bar; the elements take `width` |
+| `stack:Elements()` | a table | the elements shown, in their order, without the copies |
+| `stack:Element(key)` | an element or `nil` | the element of an item |
+| `stack:LayoutTop(key)` | a number or `nil` | the place of an item in the stack once placed, in pixels from its top |
+| `stack:TopOf(element)` | a number | the place of an element, or of a pinned copy where it stands, in pixels from the top of the stack |
+| `stack:BottomOf(element)` | a number | where its bottom is; for the copy pinned at the top, the line of the cut under it, the first place that shows |
+| `stack:Pinned(index)` | a frame and its header, or `nil` | the copy pinned at the top (`1`) or the one pushing it (`2`) |
+| `stack:PinState()` | a table or `nil` | `index`, `key`, `push`, `top`, `offset`, `coming`: the header pinned, how far it is pushed, the height of the cut |
+| `stack:Offset()`, `stack:SetOffset(value)` | a number, the stack | where it is scrolled |
+| `stack:ContentHeight()` | a number | the height of the items |
+| `stack:Animating()`, `stack:Finish()` | a boolean, the stack | whether a fold moves, and ends it at once |
 
-**State and model.** The model (`balance`, `groups`, the fields of an item) and the rules that refuse it are described in [Saves](../guides/kit.md#saves).
+`stack.child` is the frame the elements sit on, to draw your own marks among them, such as the line of a drop.
 
-**Views.** The list shows one line per item with a small ring, the grid square cells, the gauge lines with a progress bar. The tool bar holds three buttons for the views, a magnifier (a field with the count of matches and a cross), a sort button and a "+" button.
+## Pieces
 
-**Drawer.** It shows a big ring, the name, the state in clear, "n / total nodes", the cost left, the "Progressive" switch and the activate button.
+Ready-made pieces for the build and echo windows of an addon: tiles, rows and cards that draw the same way under every skin. They take the same creation and refresh rules as the other kinds of this page.
 
-**Status line.** At the bottom of the panel, two lines at most; empty, it reminds "Click: details · Double-click: activate · Right-click: menu".
+### echoTile
+
+A square tile for one echo: its icon, its name under it, a ring in the color of its quality, a padlock and a mark for the locked and marked echoes, and a stack count. 60 by 70 pixels.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `state` | `normal` | `normal`, `dim` (faded) or `missing` (red fill and border); another text raises an error |
+| `icon` | a question mark | a texture path |
+| `name` | | the name under the icon |
+| `quality` | | a number from 0 to 6, the color of the ring by rarity: grey, white, green, blue, purple, orange, gold |
+| `locked` | `false` | `true` shows a padlock |
+| `marked` | `false` | `true` shows a mark; `markKind` chooses it: `"bag"` for a bag, anything else a book |
+| `stacks` | | a number shown in the lower left corner; `0` or nothing hides it |
+| `tip`, `tipTitle` | | the text and the title of the tooltip; the title defaults to `name` |
+| `onClick` | | `function(element, mouseButton)` |
+| `onEnter`, `onLeave` | | `function(element)` when the mouse comes over the tile and when it leaves |
+
+The data fields can be given at creation or later with `SetData`.
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetData(data)` | the element | sets the fields given in `data`, keeps the others, and lays the tile out again |
+| `element:GetData()` | a table | the data of the tile |
+| `element:SetState(state)` | the element | `normal`, `dim` or `missing`; another text raises an error |
+| `element:GetState()` | a text | the current state |
+
+```lua
+local tile = win:Add("echoTile", { name = "Example echo", quality = 4, locked = true, onClick = function(element, mouseButton) end })
+tile:SetData({ icon = "Interface\\Icons\\INV_Misc_Gem_01", marked = true, markKind = "bag", stacks = 3 })
+tile:SetState("dim")
+```
+
+### affixTile
+
+A round tile for one affix: a ring in the color of its category, its rank as a Roman numeral from I to V, and its name under it. An affix is learned when it has a valid rank; otherwise the tile is faded. Two marks can show at the same time, whatever the rank: a green check in the upper left corner for an affix carried by an equipped item, and a gold square in the upper right corner for one carried in the bags. 62 by 78 pixels.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `category` | neutral grey | `offensive`, `defensive`, `resource`, `utility` or `mobility`, in any case; another text gives the neutral grey |
+| `rank` | | the highest learned rank, from 1 to 5; without it the affix is not learned |
+| `equipped` | `false` | `true` shows the green check |
+| `bagged` | `false` | `true` shows the gold square |
+| `state` | | the former single parameter, still accepted: `equipped`, `learned`, `bag` (or `bagged`) or `unlearned`; it is ignored for `equipped` and `bagged` when those are given |
+| `text`, `label` | | the name shown; `text` is taken first |
+
+| Method | Effect |
+| --- | --- |
+| `element:SetCarried(equipped, bagged)` | sets the two marks |
+| `element:SetRank(rank)` | sets the rank, from 1 to 5, or `nil` for none |
+| `element:SetCategory(category)` | sets the category |
+| `element:SetName(text)` | sets the name |
+| `element:SetState(state)` | the former single parameter; it replaces the two marks |
+| `element:Refresh()` | draws the tile again |
+
+```lua
+local tile = win:Add("affixTile", { category = "offensive", rank = 3, equipped = true, bagged = false, text = "Damage +5%" })
+tile:SetCarried(true, true)
+tile:SetRank(4)
+tile:SetCategory("mobility")
+tile:SetName("Haste")
+```
+
+### affixSlot
+
+A line for one slot of worn gear: the name of the slot on the left, the affix it carries on the right, in the color of its category. When the slot is empty, the right side shows `none`. The line is 26 pixels high and turns a thin gold outline on mouse over. It has no method of its own: its fields are read at each refresh (see [Refreshing](../guides/kit.md#refreshing)).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `label` | | the name of the slot |
+| `value` | | the name of the affix; `nil` or an empty text shows `none` |
+| `category` | | the category of the affix, as for [affixTile](#affixtile), or a table of three numbers from 0 to 1 for the color |
+| `none` | the translated `none` | the text shown when there is no affix |
+| `slot` | | a number from 1 to 15, kept on the element as `element.slot` |
+| `width` | 280 | the width |
+
+```lua
+win:Add("affixSlot", { slot = 1, label = "Head", value = "Damage +5%", category = "offensive" })
+win:Add("affixSlot", { slot = 2, label = "Neck", category = "defensive", none = "empty" })
+```
+
+### checkBox
+
+A small check box, 11 pixels square, with an optional label on its right. It has no skin of its own: its colors come from the palette.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `text`, `key` | | the label |
+| `get` | | `true` or `false`, or a function that returns it, read at every refresh |
+| `value`, `checked` | | the first state, when `get` gives nothing |
+| `onChange` | | `function(checked)`, after a click on the box; it is not called by `SetChecked` |
+| `enabled` | `true` | `false` greys the box and ignores its clicks; a function is read at every refresh |
+| `width`, `height` | | the size; without them, the width of the box and the label, and the taller of the box and the text |
+
+A click flips the box and then calls `onChange`. A box without `get` keeps the state you give it with `SetChecked`.
+
+| Method | Effect |
+| --- | --- |
+| `element:SetChecked(value)` | checks the box or not, without calling `onChange` |
+| `element:GetChecked()` | `true` or `false` |
+| `element:SetDisabledState(disabled)` | greys the box, or restores it |
+
+```lua
+local box = win:Add("checkBox", { text = "Show all", get = function() return showAll end, onChange = function(checked) showAll = checked end })
+box:SetChecked(true)
+local on = box:GetChecked()
+box:SetDisabledState(false)
+```
+
+### weightRow
+
+A line of a weight list: an icon, a name, five stars, four scores and an editable weight. The line is 1070 by 42 pixels, whatever the width you give.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `icon` | | a texture path or a texture number |
+| `name` | | the name |
+| `stars` | 0 | a number, kept between 0 and 5 |
+| `scores` | | a table of four numbers, shown as `30 - 45 - 60 - 80`; a missing one shows 0 |
+| `weight` | | the number shown in the field |
+| `state` | `none` | `none`, `locked` or `banned`; another text raises an error |
+| `onStars` | | `function(index)`, with the number of the star clicked, from 1 to 5; a click on a star does not lower it by itself, your function decides |
+| `onWeight` | | `function(value)`, when the player types a different number in the field and presses **Enter**; a number that is not valid brings the old value back |
+
+| State | Look |
+| --- | --- |
+| `none` | the name in the normal color, the field can be edited |
+| `locked` | the name in the title color, the label `Locked`, the field greyed and not editable |
+| `banned` | the name muted, the label `Banned`, the field greyed and not editable |
+
+| Method | Effect |
+| --- | --- |
+| `element:SetState(state)` | `none`, `locked` or `banned` |
+| `element:GetState()` | the state |
+| `element:SetStars(value)` | sets the stars, kept between 0 and 5 |
+| `element:SetScores(scores)` | sets the four scores |
+| `element:SetWeight(value)` | sets the number in the field |
+| `element:GetWeight()` | the number in the field |
+| `element:SetName(text)` | sets the name |
+| `element:SetIcon(texture)` | sets the icon |
+| `element:Refresh()` | draws the line again |
+
+```lua
+local row = win:Add("weightRow", { name = "Example echo", icon = "Interface\\Icons\\INV_Misc_Gem_01", stars = 3, scores = { 30, 45, 60, 80 }, weight = 12, onStars = function(index) end, onWeight = function(value) end })
+row:SetStars(4)
+row:SetWeight(25)
+row:SetState("locked")
+```
+
+### codeBox
+
+A text box for a code, such as an export string: a black box with a gold border, several lines, and an optional footer with the copy hint. 600 by 250 pixels by default.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `width`, `height` | 600, 250 | the size |
+| `text` | | the text, or a function that returns it; read at every refresh |
+| `hint` | | the text shown while the box is empty, or a function that returns it; it is looked up in the translations of your addon and shown as it is when there is none |
+| `readOnly` | `false` | `true` ignores the keys typed, and the text can still be selected and copied; the footer is shown |
+| `copyHint` | `false` | `true` shows `Ctrl+C to copy` in the footer, as `readOnly` does |
+| `onChange` | | `function(text)`, with the text after the player types in the box; not called by `SetText` |
+
+The box is empty, filled, selected (after `SelectAll` or a click in it), or read-only.
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetText(text)` | nothing | sets the text |
+| `element:GetText()` | a text | the text |
+| `element:SelectAll()` | nothing | selects the whole text |
+
+```lua
+local box = win:Add("codeBox", { width = 600, height = 55, readOnly = true, copyHint = true, text = function() return exportCode end })
+box:SetText("ABC:example")
+box:SelectAll()
+local code = box:GetText()
+```
+
+### buildCard
+
+A card for one build in a list: an avatar in the color of the class, the name, a line under it, six echo slots with a lock mark for the locked ones, and the number of missing echoes. 250 by 50 pixels.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `name` | | the name of the build |
+| `classColor` | grey | a color `{ r, g, b, a }` |
+| `subtitle` | | the line under the name; it takes the place of `count` |
+| `count` | | a number, shown as the count of echoes when there is no `subtitle` |
+| `echoes` | | a list of up to six entries, each `{ color = { r, g, b, a }, locked = true or false, icon = texture }`; `icon` is optional |
+| `missing` | | a number, shown as a line of missing echoes when it is above 0 |
+| `selected` | `false` | `true` draws the card selected |
+| `onClick` | | `function(spec)`, with the table you gave, on a click |
+
+| State | Look |
+| --- | --- |
+| `normal` | the usual background |
+| `selected` | a dark blue background with a gold outline |
+
+| Method | Effect |
+| --- | --- |
+| `element:SetState(state)` | `normal` or `selected` |
+| `element:GetState()` | the state |
+| `element:SetSpec(spec)` | replaces the fields and sets the state from `selected` |
+| `element:Refresh()` | draws the card again |
+
+```lua
+local card = win:Add("buildCard", { name = "Example build", classColor = { 0.96, 0.55, 0.73, 1 }, subtitle = "36 echoes, 6 locked", echoes = echoList, missing = 3, onClick = function(spec) end })
+card:SetState("selected")
+card:SetSpec({ name = "Other build", echoes = {}, selected = false })
+card:Refresh()
+```
+
+### buildRow
+
+A compact line for a build in a list of recovered builds: a round avatar with initials, a name, six small echo icons, and the number of missing echoes. 50 pixels high. Its width is 1200 pixels unless you give `width`.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `name` | | the name |
+| `classColor` | grey | a color `{ r, g, b, a }` |
+| `initials` | | the text in the avatar |
+| `echoes` | | a list of up to six entries, each `{ color = { r, g, b, a }, locked = true or false }` |
+| `missing` | | a number, shown when it is above 0 |
+| `missingText` | the translated line | a text with one `%d`, the line of missing echoes; it replaces the translated one |
+| `selected` | `false` | `true` draws the row selected |
+| `width` | 1200 | the width |
+| `onClick` | | `function(element, data)` on a click, with the data of the row |
+
+| State | Look |
+| --- | --- |
+| `normal` | a dark background with a brown outline |
+| `selected` | a blue background |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetData(data)` | the element | sets the fields given in `data`, keeps the others, and lays the row out again |
+| `element:SetState(state)` | nothing | `normal` or `selected` |
+| `element:GetState()` | a text | the state |
+| `element:SetWidth(width)` | nothing | sets the width |
+| `element:Refresh()` | nothing | draws the row again |
+| `element:PreferredHeight()` | a number | 50 |
+
+```lua
+local line = win:Add("buildRow", { name = "Example build", classColor = { 0.96, 0.55, 0.73, 1 }, initials = "PA", echoes = echoList, missing = 2, width = 250 })
+line:SetData({ name = "Other build", echoes = echoList2, missing = 0 })
+line:SetState("selected")
+line:SetWidth(250)
+```
+
+### railDisc
+
+A round button for a rail, 60 by 60 pixels: a disc in the color of a class with its initials under it. It shows a gold ring when it is active, and a dark disc with the word for free when it is free.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `classColor` | a neutral grey | a color `{ r, g, b, a }` |
+| `color` | | a color that takes the place of `classColor` |
+| `initials` | | the text under the disc, or a function that returns it |
+| `active` | `false` | `true`, or a function that returns it, draws the gold ring |
+| `free` | `false` | `true`, or a function that returns it, draws the disc empty; it wins over `active` |
+| `onClick` | | `function()`, with no argument, on a click |
+
+| State | Look |
+| --- | --- |
+| `idle` | the disc in its color, no ring |
+| `active` | the disc with a gold ring |
+| `free` | a dark disc with the word for free |
+
+| Method | Effect |
+| --- | --- |
+| `element:SetState(state)` | `idle`, `active` or `free` |
+
+```lua
+local disc = win:Add("railDisc", { classColor = { 0.96, 0.55, 0.73, 1 }, initials = "PA", active = true, free = false, onClick = function() end })
+disc:SetState("free")
+disc:SetState("active")
+```
+
+## More kinds
+
+These kinds work like the others: `container:Add(kind, fields)`. A wrong value raises `EbonAPI: MyAddon: <kind> <field> expects ..., got x`.
+
+### band
+
+A red strip that appears by itself when your addon has a serious problem (see the Problems page). It stays hidden while there is none. Click it to open the problem. The window of an addon already shows one in its header; you add your own only for a special place.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `addon` | your addon | the addon whose problems it shows |
+| `onToggle` | | `function(shown)` when the strip appears or goes away |
+
+### portrait
+
+A small picture with an optional ring, round or square (Kit.lua:3800).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `size` | the skin's icon size | width and height |
+| `round` | `true` | `false` draws a square, trimmed picture |
+| `inset`, `ringInset` | 0 | pixels between the frame and the picture, and between the picture and the ring |
+
+| Method | Effect |
+| --- | --- |
+| `element:SetIcon(path)` | shows a texture path; `nil` hides it |
+| `element:SetRing(colorName)` | colors the ring with a palette name; `nil` hides it |
+| `element:SetSize(size)` | sets width and height |
+| `element:SetGameRing(on)` | draws the ring of the game art when the skin has one |
+
+### bare
+
+An empty frame that takes the look of the skin (Bare.lua:81).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `frame` | the skin's | `"flat"`, `"small"` or `"large"`; anything else raises `bare frame expects flat, small or large, got x` |
+| `fill`, `border` | the skin's | palette names |
+| `borderSize` | the skin's | border width of a `flat` frame |
+| `width`, `height` | | the size |
+
+`element:SetFrameStyle(style)` changes the frame the same way.
+
+### counter
+
+A small box with a colored dot (or an icon) and a value, like a money line (Counter.lua:155).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `token` | `"gold"` | the color: `gold`, `silver`, `copper`, `ash`, `shard`, `essence` or `artisan`; anything else raises `counter token expects one of gold, silver, ..., got x` |
+| `value` | | a text, a number, or a function that returns one |
+| `icon` | | a texture path shown in place of the dot |
+| `label`, `tip` | | title and text of the tooltip |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetValue(value)` | nothing | changes the value; the box resizes to fit |
+| `element:SetToken(name)` | nothing | changes the color |
+| `element:SetIcon(path)` | nothing | shows an icon; `nil` brings the dot back |
+| `element:Value()` | text | the shown text |
+| `element:PreferredWidth()` | number | the width the box needs |
+
+### pill
+
+A small label in a rounded box, hidden while its text is empty (Pill.lua:103).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `level` | `"info"` | `"ok"`, `"warn"`, `"bad"` or `"info"` (the text color), or a function that returns one |
+| `text` | | the text, or a function that returns it |
+| `key` | | a translation key, used when there is no `text` |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetState(level, text)` | nothing | sets both; an empty text hides the pill; a bad level raises `pill SetState expects ok, warn, bad or info, got x` |
+| `element:Level()` | text | the current level |
+| `element:TextWidth()` | number | width of the text |
+
+### round
+
+A round button with an icon or one glyph (Round.lua:155).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `icon` | | a texture path |
+| `glyph` | | a short text shown when there is no icon |
+| `portrait` | `false` | `true` cuts the icon round, like a unit portrait |
+| `size` | the skin's | width and height |
+| `active` | `false` | `true` draws it pressed in |
+| `label`, `tip` | | title and text of the tooltip |
+| `onClick` | | `function(element, mouseButton)` |
+
+Methods, each returning the element: `SetActive(active)`, `SetIcon(path)`, `SetGlyph(text)`, `SetSize(size)` (a number above 0, otherwise `round SetSize expects a positive number, got x`).
+
+### tile
+
+A box with a label, a big value, a line under it, and an optional gauge, for a figure on a page (Tile.lua:24). The fields are those of the item below; you can also pass `width`.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `label`, `value`, `sub` | | texts |
+| `tip` | | text of the tooltip |
+| `level` | `"ok"` | `"ok"`, `"warn"` or `"bad"`; anything else raises `tile level expects ok, warn or bad, got x` |
+| `gauge` | | a number from 0 to 1 draws a bar under the texts |
+| `accent` | | `true` draws the value with the accent color |
+| `width` | | the width |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetItem(item)` | the element | replaces the fields with a table of the same fields |
+| `element:GetItem()` | table | the fields now shown |
+| `element:SetWidth(width)` | the element | sets the width |
+| `element:PreferredHeight()` | number | the height the content needs |
+
+### tipcard
+
+A floating card with a title, a text and lines of two columns. You fill and show it yourself; it takes no field (any unknown field raises `tipcard has no spec field x`) (TipCard.lua:150).
+
+| Method | Effect |
+| --- | --- |
+| `element:Show(anchor, data)` | fills the card and puts it at the right of `anchor`; `data` is `{ title = text, body = text, lines = { { left, right }, ... } }` |
+| `element:Show()` | shows it again where it was |
+| `element:Hide()` | hides it |
+| `element:IsShown()` | `true` or `false` |
+
+### zoom
+
+A `-` button, a percent readout and a `+` button (Zoom.lua:113). Each click multiplies or divides the value by `step`.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `value` | 0 | the start value (1 is 100 %) |
+| `min`, `max` | 0 and 1 | limits; `min` above `max` raises `zoom min 2 is above max 1` |
+| `step` | 1 | the factor of one click; 0 or less raises `zoom step expects a number above 0, got 0` |
+| `onChange` | | `function(value)` when a click changes the value |
+| `width` | | the full width |
+
+Methods: `SetValue(number)`, `Value()`, `SetRange(min, max, step)`. The buttons grey out at the limits.
+
+### miniview
+
+A small map with a movable viewport frame, for a large area you draw yourself (MiniView.lua:226).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `width`, `height` | the skin's | the size |
+| `draw` | | `function(canvas, element)` called at every refresh; draw in `canvas` |
+| `onPan` | | `function(x, y)` when the player clicks or drags; `x` and `y` run from 0 to 1 |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetViewport(x, y, width, height)` | nothing | the frame shown over the map, four numbers from 0 to 1 |
+| `element:GetViewport()` | four numbers | the same |
+| `element:Canvas()` | frame | the frame to draw in |
+| `element:PixelToUnit(px, py)` | two numbers | a position in pixels to 0..1 |
+| `element:Refresh()` | nothing | calls `draw` again |
+
+### treemap
+
+Rectangles whose areas follow your values (MapView.lua:216).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `items` | | a list of `{ id = anything, value = number, label = text, tone = "accent" or "gray", heat = number }`; an item without `id` raises `treemap item 2 expects a table with an id`; another `tone` raises `treemap tone expects accent or gray, got x` |
+| `width`, `height` | | positive numbers |
+
+A `gray` item gets a shade between two colors of the skin according to `heat` (0 to 1). A label shows only when its rectangle is big enough.
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetItems(items)` | the element | replaces the items |
+| `element:SetSize(width, height)` | the element | resizes and lays out again |
+| `element:Cells()` | list | one `{ id, x, y, w, h, frame, tone, color, labelShown }` per drawn rectangle |
+| `element:Refresh()` | the element | lays out again |
+
+### stacked
+
+Bars over time, each bar a stack of colored segments, one per module (Stacked.lua:314). The Performance page uses it.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `series` | | the data below, or a function that returns it; a function is called again at every refresh. Anything else raises `stacked series expects a table or a function, got x` |
+| `width`, `height` | | the size |
+
+`series` is a table with: `slices` (a list, oldest first; each slice a list of `{ module = name, value = number }`, or `{ others = true, value = n }`), `ceiling` (fixed top of the scale; without it the scale follows the highest bar), `labels` (`{ unit = "ms/s", first = text, last = text }`), `modules` (the order of the colors; only the first 5 get their own color, the others join "Others") and `tips` (one `{ title, body }` per slice, or a function `(index, slice)`).
+
+Methods: `element:SetSeries(data)`, `element:Modules()` (the colored module names), `element:ColorOf(module)` (r, g, b).
+
+### saves
+
+A list of saved items (builds, for example) in groups, with a tool bar, a detail drawer, a status line and the keyboard (Saves.lua:1117).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `view` | | `"list"`, `"grid"` or `"gauge"` |
+| `detail` | | `"inline"` or `"dock"`, where the drawer of the selected item opens |
+| `sort` | | `"name"`, `"pct"` or `"cost"` |
+| `grouped` | | `true` or `false` |
+| `empty` | | the text shown when there is no item |
+| `width` | | the width |
+| `onActivate`, `onMode`, `onMenu`, `onGroupMenu`, `onHover`, `onLeave`, `onNew`, `onSelect`, `onOpen`, `onView`, `onSort` | | callbacks; each must be a function |
+
+A wrong choice raises, for example, `EbonAPI: MyAddon: saves view expects list, grid or gauge, got table`.
+
+| Method | Effect |
+| --- | --- |
+| `element:SetModel(model)` | gives the data (`model.groups`, each with `items`, each item with an `id`); a bad model is reported to the error display, not raised |
+| `element:SetView(view)`, `SetDetail(detail)`, `SetSort(sort, grouped)` | change the look; a bad name raises `saves: SetView expects list, grid or gauge, got x` |
+| `element:SetStatus(message, kind)` | writes the status line; an empty message clears it |
+| `element:Select(id)`, `element:Selected()` | select an item, read the selection |
+| `element:SetHeight(height)`, `SetWidth(width)`, `PreferredWidth()`, `Refresh()` | size and redraw |
+
+### emblem
+
+A round button with an animated mark drawn by the skin: `get` says whether it is on. It needs a provider of the skin (Emblem.lua:961, 1030).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `name` | required | the emblem name; without a provider for it on the active skin, creation raises `EbonAPI: MyAddon: no emblem provider for x on the active skin` |
+| `size` | required | width and height in pixels, above 0 |
+| `get` | required | a function that returns `true` when on; it is read at every refresh |
+| `onClick` | | `function()` |
+| `tip` | | the tooltip |
+
+Methods: `element:SetActive(on)`, `element:Refresh()`. Skins add a provider with `EbonAPI.Emblem.register(name, skinName, { build = function(button, size, on) ... end })` (Emblem.lua:43); a bad `name` or `skinName` raises `EbonAPI: Emblem.register: name expects a non-empty string, got x`, and a provider without `build` raises `provider expects a table with a build function`. `EbonAPI.Emblem.available(name)` is `true` when the active skin has one.
+
+### boardtravel and boardpaper
+
+Two pieces the board of Dress builds for itself (Dress.lua:951, 2762): a travel icon on a board button (`SetPicture(path, trim, grey)`) and the paper background of the detail pane. They take no field. Do not use them in your own windows.
+
+## Marks
+
+Two services draw a small animated mark on a button you already have. They are not Kit kinds: you call them on `EbonAPI`. Each one draws only when the player's skin has a provider for it. Without one, `set` returns `false` and nothing is drawn. Skins add a provider with `register(skinName, { build = function(mark) ... end })`; a `skinName` that is not a text, or a provider without a `build` function, raises `EbonAPI: BuildMark.register: Azeroth: provider expects a table with a build function` (a bad name raises `EbonAPI: BuildMark.register: skinName expects a non empty text`; the messages start with `EchoMark.` for the other service).
+
+### BuildMark
+
+Marks a build button as selected, active or both.
+
+| Call | Effect |
+| --- | --- |
+| `EbonAPI.BuildMark.attach(button, anchor, size)` | prepares the button; `anchor` is the frame the mark follows (the button by default), `size` is its width in pixels (32 by default) |
+| `EbonAPI.BuildMark.set(button, selected, active)` | shows or clears the mark; returns `true` when it is done, `false` when the button was not attached or the skin has no provider |
+| `EbonAPI.BuildMark.state(button)` | returns `selected, active` as two booleans (`false, false` for a button that was not attached) |
+| `EbonAPI.BuildMark.available()` | `true` when the active skin has a provider |
+
+```lua
+local BuildMark = EbonAPI.BuildMark
+BuildMark.attach(disc, disc, 40)
+BuildMark.set(disc, true, false)
+BuildMark.set(disc, false, false)
+```
+
+### EchoMark
+
+Marks an Echo button as wanted or dropped. A dropped Echo is also dimmed.
+
+| Call | Effect |
+| --- | --- |
+| `EbonAPI.EchoMark.attach(button, anchor, size, icon)` | prepares the button; `icon` is the texture to dim for `"drop"` |
+| `EbonAPI.EchoMark.set(button, role)` | `role` is `"want"`, `"drop"` or `nil` to clear; returns `true` when it is done, `false` when the button was not attached or the skin has no provider |
+| `EbonAPI.EchoMark.role(button)` | returns the current role, or `nil` |
+| `EbonAPI.EchoMark.available()` | `true` when the active skin has a provider |
+
+Any other `role` raises `EbonAPI: EchoMark.set: role expects want, drop or nil, got maybe`. The mark moves only while the `huntAnimation` parameter is not `false`; otherwise it shows still.
+
+```lua
+local EchoMark = EbonAPI.EchoMark
+EchoMark.attach(tile, tile, 40, tile.icon)
+EchoMark.set(tile, "want")
+EchoMark.set(tile, nil)
+```
+
+## Living services
+
+`EbonAPI.LivingPage` and `EbonAPI.LivingTree` are services, not Kit kinds: you do not create them with `Add`. They draw the living background of the Dress pages (an animated scene behind the page, in paper style). They draw only when the `prestigeAnimation` parameter is on (the tree: `backgroundAnimations`); otherwise the scene stays still.
+
+### EbonAPI.LivingPage
+
+| Call | Effect |
+| --- | --- |
+| `EbonAPI.LivingPage.add(name, page)` | registers a scene; `page` is a table with the functions `build`, `open`, `update` and `close` (UI/LivingPage.lua:1286) |
+| `EbonAPI.LivingPage.page(name, fond, art)` | shows the scene `name` behind a page and hides the one shown before; `nil` or an unknown name hides the scene. `art` is the page's own picture; it moves to the `BORDER` layer while a scene is shown (UI/LivingPage.lua:1290) |
+| `EbonAPI.LivingPage.scene(parts)` | tells the scene which frames of the prestige page it must follow (`page`, `previous`, `next`, `bar`, `circle`, `button`, `emblem`); the keys you give replace the ones given before (UI/LivingPage.lua:545) |
+| `EbonAPI.LivingPage.model(model)` | marks a 3D model as part of the scene (UI/LivingPage.lua:560) |
+| `EbonAPI.LivingPage.closeScene()` | clears the scene and hides its front layer (UI/LivingPage.lua:576) |
+| `EbonAPI.LivingPage.levels()` | puts the front layer just under the page again, after you changed the page's frame level (UI/LivingPage.lua:567) |
+| `EbonAPI.LivingPage.kit` | a table of drawing helpers for scenes: `draw`, `pin`, `media`, `shelf`, `level`, `sparks`, `quench`, `smooth`, `follow`, `moving`, `glowGrid` (UI/LivingPage.lua:1281) |
+
+Nothing is shown while the active skin has no art folder for it (`page` then does nothing). The prestige reward calls `reward(model)`, `restLine(reward)` and `cast(model, reward, name, view)` belong to the prestige page itself; do not call them.
+
+### EbonAPI.LivingTree
+
+The scene named `ashTree`, registered with `LivingPage.add` (UI/LivingTree.lua:400). It is the ash tree behind the tree page.
+
+| Call | Returns | Effect |
+| --- | --- | --- |
+| `EbonAPI.LivingTree.raise(level, strata, trim)` | nothing | lifts the scene to a frame level, so your frames can stand over or under it (UI/LivingTree.lua:244) |
+| `EbonAPI.LivingTree.layer()` | `strata, level` or nothing | where to put a frame to stand just above the raised scene |
+| `EbonAPI.LivingTree.raised()` | number or `nil` | the raised level while the scene is shown, otherwise `nil` |
+| `EbonAPI.LivingTree.steady()` | `true` or `false` | `true` when the scene sits at the level you asked for |
+| `EbonAPI.LivingTree.frame()` | frame or `nil` | the frame of the scene, once it was built |
+| `EbonAPI.LivingTree.covers(x, y)` | `true` or `false` | `true` when the point is over the raised scene |
+| `EbonAPI.LivingTree.pulse(kind)` | nothing | sends a wave of embers through the tree; `kind` is one of the pulse names of the tree data, an unknown one does nothing, and nothing happens while the scene is hidden or animations are off (UI/LivingTree.lua:385) |
+
+```lua
+local Tree = EbonAPI.LivingTree
+
+if Tree.raised() then
+  print("the tree is on screen")
+end
+```

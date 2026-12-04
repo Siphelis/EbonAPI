@@ -1,0 +1,210 @@
+# Server data: character, affixes and build slots
+
+The read functions of `EbonAPI.Character`, `EbonAPI.Affixes` and `EbonAPI.BuildSlots`. They read the character, the items and the server state, and they never send a message. Each one answers from what is already known: when the server or ProjectEbonhold has not answered yet, the function returns `nil` or an empty table, as described below, and does not raise an error. Read these values when you need them; do not keep a copy, since they change with the character and the server.
+
+## EbonAPI.Character
+
+### GetStats()
+
+Returns the stats of the character as one table. It takes no argument.
+
+- **Return.** A table, never `nil`. It is a deep copy: changing it does not change what EbonAPI keeps.
+- **Fields.** The fields are grouped below.
+
+| Group | Fields |
+| --- | --- |
+| Identity | `level`, `classToken` (the class token, for example `"WARRIOR"`), `powerType` |
+| Primary stats | `strength`, `agility`, `stamina`, `intellect`, `spirit` (effective values) |
+| Attack power | `attackPower`, `rangedAttackPower` (base plus bonus plus malus) |
+| Spell power | `spellPower`, a list of seven numbers, one per spell school (index 1 to 7) |
+| Defence and resources | `armor` (effective), `health` (maximum), `power` (maximum of the power bar, for example mana) |
+| Critical strike | `critMelee`, `critRanged`, `critSpell` (percentages; the spell value is for school 2), `critRatingMelee`, `critRatingRanged`, `critRatingSpell` |
+| Other ratings | `hasteRating`, `hastePercent`, `hitRating`, `hitPercent`, `expertiseRating`, `expertisePercent`, `armorPenRating`, `armorPenPercent`, `defenseRating`, `resilienceRating` |
+| Weapons | `melee` (`min`, `max`, `speed`, `offMin`, `offMax`, `offSpeed`), `ranged` (`min`, `max`, `speed`) |
+| Weapon type | `twoHanded` (boolean, true with a two-handed weapon in the main hand), `titanGrip` (boolean, true when the Titan's Grip spell is known) |
+
+- **Unavailable values.** A rating, a damage value and a speed that the client does not give is `0`. The percentages, the primary stats, `armor`, `health` and `power` are the values the client returned, so they can be `nil` when the client returns nothing. Test them before you do arithmetic on them.
+- **When it is recalculated.** The table is rebuilt at the next call after one of these events: `UNIT_STATS`, `UNIT_AURA`, `UNIT_DAMAGE`, `UNIT_ATTACK_SPEED`, `UNIT_ATTACK_POWER`, `UNIT_MAXHEALTH`, `UNIT_MAXPOWER`, `UNIT_LEVEL`, `PLAYER_LEVEL_UP`, `PLAYER_EQUIPMENT_CHANGED`, `COMBAT_RATING_UPDATE`, `SPELLS_CHANGED`. Between these events, the call returns a copy of the same table. No event is emitted for a change of stats.
+
+Example:
+
+```lua
+local stats = EbonAPI.Character.GetStats()
+print(stats.classToken, stats.spellPower[2], stats.melee.speed)
+```
+
+## EbonAPI.Affixes
+
+Affixes are the enchants that ProjectEbonhold adds to items. Each affix has a family (`familyId`) and a rank (`rank`, from 1 to 5). The data comes from `ProjectEbonhold.AffixDatabase`; without ProjectEbonhold, or without this database, the functions below return `nil` or an empty table.
+
+### Item links
+
+An item link is split with `strsplit(":", link)`. The eighth field is the `enchantId`, read as a number. When that number is absent or below `10000`, the item carries no affix, and the functions that take a link return `nil` or leave the item out of their list.
+
+### GetFamilies()
+
+- **Argument.** None.
+- **Return.** The `families` table of the database, keyed by `familyId`, or `nil` when there is no database. The table is the database's own table: read it, do not write in it.
+
+### GetBySpell(spellId)
+
+- **Argument.** `spellId`, a number.
+- **Return.** `{ familyId, rank, family, entry }`, or `nil` when the spell is unknown or the database is missing. `entry` is `nil` when the family has no entry for that rank.
+
+### GetByEnchant(enchantId)
+
+- **Argument.** `enchantId`, a number.
+- **Return.** The same table as `GetBySpell`, or `nil` for an unknown enchant.
+
+### GetFamilyName(family)
+
+- **Argument.** `family`, a family table, as returned in the `family` field of `GetBySpell` or `GetByEnchant`.
+- **Return.** The name of the family, translated by ProjectEbonhold when it can, otherwise the original name. Returns `nil` when `family` is not a table or has no `name` string.
+
+### RenderText(entry, twoHanded)
+
+- **Argument.** An `entry` table, as returned in the `entry` field of `GetBySpell` or `GetByEnchant`. `twoHanded` is optional; it is passed to the ProjectEbonhold text renderer when it is present.
+- **Return.** The text of the entry without its value markers: the content between `@value@` and `@range@` markers is kept, the markers are removed. The text is the one the client shows, or the translated one when ProjectEbonhold has it. Returns `nil` when `entry` is not a table or has no `text` string.
+
+### AllowedCategories(equipLoc)
+
+- **Argument.** `equipLoc`, the inventory token of an item, for example `"INVTYPE_HEAD"`.
+- **Return.** The table `{ [category] = true }` from `EbonAPI.AffixSlots` for that token, where the categories are numbers from 1 to 5. Returns `nil` when the token is unknown or the table is missing.
+
+Example:
+
+```lua
+local categories = EbonAPI.Affixes.AllowedCategories("INVTYPE_HEAD")
+if categories and categories[2] then
+  print("head items take category 2")
+end
+```
+
+### GetEquipped()
+
+- **Argument.** None.
+- **Return.** A table keyed by inventory slot (1 to 19). Each slot that holds an affixed item gives `{ slot, itemLink, familyId, rank, enchantId, spellId }`. Returns `{}` when no equipped item has an affix. Never `nil`.
+
+### GetBagged()
+
+- **Argument.** None.
+- **Return.** A list, in bag order, of the affixed items in the bags (bags 0 to 4). Each entry is `{ bag, slot, itemLink, familyId, rank, enchantId, spellId }`. Returns `{}` when no bag item has an affix. Never `nil`.
+
+Example:
+
+```lua
+local equipped = EbonAPI.Affixes.GetEquipped()
+for slot, info in pairs(equipped) do
+  print(slot, info.familyId, info.rank)
+end
+```
+
+### IsLearnedReceived()
+
+- **Argument.** None.
+- **Return.** `true` once the server has sent the list of learned affixes (opcode 513), `false` before. Never `nil`.
+
+### GetLearned()
+
+- **Argument.** None.
+- **Return.** `nil` until the list of learned affixes has been received. Then a list of `{ familyId, rank, spellId, enchantId }`, one per learned spell that the database knows. Unknown spell ids are skipped. Returns `{}` when the list is empty.
+
+Use `IsLearnedReceived()` to tell "not received yet" from "none learned".
+
+### IsLearned(enchantId)
+
+- **Argument.** `enchantId`, a number.
+- **Return.** `true` when the list of learned affixes has been received and the family of that enchant is in it (any rank). `false` otherwise, including before the list is received, or when the argument is not a number. Never `nil`.
+
+### ServerPosition(bag, slot)
+
+- **Argument.** `bag` (0 to 4) and `slot`, as in `GetBagged()`.
+- **Return.** Two numbers, the bag and the slot as the server numbers them: `255, 22 + slot` for bag 0, `18 + bag, slot - 1` for the other bags.
+
+### FindTooltipLine(tooltip, enchantId, hint, name)
+
+- **Argument.** `tooltip`, a tooltip frame. `enchantId`, a number. `hint` (optional), a line number to try first. `name` (optional), the tooltip name; by default `tooltip:GetName()`.
+- **Return.** `line, text, index`: the left font string of the first tooltip line (line 2 to 7) that shows the text of that affix, its text, and its line number. Returns `nil` when there is no name, the affix is unknown, or no line matches.
+
+### GetFromLink(link)
+
+- **Argument.** `link`, an item link string.
+- **Return.** `{ familyId, rank, enchantId, spellId, name, text }`, where `name` is the family name (from `GetFamilyName`) and `text` is the result of `RenderText` for the rank. Returns `nil` when the link is not a string, has no affix, or the affix is unknown.
+
+Example:
+
+```lua
+local info = EbonAPI.Affixes.GetFromLink(GetInventoryItemLink("player", 5))
+if info then
+  print(info.name, info.text)
+end
+```
+
+### GetEffect(enchantId)
+
+- **Argument.** `enchantId`, a number.
+- **Return.** The entry `EbonAPI.AffixEffects[enchantId]` as it is stored: the list of effects of that enchant. Returns `nil` for an unknown enchant or when the effect table is missing. See [Effect table](#effect-table-for-the-maintainer) for how the table is built.
+
+### Event AFFIXES_CHANGED
+
+The event is listed with the other events in [Events catalog](events.md). It has no argument; read the affixes again with the functions above in the handler.
+
+It is emitted when the equipped items or the bags change, or when the learned list is received. Each of these triggers restarts a delay of 0.2 seconds, so a burst of changes gives one event, 0.2 seconds after the last change.
+
+Example:
+
+```lua
+EbonAPI:On("AFFIXES_CHANGED", function()
+  local equipped = EbonAPI.Affixes.GetEquipped()
+end)
+```
+
+### Effect table (for the maintainer)
+
+The table `EbonAPI.AffixEffects` (`Server/Data/AffixEffects.lua`) is generated by `Data/Client/outils/generer_effets_affixes.py` from the data extracted from the client, in `Data/Client/20261125/Interface/AddOns/ProjectEbonhold/modules/extraction/affixes_data.lua`. It has one line per enchant id, so one line per rank, and it keeps the values as written in the client text, without any conversion. The script stops with an `ERREUR :` message and writes nothing when it finds a duplicate enchant id, or a family that does not have ranks 1 to 5, or a count of families or ranks that differs from the expected one.
+
+## EbonAPI.BuildSlots
+
+The build slots are the loadout slots of the server: the builds that the server has for the character.
+
+### GetServerSlots()
+
+- **Argument.** None.
+- **Return.** A deep copy of the slots that ProjectEbonhold holds, keyed by slot number. Each entry is `{ slot, name, echoes, verified, missing }`. Returns `nil` when ProjectEbonhold, its `PerkService`, or its slot function is missing, or before the server has sent the slots.
+
+Example:
+
+```lua
+local slots = EbonAPI.BuildSlots.GetServerSlots()
+if slots and slots[1] and slots[1].verified then
+  print(slots[1].name)
+end
+```
+
+### Export(loadout)
+
+- **Argument.** `loadout`, a table `{ echoes, class, name }` in the format of ProjectEbonhold.
+- **Return.** The `EBH1` text of the loadout, as ProjectEbonhold builds it. Returns `""` when `loadout` is `nil`, and `nil` when ProjectEbonhold or its export function is missing.
+
+Example:
+
+```lua
+local text = EbonAPI.BuildSlots.Export(loadout)
+if text == nil then
+  print("ProjectEbonhold is not available")
+elseif text ~= "" then
+  print(text)
+end
+```
+
+### Event BUILD_SLOTS_CHANGED
+
+It has no argument. It is emitted at each received list of builds (`SERVER_BUILDS`), not at each answer about the slots. The event does not carry the slots: read them again with `GetServerSlots()` in the handler.
+
+```lua
+EbonAPI:On("BUILD_SLOTS_CHANGED", function()
+  local slots = EbonAPI.BuildSlots.GetServerSlots()
+end)
+```
+
+To stop listening, call `EbonAPI:Off("BUILD_SLOTS_CHANGED", fn)` with the same function.

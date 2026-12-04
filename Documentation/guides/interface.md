@@ -5,7 +5,7 @@ One window for EbonAPI and the addons that use it, and one set of appearance par
 ## What it does
 
 - EbonAPI has its own window: a column of tabs, pages with titled groups of settings, and a search box that finds an option by name.
-- EbonAPI's own settings live there: the language, the appearance, the connected addons, and the diagnostics. There are no slash commands. Players open the window from the game menu (**Esc → EbonAPI**), from **Interface → AddOns → EbonAPI**, or from the EbonAPI minimap button.
+- EbonAPI's own settings live there: the language, the appearance, the connected addons, the modules (a module is on or off as the game's own addon list says, so there is no second switch in EbonAPI), and the diagnostics, which include the performance page. There are no slash commands. Players open the window from the game menu (**Esc → EbonAPI**), from **Interface → AddOns → EbonAPI**, or from the EbonAPI minimap button.
 - Your addon can hand all of its interface, or only part of it, to EbonAPI: describe the settings in an options table and EbonAPI draws them in its window. Your addon keeps its logic.
 - Your addon can also keep its own interface and read EbonAPI's appearance parameters, with values of its own.
 - To build that interface, the [Kit](kit.md) gives you windows and elements that follow the player's skin.
@@ -107,26 +107,29 @@ The player's choices are saved for the account. Your own values are not saved: s
 
 ### The options table
 
-The root is a group; its `args` table lists the options, each under a key of your choice that does not change between versions. EbonAPI knows the nine types below and the fields listed after them.
+The root is a group; its `args` table lists the options, each under a key of your choice that does not change between versions. EbonAPI knows the ten types below and the fields listed after them.
 
 | Type | Draws | Specific fields |
 | --- | --- | --- |
-| `group` | a tab in the column, or a titled box with `inline = true` | `args`, `inline` |
+| `group` | a tab in the column, or a titled box with `inline = true` | `args`, `inline`, `columns`, `align` |
 | `header` | a title across the page, its `name` | |
 | `description` | a paragraph, its `name` | `fontSize`: `"small"`, `"medium"`, `"large"` |
 | `toggle` | a check box | |
-| `range` | a slider with its minimum, maximum and value | `min`, `max`, `softMin`, `softMax`, `step`, `isPercent` |
-| `select` | a drop-down list | `values`, `sorting` |
+| `range` | a slider with its minimum, maximum and value | `min`, `max`, `softMin`, `softMax`, `step`, `isPercent`, `labelLeft` |
+| `select` | a drop-down list | `values`, `sorting`, `labelLeft` |
 | `color` | a color swatch | `hasAlpha` |
-| `execute` | a button | `func` |
+| `execute` | a button, or an arrow button with `arrow` | `func`, `arrow`, `labelLeft`, `buttonText` |
 | `input` | a text field | `multiline` |
+| `frame` | a free frame built by your `build` function, full page width | `build`, `height` |
 
 - `range` needs `min` and `max`, with `min` below `max`. The slider shows `softMin` to `softMax` when you give them, and the value is always kept between `min` and `max`. `step` defaults to `0.01` with `isPercent`; otherwise to `1` when the slider's range is 10 or more wide, else `0.01`. The slider's range is `softMin` to `softMax` when you give them, otherwise `min` to `max`.
-- `select` takes `values` as a table `{ key = text }`, or a function or method name returning one. The choices are sorted by text. With `sorting`, a list of keys, only those keys are shown, in that order.
+- `select` takes `values` as a table `{ key = text }`, or a function or method name returning one. The choices are sorted by text. With `sorting`, a list of keys (or a function that returns one), only those keys are shown, in that order.
 - `input` with `multiline = true` is a box of several lines; give a number for the number of lines.
+- `execute` with `arrow = "UP"` or `"DOWN"` is a small button that shows an arrow instead of its name, such as the buttons that move an entry of a list; its name and `desc` show in its tooltip, and the skin gives its look and size.
+- A `group` with `columns`, a whole number, lays its options out in a grid: the cells fill row by row, each column is as wide as its widest option, and each option is centered in the height of its row. An option without `width` takes the width of its text there. `align = "CENTER"` centers the grid on the page or in the box; `"LEFT"`, the default, keeps it on the left. A grid wider than the page lays its options out like any page. A cell holds one option: a header, a description, a titled box or a multiline `input` cannot be in a grid, and descriptions stay in the tooltips.
 - `toggle`, `range`, `select`, `color` and `input` need `get` and `set`, on themselves or on a parent group. `execute` needs `func`. `group` needs `args`.
 
-Every option requires `name` and may declare `desc` (its tooltip), `order`, `width`, `disabled`, `hidden`, `arg` and `handler`.
+Every option except `frame` requires `name`, and every option may declare `desc` (its tooltip), `order`, `width`, `disabled`, `hidden`, `arg`, `handler`, `row`, `column`, `indent` and `dock` (see [Rows and columns](#rows-and-columns)).
 
 - `order` is a number, `100` when missing. Options with the same order are sorted by name.
 - `width` is `"half"`, `"normal"` (the default), `"double"`, `"full"`, or a number of standard widths. A standard width is 170 pixels in the default skin.
@@ -151,7 +154,52 @@ While a page is drawn, an option whose `get`, `desc`, `disabled` or `values` rai
 
 **Refresh.** After the player changes an option or presses a button, EbonAPI draws the page again, so `hidden` and `disabled` follow. When your values change from elsewhere, call `api:RefreshOptions()`.
 
-**Search.** The search box finds options by name, whatever the case, in the tabs of every addon. Groups, headers and descriptions are not searched.
+**Search.** The search box finds options by name, whatever the case, in the tabs of every addon. Groups, headers, descriptions and frames are not searched.
+
+### Rows and columns
+
+Options can share a line, and a page or a box can be split into two columns. `labelLeft` and `buttonText` change how one option is drawn; `row`, `column`, `indent` and `dock` place it; `columns` splits a page or a group.
+
+- `labelLeft`, a boolean on `range`, `select` and `execute`: the name sits to the left of the control, on one line. Without it, the name stays above the control. Any other type refuses it.
+
+  ```lua
+  volume = { type = "range", order = 2, name = function() return L.VOLUME end, min = 0, max = 1, step = 0.05, labelLeft = true },
+  ```
+
+- `buttonText`, a string on `execute`: the text of the button when `labelLeft` is true. It must be a string, not a function, so it does not follow a language change; the name stays a function.
+
+  ```lua
+  reset = { type = "execute", order = 9, name = function() return L.RESET end, labelLeft = true, buttonText = "Reset", func = resetAll },
+  ```
+
+- `row`, a string or a number, on an option: consecutive options with the same `row` sit on one line. An option without `row`, or a group, ends the line, and a group cannot have a `row`. The line is as tall as its tallest option; when the options are too wide for the page, the line wraps.
+
+  ```lua
+  posX = { type = "range", order = 4, row = "pos", name = function() return L.POS_X end, min = 0, max = 100, step = 1 },
+  posY = { type = "range", order = 5, row = "pos", name = function() return L.POS_Y end, min = 0, max = 100, step = 1 },
+  ```
+
+- `dock = "bottom"`, on an option other than a group: the option leaves the flow and sits at the foot of the page, after the other options, with the usual gap of the skin below it. When the page is shorter than the window, the space between the content and the docked options stays empty; when it is taller (scrolling), they simply follow the content, without overlap. Docked options keep their `order`; consecutive ones with the same `row` and the same `dock` share a line, so `dock` works with `row`. In a page with `columns`, the docked options of each column follow that column. Any other value, or a group with `dock`, is rejected.
+- `indent`, a positive whole number, on an option or a group: the option is moved right by that many levels, so a setting that depends on a toggle sits under it. A level is the skin parameter `page.indent` (pixels, 18 by default); the option, and its inline description, lose that width. It works in a column, in an inline group and in a `row` (each option of the line carries its own). Without `indent`, nothing changes. A page or a tab ignores it.
+
+  ```lua
+  sounds = { type = "toggle", order = 1, name = function() return L.SOUNDS end },
+  volume = { type = "range", order = 2, indent = 1, name = function() return L.VOLUME end, min = 0, max = 1, step = 0.05 },
+  ```
+
+- `column`, 1 or 2, on an option or a group: the option goes in that column of its page or box.
+- `columns`, 1 or 2, on the root or on a group: the page or the box has two columns. Its height is that of the taller column. When the page is too narrow, it falls back to one column.
+
+  ```lua
+  args = {
+    sounds = { type = "toggle", order = 1, column = 1, name = function() return L.SOUNDS end },
+    volume = { type = "range", order = 2, column = 2, name = function() return L.VOLUME end, min = 0, max = 1, step = 0.05 },
+  },
+  ```
+
+  Put `columns = 2` next to `args` on the root or on the group that holds them.
+
+Here `columns` on a page or a group means the number of columns, 1 or 2. It is not the grid of cells described above for a group, which keeps its meaning.
 
 ## API
 
@@ -177,12 +225,14 @@ While a page is drawn, an option whose `get`, `desc`, `disabled` or `values` rai
 
 `api:SetParameter` does not send `PARAMETER_CHANGED`: repaint yourself after you call it.
 
+The event also fires for a few EbonAPI display switches that are not parameters (such as `showFps` or `huntAnimation`). Ignore a name you do not know, or read the parameters again with `api:GetParameters()`.
+
 ## Limits
 
 | | Value |
 | --- | --- |
 | Parameters | the eight in the table above |
-| Option types | the nine in the table above |
+| Option types | the ten in the table above |
 | Tabs in the column | your root and one level of groups |
 | Width unit | 170 pixels in the default skin |
 

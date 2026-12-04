@@ -131,4 +131,4 @@ api:MinimapButton({
 7. The minimap button opens and closes the window. The window title, the lines and the tooltip follow the player's language.
 
 !!! tip "🎮 Try it"
-    Click the RunTracker button on the minimap: the summary window opens, with your best and the run lines once the server has sent data. In the EbonAPI window, **Diagnostics → Reports → Trace**, with **Trace filter** set to `recv`, shows the `PLAYER_RUN_DATA` messages as they arrive, with their size. **Debug messages → For the chosen addon** with **Addon** set to RunTracker shows the gains between two messages.
+    Click the RunTracker button on the minimap: the summary window opens, with your best and the run lines once the server has sent data.

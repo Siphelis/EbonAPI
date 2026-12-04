@@ -100,7 +100,7 @@ end
 
 `api:LastValue(event)` returns the values of the last time the event fired, or `nil` when nothing is kept, including when the event is not sticky.
 
-Sticky events: `READY`, `LANGUAGE_CHANGED`, `CHANNEL_JOINED`, `SERVER_RUN_DATA`, `SERVER_INTENSITY`, `SERVER_ASH`, `SERVER_MULTIPLIER`, `SERVER_BUILDS`, `SERVER_BUILD_ACTIVE`, `SERVER_LOADOUT`.
+Sticky events: `READY`, `EBONHOLD_READY`, `CHANNEL_JOINED`, `SERVER_RUN_DATA`, `SERVER_ASH`, `SERVER_POOLS`, `SERVER_MULTIPLIER`, `SERVER_BUILDS`, `SERVER_BUILD_ACTIVE`, `SERVER_LOADOUT`, `SERVER_CALLBOARD`, `SERVER_OFFER`, `SERVER_PERKS`, `SERVER_ORBS`, `SERVER_CATALOG`, `CALLBOARD_UI_CREATED`, `TREE_UI_CREATED`, `TREE_UI_DRESSED`, `TREE_UI_UNDRESSED`. A sticky event keeps `nil` like any value: `SERVER_CALLBOARD` replays `nil` when the server last turned the board off.
 
 !!! warning
     Because the replay happens inside `api:On`, your callback may run before the line after `api:On` executes. Make sure everything the callback uses exists before you subscribe.
@@ -170,11 +170,34 @@ api:Untick(id)
 `fn(every)` runs about every `every` seconds. The first call comes after one full interval.
 
 - `id` is a text that belongs to your addon: `"poll"` in MyAddon and `"poll"` in another addon are two different tickers.
-- Calling `api:Tick` again with the same id replaces the interval and the function.
+- Calling `api:Tick` again with the same id replaces the interval and the function. The countdown starts again only when the interval changes.
 - `every` is a number of seconds, greater than zero.
 - A ticker runs at most once per screen refresh.
 - An error inside `fn` is reported through the game's error display, recorded in the trace as an `error` under your addon name, and the ticker keeps running.
 - `api:Untick(id)` returns `true` when the ticker existed. Removing a ticker from inside its own callback is safe.
+
+### One-shot timers
+
+```lua
+api:After(id, delay, fn)
+api:CancelAfter(id)
+```
+
+`fn()` runs once, about `delay` seconds later, without arguments. The game 3.3.5 has no `C_Timer`: this is the way to wait.
+
+- `id` is a text that belongs to your addon, like a ticker id. Calling `api:After` again with the same id replaces the pending timer and starts its countdown again.
+- `delay` is a number of seconds, greater than zero.
+- The timer is gone once `fn` has run; an error inside `fn` is reported like a ticker's.
+- `api:CancelAfter(id)` returns `true` when a pending timer was removed, `false` when there was none.
+- `api:OffAll()` cancels every pending timer of your addon.
+
+```lua
+api:After("stop", 30, function()
+  api:Untick("countdown")
+end)
+
+api:CancelAfter("stop")   -- true: the countdown keeps running
+```
 
 ```lua
 local L = api:Locale({
@@ -208,7 +231,9 @@ end)
 | `api:OnEvent(event, fn)` | WoW event name, function | `true`, or `false` if already registered | event is not a string, fn is not a function |
 | `api:OffEvent(event, fn)` | WoW event name, function | `true` if something was removed | |
 | `api:Tick(id, every, fn)` | id, seconds, function | `true` | `id` is not a string, fn is not a function, `every` is not a number above zero |
-| `api:Untick(id)` | id | `true` if the ticker existed | |
+| `api:Untick(id)` | id | `true` if the ticker existed | `id` is not a string |
+| `api:After(id, delay, fn)` | id, seconds, function | `true` | `id` is not a string, fn is not a function, `delay` is not a number above zero |
+| `api:CancelAfter(id)` | id | `true` if a pending timer was removed | `id` is not a string |
 | `EbonAPI:DeclareSticky(event)` | event name | | |
 | `EbonAPI:ClearSticky(event?)` | event name, or nothing for all | | |
 
@@ -223,6 +248,11 @@ The messages raised, exactly:
 | `api:Tick` | `EbonAPI:Tick expects a ticker id, got <type>` |
 | `api:Tick` | `EbonAPI:Tick expects a function for '<id>', got <type>` |
 | `api:Tick` | `EbonAPI:Tick: invalid interval for '<id>', expected a number above 0, got <value>` |
+| `api:Untick` | `EbonAPI:Untick expects a ticker id, got <type>` |
+| `api:After` | `EbonAPI:After expects a ticker id, got <type>` |
+| `api:After` | `EbonAPI:After expects a function for '<id>', got <type>` |
+| `api:After` | `EbonAPI:After: invalid interval for '<id>', expected a number above 0, got <value>` |
+| `api:CancelAfter` | `EbonAPI:CancelAfter expects a timer id, got <type>` |
 
 ## Events
 
@@ -231,6 +261,7 @@ The messages raised, exactly:
 | `READY` | version | yes | once EbonAPI's services are enabled after `PLAYER_LOGIN`; a later subscriber gets it at once |
 | `ADDON_CONNECTED` | name | no | the first time an addon name is connected with `EbonAPI:NewAddon` |
 | `FEATURE_CHANGED` | name, available | no | a ProjectEbonhold service is checked for the first time (`available` can already be `false`), or its availability changes |
+| `EBONHOLD_READY` | features | yes | once per session, after the first `PLAYER_ENTERING_WORLD` has been handled: ProjectEbonhold's frames built late exist. Start there what needs them; see [ProjectEbonhold](ebonhold.md#frames-born-late) |
 
 ## Limits
 
@@ -239,9 +270,10 @@ The messages raised, exactly:
 | Values carried by an event | 6, after the event name |
 | Tickers: first call | after one full interval |
 | Tickers: calls | at most one per screen refresh |
+| One-shot timers: calls | one, then the timer is gone |
 
 !!! tip "🎮 Try it"
-    In the EbonAPI window, **Diagnostics → Debug messages** turns your `api:Debug` lines on: choose your addon under **Addon**, then switch on **For the chosen addon**, or switch on **All addons**. The lines from the examples above then show in chat.
+    In the EbonAPI window, switch on **Debug mode** in the **Problems** page to turn the `api:Debug` lines on. It is reset at every login.
 
 ## See also
 

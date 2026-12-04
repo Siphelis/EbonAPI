@@ -22,6 +22,17 @@ Some problems are not raised. EbonAPI reports them to the same error display and
 | `EbonAPI:NewAddon: "MyAddon": updates needs a version, from the version option or ## Version in the .toc, got nil` | add a `## Version: 1.0.0` line to the `.toc`, or pass `version`; the text must read `major.minor.patch`, such as `1.2.0` or `1.2.0-3` |
 | `EbonAPI: the event name must be a string, got number` | pass the event name as a string |
 | `EbonAPI: the callback for 'READY' must be a function, got nil` | pass a function; check that it is defined before you call `api:On` |
+| `EbonAPI:Untick expects a ticker id, got nil` | pass the ticker id you gave to `api:Tick`, as a string |
+| `EbonAPI:CancelAfter expects a timer id, got nil` | pass the timer id you gave to `api:After`, as a string |
+| `api:Trace: kind must be a non-empty string` | give the first argument a text such as `"sync"` |
+| `EbonAPI: MyAddon: api:Requires expects a list, got string` | pass a table of names, not one name |
+| `EbonAPI: MyAddon: the problem prefix must be uppercase ASCII letters, got my1` | give `api:Problems` a prefix of capital letters A to Z, such as `"MYADDON"` |
+| `EbonAPI: MyAddon: the problem catalogue must be a table, got nil` | pass the catalogue as a table of `["AREA.NAME"] = { class = ... }` |
+| `EbonAPI: MyAddon: the problem options must be a table, got string` | pass the options as a table, or leave them out |
+| `EbonAPI: MyAddon: the problem option "color" is unknown or not a boolean` | use only `alert`, `line`, `center` or `badge`, each set to `true` or `false` |
+| `EbonAPI: MyAddon already declares the problem prefix "MYADDON"` | call `api:Problems` once, or always with the same prefix |
+| `EbonAPI: MyAddon: problem "AREA.NAME" has an unknown class "oops"` | give every problem a `class` of `refus`, `echec`, `partiel`, `panne`, `bug`, `rejet` or `reparation` |
+| `EbonAPI: MyAddon: unknown problem code "AREA.NAME"` | `api:Problem("AREA.NAME")` needs a code that you declared with `api:Problems` |
 
 ## WoW events and tickers
 
@@ -83,6 +94,11 @@ Not raised: when the game's own function that opens or copies the link fails, th
 | `EbonAPI: MyAddon: option "mode" (select) sorting must be a table or a function, got string` | give `sorting` a list of keys, or a function that returns one |
 | `EbonAPI: MyAddon: option "reset" (execute) needs a func, on itself or on a parent group` | give `func` |
 | `EbonAPI: MyAddon: option "sounds" width must be "half", "normal", "double", "full" or a number, got huge` | use one of the widths listed |
+| `EbonAPI: MyAddon: option "list.up" (execute) arrow must be "UP" or "DOWN", got LEFT` | use `"UP"` or `"DOWN"`, or leave `arrow` out for a button with its name |
+| `EbonAPI: MyAddon: option "list" (group) columns must be a whole number of 1 or more, got 0` | give the number of columns of the grid, or leave `columns` out |
+| `EbonAPI: MyAddon: option "list" (group) align must be "LEFT" or "CENTER", got RIGHT` | use `"LEFT"` or `"CENTER"` |
+| `EbonAPI: MyAddon: option "list" (group) align places a grid, it needs columns` | give `columns`, or leave `align` out |
+| `EbonAPI: MyAddon: option "list" (group) has columns, its option "intro" (description) cannot sit in a cell` | move headers, descriptions, titled boxes and multiline inputs out of the grid; the message names `header`, `description`, `titled box` or `multiline input` |
 | `EbonAPI: MyAddon: option "sounds" get must be a function or a method name, got number` | pass a function, or the name of a method of `handler`; the same message exists for `set`, `func`, `disabled`, `hidden` and `values` |
 | `EbonAPI: MyAddon: option "sounds" desc must be a string or a function, got number` | give `desc` a text or a function |
 | `EbonAPI: MyAddon: option "sounds" order must be a number or a function, got string` | give `order` a number or a function |
@@ -105,14 +121,17 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: element "text" does not scroll, it does not accept scroll` | only `group`, `panel` and windows take `scroll` |
 | `EbonAPI: MyAddon: layout expects VERTICAL, HORIZONTAL, GRID, FLOW or NONE, got DIAGONAL` | give `layout` one of the five values; only `bar`, `grid`, `group`, `panel` and windows take it |
 | `EbonAPI: MyAddon: SetOrientation expects VERTICAL, HORIZONTAL, GRID, FLOW or NONE, got DIAGONAL` | pass one of the five values to `container:SetOrientation` |
-| `EbonAPI: MyAddon: frame expects flat, small or large, got thick` | give `frame` on a `bar` or a `grid` one of the three names, in any case |
+| `EbonAPI: MyAddon: frame expects flat, small or large, got thick` | give `frame` on a `bar`, a `grid`, a `list` or a `tree` one of the three names, in any case |
+| `EbonAPI: MyAddon: size expects small, medium or large, got huge` | give `size` on a `list` or a `tree` one of the three names, in any case, or leave it out |
+| `EbonAPI: MyAddon: border expects a palette color, got red (known: bg, bgSoft, ...)` | give `color` and `border` on a `bar` or a `grid` the name of a palette color, or leave them out |
 | `EbonAPI: MyAddon: spacing expects a number, got x` | `spacing`, `wrap`, `padding`, `columns`, `min`, `max` and `step` are numbers |
 | `EbonAPI: MyAddon: columns expects a whole number of at least 1, got 0` | give `columns` a whole number from 1 up |
 | `EbonAPI: MyAddon: step expects a number above 0, got 0` | give a `range` a `step` above zero, or leave it out |
 | `EbonAPI: MyAddon: range expects min lower than max, got min 5 and max 1` | give a `range` a `min` lower than its `max` |
 | `EbonAPI: MyAddon: tip expects a string or a function, got 5` | `tip` and `link` are texts or functions |
 | `EbonAPI: MyAddon: tipKey expects a string, got 5` | give `tipKey` the key of a text of your addon, as a string |
-| `EbonAPI: MyAddon: color expects a palette color, got red (known: bg, bgSoft, ...)` | give `color` the name of a palette color; the message lists all 31 |
+| `EbonAPI: MyAddon: color expects a palette color, got red (known: bg, bgSoft, ...)` | give `color` the name of a palette color; the message lists all 34 |
+| `EbonAPI: MyAddon: badge expects take, daily, active, dailyActive or ready, got x` | give a `card` a `badge` of one of the five values, a function that returns one, or `nil` for none; see [Elements: card](elements.md#card) |
 | `EbonAPI: MyAddon: onClick expects a function, got 5` | every field that starts with `on` and a capital letter, and `preClick`, is a function |
 | `EbonAPI: MyAddon: element "heading" does not handle onClick` | `onClick`, `menu` and `shortcut` belong to `button`, `secure`, `icon`, `slot` and `handle`; `menu` also to `list`, `tree` and `table` |
 | `EbonAPI: MyAddon: shortcut expects an id of letters, digits or _, got my key` | give `shortcut` letters, digits and `_` only, or `false` |
@@ -129,12 +148,68 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: api:Dialog expects a table, got string` | pass the dialog's fields as a table; for a yes or no question, `api:Confirm(text, onYes, onNo)` takes plain arguments |
 | `EbonAPI: MyAddon: api:Dialog choices expects tables with text and value, got x at 1` | make every choice a table with `text` and `value`; the message gives the position of the bad one |
 | `EbonAPI: MyAddon: api:Notify expects a table, got string` | pass the options as a table, or leave the second argument out |
-| `EbonAPI: MyAddon: unknown element "slider" (known: arrow, bar, button, chart, color, grid, group, handle, heading, icon, input, list, model, panel, progress, range, secure, select, shortcut, slot, status, table, tabs, text, timer, toggle, tree)` | use one of the elements listed; `api:Elements()` returns the same list |
+| `EbonAPI: MyAddon: unknown element "slider" (known: affixSlot, affixTile, arrow, band, bar, bare, boardpaper, boardtravel, buildCard, buildRow, button, card, cardHeader, chart, checkBox, choice, codeBox, color, counter, echoTile, emblem, grid, group, handle, heading, icon, input, list, miniview, model, panel, pill, portrait, progress, railDisc, range, round, saves, secure, select, shortcut, slot, stack, stacked, status, table, tabs, text, tile, timer, tipcard, toggle, tree, treemap, weightRow, zoom)` | use one of the elements listed; `api:Elements()` returns the same list |
+| `EbonAPI: MyAddon: stack expects kinds, a table of functions that build an element` | give the `stack` its `kinds`: `{ card = function(parent) ... end }` |
+| `EbonAPI: MyAddon: SetItems: item 3 needs a key and a kind` | each item of a `stack` has a `key`, unique, and a `kind` of its `kinds` |
+| `EbonAPI: MyAddon: SetItems: item 4 has the key of item 2` | give each item of a `stack` its own key |
+| `EbonAPI: MyAddon: SetItems: tail expects a number of 0 or more, got x` | `tail` is the room under the items, in pixels |
+| `EbonAPI: MyAddon: stack item kind "x" is not in kinds` | add the kind to `kinds`, or give the item a kind it has |
 | `EbonAPI: MyAddon: element "button" expects a table, got string` | pass the element's fields as a table, or nothing |
 | `EbonAPI: MyAddon: a secure element cannot be created during combat` | create `secure` elements, and `icon` elements with a `spell`, `item` or `macro`, out of combat; `api:AfterCombat(fn)` runs `fn` once the fight is over |
-| `EbonAPI: MyAddon: list item color "red" is not a palette color (known: bg, bgSoft, card, border, borderDim, button, buttonBorder, buttonHover, buttonDisabledBorder, buttonText, buttonDisabledText, checkbox, checkboxBorder, checked, thumb, selected, selectedText, text, muted, title, heading, menu, shadow, focus, buttonHoverFill, rowHover, headerBg, navBg, pageBg, footerBg, success)` | give `color` one of the names listed, or leave it out; the error comes when you pass the items, to the element or to `SetItems` or `SetNodes`, and nothing is stored |
+| `EbonAPI: MyAddon: list item color "red" is not a palette color (known: bg, bgSoft, card, border, borderDim, button, buttonBorder, buttonHover, buttonDisabledBorder, buttonText, buttonDisabledText, checkbox, checkboxBorder, checked, thumb, selected, selectedText, text, muted, title, heading, menu, shadow, focus, buttonHoverFill, rowHover, headerBg, navBg, pageBg, footerBg, menuBg, success, active, danger, meta)` | give `color` one of the names listed, or leave it out; the error comes when you pass the items, to the element or to `SetItems` or `SetNodes`, and nothing is stored |
+| `EbonAPI: MyAddon: list item tag expects a text or a number, got table` | give `tag` a short text or a number, or leave it out |
+| `EbonAPI: MyAddon: list item tagColor "red" is not a palette color (known: ...)` | give `tagColor` the name of a palette color, or leave it out for the skin's |
 | `EbonAPI: MyAddon: api:SetShortcut expects an id of letters, digits or _, got nil` | pass the same id as the `shortcut` field of the element, letters, digits and `_` only |
 | `EbonAPI: MyAddon: api:AfterCombat expects a function, got nil` | pass a function |
+| `EbonAPI: MyAddon: glyph expects a string, got 5` | give `glyph` the name of a glyph, as a text |
+| `EbonAPI: MyAddon: unknown glyph "star2"` | use a glyph name that EbonAPI draws; see [Elements](elements.md) |
+| `EbonAPI: MyAddon: inline expects true or false, got x` | pass `true` or `false` |
+| `EbonAPI: MyAddon: bubble expects a function, got x` | pass a function |
+| `EbonAPI: MyAddon: maxRows expects a whole number of at least 1, got 0` | give `maxRows` a whole number from 1 up |
+| `EbonAPI: MyAddon: element "window" field "matter" must be "wood" or nil` | give `matter` the text `"wood"`, or leave it out |
+| `EbonAPI: MyAddon: attach expects a table, got string` | pass `attach` as a table; the messages for `attach.frame`, `attach.anchor` and `attach.ancestor` (expect a frame), `attach.side` (`LEFT` or `RIGHT`), `attach.inside` (a boolean), `attach.gap` and `attach.insets.<name>` (numbers) and `attach.insets` (a table) follow the same shape |
+| `EbonAPI: MyAddon: api:Dialog content expects a function, got string` | give `content` a function that fills the dialog |
+| `EbonAPI: MyAddon: api:BoardTab expects a table, got string` | pass the tab's fields as a table |
+| `EbonAPI: MyAddon: api:BoardTab does not know the field "color"` | use only the fields of the tab |
+| `EbonAPI: MyAddon: api:BoardTab field "label" does not take number` | give the field a value of the right type |
+| `EbonAPI: MyAddon: api:BoardVoletSet takes a header key, false or nil, got number` | pass the header key as a string, or `false` or `nil` to close |
+| `EbonAPI: Common: "name" is not declared` | `Common` knows only the names EbonAPI declares; a set also raises `expects a boolean, got string` when the type is wrong |
+
+### Kit pieces
+
+The pieces of [Elements: Pieces](elements.md) check their fields the same way. The message starts with `EbonAPI: MyAddon: `, then the name of the piece, the field and what it expects. Pass the field as the message says. Examples:
+
+| Message | Fix |
+| --- | --- |
+| `EbonAPI: MyAddon: choice items expects a list, got nil` | give a `choice` a list of items |
+| `EbonAPI: MyAddon: choice item 2 expects a table, got string` | make each item a table with `id` and `text` |
+| `EbonAPI: MyAddon: choice item 2 id expects a string or a number, got table` | give each item an `id` |
+| `EbonAPI: MyAddon: choice item id one is used twice` | give each item its own `id` |
+| `EbonAPI: MyAddon: choice item 2 text expects a string, got nil` | give each item a `text` |
+| `EbonAPI: MyAddon: choice item 2 count expects a number, got x` | `count` is a number, or leave it out |
+| `EbonAPI: MyAddon: choice item 2 reached expects a boolean, got x` | `reached` is `true` or `false`; it marks a step the player has already reached |
+| `EbonAPI: MyAddon: choice shape expects segment or chips, got row` | give `shape` `"segment"` or `"chips"` |
+| `EbonAPI: MyAddon: choice value x is not one of the items` | give `value` the `id` of one of the items |
+| `EbonAPI: MyAddon: onChange expects a function, got x` | pass a function |
+| `EbonAPI: MyAddon: affixTile state expects equipped, learned, bag or unlearned, got x` | use one of the four states |
+| `EbonAPI: MyAddon: echoTile state expects normal, dim or missing, got x` | use one of the three states; `tile:SetState` raises the same message |
+| `EbonAPI: MyAddon: weightRow state expects none, locked or banned, got x` | use one of the three states |
+| `EbonAPI: MyAddon: pill level expects ok, warn, bad or info, got x` | use one of the four levels |
+| `EbonAPI: MyAddon: tile level expects ok, warn or bad, got x` | use one of the three levels |
+| `EbonAPI: MyAddon: saves view expects list, grid or gauge, got x` | the same rule holds for `detail` (`inline` or `dock`) and `sort` (`name`, `pct` or `cost`) |
+| `EbonAPI: MyAddon: counter token expects one of ..., got x` | use a token name listed in the message |
+| `EbonAPI: MyAddon: treemap tone expects accent or gray, got x` | use `"accent"` or `"gray"` |
+| `EbonAPI: MyAddon: zoom min 5 is above max 1` | give `min` a value not above `max` |
+| `EbonAPI: MyAddon: emblem size expects a number above 0, got x` | give `size` a number above zero |
+| `EbonAPI: MyAddon: no emblem provider for crest on the active skin` | use an emblem name that the active skin draws |
+| `EbonAPI: MyAddon: bare frame expects flat, small or large, got thick` | give `frame` one of the three names; `bare:SetFrameStyle` raises `EbonAPI: bare SetFrameStyle expects flat, small or large, got thick` |
+| `EbonAPI: MyAddon: bare border expects a color key, got 5` | give the name of a palette color; the number fields of a `bare` say `expects a number` |
+| `EbonAPI: MyAddon: affixSlot slot expects a number, got nil` | give an `affixSlot` its `slot` number; its text fields say `expects a string` |
+| `EbonAPI: MyAddon: buildRow missing expects a number, got x` | `missing` is a number; `echoes` must be a list and `onClick` a function |
+| `EbonAPI: MyAddon: emblem get expects a function, got x` | `get` is a function; `name` is a string and `size` a number above 0 |
+| `EbonAPI: MyAddon: buildCard echoes expects a table, got x` | other fields of the pieces (`text`, `number`, `function`, `boolean` types) raise `<piece> <field> expects a <type>, got <value>` |
+
+Pieces also check their own methods, for example `EbonAPI: counter SetToken expects one of ..., got x` (use a token named in the message), `EbonAPI: counter SetIcon expects a texture path or nil, got 5`, `EbonAPI: round SetIcon expects a texture path, got 5` or `EbonAPI: zoom SetValue expects a number, got nil`.
 
 ## Minimap button
 
@@ -152,6 +227,8 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: RegisterSkin expects a skin name, got nil` | pass the skin's name as a non-empty string |
 | `EbonAPI: RegisterSkin: skin "Night" expects a table, got string` | pass the skin's values as a table |
 | `EbonAPI: RegisterSkin: skin "Night" is already registered` | give the skin a name no other skin uses |
+| `EbonAPI: unknown skin "Nigth" (known: Azeroth, ...)` | choose one of the skins in the list; the message lists every registered skin |
+| `EbonAPI: the skin of the session is read before EbonAPI applies it` | read the skin after login, not while your files load |
 | `EbonAPI: Bricks.build: no built-in brick "glass" for slot "range"` | `B.build(slot, name, parent)` builds only the bricks that come with EbonAPI; use one of those names for that slot, such as `default` |
 
 The problems below are not raised. EbonAPI reports every problem of the skin to the same error display, does not register the skin, and `EbonAPI:RegisterSkin` returns `false`. Fix them all and register the skin again. Each message starts with `EbonAPI: skin "Night": `.
@@ -166,7 +243,7 @@ The problems below are not raised. EbonAPI reports every problem of the skin to 
 | `parameter "page.addons" expects one of CARDS, LIST, got GRID` | give one of the values listed |
 | `parameter "widgets.button.brick" expects a brick name, got 5` | give the name of a brick, as a non-empty text |
 | `parameter "header.title.font" expects one of button, large, normal, small, got huge` | give one of the four text sizes listed |
-| `parameter "header.title.color" expects a palette color name (bg, bgSoft, ...), got red` | give the name of a palette color; the message lists all 31 |
+| `parameter "header.title.color" expects a palette color name (bg, bgSoft, ...), got red` | give the name of a palette color; the message lists all 34 |
 | `parameter "media.solid" expects a texture path, or "" for none, got number` | give a texture path as a text, or `""` for none; sound parameters say `a sound path` |
 | `parameter "window.glass.enabled" expects a boolean, got string` | pass `true` or `false` |
 | `parameter "fonts.normal.file" expects a font file or "game", got 5` | give the path of a font file, or `"game"` |
@@ -175,7 +252,7 @@ The problems below are not raised. EbonAPI reports every problem of the skin to 
 | `keys must be texts, got 1 in "(root)"` | name every value; the message says in which section the numbered key is |
 | `parent must be a skin name, got number` | give `parent` the name of another skin |
 | `bricks must be a table of slots, got string` | write `bricks = { button = { glass = function(parent, B) ... end } }` |
-| `unknown brick slot "slider" (known: button, close, color, execute, group, heading, input, minimap, range, row, scroll, section, select, tab, text, toggle)` | use one of the slots listed |
+| `unknown brick slot "slider" (known: arrowButton, button, card, cardHeader, close, color, execute, group, heading, input, minimap, picture, range, row, scroll, section, select, slot, tab, text, toggle)` | use one of the slots listed |
 | `brick slot "button" expects a table of name = constructor, got function` | put each constructor under a name: `button = { glass = function(parent, B) ... end }` |
 | `brick "button.glass" must be a function, got table` | give the brick a constructor function |
 
@@ -205,14 +282,74 @@ A failing constructor reports its own error text after `the default one applies:
 | `EbonAPI.Bridge.on expects a numeric opcode, got string` | the same, for `EbonAPI.Bridge.on` |
 | `EbonAPI.Bridge.on expects a function for opcode 13, got nil` | pass a function |
 | `EbonAPI.Bridge.send expects a numeric opcode, got string` | use `EbonAPI.CS.NAME`, a number |
-| `EbonAPI.Bridge.send: payload of 260 bytes for opcode 341, the limit is 240` | shorten the body; the number in the message is the total you must stay under |
+| `EbonAPI.Bridge.send expects a string body, got table` | pass text, a number or `nil` as the body |
+| `EbonAPI.Bridge.send: body of 800000 bytes for opcode 341 needs 4445 chunks, the limit is 4095 chunks (737100 bytes)` | a body over 240 bytes is cut in slices of 180 bytes; shorten or split the content so that it needs at most 4095 slices. An action that sends through the queue reports this text as the reason of `ACTION.NOT_SENT` |
+| `EbonAPI: MyAddon: api:OnClient expects a numeric opcode, got string` | use `EbonAPI.CS.NAME`, a number |
+| `EbonAPI: MyAddon: api:OnClient expects a function for opcode 346, got nil` | pass a function |
+| `EbonAPI.Decoders.subscribe expects (opcode, function)` | `api:SubscribeServer` needs a numeric opcode and a function |
+| `EbonAPI.Decoders.register expects a numeric opcode, got string` | register a decoder under a number |
+| `EbonAPI.Decoders.register expects a spec with a decode function for opcode 13` | give the spec a `decode` function |
+| `EbonAPI.Decoders.register: mode must be 'event' or 'state' (opcode 13)` | use one of the two modes |
+| `EbonAPI: MyAddon: SetProfileBans expects a table of lists, got nil` | pass a table of lists of echo ids |
+| `EbonAPI: MyAddon: SetProfileBans expects a table of lists of echo ids, list 2 is a number` | make every list a table |
+| `EbonAPI.Version.register expects an addon name, got my-addon` | letters, digits and `_` only |
 
 Not raised: when a ProjectEbonhold function called by EbonAPI raises, its own error text is reported, unchanged.
+
+### Server messages EbonAPI rejects
+
+A server message that does not have the expected form is ignored and reported as the problem `SERVER.BODY_REJECTED`. It never raises an error and nothing reaches your subscribers; the information the message carried is not updated. Its facts:
+
+| Fact | Meaning |
+| --- | --- |
+| `opcode` | the opcode of the message |
+| `reason` | a short code, such as `too_few_fields`, `not_a_number` or `bad_format` |
+| `field` | the field that failed, or the name of the decoder |
+| `sample` | the first 60 characters of the body, or the Lua type when the body is not text |
+
+See [Decoders: rejected messages](../guides/decoders.md#rejected-messages).
+
+### Echo problems
+
+Two problems concern the echo state and the echo catalog. Neither raises an error. The text in the table is the one the player sees.
+
+| Problem | Class | Fires when | Facts | Text for the player |
+| --- | --- | --- | --- | --- |
+| `ECHOES.CLIENT_BODY` | rejection | the body of a message the client sends about echoes is not understood: the pick of an echo (client opcode 17) that is not a whole number above 0, or an orb spend (1221) that is not `<orbs>\|<id>[,<id>...]` with numbers above 0. The pending pick is not changed and no `CLIENT_ORB_SPEND` fires. | `opcode`, `reason` (`not_a_spell_id` or `bad_spend_body`), `field`, `sample` (the first 60 characters of the body) | `a message sent to the server about echoes was not understood by EbonAPI; the pending choice was not updated` |
+| `ECHOES.CATALOG_MISSING` | failure | the source of the echo catalog is missing (ProjectEbonhold absent, or its table nil or empty). Reported once for each episode and restored when the source comes back. | `reason` (`source_missing`) | `the echo catalog is not available because its source is missing; echo names, qualities and classes cannot be read` |
+
+See [Echo state](../guides/echo-state.md#pending-pick-and-orb-spending) and [Echo catalog](echo-catalog.md).
+
+### Actions
+
+An action never raises for a bad call. It returns `{ sent = false, problem = ... }` and reports the problem. See [Actions](../guides/actions.md) for the four problem codes: `ACTION.BAD_ARGS`, `ACTION.REFUSED`, `ACTION.NOT_SENT` and `ACTION.NO_DECODER`. The `reason` fact says what was wrong. Examples:
+
+| Action and call | Reason |
+| --- | --- |
+| `EbonAPI.Actions.QueryLegendaryUpgrade("x", 0)` (`ACTION.BAD_ARGS`) | `the bag must be an integer of 0 or more`; the slot gives the same message with `slot` |
+| `EbonAPI.Actions.UpgradeLegendary(0, 3, 9)` (`ACTION.BAD_ARGS`) | `the target bracket must be an integer from 1 to 4, or nil for the server's default` |
+
+One action can raise: with no ProjectEbonhold service, the learned-tome action needs its `options` table. The message is `without ProjectEbonhold's service, options = { tome = tome spell id, enable = bool } is required`. Pass `{ tome = <spell id>, enable = true }`.
+
+### Refusals from the server
+
+`QueryLegendaryUpgrade` (client opcode 316) and `UpgradeLegendary` (317) are answered by server opcodes 516 `SEND_LEGENDARY_UPGRADE_INFO` and 517 `SEND_LEGENDARY_UPGRADE_RESULT`. The answers 512 `SEND_AFFIX_APPLY_RESULT` and 517 can be a refusal: `{ ok = false, reason = "..." }`. Nothing raises. When the server text is `You need to be close to an Enchanted Anvil.`, the decoded result also has `pattern = "anvilTooFar"`. The text may carry colour codes; EbonAPI ignores them when it compares. Any other refusal text has no `pattern`: read `reason`.
+
+```lua
+api:SubscribeServer(EbonAPI.SS.SEND_LEGENDARY_UPGRADE_RESULT, function(result)
+  if not result.ok and result.pattern == "anvilTooFar" then
+    -- walk to an Enchanted Anvil and try again
+  end
+end)
+```
+
+To avoid the refusal, ask the player to stand next to an Enchanted Anvil first. Other bad answers from the server are ignored and reported as `SERVER.BODY_REJECTED`; see above. Answer 516 is `NONE` when nothing can be upgraded. Answer 517 is `OK,<entry>` or `FAIL[,reason]`.
 
 ## Channel
 
 | Message | Fix |
 | --- | --- |
+| `EbonAPI.Channel.on expects an addon name (letters, digits and "_"), got my-addon` | give your addon name with letters, digits and `_` only; `EbonAPI.Channel.say` raises the same message under its own name |
 | `EbonAPI.Channel.on expects an alphanumeric op for MyAddon, got my-op` | letters and digits only; `EbonAPI.Channel.say` raises the same message under its own name |
 | `EbonAPI.Channel.on expects a function for MyAddon:ROUTE, got nil` | pass a function |
 | `EbonAPI.Channel.say expects a text body for MyAddon:ROUTE, got table` | encode the body as a string |
@@ -256,25 +393,19 @@ These errors are raised at the call, whether or not the channel is joined.
 
 Not raised: when your rule function raises while a player offers a dataset, its error text is reported and that dataset is not fetched.
 
-## Echo profile
-
-| Message | Fix |
-| --- | --- |
-| `EbonAPI: MyAddon: SetProfileBans expects a table of lists, got string` | pass a list of lists of spell ids |
-| `EbonAPI: MyAddon: SetProfileBans expects a table of lists of echo ids, list 1 is a string` | every item of the outer list is itself a list; the message gives the position of the bad one |
-
 ## Errors inside your own functions
 
-Your functions run under protection: a handler of `api:On` or `api:OnEvent`, a ticker, a migration, a Kit callback such as `onClick`, `onAccept` or `onSelect`, a function of the options table. When one raises, EbonAPI reports the error text as is, to the error display, and carries on. It does not stop the other handlers or the load of your addon. When the game has no error display, the text appears in the chat as `[EbonAPI] ` followed by the text. The error is also recorded in the trace, under your addon name. Functions queued with `api:AfterCombat` are reported the same way, whether they run at once or after combat, and their error never reaches the caller.
+Your functions run under protection: a handler of `api:On` or `api:OnEvent`, a ticker, a migration, a Kit callback such as `onClick`, `onAccept` or `onSelect`, a function of the options table. When one raises, EbonAPI reports the error text as is, to the error display, and carries on. It does not stop the other handlers or the load of your addon. It never appears in the chat. The error is also recorded in the trace, under your addon name. Functions queued with `api:AfterCombat` are reported the same way, whether they run at once or after combat, and their error never reaches the caller.
 
-`api:Error(text)` reports your own text the same way, prefixed with your addon name in brackets, such as `[MyAddon] text`.
+`api:Error(text)` shows your own text in the game's error frame (`UIErrorsFrame`, in red at the top of the screen), prefixed with your addon name in brackets, such as `[MyAddon] text`, and records it in the trace.
 
 ## Messages to the player
 
-These are not errors. They are printed in the player's language, through EbonAPI's own translations.
+These are not errors. They show on screen, in the player's language, through EbonAPI's own translations, and are recorded in the trace: as a notification, except the first one, a refusal, which goes to the game's error frame. None goes to the chat.
 
 | Situation | English text |
 | --- | --- |
-| `NewAddon` asked for a newer EbonAPI | `EbonAPI 2.0.0 is too old for MyAddon, which needs 2.1.` |
-| A newer release of an addon was seen | `version 1.3.0 is available (installed: 1.2.0).` followed by the link |
+| `NewAddon` asked for a newer EbonAPI (error frame; `NewAddon` returns `nil`) | `[EbonAPI] EbonAPI 2.3.0 is too old for MyAddon, which needs 2.4.` |
+| Some modules shipped with EbonAPI are off (see [Modules](../guides/modules.md#the-notification)) | `Modules come with EbonAPI and some are off. Click to choose them.` |
+| A newer release of an addon was seen | `Version 1.3.0 is available (installed: 1.2.0).` followed by the link |
 | The channel could not be joined after four requests | `channel ebonapi not joined after 4 requests: the client may have no channel slot left; still trying` |

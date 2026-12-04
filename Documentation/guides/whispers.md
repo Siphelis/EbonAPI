@@ -56,9 +56,16 @@ api:WhisperStream(PREFIX, "Alice", "ROUTE", "frostfire", routeText)
 
 **Stream id.** The `id` is yours: pass a string without `:` to name the stream, or `nil` to let EbonAPI number it. The receiver sees it, which makes replies easy to match.
 
-**Pace.** Whispers leave through a queue shared with the channel, one item every 0.15 seconds. An item is one part of a message, so a body that needs 100 parts takes at least 15 seconds, and longer when other addons are sending at the same time.
+**Pace.** Whispers leave through a queue shared with the channel, one item every 0.15 seconds. An item is one part of a message, so a body that needs 100 parts takes at least 15 seconds, and longer when other addons are sending at the same time. A one-line message does not wait behind the parts of a long one, and after a message the player types in a chat window, nothing leaves on the channel for 1 second (`CHAT_PAUSE`).
 
-**Offline players.** When the game answers that the player is not found, EbonAPI drops every whisper still waiting for that player, fires `PEER_OFFLINE(name, dropped)`, and refuses new whispers to that player for 60 seconds. `api:Whisper`, `api:WhisperAll` and `api:WhisperStream` return `false` during that time. The game's "player not found" line stays out of every chat window, whoever whispered: EbonAPI, another addon or no one EbonAPI knows of. Only the line of a whisper the player wrote with `/w` (or a reply addon sent as a chat whisper) is kept, once per whisper. EbonAPI records each hidden line in its journal with the cause, `own`, `addon` or `unknown`. Players never see these conditions; **Diagnostics → Errors → Show network errors** shows the other network conditions as red lines. A player going offline is never shown, it is only recorded. The case of the player's name does not matter, and `PEER_OFFLINE` carries the name as the game wrote it.
+**Offline players.** When the game answers that a player EbonAPI whispered within the last 5 minutes is not found, EbonAPI drops every whisper still waiting for that player, fires `PEER_OFFLINE(name, dropped)`, and refuses new whispers to that player for 60 seconds. `api:Whisper`, `api:WhisperAll` and `api:WhisperStream` return `false` during that time. The case of the player's name does not matter, and `PEER_OFFLINE` carries the name as the game wrote it.
+
+**The "player not found" line.** The game writes "No player named '...' is currently playing." in chat for each whisper it cannot deliver. EbonAPI hides that line when it answers:
+
+- a whisper EbonAPI sent to that player within the last 5 minutes, or during the 60 seconds of the offline hold;
+- an addon message whispered to that player within the last 5 seconds, by any addon, to yourself too, such as the server requests of EbonAPI and of ProjectEbonhold. The player never sees an addon message, so its line would only be noise.
+
+The line stays in chat when it answers a chat whisper, such as the player's `/w`, that the game could not deliver within the last 5 seconds: one line for each such whisper, even when an addon whispered the same player at the same time. A chat whisper the game delivered does not bring the line back. A line EbonAPI cannot tie to any of these whispers stays in chat. Every chat window that shows system messages gets the same answer.
 
 **Names.** Targets and senders are character names without the realm.
 
@@ -93,7 +100,9 @@ api:WhisperStream(PREFIX, "Alice", "ROUTE", "frostfire", routeText)
 | Stream | 400 parts; about 90 KB with a short prefix, op and id |
 | Incomplete stream | discarded after 30 seconds without a new part |
 | Offline hold | 60 seconds without whispers to a player reported not found |
+| "Player not found" line hidden | answer to a whisper EbonAPI sent in the last 5 minutes or during the offline hold, or to an addon message any addon whispered to that player in the last 5 seconds; shown once for each chat whisper (`/w`) the game could not deliver in the last 5 seconds |
 | Queue | 500 waiting items for whispers and channel messages together (a stream takes one item per part), one item leaving every 0.15 seconds |
+| Your addon's share of the queue | 250 waiting items; a block of several messages (a stream, `WhisperAll`) that does not fit in what is left is refused, and the call returns `false` |
 
 ### Error messages
 
@@ -113,7 +122,7 @@ api:WhisperStream(PREFIX, "Alice", "ROUTE", "frostfire", routeText)
 | `EbonAPI.Whisper.stream: body of <length> bytes for MyAddonW:ROUTE, the limit is <limit> bytes` | the body needs more than 400 parts |
 
 !!! tip "🎮 Try it"
-    In the EbonAPI window, **Diagnostics → Reports → Trace** with the **Trace filter** on `wisp` lists the messages and streams received. The queue lines of **Status** read `queue: server=0 peers=0  sent channel=0 whispers=3`, and, when something was refused or dropped, `refused: offline=1 queue full=0 failed=0  lines dropped=0`.
+    The **Send queue** page opens the send queue window. When a message is refused because the queue is full or a send fails, turn on **Problems → Show network errors** to see the alert on screen; it is always recorded on the **Problems** page.
 
 ## See also
 

@@ -17,10 +17,13 @@ EbonAPI has no slash command. Everything a player or a developer needs is in its
 
 | Page | Contents |
 | --- | --- |
-| General | **Language**: the shared language; every addon that follows it changes too. **Minimap button**: **Always show the EbonAPI button**, **Lock its position**, **Reset its position** |
-| Appearance | **Skin** (the list of skins; **Reload the interface** appears while a chosen skin waits for a reload), **Colors** (**Background**, **Accent**), **Windows** (**Interface scale**, **Background opacity**, **Shadow under windows**, **Corners**), **Layout** (**Tabs** on the left or on the right, **Lock positions**), **Defaults** |
-| Connected addons | one card per addon: icon, version, notes and author, a newer version when one was seen, **Settings**, **Project page** and its minimap button; see [Your card](../guides/connection.md#your-card). A skin may show a plain list instead |
-| Diagnostics | the reports below, the debug switches, the performance tools |
+| General | **Minimap button**: **Always show the EbonAPI button**, **Lock its position**, **Reset its position**. **Project Ebonhold journal**: **Hide the Prestige bubble**, **Torment difficulty slider**. **AutoCallboard window**: **Show running speed**, **Show frames per second** |
+| Appearance | **Skin** (**Active skin**, the list of skins; **Hunt button animation**, **Prestige animation**, **Background animations**; **Reload the interface** appears while a chosen skin waits for a reload), **Colors** (**Background**, **Accent**), **Windows** (**Interface scale**, **Background opacity**, **Shadow under windows**, **Corners**), **Layout** (**Tabs** on the left or on the right, **Lock positions**), **Reset layout**, **Defaults** |
+| Connected addons | one card per addon: icon, version, notes and author, a newer version when one was seen, **Settings** (only for an addon that has options), **Project page** (only when the addon has a link) and its minimap button; see [Your card](../guides/connection.md#your-card). A skin may show a plain list instead |
+| Modules | one card per module installed with EbonAPI (any addon whose `.toc` declares `## X-EbonAPI-Module: 1`): its name, notes, an **Enabled** box and whether it is loaded this session; see [Modules](#modules) |
+| Performance | the CPU time and memory used by the interface and its addons; see [Diagnostics](#diagnostics) |
+| Send queue | a button that opens the send queue window |
+| Problems | the problems EbonAPI and its addons recorded, with **Show network errors** and **Debug mode**; see [Diagnostics](#diagnostics) |
 
 Each connected addon that registered options has its own tab in the column, under **Addons**; its groups are tabs under it. The search box at the top finds an option by name in every tab.
 
@@ -28,46 +31,33 @@ Each connected addon that registered options has its own tab in the column, unde
 
 The skin decides how the window is laid out: some skins open each page in a window of its own, others add an icon bar, editor tabs or a status bar. See [Skins](../guides/skins.md).
 
-## Diagnostics
+## Modules
 
-The **Result** area shows the report you chose. **Status** and **Senders** are in the player's language. **Trace**, **Saved data** and **Opcodes** are always in English.
+The modules ship inside EbonAPI's package, each in its own addon folder. They are loaded on demand: EbonAPI loads the ones that are turned on at `PLAYER_LOGIN`, before `READY`. A module is on when the game's addon list says it is enabled, and off when it says it is disabled: the page and the game's list always agree (see [One state: the game's addon list](../guides/modules.md#one-state-the-games-addon-list)). While a module is off and the page has never been opened, a notification invites the player to this page at each session.
 
 | Control | Effect |
 | --- | --- |
-| **Reports → Status** | the state of every service and of the registered addons |
-| **Reports → Trace** | the 30 latest trace entries, newest first, filtered by **Trace filter**; `empty trace` when there is none |
-| **Reports → Trace filter** | **Everything**, or one of the kinds traced so far this session, such as `recv`, `chan` or `share` |
-| **Reports → Saved data** | a summary of the saved data, one line per addon |
-| **Reports → Opcodes** | the known opcodes, server to client then client to server |
-| **Reports → Senders** | the senders observed on the server bridge, each with its count, then a `strict = ` line; `no sender observed` when there is none |
-| **Errors → Show network errors** | shows on screen what EbonAPI always records in its journal: a player who went offline, a full send queue, a shared value that came late; off by default |
-| **Debug messages → All addons** | turns `api:Debug` output on for every addon |
-| **Debug messages → Addon**, **For the chosen addon** | turns it on for one addon; unavailable while **All addons** is on |
-| **Performance → Addon** | **All addons** or one addon |
-| **Performance → Measure** | for one addon: memory, running frames and CPU; for **All addons**: one line per addon with its memory and its running frames. The addon list includes EbonAPI itself. See [Performance](../guides/performance.md) |
+| **Enabled** box of a module | turns the module on or off in the game's addon list. It takes effect when the interface reloads |
+| **Reload the interface** | appears, with a note, while a choice waits for a reload |
+
+Under the box, the card says why a module is not loaded: **Not loaded: disabled**, **Not loaded: error while loading**, **Not loaded: an older addon with the same name is still installed**, or the game's own reason. Code reads the same list with `EbonAPI:Modules()`; see [Modules](../guides/modules.md).
+
+## Diagnostics
+
+The **Problems** page lists the problems EbonAPI and its addons recorded. The **Performance** page shows the CPU time and memory used by the interface and its addons.
+
+| Control | Effect |
+| --- | --- |
+| **Problems → Filters** (**Addon**, **Kind**, **Version**) | narrows the list; **Everything** and **Current versions** or **All versions** keep every entry |
+| **Problems → Copy all** | copies the list |
+| **Problems → Clear** | empties the problem log after a confirmation; this cannot be undone |
+| **Performance → Dashboard**, **Proportional map**, **Freezes** | the three views of the page |
+| **Performance → an addon row** | opens its history; **Back** returns to the dashboard |
+| **Performance → Measure for…** | measures for the number of minutes you choose; **Also analyze functions** adds a heavier analysis at the end |
+| **Performance → Turn the profiler on…** | the game profiler is needed to measure CPU time |
 | **Performance → Reset counters** | a new baseline for memory and CPU |
 | **Performance → Free memory** | a full collection, memory before and after |
+| **Problems → Show network errors** | also shows on screen the network alerts (queue full, send failed, shared value late); they are always recorded. Off by default |
+| **Problems → Debug mode** | adds the test messages written by addons to the traces; reset at every login |
 
-## Reading Status
-
-| Line | Meaning |
-| --- | --- |
-| `version 2.0.0` | EbonAPI's version |
-| `consumers: AutoCallboard, MyAddon` | the addons that called `NewAddon`; `no consumer registered` when there is none |
-| `server bridge: 42 messages received, last 3s ago` | server messages seen this session; `server bridge: no message received yet` before the first |
-| `sent=5 queued=0 streams=0` | messages sent to the server, messages waiting to be sent, and multi-part server messages being put together |
-| `channel ebonapi: joined (index 5, for 120s)` | the shared channel; `joining... (2 requests)` while trying; `not needed by any consumer` without addons |
-| `queue: server=0 peers=3  sent channel=12 whispers=40` | lines waiting for the server and for other players, then channel lines and whispers sent |
-| `refused: offline=2 queue full=0 failed=0  lines dropped=0` | only when something was refused |
-| `profile: sent P=1 D=3 X=0, received 8, rejected 0` | echo profile announcements sent, received, and rejected as malformed |
-| `versions: EbonAPI 2.0.0, MyAddon 1.2.0 (1.3.0 available)` | every addon that declared a version, EbonAPI included |
-| `shares: 4 key(s) from 2 addon(s), 6 player(s) seen, 3 received, 0 refused` | the sharing service |
-| `rejected=...` and `unreadable bodies=...` | only when a server message or a saved entry had to be dropped or repaired |
-| `ProjectEbonhold: detected` | or `absent`; followed by the features present, then the missing ones in grey after `none:` |
-| `character scope: Alice-Ebonhold` | the key of the character's saved data; `not resolved yet` before it is known |
-
-## Reading Trace
-
-Each line gives the age of the entry, its kind, the addon concerned and a description.
-
-When a player reports a problem, ask for a screenshot of **Diagnostics → Reports** after **Status**, then after **Trace**.
+See [Performance](../guides/performance.md).

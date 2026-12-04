@@ -40,27 +40,34 @@ end)
 sequenceDiagram
     participant A as Alice
     participant B as Bob
+    participant C as Carol
     Note over A: api:Share("notes", 1700, text)
-    A->>B: 15 seconds later: the datasets and states Alice holds
-    Note over B: Bob's "notes" is missing or older
-    B->>A: a few seconds later: a request for "notes"
-    A->>B: the state and the text
-    Note over B: stored, SHARE_RECEIVED fires
+    A->>B: 5 seconds later, on the channel: the key, the state and the text (U)
+    A->>C: the same line, heard by everyone at once
+    Note over B,C: stored, SHARE_RECEIVED fires
+    Note over A: a text too big for one message: only the key and the state (N)
+    B->>A: a request for the text, by whisper
+    A->>B: the text
+    C->>B: Carol asks Bob, who now holds it too
 ```
 
-**Announcing.** EbonAPI tells the other players which datasets you hold and in which state: 2 seconds after it joins the channel, 15 seconds after one of your datasets changes, and when you call `api:SyncShares()`. The first change starts the 15 seconds; changes made during that time go out in the same announcement. A player who receives a dataset announces it in turn, 15 seconds later.
+**Sending a change.** A change goes straight out. 5 seconds after the first change (`DIRECT_DELAY`; changes made during that time go out together), EbonAPI sends each changed dataset on the channel as one **`U` message**: the key, the state and the text, which every player who wants it stores at once. A text too big for one channel message (16 packets, `PACKET_MAX`) goes as an **`N` message** instead: the key and the state alone. The players who want it then ask for the text by whisper, **from any of the holders** they have heard of, not only from you: a player who has just received it holds it too and serves the others. A holder serves at most 2 requests at the same time (`SERVE_MAX`); another requester is sent to up to 3 players it already served (`SERVED_LIST`). A player who asks does so after a random wait of up to 10 seconds (`NOTE_DELAY`), so that the requests do not arrive together.
 
-**Fetching.** A player whose copy is missing or older asks for it within a few seconds and gets the text. If the other player does not send the text, your copy stays as it was and is compared again at the next periodic comparison. On the receiving side, your `ShareRule`, if you gave one, decides which datasets are taken.
+**Budget.** The direct messages use at most 48 channel lines per 60 seconds (`DIRECT_BUDGET`, `DIRECT_WINDOW`); a change beyond the budget waits for the window to free. A dataset that changes again before it left goes out once, with its last text.
 
-**Catching up.** Every 2 minutes, EbonAPI compares again with one player who still holds different datasets. A player who logged in later, or missed an exchange, ends up with the newest version too. A change is announced 15 seconds after it is made, and every 2 minutes EbonAPI compares again with one player who still differs. Sharing is not instant messaging.
+**Announcing.** The announcement (**`B`**) is sent once: 2 seconds after EbonAPI joins the channel (`JOIN_DELAY`), and when you call `api:SyncShares()`. It carries the versions of your addons (see [Versions](versions.md)) and one digest of everything you hold. It is held back while exchanges are running, at most 60 seconds (`ANNOUNCE_HOLD`). A change does not send an announcement, and a dataset you received is **not announced again**: the sender already told everyone.
 
-**Keeping.** Datasets are saved for the account. They survive reloads and log-outs, and are announced again at the next login. A player keeps and passes on the datasets of addons they do not have installed. When your addon unloads, only its `ShareRule` is removed; the datasets stay.
+**Fetching.** A player whose copy is missing or older asks for it by whisper, at most 4 requests at a time to the same player (`FETCH_PER_PEER`) and 8 in all (`FETCH_WINDOW`). If the text does not come within 30 seconds (`FETCH_TIMEOUT`), the request goes to another holder; if none does, your copy stays as it was and is compared again at the next periodic comparison. On the receiving side, your `ShareRule`, if you gave one, decides which datasets are taken.
+
+**Catching up.** A player who logs in, or who missed an exchange, hears the announcements of the others. When a digest differs from theirs, they answer by whisper 1 to 5 seconds later (`REPLY_MIN`, `REPLY_MAX`) and exchange the lists of keys, unless they are busy fetching. The missing datasets are fetched from several players at once and the answers of the players already known are shared out, so a newcomer does not wait on a single player. Every 2 minutes (`ROUND_INTERVAL`), EbonAPI also compares again with one of the players it has heard who still differs, for 10 minutes after it heard them (`PEER_TTL`). A request of the same kind to the same player is not repeated within 10 seconds (`REQUEST_COOLDOWN`). Sharing is not instant messaging.
+
+**Keeping.** Datasets are saved for the account. They survive reloads and log-outs. A player keeps and passes on the datasets of addons they do not have installed. When your addon unloads, only its `ShareRule` is removed; the datasets stay.
 
 ## The state
 
 The state is a whole number from 0 to 9,007,199,254,740,991, given as a number or as a string of digits. `5`, `"5"` and `5.0` are the same state. It comes back as a string of digits: compare with `tonumber`.
 
-The default rule: a player fetches a dataset they do not hold, or hold in a lower state. Two equal states mean the same content, so **raise the state every time the text changes**: a new text under the same state is not announced, and other players do not fetch it. The time of the change, `time()`, is the simplest choice; a counter works too.
+The default rule: a player fetches a dataset they do not hold, or hold in a lower state. Two equal states mean the same content, so **raise the state every time the text changes**: a new text under the same state is not sent, and other players do not take it. The time of the change, `time()`, is the simplest choice; a counter works too.
 
 To decide yourself, give a rule:
 
@@ -74,7 +81,7 @@ api:ShareRule(function(name, theirState, myState)
 end)
 ```
 
-The rule runs on the receiving side, for your addon's datasets only, and only when the state another player announces differs from yours. Both states are strings of digits; `myState` is `nil` when you hold nothing. The rule returns `true` to fetch. An error inside the rule is reported and counts as `false`. `api:ShareRule(nil)` brings the default rule back.
+The rule runs on the receiving side, for your addon's datasets only, and only when the state another player sends or announces differs from yours. Both states are strings of digits; `myState` is `nil` when you hold nothing. The rule returns `true` to fetch. An error inside the rule is reported and counts as `false`. `api:ShareRule(nil)` brings the default rule back.
 
 ## Retiring a dataset
 
@@ -109,7 +116,7 @@ A **key** is a dataset's name and state, without its text. `api:Share` sets both
 | `api:GetShared(name, addon?)` | name, optional addon name | `text, state`; `nil` for each one that is missing | |
 | `api:SharedNames(addon?)` | optional addon name | list of names, sorted | |
 | `api:ShareRule(fn)` | `fn(name, theirState, myState)` or `nil` | `true` | fn is neither a function nor `nil` |
-| `api:SyncShares()` | | `true` when announced, `false` within 30 seconds of the last call, when the channel is not joined or when the announcement could not be queued | |
+| `api:SyncShares()` | | `true` when announced, `false` within 30 seconds (`MANUAL_COOLDOWN`) of the last call, when the channel is not joined or when the announcement could not be queued | |
 | `api:SetShareKey(name, state)` | name, whole number | `true` when the key was created or its state changed | name or state invalid |
 | `api:RemoveShareKey(name)` | name | `true` if it existed | |
 | `api:GetShareKey(name, addon?)` | name, optional addon name | state as a string of digits, or `nil` | |
@@ -128,8 +135,12 @@ A **key** is a dataset's name and state, without its text. `api:Share` sets both
 | Dataset name | 1 to 32 characters, letters, digits and `_` |
 | State | whole number, 0 to 9,007,199,254,740,991 |
 | Text | 32,768 bytes |
-| Announcement | 2 seconds after joining the channel, 15 seconds after a change |
-| `api:SyncShares()` | once every 30 seconds |
+| Direct sending of a change | 5 seconds after the first change (`DIRECT_DELAY`); a text that fits in 16 packets goes with it (`U`), a bigger one goes as key and state (`N`) |
+| Direct budget | 48 channel lines per 60 seconds (`DIRECT_BUDGET`, `DIRECT_WINDOW`) |
+| Announcement | once, 2 seconds after joining the channel; held at most 60 seconds while exchanges run |
+| `api:SyncShares()` | once every 30 seconds (`MANUAL_COOLDOWN`) |
+| Fetching | 8 at a time (`FETCH_WINDOW`), 4 per player (`FETCH_PER_PEER`), 30 seconds before asking another holder |
+| Serving | 2 requests at a time per holder (`SERVE_MAX`) |
 | Catching up | every 2 minutes, with one player who still differs |
 
 ### Error messages
@@ -149,7 +160,7 @@ A **key** is a dataset's name and state, without its text. `api:Share` sets both
 | `EbonAPI: MyAddon: ShareRule expects a function or nil, got <type>` | `api:ShareRule` with something else |
 
 !!! tip "🎮 Try it"
-    The shares line of **Diagnostics → Reports → Status**, in the EbonAPI window, reads `shares: 1 key(s) from 1 addon(s), 0 player(s) seen, 0 received, 0 refused`. **Diagnostics → Reports → Trace**, with the **Trace filter** on `share`, shows the exchanges as they happen.
+    If a shared value is late, switch on **Show network errors** in the **Problems** page to see the alert on screen; it is always recorded there.
 
 ## See also
 

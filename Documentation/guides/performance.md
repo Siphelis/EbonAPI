@@ -1,12 +1,13 @@
 # 📊 Performance
 
-Measure how much memory and CPU your addon uses, and which of its frames run code at every screen refresh, from the EbonAPI window or from your code.
+Measure how much memory and CPU every addon uses, and find which of your frames, functions and events cost the most, from the EbonAPI window. Your code only has to name what it wants to see.
 
 ## What it does
 
-- In the EbonAPI window, **Diagnostics → Performance → Measure** shows the memory and running frames of every addon that uses EbonAPI, and of EbonAPI itself.
-- With your addon chosen under **Addon**, it details yours: memory now and since a reset, the `OnUpdate` frames running at this moment, CPU per tracked frame and function.
-- `api:Perf` prints its report in chat and returns its lines. The last 20 reports of each addon are kept in the saved data.
+- In the EbonAPI window, the **Performance** page shows the memory and CPU of every loaded addon, EbonAPI and its modules included.
+- **Measure for…** records the addons for 1, 5, 15 or 30 minutes while you play. Click an addon to see its history, one bar per time slice.
+- With **Also analyze functions**, the end of the measure also lists the heaviest frames, functions and event handlers, under the names you registered with `api:Track` and `api:TrackFunction`.
+- Nothing goes to the chat. Messages (`Counters reset.`, `Memory freed: ...`) appear as notices in the window.
 
 ## Quick example
 
@@ -14,58 +15,57 @@ Measure how much memory and CPU your addon uses, and which of its frames run cod
 local api = EbonAPI:NewAddon("MyAddon", 1, 0)
 
 local frame = CreateFrame("Frame")
-api:Track("Events", frame)                 -- shows up when its OnUpdate runs
+api:Track("Events", frame)                 -- a name you will recognize on the page
 
 local function Refresh()
   -- ...
 end
 
-api:TrackFunction("Refresh", Refresh)      -- CPU per call, when profiling is on
-
-api:Perf("after import")                   -- prints and saves a report
+api:TrackFunction("Refresh", Refresh)      -- same, for a function
 ```
+
+Then open **Performance**, choose **Measure for…**, tick **Also analyze functions**, and play.
 
 ## How it works
 
-A report has these lines, in this order:
+**CPU** needs the game's profiler. When it is off, the page shows **Profiler off** and a **Turn the profiler on…** button. The game must reload to turn it on or off, so the page asks first (`The game profiler must be on to measure. The interface will reload. Continue?`). When it is on, the page shows `CPU measured – since 5 min`. The time counts from the last reset, because the game resets the CPU counters of every addon at once.
 
-1. **Memory**: `memory 512 KB (whole UI: 20480 KB)`. The first figure is what the game counts for your addon, the second is the Lua memory of the whole interface. When the client cannot tell, the line reads `memory: not available on this client`.
-2. **Since reset**: `+12 KB since reset, 340 s ago`. It appears only after **Reset counters** has been used for your addon, and the time counts from that reset.
-3. **Running frames**: `OnUpdate running now: 2 -- Events, Bars`, or `OnUpdate running now: none`.
-4. **CPU**: see below.
+The page has three views:
 
-**Running frames** are the frames you registered with `api:Track` that are visible and have an `OnUpdate` script at this moment. Register every frame of yours that uses `OnUpdate`, under a name you will recognize in the report.
+| View | Shows |
+| --- | --- |
+| **Dashboard** | four tiles (**Addon CPU**, **Interface memory**, **Frames/s**, **Allocations**) and one row per addon: **ms/s**, **Peak**, **Memory**, **KB/s** |
+| **Proportional map** | one cell per addon, sized by CPU, memory or growth (tabs **CPU**, **Memory**, **Growth**). EbonAPI and its modules are in color, other addons in gray. Hover a cell for details |
+| **Freezes** | each freeze of 100 ms or more seen during a measure, with its cause: `Cause: EbonAPI`, `Cause: other Lua code` or `Cause: client (outside Lua)` |
 
-**CPU** needs the game's profiler. Without it the last line reads `CPU: profiler off -- /console scriptProfile 1, then /reload`. With it, the report shows the CPU your addon used since the last reset, in milliseconds, per second and as a share of all addons: `CPU 12.3 ms over 60 s = 0.205 ms/s, 4.5% of all addons`. The time is counted from the last reset of any addon, because the game resets the CPU counters of every addon at once. Below it comes one line per registered frame and function that used some CPU, most expensive first, with its milliseconds and number of calls. A frame appears under the name you registered; a function appears as `on Refresh`, in the player's language. Each line counts only what the frame or function itself used, not what it called.
+**Measure for…** needs the profiler. It shows `Measuring: 1:20 of 5:00` while it runs and `Measurement finished.` at the end. If you reload or close the interface first, the page says `Measurement interrupted (interface reloaded or closed).`
 
-**Reset counters** notes the current memory of your addon as its new baseline and starts the CPU counters again, for every addon. The message reads `counters reset: memory of MyAddon, CPU of every addon; play, then choose Measure to read them`.
+Click an addon row to see its history. Without a measure running, the page says `No measurement session running: start 'Measure for…' to see this addon's history.`
 
-**Free memory** asks Lua to clean up the whole interface now, and shows the memory before and after: `MyAddon: memory 512 KB -> 498 KB after a full collection (14 KB was garbage)`. The difference is memory your addon no longer used but still held. With **All addons** there is one such line per addon, each starting with its name.
+**Reset counters** notes the current memory of every addon as its new baseline and starts the CPU counters again. The page says `Counters reset.`
+
+**Free memory** asks Lua to clean up the whole interface now, and shows the memory before and after: `Memory freed: 20480 KB -> 20100 KB (-380 KB)`. The difference is memory addons no longer used but still held.
 
 ## In the window
 
-| Control, under Diagnostics → Performance | Effect |
+| Control, on the Performance page | Effect |
 | --- | --- |
-| **Addon**: All addons, then **Measure** | one line per addon: `MyAddon: 512 KB, 2 frame(s) running` |
-| **Addon**: MyAddon, then **Measure** | the full report, saved without a label |
-| **Reset counters** | new memory baseline for the chosen addon, CPU counters of every addon started again |
-| **Free memory** | full collection, memory before and after, one line per addon starting with its name |
-
-The text under **Result** is the reading taken when you pressed the button. Press **Measure** again for a fresh one.
-
-To save a report under a label, call `api:Perf(label)` from your code.
+| **Measure for…** and its duration list (1, 5, 15, 30 min) | records CPU, memory and freezes for that long |
+| **Also analyze functions** | heavier: adds the per-piece analysis at the end of the measure |
+| **Free memory** | full collection, memory before and after |
+| **Reset counters** | new memory baseline, CPU counters started again |
+| **Game profiler always on** | warning shown while the profiler stays on after a measure; **Turn the profiler off** reloads the interface to stop it |
 
 ## API
 
-| Method | Arguments | Returns | Raises when |
-| --- | --- | --- | --- |
-| `api:Track(name, frame)` | label, frame | `true`, or `false` if frame is not a table | |
-| `api:TrackFunction(name, fn)` | label, function | `true`, or `false` if fn is not a function | |
+| Method | Arguments | Returns |
+| --- | --- | --- |
+| `api:Track(name, frame)` | label, frame | `true`, or `false` if frame is not a table |
+| `api:TrackFunction(name, fn)` | label, function | `true`, or `false` if fn is not a function |
 
 Tracking a frame or function you already track does not add a second entry: it only gives the existing one the new name, and returns `true`.
-| `api:Perf(label?)` | optional label | the lines of the report, after printing them | label is not a string or a number |
 
-`api:Perf` prints a title line, `performance report` or `performance report "after import"` with your label, then the lines of the report.
+Register every frame of yours that uses `OnUpdate` or `OnEvent`, and your main functions, under names you will recognize. Without a name, the page can only show the addon as a whole.
 
 ## Events
 
@@ -75,10 +75,11 @@ Performance emits no event.
 
 | | Value |
 | --- | --- |
-| Reports kept per addon | 20, the oldest removed first |
+| Measure durations | 60, 300, 900 or 1800 seconds |
+| Freeze threshold | 100 ms |
 
 !!! tip "🎮 Try it"
-    Under **Diagnostics → Performance**, choose **All addons** and press **Measure** right after login, then again after ten minutes of play to compare the memory of each addon. Then choose your addon under **Addon** and press **Measure** to read its report.
+    Open **Performance** right after login and read the **Memory** column. Press **Measure for…** with 5 min, play, then open the **Proportional map** to see which addon costs the most. Click your addon to read its history.
 
 ## See also
 

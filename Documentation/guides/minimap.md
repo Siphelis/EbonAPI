@@ -62,6 +62,8 @@ A left-click calls `onClick`. A right-click opens `menu` when you gave one; othe
 
 When a newer version of your addon was seen, the tooltip shows `Version 1.3.0 available.` under the first line, and the button shows a dot, unless you gave your own `badge`.
 
+When your addon has problems in progress, the button shows their number instead of your `badge`, and the tooltip says `3 problems in progress` (or `1 problem in progress`). EbonAPI's own button counts the problems of all addons.
+
 | Method | Effect |
 | --- | --- |
 | `button:Refresh()` | reads the functions again, for an icon or a badge that changes; returns the button |

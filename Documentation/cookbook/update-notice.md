@@ -53,11 +53,11 @@ api:MinimapButton({
 ## What happens
 
 1. `GetAddOnMetadata("MyAddon", "Version")` reads the `## Version:` line of the `.toc`. One number to maintain.
-2. A player who runs an older version than one EbonAPI has learned about from other players gets one chat line per session, with the link. EbonAPI prints it; the recipe has nothing to do for that.
+2. A player who runs an older version than one EbonAPI has learned about from other players gets one notification per session, with the link. EbonAPI shows it; the recipe has nothing to do for that. Nothing is written in the chat.
 3. `UPDATE_AVAILABLE` fires at the same moment. The recipe adds a notification at the top of the screen; your addon could light a badge or change a title instead.
 4. The minimap button shows a dot on its corner while a newer version is known, and its tooltip says so. EbonAPI does that for you.
 5. A click calls `api:AvailableUpdate()`, which answers at any time. When a newer version is known, `api:CopyBox` shows the link selected in a field, ready to copy with Ctrl+C. Otherwise a notification says that the player runs the latest version known.
 6. A development build such as `1.1.0-2` in the `.toc` is never announced as the latest: players on `1.0.0` are not told to update to it.
 
 !!! tip "🎮 Try it"
-    The versions line of **Diagnostics → Reports → Status**, in the EbonAPI window, shows `MyAddon 1.0.0 (1.1.0 available)` once EbonAPI has learned of a newer release from another player. At that point the MyAddon button on the minimap carries a dot, and a click on it opens the link box.
+    Once EbonAPI has learned of a newer release from another player, the MyAddon button on the minimap carries a dot, and a click on it opens the link box.

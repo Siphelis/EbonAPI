@@ -2,30 +2,90 @@
 
 The tables of `EbonAPI` an addon may use directly. Everything else under `EbonAPI` is internal and may change in any version.
 
+## The EbonAPI modules
+
+A module is an addon in a folder `EbonAPI-<Name>` whose `.toc` has `## X-EbonAPI-Module: 1`. It ships with EbonAPI and has no version of its own: its version is EbonAPI's. Guide: [Modules](../guides/modules.md).
+
+| Folder | Name (`X-EbonAPI-Name`) | Does |
+| --- | --- | --- |
+| `EbonAPI-ActionBars` | `ActionBars` | up to ten action bars of twelve buttons, placed where you want and bound to your own keys |
+| `EbonAPI-AutoCallboard` | `AutoCallboard` | automates Call Board rolling and the choice of wanted contracts; saves and switches between several selections |
+| `EbonAPI-EbonBuilds` | `EbonBuilds` | the builds window |
+| `EbonAPI-SkilltreeAutoload` | `SkillTreeAutoLoad` | saves and restores Skill Tree configurations |
+| `EbonAPI-Toolbelt` | `Toolbelt` | the Toolbelt |
+
+The name is what the module gives to `EbonAPI:NewAddon`. When the `.toc` has no `X-EbonAPI-Name`, the folder name is used. The skin addons (`EbonAPI-Skin-*`) are not modules.
+
+Whether a module is on or off is the game's state: the one of the addon list. EbonAPI keeps no switch of its own. Turn a module on or off there (or with the calls below); the change applies at the next reload.
+
+| Call | Returns |
+| --- | --- |
+| `EbonAPI:Modules()` | a list with one table per module, sorted by folder name: `{ name, title, version, enabled, loaded, reason }`. `reason` is `nil` when the module is loaded, else `"off"`, `"legacy"`, `"error"`, `"not_loaded"` or the reason the game gave |
+| `EbonAPI:IsModuleEnabled(name)` | `true` when the game has the module on; `false` when it is off or `name` is not a module folder |
+| `EbonAPI:SetModuleEnabled(name, enabled)` | `changed`: `true` when the state changed, `false` when it was already so; `false, "unknown_module"` for a name that is not a module folder |
+
+A module that fails to load raises the problem `MODULE.LOAD_FAILED`; a module whose old standalone addon is still installed raises `MODULE.LEGACY_ADDON`. Both show on the Problems page.
+
 ## `EbonAPI.State`
 
 Also returned by `api:State()`. Guide: [Server](../guides/server.md).
 
 | Function | Returns |
 | --- | --- |
-| `State.GetRun()` | the run table, or a table EbonAPI fills from ProjectEbonhold's published run data while no message arrived, with the derived `countCan...` and `remaining...` fields added, or `nil` |
-| `State.GetIntensity()` | the intensity table, with the same fallback, or `nil` |
-| `State.GetAsh()` | the ash table, or `nil` |
+| `State.GetRun()` | the run table, or a table EbonAPI fills from ProjectEbonhold's published run data while no message arrived, with the derived `countCan...` and `remaining...` fields added, or `nil`. In a table read from a message, `fieldCount` holds the number of fields received; the published table has none |
+| `State.GetAsh()` | the ash table (`spendable`, `committed`, `source`, `at`), or `nil` |
+| `State.GetPools()` | a copy of the pools `{ shard, essence, artisan }`, each `{ spendable, banked }`, or `nil` until a long message (3 or 15) has arrived |
 | `State.GetMultiplier()` | the multiplier, `0` by default |
 | `State.GetBuilds()` | the builds table, or `nil` |
 | `State.GetLoadout()` | the loadout table, or `nil` |
 | `State.RunAshes()` | `soulPoints, soulPointsMax` as integers, or `nil` |
-| `State.BuildEchoes(build)` | list of `{ spellId, stacks, locked }` for one build entry, `locked` being a boolean; `nil` when `build` is not a table |
-| `State.sortedBuilds()` | the builds as a list, by slot; an empty list while no build list was received |
-| `State.activeBuild()` | `build, slot` of the active build; `nil, slot` when that slot holds no build, `nil` when no build list was received |
+| `State.BuildEchoes(build)` | the echoes column of one build entry, a list of `{ spellId, stacks, locked }`; `nil` when `build` is not a table |
+| `State.sortedBuilds()` | every entry as a list by slot; an empty list while no build list was received |
+| `State.activeBuild()` | `build, slot` of the active live loadout; `nil, slot` when that slot holds no build yet (the slot is known from the first active build message, before any build list); `nil` when no slot is known |
+| `State.GetCallboard()` | the last Hero's Call Board (`quests`, `byId`, `byCategory`, `claimable`, the header fields, `receivedAt`, `fields`, `skipped`), or `nil` before the first board message, while the server keeps the board off, and while the last board it sent is not recognized. It is the table the state holds: do not change it |
+| `State.CallboardEnabled()` | `nil` before the first board message, `false` once the server turned the board off, `true` while it sends one, recognized or not |
+| `State.CallboardProblem()` | what EbonAPI did not recognize in the last board the server sent, in English, such as `contract 3: field 17 is not a title`; `nil` when it was read. See [Server: the form EbonAPI reads](../guides/server.md#the-form-ebonapi-reads) |
+| `State.CallboardResets(now)` | `daily, weekly`, the seconds left before each reset counted from the board's reception, never below `0`; `now` defaults to `GetTime()`; `nil` without a board |
+| `State.CallboardCategories()` | the categories of the board in the order of ProjectEbonhold's tabs, a new list of `{ id, name, icon }` at each call: read from ProjectEbonhold's `Callboard.CATEGORIES` when it has the board and that list holds a category, else EbonAPI's copy of that list, Open World (`3`), Dungeons (`1`), Raids (`2`), Profession (`4`), Other (`6`), Torment (`7`). See [Server: Call Board](../guides/server.md#call-board) |
+| `State.CallboardZone(contract)` | the zone a contract's objectives end with, `"... in <zone>."`, read as ProjectEbonhold reads it; `contract` is a contract of the board or its objectives text; `nil` when they name no zone |
+| `State.parseCallboard(body, now)` | the board a body of opcode 1240 holds, in the form of the current server (28 fields per contract), `receivedAt = now` or `0`; `nil` for an empty body or a value that is not a text; `nil, problem` for a board EbonAPI does not recognize. Changes no state |
+| `State.parseCallboardResult(body)` | the result a body of opcode 1241 holds, or `nil` when it is not an answer EbonAPI recognizes: `OK` or `FAIL`, then `accept` or `claim`, then the fields of the current server. Changes no state |
+| `State.WatchEchoes()` | arms the four events `SERVER_OFFER`, `SERVER_PERKS`, `SERVER_ORBS` and `SERVER_CATALOG`; returns `true`. See [Echo state](../guides/echo-state.md) |
+| `State.GetOffer()` | a copy of the echo offer on screen (SS 16), or `nil` |
+| `State.GetOwned()` | `{ maxSlots, perks }`, the echoes you own (SS 18), or `nil` |
+| `State.GetLocked()` | `{ maxSlots, perks }`, the locked echoes (SS 18), or `nil` |
+| `State.GetPending()` | the pending reroll count of the offer, or `nil` |
+| `State.GetOrbs()` | a copy of the orb charges (SS 1220), or `nil` |
+| `State.GetCatalog()` | a copy of the echo catalogue (SS 530), or `nil` |
+| `State.GetPendingPick()` | the spell id of the echo you asked to pick and the server has not answered yet, or `nil`. See [Echo state](../guides/echo-state.md) |
+| `State.GetActiveWishlist()` | `{ slot, name, echoes }` when the active build is a wishlist, each echo `{ spellId, stacks, avoid }` (`avoid` is `true` for a locked entry); `nil` otherwise |
+| `State.GetAutoAcceptLoadoutEchoes()` | `true` or `false` as ProjectEbonhold's option says, `nil` without the option service |
 | `State.HasServer()` | `true` once ProjectEbonhold is present or a message was received |
-| `State.snapshot(name)` | a deep copy of `"run"`, `"intensity"`, `"ash"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name |
-| `State.RUN_FIELDS` | the list of run field names, in the order the server sends them |
+| `State.snapshot(name)` | a deep copy of `"run"`, `"intensity"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |
+| `State.GetIntensity()` | obsolete: the last intensity message, else the intensity ProjectEbonhold publishes, else `nil`; the current server sends none |
+| `State.RUN_FIELDS` | the list of the 19 run field names, in the order the server sends them; a message needs at least `State.RUN_FIELDS_REQUIRED` (14) of them |
 | `State.MAX_ASH` | the largest ash amount the server can send, as a string: `"18446744073709551615"` |
+| `State.CALLBOARD_STATE` | the states of a contract, as ProjectEbonhold names them: `{ AVAILABLE = 0, ACCEPTED = 1, COMPLETE = 2, EXHAUSTED = 3 }` |
+| `State.CALLBOARD_CADENCE` | how often a contract comes back: `{ DAILY = 0, WEEKLY = 1, ONCE = 2 }`; once is once per account |
+| `State.IsEchoDiscoveryReceived()` | `true` once the discovered-echo catalogue (`SEND_ECHO_DISCOVERY`) has been received, else `false`; never `nil` |
+| `State.GetEchoDiscovery(spellId)` | `{ discovered, count, enabled }` for one echo, or `nil` while the catalogue has not been received. `discovered` is `true` when the echo is in the catalogue, `count` is its count (`0` when absent), `enabled` is `false` only when the echo is disabled. Each call returns a new table |
 
 ## `EbonAPI.Ebonhold`
 
-Also returned by `api:Ebonhold()`. Every accessor and its result is listed in the [ProjectEbonhold guide](../guides/ebonhold.md#accessors).
+Also returned by `api:Ebonhold()`. Every accessor and its result is listed in the [ProjectEbonhold guide](../guides/ebonhold.md#accessors). The ones added or changed in 2.3.0:
+
+| Function | Returns |
+| --- | --- |
+| `Ebonhold.Service(name)` | any entry of the `ProjectEbonhold` table that is a table, by its own name (`"Callboard"`, `"ToolbeltService"`, `"PerkService"`...), or `nil` |
+| `Ebonhold.Frame(name)` | any frame of ProjectEbonhold by its global name, or `nil` until ProjectEbonhold creates it |
+| `Ebonhold.CurrentHardmodeTier()` | the player's Torment tier as ProjectEbonhold holds it; `nil` without ProjectEbonhold |
+| `Ebonhold.EffectiveHardmodeTier()` | the tier of the content the player stands in: the instance's when it has its own, else `CurrentHardmodeTier()` |
+
+New in the next version (see [Changes](changes.md)): `Ebonhold.Callboard()` and `Ebonhold.CallboardUI()`, the Hero's Call Board service and its window logic, or `nil`.
+
+The skin's dress of that window has no table an addon uses: `EbonAPI.Dress` is internal. Ask `EbonAPI:BoardDress()`, `EbonAPI:BoardRowInset(row, inset)` and `EbonAPI:BoardHeaderInset(header, inset)`, or the same methods on the handle, listed in [Handle: Skins](handle.md#skins); a tab of your own on the board is `api:BoardTab(fields)`, on the handle only.
+
+`Objectives()` and `ObjectivesUI()` are obsolete and return `nil` when ProjectEbonhold has no Objectives Board. `PublishedIntensity()` returns the intensity table the client publishes, or `nil`.
 
 ## `EbonAPI.Profile`
 
@@ -34,17 +94,20 @@ Reads and writes the compact texts of the echo profile events, and converts clas
 | Function | Returns |
 | --- | --- |
 | `Profile.DecodeBuild(echoes)` | `ids, stacks, count`: the list of spell ids, the list of their stack counts (same order) and the number of echoes; `nil` when the text is not a valid compact build |
-| `Profile.EncodeEchoes(raw)` | the compact text of a build, made from the `echoes` text of a server build, and how many echoes it holds |
+| `Profile.EncodeEchoes(raw)` | the compact text of a build, made from a `<spellId>.<stacks>,...` text (a flag after the stacks is ignored), and how many echoes it holds |
 | `Profile.DecodeLocked(locked)` | the list of locked spell ids and their number, or `nil` when the text is not valid |
 | `Profile.EncodeLocked(ids)` | the compact text of locked echoes, and how many it holds |
 | `Profile.DecodeBans(lists)` | a list of lists of spell ids, or `nil` when the text is not valid |
 | `Profile.EncodeBans(lists)` | the compact text of ban lists, and how many lists it kept |
+| `Profile.SetBans(addon, lists)` | stores your ban lists (a table of lists of echo ids) for the player's class and sends them; `true` when done, `false` while the class is unknown. It raises an error when `lists` is not a table, or one list is not: `EbonAPI: MyAddon: SetProfileBans expects a table of lists, got string`. `addon` is the name shown in that message |
 | `Profile.Signature(text)` | the `hash` of a text: the same text always gives the same `hash` |
 | `Profile.ClassToken(index)` | the WoW class token for 1 to 10, `nil` otherwise |
 | `Profile.ClassIndex(token)` | 1 to 10 for a WoW class token, `nil` for an unknown one |
 | `Profile.PlayerClass()` | the player's class index, or `nil` when it is unknown |
 
-Only echo spell ids from 200000 to 204095 are kept. A build holds at most 150 echoes and 63 stacks per echo, a locked list at most 150 ids, and a ban set at most 20 lists of at most 150 ids; the extra ones are left out.
+A compact text uses the letters `0-9 A-Z a-z - _`. It holds only echoes with a spell id from 200000 to 204095. In a build, each echo takes three letters: the spell id, then the stacks (0 to 63). In a locked or ban list, each id takes two letters. The encoder sorts the echoes, leaves out an id outside 200000 to 204095, and caps stacks at 63. A ban text joins its lists with `;`. A decoder returns `nil` for a text that is not made of whole echoes (a length that is not a multiple of 3, or of 2 for a list) or that holds a letter outside the alphabet.
+
+A build holds at most 150 echoes, a locked list at most 150 ids, and a ban set at most 20 lists of at most 150 ids; the extra ones are left out. See [Echo profile](../guides/echo-profile.md#compact-texts).
 
 ## `EbonAPI.Format`
 
@@ -60,7 +123,7 @@ Text formatting, in the shared language where it matters.
 | `Format.bytes(value)` | `Format.bytes(2048)` | `2 KB`; `1.00 MB` from a megabyte |
 | `Format.boolean(value)` | `Format.boolean(true)` | `yes`, in the shared language |
 | `Format.money(copper)` | `Format.money(12345)` | `1g 23s 45c`; the gold part only above 0, grouped by thousands like `Format.number` (`Format.money(123456789)` is `12 345g 67s 89c`), the silver part from 1 silver or 1 gold, the copper part always; a negative amount gets a leading `-` |
-| `Format.moneyRich(copper)` | `Format.moneyRich(12345)` | the same layout with WoW colors on the units; the gold amount is grouped by thousands like `Format.number`, such as `12 345g`; a negative amount gets a leading `-` |
+| `Format.moneyRich(copper)` | `Format.moneyRich(12345)` | the same layout with the game's coin colors on the units (gold, silver, copper; they do not follow the skin); the gold amount is grouped by thousands like `Format.number`, such as `12 345g`; a negative amount gets a leading `-` |
 | `Format.duration(seconds)` | `Format.duration(3725)` | `1h 2m`; `2m 5s` under an hour; `45s` under a minute; hours keep counting past 24 |
 | `Format.seconds(value)` | `Format.seconds(30)` | `30s` |
 | `Format.secondsRemaining(untilTime)` | `Format.secondsRemaining(GetTime() + 10)` | the text `10s`: `Format.duration` of the seconds left, rounded up; `0s` when `untilTime` is `nil` or already past |
@@ -76,7 +139,7 @@ Small helpers EbonAPI uses itself, open to your addon. The others in `EbonAPI.Li
 | --- | --- |
 | `Lib.safeCall(fn, a, b, c)` | calls `fn` with up to three arguments, reports an error instead of raising it, returns `true` on success and `false` after an error |
 | `Lib.safeGet(fn, a, b)` | the same with up to two arguments, returns the first result or `nil` after an error |
-| `Lib.report(err)` | sends an error to the game's error display, or to the chat when the game has none |
+| `Lib.report(err)` | sends an error to the game's error display; never to the chat |
 | `Lib.upper(text)` | in capitals, accented letters included: `"élan"` gives `"ÉLAN"` |
 | `Lib.icon(value)` | `Interface\Icons\` + the name for an icon name, the path unchanged for a path, `nil` for an empty value |
 | `Lib.num(value, fallback)` | the value as a finite number, or the fallback, or `0` |
@@ -101,17 +164,35 @@ Small helpers EbonAPI uses itself, open to your addon. The others in `EbonAPI.Li
 
 ## Opcodes
 
-`EbonAPI.SS` and `EbonAPI.CS` map opcode names to numbers; both tables are listed in the [Server guide](../guides/server.md#opcodes). `EbonAPI.Opcodes.describe(opcode)` returns `PLAYER_RUN_DATA (13)` for a known number and `opcode 999` for an unknown one.
+`EbonAPI.SS` and `EbonAPI.CS` map opcode names to numbers; see the [Server guide](../guides/server.md#opcodes). Each opcode is there under ProjectEbonhold's own name (`SEND_CALLBOARD_DATA`, `REQUEST_CALLBOARD_ACCEPT`), the same name without `SEND_` or `REQUEST_` (`CALLBOARD_DATA`, `CALLBOARD_ACCEPT`), and the older names EbonAPI gave (`BUILD_LIST`, `REFRESH_BUILDS`, `ORB_FORGET`...). The opcodes the server no longer sends (30, 101, 102) keep their names.
+
+| Function | Does |
+| --- | --- |
+| `EbonAPI.Opcodes.describe(opcode)` | `SEND_PLAYER_RUN_DATA (13)` for a known number, under ProjectEbonhold's name, and `opcode 999` for an unknown one |
+| `EbonAPI.Opcodes.list()` | both tables as text, one line per opcode |
+| `EbonAPI.Opcodes.sync()` | completes the tables with `ProjectEbonhold.SS` and `ProjectEbonhold.CS`, which win. EbonAPI calls it at `PLAYER_LOGIN`; `EbonAPI.SS` and `EbonAPI.CS` stay the same tables |
+
+## `EbonAPI.Decoders`
+
+The registry of the server-message decoders; see the [decoders guide](../guides/decoders.md) and the [catalogue](decoders.md).
+
+| Function | Does |
+| --- | --- |
+| `Decoders.subscribe(opcode, fn)` | what `api:SubscribeServer` calls; `fn(value, opcode, body)` for each decoded message |
+| `Decoders.unsubscribe(opcode, fn)` | removes a function |
+| `Decoders.get(opcode)` | the decoded last message of a `state` opcode, and its raw body; `nil` otherwise |
+| `Decoders.has(opcode)` | `true` when the opcode has a decoder |
+| `Decoders.register(opcode, spec)` | adds a decoder; `false` when the opcode has one already |
 
 ## Colors
 
-`EbonAPI.Log.COLOR` holds the WoW color codes EbonAPI prints with: `PREFIX`, `TEXT`, `ERROR`, `WARN`, `SUCCESS`, `HIGHLIGHT`, `MUTED`, `GOLD`, `SILVER`, `COPPER` and `RESET`. They follow the player's skin, from its [chat colors](skin-parameters.md#chat).
+`EbonAPI.Log.COLOR` is gone since 2.3.0, with the `chat` section of the skins. Color your own text with the palette: `EbonAPI.Palette.code(name)` returns the WoW color code of a palette color, such as `"success"` or `"muted"` (see [Skin parameters](skin-parameters.md#palette)); an unknown name gives the `heading` color. The palette follows the skin and the player's appearance settings: read the code when you build the text, not once at load. Notifications get their look from EbonAPI: a warning carries the skin's warning icon, a success the palette's `success` color.
 
 ## Constants
 
 | Constant | Value |
 | --- | --- |
 | `EbonAPI.name` | `"EbonAPI"` |
-| `EbonAPI.version` | the `## Version` line of `EbonAPI.toc`, such as `"2.0.0"` |
-| `EbonAPI.MAJOR`, `EbonAPI.MINOR`, `EbonAPI.PATCH` | the three numbers of that version, such as `2`, `0`, `0` |
+| `EbonAPI.version` | the `## Version` line of `EbonAPI.toc`, such as `"2.3.0"` |
+| `EbonAPI.MAJOR`, `EbonAPI.MINOR`, `EbonAPI.PATCH` | the three numbers of that version, such as `2`, `3`, `0` |
 | `EbonAPI.NAME_MAX` | `32`, the longest addon name |

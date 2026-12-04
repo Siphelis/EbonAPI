@@ -1,82 +1,68 @@
 # 🧬 Echo profile
 
-Learn the class, the build slots, the echoes of each build and the ban lists of the other players, and let EbonAPI announce yours.
+Turn the Echo builds and ban lists of a player into compact texts and back, with the codec of EbonAPI. EbonAPI also announces your builds on the [channel](channel.md) and tells you about the builds of other players.
 
 ## What it does
 
-- Announces your own Echo builds to the other players when the server's build list changes, and your ban lists when you set them.
-- Delivers the profiles of the other players as three events: slots, one build, ban lists.
-- Turns the compact texts of those events into lists of spell ids and stacks.
+- Encodes the echoes of a build, its locked echoes and ban lists into short texts, and decodes them into lists of spell ids and stacks.
+- Gives the class of the player as a number from 1 to 10, and the signature (`hash`) of a text.
+- Announces the build slots, the builds and the ban lists of your player on the channel, and fires an event when another player's message arrives (`PROFILE_SLOTS`, `PROFILE_BUILD`, `PROFILE_BANS`).
+- Asks the server for the build list when it is missing after a `/reload`.
 
 ## Quick example
 
 ```lua
-local api = EbonAPI:NewAddon("MyAddon", 1, 0)
 local Profile = EbonAPI.Profile
 
-local L = api:Locale({
-  enUS = { BUILD_SEEN = "%s (%s), slot %d: %d echoes" },
-  frFR = { BUILD_SEEN = "%s (%s), emplacement %d : %d échos" },
-})
+-- A server build text: "<spellId>.<stacks>", separated by commas.
+local echoes, count = Profile.EncodeEchoes("200010.2,200011.1")
+local ids, stacks, n = Profile.DecodeBuild(echoes)
 
-api:On("PROFILE_BUILD", function(event, sender, class, slot, hash, echoes, locked)
-  local ids, stacks, count = Profile.DecodeBuild(echoes)
+for i = 1, n do
+  print(ids[i] .. " x" .. stacks[i])
+end
 
-  api:Print(string.format(L.BUILD_SEEN, sender, Profile.ClassToken(class), slot, count))
-
-  for i = 1, count do
-    api:Debug(ids[i] .. " x" .. stacks[i])
-  end
-
-  if locked then
-    local lockedIds, lockedCount = Profile.DecodeLocked(locked)
-
-    api:Debug(lockedCount .. " locked echoes")
-  end
-end)
-
-api:On("PROFILE_SLOTS", function(event, sender, class, slots)
-  api:Debug(sender .. " has " .. #slots .. " build slots")
-end)
+-- The signature of a text: equal texts have the same signature.
+local hash = Profile.Signature(echoes)
 ```
 
 ## How it works
 
-**Your own profile.** You do not send anything yourself. As soon as an addon uses EbonAPI, EbonAPI announces the layout of your build slots and each build, every time the server's build list changes (`SERVER_BUILDS`) and when the channel is joined. A build is announced again only when its content changed.
+**Texts.** `Profile.EncodeEchoes`, `Profile.EncodeLocked` and `Profile.EncodeBans` turn echoes into the compact texts described below. `Profile.DecodeBuild`, `Profile.DecodeLocked` and `Profile.DecodeBans` turn them back, and return `nil` for a malformed text.
 
-**Ban lists.** `api:SetProfileBans(lists)` records your ban lists, a list of lists of echo spell ids, and announces them when they differ from the last announcement. There is one set of ban lists per player, not one per addon: the last call replaces the previous one. EbonAPI does not keep the lists between sessions, so call it again at every login. It returns `true` when the lists are kept, even when they cannot be sent yet: if the channel is not joined or your builds are not known yet, they go out on their own as soon as they can. It returns `false` when your class is not known yet: nothing is kept, so call again.
+**Announcing your builds.** When at least one addon is registered, EbonAPI sends three kinds of message on the [channel](channel.md) under the letter `EbonAPI`. It sends them when the server's build list changes (`SERVER_BUILDS`) and when the channel is joined (`CHANNEL_JOINED`), and only what changed since the last time:
 
-**Other players.** Each announcement received becomes an event. Your own announcements do not come back to you. `hash` is a fingerprint of the content: two builds with the same `hash` have the same echoes and the same locked echoes. Keep the last `hash` per player and slot, and you can skip the decoding when it did not change:
+| Message | Content |
+| --- | --- |
+| `P` (slots) | `<class>:<slot>.<slot>...`, the build slots you have |
+| `D` (build) | `<class>:<slot>:<hash>:<echoes>:<locked>`, one build; `hash` is the signature of `<class>:<slot>:<echoes>:<locked>` |
+| `X` (bans) | `<class>:<hash>:<lists>`, your ban lists joined by `;`; `hash` is the signature of `<class>:<lists>` |
 
-```lua
-local seen = {}
+**Receiving.** A valid message from another player fires an event with the sender first (see the table below). The `hash`, `echoes`, `locked` and `lists` arguments are the compact texts: decode them with the functions below.
 
-api:On("PROFILE_BUILD", function(event, sender, class, slot, hash, echoes, locked)
-  local key = sender .. ":" .. slot
+| Event | Arguments |
+| --- | --- |
+| `PROFILE_SLOTS` | `sender, class, slots` (a list of slot numbers) |
+| `PROFILE_BUILD` | `sender, class, slot, hash, echoes, locked` (`locked` is `nil` for an old message without locked echoes) |
+| `PROFILE_BANS` | `sender, class, hash, lists` |
 
-  if seen[key] == hash then
-    return                              -- same build as last time
-  end
+**Ban lists.** Your addon gives its ban lists with `api:SetProfileBans(lists)`, where `lists` is a table of lists of spell ids. It returns `true` when they are queued, and `false` when the player's class is not known yet. It raises an error when `lists` is not a table, or when one entry is not a table: `EbonAPI: MyAddon: SetProfileBans expects a table of lists of echo ids, list 2 is a number`.
 
-  seen[key] = hash
-  local ids, stacks, count = Profile.DecodeBuild(echoes)
-  -- use the new build
-end)
-```
+**Invalid messages.** A message is rejected, with no event, when it is malformed, has a class outside 1 to 10, a slot outside 1 to 20, too many echoes or lists, or a `hash` that does not match. The reject is logged as the problem `PROFILE.REJECTED` (with the sender, the reason and the first 60 characters), for example `build: signature does not match`.
 
-**Locked echoes.** `locked` holds the echoes the player put in the locked slots of that build, and they are part of `echoes` too. It is `""` when no echo is locked, and `nil` when the sender runs an older EbonAPI that does not announce them: the build is delivered all the same.
+**Build list.** ProjectEbonhold asks for the build list at the first login message only; after a `/reload` nobody asks. When the list is still missing `REQUEST_DELAY` (10) seconds after the interface loads, EbonAPI asks the server for it (`CS.REQUEST_PERK_LOADOUTS`), at most once every `REQUEST_INTERVAL` (30) seconds (see [Server](server.md#builds)).
 
 **Class.** The class travels as a number from 1 to 10, in this order: warrior, paladin, hunter, rogue, priest, death knight, shaman, mage, warlock, druid. `Profile.ClassToken(index)` gives the WoW token, `Profile.ClassIndex(token)` the number, `Profile.PlayerClass()` the player's own.
 
-**Invalid announcements.** An announcement with a class outside 1 to 10, a slot outside 1 to 20, a text that does not fit its limits or a `hash` that does not match its content is dropped: no event fires, and the rejected count of **Status** goes up.
+**Invalid texts.** A decoder returns `nil` for a text that does not fit its limits; your addon decides what to do.
 
 ## Decoding
 
 | Function | Arguments | Returns |
 | --- | --- | --- |
-| `Profile.DecodeBuild(echoes)` | the `echoes` text of `PROFILE_BUILD` | `ids, stacks, count`, or `nil` for a malformed text |
-| `Profile.DecodeLocked(locked)` | the `locked` text of `PROFILE_BUILD` | `ids, count`, or `nil` for a malformed or missing text |
-| `Profile.DecodeBans(lists)` | the `lists` text of `PROFILE_BANS` | a list of lists of spell ids (empty for `""`), or `nil` for a malformed text |
+| `Profile.DecodeBuild(echoes)` | the echoes text of a build | `ids, stacks, count`, or `nil` for a malformed text |
+| `Profile.DecodeLocked(locked)` | the locked-echoes text of a build | `ids, count`, or `nil` for a malformed or missing text |
+| `Profile.DecodeBans(lists)` | the ban lists text | a list of lists of spell ids (empty for `""`), or `nil` for a malformed text |
 | `Profile.ClassToken(index)` | 1 to 10 | `"WARRIOR"`, `"MAGE"`, ... ; `nil` for another number |
 | `Profile.ClassIndex(token)` | WoW class token | 1 to 10, or `nil` for another token |
 | `Profile.PlayerClass()` | | the player's class index, or `nil` when it is not known |
@@ -84,34 +70,33 @@ end)
 | `Profile.EncodeLocked(ids)` | list of spell ids | `text, count` |
 | `Profile.EncodeBans(lists)` | list of lists of spell ids | `text, count` (empty lists dropped) |
 | `Profile.Signature(text)` | text | the `hash` of the text |
+| `api:SetProfileBans(lists)` | list of lists of spell ids | `true`, or `false` when the class is not known |
 
-## API
+### Compact texts
 
-| Method | Arguments | Returns | Raises when |
-| --- | --- | --- | --- |
-| `api:SetProfileBans(lists)` | list of lists of spell ids | `true` when the lists are kept, even when they cannot be sent yet; `false` when your class is not known yet (nothing is kept, call again) | `EbonAPI: <addonName>: SetProfileBans expects a table of lists, got <type>`; `EbonAPI: <addonName>: SetProfileBans expects a table of lists of echo ids, list <n> is a <type>` |
+A compact text uses the letters `0-9 A-Z a-z - _`. It holds only echoes with a spell id from 200000 to 204095:
 
-## Events
-
-| Event | Arguments | Sticky | When |
-| --- | --- | --- | --- |
-| `PROFILE_SLOTS` | sender, class, list of slot numbers | no | a player announced the layout of their builds |
-| `PROFILE_BUILD` | sender, class, slot, hash, echoes, locked | no | a player announced one build |
-| `PROFILE_BANS` | sender, class, hash, lists | no | a player announced their ban lists |
+- In a build, each echo takes three letters: the spell id, then the stacks (0 to 63).
+- In a locked or ban list, each id takes two letters.
+- The encoder sorts the echoes, so equal builds give equal texts and the same `hash`.
+- An echo outside 200000 to 204095 is left out. Stacks above 63 are capped at 63.
+- A ban text joins its lists with `;`.
 
 ## Limits
 
 | | Value |
 | --- | --- |
-| Slots | 1 to 20 |
-| Echoes per build | 150, stacks up to 63; extra echoes are ignored |
+| Classes | 1 to 10 |
+| Echoes per build | 150 (`BUILD_ECHOES_MAX`); extra echoes are ignored |
 | Locked echoes per build | 150; extra ids are ignored |
-| Ban lists | 20 lists of 150 echoes; extra lists and ids are ignored |
-| Echo spell ids | 200000 to 204095; other ids are ignored |
-
-!!! tip "🎮 Try it"
-    The profile line of **Diagnostics → Reports → Status**, in the EbonAPI window, reads `profile: sent P=1 D=3 X=0, received 4, rejected 0`: **P** counts the layouts of your slots sent, **D** your builds, **X** your ban lists.
+| Ban lists | 20 lists (`BAN_LISTS_MAX`) of 150 echoes (`LIST_ECHOES_MAX`); extra lists and ids are ignored |
+| Slots | 1 to 20 |
+| Echo spell ids | 200000 to 204095 |
+| Stacks | up to 63 (an encoder caps larger values) |
+| Build list request | 10 seconds after the interface loads (`REQUEST_DELAY`), at most once every 30 seconds (`REQUEST_INTERVAL`) |
 
 ## See also
 
+- [Channel](channel.md) for how the messages travel.
+- [Sharing](sharing.md) for another way to send texts between players.
 - [Server](server.md) for `SERVER_BUILDS`, the source of your own profile.

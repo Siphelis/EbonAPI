@@ -5,7 +5,7 @@ Tell players that a newer version of your addon is out. EbonAPI learns it from t
 ## What it does
 
 - You declare your version and a download link, with `api:Version` or with the `updates` and `url` options of `NewAddon`.
-- When EbonAPI learns that another player runs a newer release of your addon, the player gets one chat line per session, with your link, and your addon gets `UPDATE_AVAILABLE`.
+- When EbonAPI learns that another player runs a newer release of your addon, the player gets a notice, where EbonAPI's alerts appear, once the world is loaded and until it has been answered since the character connected, with the new version, the installed one and a button that opens your link (it stays until the player answers), and your addon gets `UPDATE_AVAILABLE`. Nothing is written in the chat.
 - The newer version also shows on your card in the EbonAPI window, on your minimap button and in the **Updates** count of the window's footer, when the skin has one.
 
 EbonAPI never downloads or installs anything. It tells the player, and the player decides.
@@ -48,6 +48,8 @@ local api = EbonAPI:NewAddon("MyAddon", 1, 0, {
 })
 ```
 
+You can give the version yourself with the `version` option (`version = "1.2.0"`). It needs `updates = true`, and it replaces the `.toc` line. A module that EbonAPI loads for you follows EbonAPI's own version, so `updates` registers nothing for it.
+
 Or in two calls, which gives the same result:
 
 ```lua
@@ -58,7 +60,7 @@ api:Version(GetAddOnMetadata("MyAddon", "Version"), "https://github.com/you/MyAd
 
 Both declare your version for the notices and keep the link, which also shows on your card in the EbonAPI window. If you call both, the last call wins.
 
-They differ on a bad version text. With `updates = true`, `NewAddon` raises an error, because the mistake is in your code or your `.toc`. `api:Version` returns `false` instead, which suits a version you build at run time.
+They differ on a bad version text. With `updates = true`, `NewAddon` raises an error, because the mistake is in your code or your `.toc`. For example, `updates needs a version, from the version option or ## Version in the .toc, got nil` means your `.toc` has no `## Version` line. `connection option "version" needs updates = true` means you gave `version` without `updates = true`. `api:Version` returns `false` instead, which suits a version you build at run time.
 
 ### Format
 
@@ -66,15 +68,19 @@ A version is `major.minor.patch`, such as `1.2.0`: three whole numbers separated
 
 ### The notice
 
-The notice is one line in the player's language: `[MyAddon] version 1.3.0 is available (installed: 1.2.0). https://...`. The link is left out when you gave none. It shows once per session for a given version. A session starts again after 10 minutes away.
+The notice is a window in the player's language: it names your addon, says that a new version is available and gives the new and the installed version numbers (`MyAddon`, `1.3.0`, `1.2.0`). Its main button opens your link, or copies it when the game cannot open one; a second button closes the window. When you gave no link, or the link cannot be opened, the window has only the close button, and the link is written in it when you gave one. It shows once the player is in the world, never during combat (it waits for the combat to end), and one window at a time when several addons are announced. Once the player answers it (the download button, the close button or Escape), it is not shown again for that version until the character connects again. A reload of the interface does not show it again once answered; if the player has not answered, it is shown again after a reload. Logging out and in again, or switching character, shows it again, with no minimum delay. A newer version learned later is announced on its own.
 
 `api:AvailableUpdate()` returns the newer version and your own while one is known, or `nil`.
 
-`UPDATE_AVAILABLE` is sent when the notice is shown, so not again for a version already announced in the current session, for example after a reload. Call `api:AvailableUpdate()` when you draw your badge, and use the event to refresh it.
+`UPDATE_AVAILABLE` is sent when a newer version is known and the player has not answered the notice since the character connected, at most once per version each time the interface loads. It can therefore be sent again after a reload until the player answers. Call `api:AvailableUpdate()` when you draw your badge, and use the event to refresh it.
+
+### How versions travel
+
+Versions have no message of their own. Each released version you declared rides in the **announcement** EbonAPI sends once on the channel (the same one [Sharing](sharing.md) uses): the line lists `addon=version` for every declared release, next to the digest of the shared datasets. A player who hears an announcement compares your versions with theirs. When theirs is older than yours for some addon, EbonAPI sends its own announcement back after 2 to 8 seconds (`REPLY_MIN`, `REPLY_MAX`), and never twice within 30 seconds (`REPLY_COOLDOWN`), so a newer version spreads to a player who was already connected without a message per addon. A development build (`1.2.0-3`) is not listed in the announcement.
 
 ### What is remembered
 
-The newest release seen is saved for the account, so the notice comes back at the next session even if no one with that version is online. Once the player has updated, it is cleared at the next login.
+The newest release seen is saved for the account, so the notice comes back at the next connection even if no one with that version is online. The version the player has answered is saved for the character and forgotten when the character connects, so once answered, a reload never repeats the notice, while logging out and in again, or switching character, brings it back. A notice not answered comes back after a reload. Once the player has updated, it is cleared at the next login.
 
 ## API
 
@@ -89,18 +95,18 @@ The newest release seen is saved for the account, so the notice comes back at th
 
 | Event | Arguments | Sticky | When |
 | --- | --- | --- | --- |
-| `UPDATE_AVAILABLE` | addon name, latest, own, url | no | a newer release of an addon this player runs is known, once per session and per version; `url` is `nil` when you gave none |
+| `UPDATE_AVAILABLE` | addon name, latest, own, url | no | a newer release of an addon this player runs is known, at most once per version at each load, until the player answers the notice since the character connected; `url` is `nil` when you gave none |
 
 ## Limits
 
 | | Value |
 | --- | --- |
 | Version text | `major.minor.patch` or `major.minor.patch-N` (N = digits), 20 characters |
-| Notice | once per session and per version |
-| Session | starts again after 10 minutes away |
+| Notice | once per connection of a character and per version; a reload of the interface does not bring it back once answered |
+| Reply to an older version | 2 to 8 seconds later, at most once every 30 seconds |
 
 !!! tip "🎮 Try it"
-    **Esc → EbonAPI → Diagnostics → Reports → Status**: the `versions:` line lists every declared addon with its version, and `(1.3.0 available)` when a newer one was seen. **Connected addons** shows the newer version on your card.
+    **Esc → EbonAPI → Connected addons** shows each declared addon with its version, and the newer version on your card when one was seen.
 
 ## See also
 

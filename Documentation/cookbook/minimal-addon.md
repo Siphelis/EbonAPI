@@ -85,9 +85,9 @@ api:MinimapButton({
 2. `api:Locale` registers two languages and returns `L`. A player in German sees English, without changing the language of the other addons.
 3. `api:DB` opens the store. `db.account.announce` exists right away; `db.char.logins` from `READY` on.
 4. `api:Version` declares the version written in the `.toc`, so it is never out of step with the file.
-5. At `READY`, the character's counter grows and two lines print, in the player's language.
-6. `SERVER_RUN_DATA` prints the ashes as debug output, visible once you turn on **Diagnostics → Debug messages → For the chosen addon** with **Addon** set to MyAddon (or **All addons**) in the EbonAPI window.
-7. `api:MinimapButton` puts a button around the minimap. A left-click prints the counter. A right-click opens a menu with one entry, which resets the counter. The tooltip shows your addon's name and version, then the text of `BUTTON_TIP`.
+5. At `READY`, the character's counter grows and two notifications show, in the player's language.
+6. `SERVER_RUN_DATA` writes the ashes with `api:Debug`. Debug lines are kept only while debug mode is on (the **Debug mode** option in the EbonAPI window, or `api:SetDebug(true)`). It is off at every login.
+7. `api:MinimapButton` puts a button around the minimap. A left-click shows the counter. A right-click opens a menu with one entry, which resets the counter. The tooltip shows your addon's name and version, then the text of `BUTTON_TIP`.
 
 !!! tip "🎮 Try it"
-    Left-click the MyAddon button on the minimap: the counter prints. Right-click it and choose **Reset the counter**. In the EbonAPI window, **Diagnostics → Reports → Saved data** shows `MyAddon  account=1 keys  characters=1`. Choose French under **General → Language**: the tooltip and the menu entry change language.
+    Left-click the MyAddon button on the minimap: the counter shows at the top of the screen. Right-click it and choose **Reset the counter**. Choose French under **General → Language**: the tooltip and the menu entry change language.

@@ -111,12 +111,12 @@ This is what you find in the `EbonAPI.lua` file of the `SavedVariables` folder, 
 ```text
 EbonAPIDB
 ├─ shared
-│  ├─ account                      the language shared by every addon (language)
+│  ├─ account                      data shared by every addon (modulesSeen)
 │  └─ characters
 ├─ addons
 │  ├─ EbonAPI                      EbonAPI's own data
 │  │  ├─ account                   skin, parameters, windows, kit, keys, shared,
-│  │  │                            versions, perfReports
+│  │  │                            versions, perfRuns
 │  │  └─ characters                session, profile
 │  └─ MyAddon
 │     ├─ account                   db.account
@@ -127,9 +127,13 @@ EbonAPIDB
    └─ MyAddon/fix@Alice-Ebonhold   the same, for a per-character migration
 ```
 
+`perfRuns` holds the recorded sessions of the Performance page. They are saved when you reload or log out, and erased at the next load.
+
+Which modules are on or off is not stored here. The game keeps that state, and EbonAPI reads it from the game each time (see [Modules](modules.md)).
+
 The character key is the character name, a dash and the realm name.
 
-When EbonAPI finds something other than a table where a table belongs, for example after a hand edit of the file, it replaces it with an empty table and counts a repair. This includes `EbonAPIDB` itself and every entry of `addons`. **Diagnostics → Reports → Saved data** shows that count.
+When EbonAPI finds something other than a table where a table belongs, for example after a hand edit of the file, it replaces it with an empty table and counts a repair. This includes `EbonAPIDB` itself and every entry of `addons`. 
 
 ## API
 
@@ -150,9 +154,6 @@ When EbonAPI finds something other than a table where a table belongs, for examp
 Saved values are limited to strings, numbers, booleans and tables of those.
 
 - `db.char` is `nil` until the character is known. It is set by the time `READY` fires.
-
-!!! tip "🎮 Try it"
-    **Diagnostics → Reports → Saved data**, in the EbonAPI window, shows one line per addon with its number of account keys and characters, then the total of migrations applied and of entries repaired at load.
 
 ## See also
 

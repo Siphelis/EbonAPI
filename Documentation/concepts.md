@@ -10,7 +10,7 @@ Everything you do through the handle is labelled with your addon name, so two ad
 
 | What | Labelled as |
 | --- | --- |
-| Chat output | `[MyAddon] ...` |
+| Notifications and trace | `[MyAddon] ...` |
 | Saved data | the data of `MyAddon` |
 | Translations | the table registered for `MyAddon` |
 | Share keys and shared data | owner `MyAddon` |
@@ -19,8 +19,8 @@ Everything you do through the handle is labelled with your addon name, so two ad
 EbonAPI offers three ways in. Use the handle; reach for the other two only when a guide tells you to.
 
 1. **The handle**, `api:...`: what the guides describe. EbonAPI remembers every subscription made through it, so `api:OffAll()` can remove them all at once.
-2. **Global functions**, `EbonAPI:...`: a few calls that belong to no addon in particular, such as `GetVersion`, `SetLanguage` and `AddonNames`.
-3. **Modules**, `EbonAPI.State`, `EbonAPI.Ebonhold`, `EbonAPI.Profile`, `EbonAPI.Format`, `EbonAPI.Lib`, `EbonAPI.SS`, `EbonAPI.CS`: helpers, and data read from the server, listed in [Modules](reference/modules.md). The other tables inside `EbonAPI` are its internals: leave them alone, they may change in any version.
+2. **Global functions**, `EbonAPI:...`: a few calls that belong to no addon in particular, such as `GetVersion`, `GetLanguage` and `AddonNames`.
+3. **Modules**, `EbonAPI.State`, `EbonAPI.Ebonhold`, `EbonAPI.Profile`, `EbonAPI.Format`, `EbonAPI.Lib`, `EbonAPI.SS`, `EbonAPI.CS`: helpers, and data read from the server, listed in [Modules](reference/modules.md). That page also lists how to read whether an add-on module (`EbonAPI-*`) is on: its state is the game's own addon state, and EbonAPI has no switch of its own. The other tables inside `EbonAPI` are its internals: leave them alone, they may change in any version.
 
 ## The lifecycle
 
@@ -76,7 +76,7 @@ end)
 
 **Sticky events** keep their last values. Subscribing to one replays them immediately, inside the `api:On` call itself, so your callback may run before `api:On` returns. `api:LastValue(event)` reads the values without subscribing.
 
-Sticky: `READY`, `LANGUAGE_CHANGED`, `CHANNEL_JOINED`, `SERVER_RUN_DATA`, `SERVER_INTENSITY`, `SERVER_ASH`, `SERVER_MULTIPLIER`, `SERVER_BUILDS`, `SERVER_BUILD_ACTIVE`, `SERVER_LOADOUT`. Every other event fires and forgets. The full list is in the [Events catalog](reference/events.md).
+Sticky: `READY`, `EBONHOLD_READY`, `CHANNEL_JOINED`, `SERVER_RUN_DATA`, `SERVER_ASH`, `SERVER_POOLS`, `SERVER_MULTIPLIER`, `SERVER_BUILDS`, `SERVER_BUILD_ACTIVE`, `SERVER_LOADOUT`, `SERVER_CALLBOARD`, `SERVER_OFFER`, `SERVER_PERKS`, `SERVER_ORBS`, `SERVER_CATALOG`, `CALLBOARD_UI_CREATED`, `TREE_UI_CREATED`, `TREE_UI_DRESSED` and `TREE_UI_UNDRESSED`. Every other event fires and forgets. The full list is in the [Events catalog](reference/events.md).
 
 ### WoW events: `api:OnEvent`, `api:OffEvent`
 
@@ -126,7 +126,7 @@ An **op** is the short word that says what kind of message you send, so the rece
 
 ## Sending
 
-Messages to the server and to players are not sent at once. They wait in one shared queue and leave at a steady pace, one every 0.15 seconds, so several addons never flood the client together. Messages to the server go first. The queue for players holds 500 items. Guides: [Server](guides/server.md), [Channel](guides/channel.md), [Whispers](guides/whispers.md).
+Messages to the server and to players are not sent at once. They wait in one shared queue and leave at a steady pace, one every 0.15 seconds, so several addons never flood the client together. Messages to the server go first. The queue for players holds 500 items (`PEER_CAP`). One-line channel messages are grouped in one line, they are not held behind the parts of a long message, and the queue pauses for 1 second after a message the player types in a chat window. The datasets of [Sharing](guides/sharing.md) are sent as soon as they change, on the channel, instead of waiting for a periodic exchange. Guides: [Server](guides/server.md), [Channel](guides/channel.md), [Whispers](guides/whispers.md).
 
 The methods that send to players tell you with their return value whether the message was accepted. A refusal is never an error:
 
@@ -143,19 +143,31 @@ Two events report what happened after queuing: `SEND_FAILED` when the client ref
 
 ## Errors and messages
 
-EbonAPI separates three kinds of messages:
+EbonAPI separates four kinds of messages:
 
 | Kind | How it reaches you | Language |
 | --- | --- | --- |
 | **Contract error**: wrong type, invalid name, body too long | a Lua `error()` whose message says what was expected | English, always |
 | **Runtime condition**: not joined, queue full, peer offline | a return value, `false` or `nil`; `SEND_FAILED` and `PEER_OFFLINE` report some of them | none, it is a value |
-| **Player message**: update available, EbonAPI too old for an addon, channel slow to join | chat, through the translations | the player's language |
+| **Player message**: update available, channel slow to join | a notification on screen, through the translations; never the chat | the player's language |
+| **Refusal**: EbonAPI too old for an addon | the game's error frame (`UIErrorsFrame`), through the translations; never the chat | the player's language |
 
 A contract error means a bug in the calling code. The message says which argument is wrong and what was expected; [Errors](reference/errors.md) lists every message and how to fix the call.
 
-An EbonAPI that is too old for your addon is both: `NewAddon` returns `nil`, and the player reads a message in chat.
+An EbonAPI that is too old for your addon is both a value and a refusal: `NewAddon` returns `nil`, and the player reads the refusal in the game's error frame (`UIErrorsFrame`).
 
-Your own messages to the player go through `api:Print`, `api:Warn` and the translations of `api:Locale`, so they follow the shared language. Your own debug output goes through `api:Debug`, which stays silent until someone turns it on, in the EbonAPI window under **Diagnostics → Debug messages**, or with `api:SetDebug(true)`.
+Your own messages to the player go through `api:Print`, `api:Warn` and the translations of `api:Locale`, so they follow the shared language. They show as notifications on screen; nothing EbonAPI does writes in the chat. A refusal goes through `api:Error`, to the game's error frame. Your own debug output goes through `api:Debug`, which only writes to the trace when **Problems → Debug mode** is on.
+## Where the other parts live
+
+Besides the handle, EbonAPI offers parts you can use or watch. Each has its own page:
+
+| Part | What it is for | Page |
+| --- | --- | --- |
+| Skins and Kit | the look of every window, and the ready-made pieces to build your own | [Skins](guides/skins.md), [Kit](guides/kit.md) |
+| Echo catalog | read the list of echoes the game knows | [Echo catalog](guides/echo-catalog.md) |
+| Server actions and data | ask the server for something, and read what it sends back | [Server](guides/server.md), [ProjectEbonhold](guides/ebonhold.md) |
+| Performance | the EbonAPI window page that measures how much each addon costs | [Performance](guides/performance.md) |
+| Add-on modules | `EbonAPI-*` add-ons; each one is on or off as the game says, EbonAPI saves no choice of its own | [Modules](reference/modules.md) |
 
 ## Saved data in one place
 
@@ -163,4 +175,4 @@ EbonAPI keeps one saved variable, `EbonAPIDB`, for every addon. Your part of it 
 
 ## One language for all
 
-The player picks one language, under **General → Language** in the EbonAPI window or in any addon that offers the choice through `EbonAPI:SetLanguage`, and every addon follows. For a language your addon has no text in, each text falls back to your English one (`enUS`), without changing the language of the other addons. `LANGUAGE_CHANGED` fires when the language changes. Guide: [Localization](guides/localization.md).
+EbonAPI uses one language for every addon: the game client's language, when some addon registers texts for it. Otherwise it uses English (`enUS`). For a language your addon has no text in, each text falls back to your English one (`enUS`). Read the active code with `api:GetLanguage()` or `EbonAPI:GetLanguage()`. Guide: [Localization](guides/localization.md).

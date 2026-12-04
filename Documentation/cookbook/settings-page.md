@@ -110,10 +110,25 @@ end)
 1. `api:Options` hands the whole settings page to EbonAPI. It appears as the **AshAlert** entry under **Addons** in the left column of the EbonAPI window, and the **Settings** button of the AshAlert card under **Connected addons** opens it.
 2. One `get` and one `set` on the root serve every option: `info[#info]` is the key of the option, `enabled`, `threshold`, `sound` or `message`, which is also its key in `db.account`.
 3. The color overrides `get` and `set`, because a color is three numbers (red, green, blue, each from 0 to 1), not one value: `get` returns the three, and `set` receives them after `info`.
-4. Every option's `name` and `desc` is a function (through `T`), so the page changes language with the player. The root `name` is the addon's own name and stays a plain string. `values` is a function for the same reason.
+4. Every option's `name` and `desc` is a function (through `T`), so the page changes language with the player. The root `name` is the addon's own name, so a plain string is enough. `values` is a function for the same reason.
 5. **Threshold** turns grey while **Enabled** is off, through `disabled`.
 6. **Reset** asks first with `api:Confirm`, which shows a dialog with **Yes** and **No** and runs your function on **Yes**. Its values change outside the page, so it calls `api:RefreshOptions()` to redraw it.
 7. `SERVER_RUN_DATA` fires with each run update. The alert shows once when the ashes reach the threshold, and again only after they went back under it.
+
+## If `api:Options` raises an error
+
+`api:Options` checks your table at once and stops with a message that names the option. Fix the named option, then reload.
+
+| Message (shortened) | What it means | Example |
+|---|---|---|
+| `has an unknown type "slider" (known: color, description, execute, frame, group, header, input, range, select, toggle)` | The `type` is not one of the listed types. | Use `type = "range"`, not `"slider"`. |
+| `option "threshold" (range) needs numeric min and max, with min below max` | A `range` needs `min` and `max`, and `min` must be smaller. | `min = 100, max = 5000`. |
+| `option "sound" (select) needs values (table, function or method name)` | A `select` needs its list of choices. | `values = function() return { none = "None" } end`. |
+| `option "enabled" (toggle) needs get and set, on itself or on a parent group` | A valued option has no `get` or `set`, and no parent group gives one. | Put `get` and `set` on the root, as AshAlert does. |
+| `option "test" (execute) needs a func, on itself or on a parent group` | A button has nothing to run. | `func = alert`. |
+| `the options table must be a group (type = "group")` | The root table is not a group. | Start with `type = "group"` and an `args` table. |
+
+A `color` option may also return and receive a fourth number, the opacity, when you set `hasAlpha = true` on it.
 
 !!! tip "🎮 Try it"
     **Esc → EbonAPI → Addons → AshAlert**: set a low threshold, choose a sound, then click **Test**. Type `thr` in the **Search** box: it finds **Threshold** among the options of every addon.
