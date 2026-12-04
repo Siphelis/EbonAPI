@@ -2893,26 +2893,21 @@ local function installGameMenu()
 
   local padding = nil
 
-  local function skipped(child)
-    return child == button or child == logout or child == GameMenuButtonQuit
-      or child == GameMenuButtonContinue
-  end
-
-  local function previous()
-    local found, edge = nil, nil
-    local floor = button:GetBottom()
-
-    for _, child in ipairs({ menu:GetChildren() }) do
-      if child:IsShown() and child:GetObjectType() == "Button" and not skipped(child) then
-        local bottom = child:GetBottom()
-
-        if bottom and (not floor or bottom > floor) and (not edge or bottom < edge) then
-          found, edge = child, bottom
-        end
+  local function hangsFrom(frame, target)
+    for _ = 1, 20 do
+      if not frame then
+        return false
       end
+
+      if frame == target then
+        return true
+      end
+
+      local _, relative = frame:GetPoint(1)
+      frame = relative
     end
 
-    return found, edge
+    return false
   end
 
   local function step()
@@ -2930,31 +2925,16 @@ local function installGameMenu()
   local function place()
     local point, relative, relativePoint, x, y = logout:GetPoint(1)
 
-    if not point or not relative then
+    if not point or not relative or hangsFrom(relative, button) then
       return
     end
 
+    local gap = step()
+
     button:ClearAllPoints()
-    button:SetPoint("BOTTOM", logout, "TOP", 0, step())
-
-    for _ = 1, 3 do
-      local _, edge = previous()
-      local top = button:GetTop()
-
-      if not edge or not top then
-        return
-      end
-
-      local diff = (edge - step()) - top
-
-      if diff > -0.5 and diff < 0.5 then
-        return
-      end
-
-      point, relative, relativePoint, x, y = logout:GetPoint(1)
-      logout:ClearAllPoints()
-      logout:SetPoint(point, relative, relativePoint, x, y + diff)
-    end
+    button:SetPoint("TOP", relative, "BOTTOM", 0, -gap)
+    logout:ClearAllPoints()
+    logout:SetPoint(point, button, relativePoint, x, y)
   end
 
   local function lowest()
