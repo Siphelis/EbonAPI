@@ -18,6 +18,7 @@ local HEX = "0123456789abcdef"
 local lastRequestTime = 0
 local ownKey = nil
 local seen = nil
+local accepted = {}
 
 local function Now()
     return GetTime()
@@ -99,8 +100,8 @@ local function Parse(text)
         slot = tonumber(slot)
         if not slot or slot < 1 or slot > SLOT_MAX then return nil, "slot", slot end
         if #usage ~= 0 and #usage ~= USAGE_LENGTH then return nil, "usage", slot end
-        if not Codec.DecodeLocked(locked) then return nil, "locked", slot end
-        if not Codec.DecodeBuild(echoes) then return nil, "echoes", slot end
+        if not Codec.IsLocked(locked) then return nil, "locked", slot end
+        if not Codec.IsBuild(echoes) then return nil, "echoes", slot end
         if slot <= SAVED_SLOTS then
             builds[slot] = {
                 echoes   = echoes,
@@ -118,6 +119,8 @@ local function Adopt(key)
     local text, state = api:GetShared(key)
     if not text or seen[key] == state then return false end
     seen[key] = state
+    local head = text:match("^%d+|([^|]+)|")
+    if head and accepted[key] == text and EbonBuilds.Profiles.Merged(head, text) then return false end
     local name, class, builds = Parse(text)
     if not name then
         api:Reject("SYNC.PROFILE_REJECTED", { reason = class, slot = builds or 0, sample = text:sub(1, 60) })
@@ -127,7 +130,8 @@ local function Adopt(key)
         api:Reject("SYNC.PROFILE_REJECTED", { reason = "key", slot = 0, sample = text:sub(1, 60) })
         return false
     end
-    return EbonBuilds.Profiles.Merge(name, class, builds)
+    accepted[key] = text
+    return EbonBuilds.Profiles.Merge(name, class, builds, text)
 end
 
 local function OnReceived(_, addon, key)

@@ -119,37 +119,65 @@ local function matrixVersion()
     return Matrix and Matrix.Version and Matrix.Version() or 0
 end
 
+local listed
+local spreads = {}
+
+local function ownedFor(class)
+    if class and class == EbonBuilds.Build.PlayerClassToken() then
+        return EbonBuilds.Protocol.GetOwnedEchoes()
+    end
+    return nil
+end
+
 function PlayerBuilds.Score(entry)
     if type(entry) ~= "table" then return nil end
     local version = matrixVersion()
+    local owned = ownedFor(entry.class)
     local cached = scoreCache[entry]
-    if cached and cached.version == version then return cached.score end
+    if cached and cached.version == version and cached.owned == owned then return cached.score end
     local score
-    local Rating = EbonBuilds.Rating
-    if Rating and Rating.Value then
-        local ids = spellIds(entry)
-        local sum, count = 0, 0
-        for i = 1, #ids do
-            local value = Rating.Value(ids[i], false, entry.class)
-            if value ~= nil then
-                sum = sum + value
-                count = count + 1
+    local ids = spellIds(entry)
+    local sum, count = 0, 0
+    for i = 1, #ids do
+        local value = EbonBuilds.Matrix.CombinedScore(ids[i], entry.class)
+        if value ~= nil then
+            sum = sum + value
+            count = count + 1
+        end
+    end
+    if count > 0 then score = sum / count end
+    scoreCache[entry] = { version = version, owned = owned, score = score }
+    return score
+end
+
+local function classSpread(class)
+    local lists = listed
+    if not lists then return {} end
+    local version = matrixVersion()
+    local owned = ownedFor(class)
+    local sig = #lists[1] .. ":" .. #lists[2] .. ":" .. #lists[3]
+    local slot = spreads[class]
+    if slot and slot.version == version and slot.owned == owned and slot.sig == sig then return slot.list end
+    local list = {}
+    for l = 1, #lists do
+        local entries = lists[l]
+        for i = 1, #entries do
+            local entry = entries[i]
+            if entry.class == class then
+                local score = PlayerBuilds.Score(entry)
+                if score ~= nil then list[#list + 1] = score end
             end
         end
-        if count > 0 then score = sum / count end
     end
-    scoreCache[entry] = { version = version, score = score }
-    return score
+    table.sort(list)
+    spreads[class] = { version = version, owned = owned, sig = sig, list = list }
+    return list
 end
 
 function PlayerBuilds.Stars(entry)
     local score = PlayerBuilds.Score(entry)
     if score == nil then return nil end
-    local top = EbonBuilds.Rating.TOP
-    local stars = math.floor(score + 0.5)
-    if stars < 1 then stars = 1 end
-    if stars > top then stars = top end
-    return stars
+    return EbonBuilds.Rating.Grade(classSpread(entry.class), score)
 end
 
 local function sortByScore(list)
@@ -414,7 +442,9 @@ function PlayerBuilds.Lists()
         }
     end
 
-    return qualified(mine), shared.favorites, shared.received
+    local mineList = qualified(mine)
+    listed = { mineList, shared.favorites, shared.received }
+    return mineList, shared.favorites, shared.received
 end
 
 return PlayerBuilds

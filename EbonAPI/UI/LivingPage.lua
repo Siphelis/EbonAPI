@@ -5,12 +5,15 @@ local LivingPage = {}
 EbonAPI.LivingPage = LivingPage
 
 local ipairs, pairs, type, rawget, _G = ipairs, pairs, type, rawget, _G
-local min, max, abs, exp, sin, cos, random = math.min, math.max, math.abs, math.exp, math.sin, math.cos, math.random
+local min, max, abs, exp, sin, cos, random, floor = math.min, math.max, math.abs, math.exp, math.sin, math.cos, math.random, math.floor
 local GetTime = GetTime
 
 local sheets = {}
 local lists = {}
 local active
+local listen = {}
+
+LivingPage.listen = listen
 
 local function get(name) return EbonAPI.Common.get("living." .. name) end
 
@@ -31,6 +34,8 @@ local function follow(value, target, elapsed, rate)
 end
 
 local function moving() return EbonAPI.Parameters.prestigeAnimation() end
+
+local SHEET_RATE = 1 / 30
 
 local function layout(sheet)
   local frame = sheet.frame
@@ -142,6 +147,12 @@ local function moveSparks(pool, sheet, elapsed, now)
   end
 end
 
+local function flying(pool)
+  for _, spark in ipairs(pool) do
+    if spark.age < spark.life then return true end
+  end
+end
+
 local function lightSpark(pool, holder, x, y, size, tall)
   for _, spark in ipairs(pool) do
     if spark.age >= spark.life then
@@ -163,18 +174,6 @@ local function quench(pool)
     spark.age, spark.life = 1, 0
     spark.texture:Hide()
   end
-end
-
-local function dim(set)
-  if not set.shown then return end
-
-  set.shown = nil
-
-  for index = 1, set.count do
-    for _, texture in ipairs(set.cells[index].textures) do texture:Hide() end
-  end
-
-  set.count = 0
 end
 
 local function newSheet(fond, art)
@@ -442,7 +441,18 @@ local function projectGlass(sheet, live)
   return read and spec.stillWarmth or 0, 0
 end
 
+local busy
+
+local function chase(value, target, elapsed, rate)
+  if abs(target - value) < 0.002 then return target end
+
+  busy = true
+
+  return follow(value, target, elapsed, rate)
+end
+
 local function updatePrestige(sheet, elapsed)
+  busy = false
   local now = GetTime()
   local live = moving()
   local parts = sheet.parts
@@ -462,11 +472,11 @@ local function updatePrestige(sheet, elapsed)
 
   local press = scene.button and scene.button:IsVisible() and scene.button:IsMouseOver()
 
-  glow.force = follow(glow.force, reward.force, elapsed, 5)
-  glow.fire = follow(glow.fire, reward.fire, elapsed, 3)
-  glow.button = follow(glow.button, press and 1 or 0, elapsed, 7)
+  glow.force = chase(glow.force, reward.force, elapsed, 5)
+  glow.fire = chase(glow.fire, reward.fire, elapsed, 3)
+  glow.button = chase(glow.button, press and 1 or 0, elapsed, 7)
 
-  local shown = follow(glow.cover or 1, reward.flying and 0 or 1, elapsed, 8)
+  local shown = chase(glow.cover or 1, reward.flying and 0 or 1, elapsed, 8)
 
   if shown < 0.01 then shown = 0 elseif shown > 0.99 then shown = 1 end
 
@@ -476,10 +486,10 @@ local function updatePrestige(sheet, elapsed)
 
   local burning = reward.force > 0.5
 
-  glow.scorch = follow(glow.scorch, burning and 1 or 0, elapsed, burning and 0.9 or 1.6)
+  glow.scorch = chase(glow.scorch, burning and 1 or 0, elapsed, burning and 0.9 or 1.6)
 
   for index = 1, 3 do
-    glow.color[index] = follow(glow.color[index], reward.color[index], elapsed, 5)
+    glow.color[index] = chase(glow.color[index], reward.color[index], elapsed, 5)
   end
 
   local flicker, sway = 1, 0.5
@@ -524,6 +534,8 @@ local function updatePrestige(sheet, elapsed)
 
     if scene.sparks then moveSparks(scene.sparks, sheet.frame, elapsed, now) end
   end
+
+  return not live and not busy
 end
 
 local function rest()
@@ -542,8 +554,38 @@ local function shadeScene(sheet)
   shade(sheet, scene.bar, spec.bar, scene.front)
 end
 
+local function wake()
+  local sheet = active and sheets[active]
+
+  if not (sheet and sheet.clock) then return end
+
+  sheet.target = nil
+  sheet.clock.rate = SHEET_RATE
+  sheet.clock:Show()
+end
+
+local WATCH = {
+  button = { "OnEnter", "OnLeave", "OnShow", "OnHide" },
+  circle = { "OnShow", "OnHide" },
+  emblem = { "OnShow", "OnHide" },
+}
+
+local function watch(key, frame)
+  if not frame or frame.ebonapiWake then return end
+
+  frame.ebonapiWake = true
+
+  for _, script in ipairs(WATCH[key]) do frame:HookScript(script, wake) end
+end
+
 function LivingPage.scene(parts)
-  for key, value in pairs(parts) do scene[key] = value end
+  for key, value in pairs(parts) do
+    scene[key] = value
+
+    if WATCH[key] then watch(key, value) end
+  end
+
+  wake()
 
   local sheet = sheets.prestige
 
@@ -560,6 +602,7 @@ end
 function LivingPage.model(model)
   scene.models[model] = true
   glow.lit = nil
+  wake()
 
   if sheets.prestige then sheets.prestige.cast:Hide() end
 end
@@ -693,6 +736,8 @@ local function adopt(list, button)
   list.buttons[button] = entry
   settle(entry)
 
+  if listen.adopt then listen.adopt(button, list.spec.scroll) end
+
   if active ~= "echoes" then entry.shade:Hide() end
 end
 
@@ -748,7 +793,8 @@ local function rolled(list)
   if active ~= "echoes" then return end
 
   local offset = list.scroll:GetVerticalScroll() or 0
-  local step = abs(offset - (list.offset or offset))
+  local delta = offset - (list.offset or offset)
+  local step = abs(delta)
 
   list.offset = offset
   adoptAll(list)
@@ -756,7 +802,9 @@ local function rolled(list)
 
   if step < 1 then return end
 
-  list.power = min(1, (list.power or 0) + step / get("pulse"))
+  wake()
+
+  if listen.roll then listen.roll(delta) end
 
   if moving() then dust(list, min(1, step / get("pulse"))) end
 end
@@ -796,296 +844,34 @@ local function dressList(spec)
   tear(list)
 end
 
-local RAY = 7.5
-local RAYS = 48
-local RATE = 1 / 30
-local TURN = 360
-local rayLevels, rayGold = {}, {}
-
-local function turn(angle)
-  angle = angle % TURN
-
-  return angle > TURN / 2 and angle - TURN or angle
-end
-
-local function beams(fond, spec)
-  return { fond = fond, spec = spec, cells = {}, count = 0 }
-end
-
-local function cornerOf(dx, dy, inner, outer, reach, fall)
-  local far = (dx * dx + dy * dy) ^ 0.5
-
-  if far >= reach then return 0, 0, 0 end
-
-  local at = (math.deg(math.atan2(dx, dy)) % TURN) / RAY
-  local low = math.floor(at)
-
-  return smooth(inner, outer, far) * (1 - far / reach) ^ fall, low % RAYS + 1, at - low
-end
-
-local function castRays(set, frame, anchor, size)
-  local spec = set.spec
-  local x, y = anchor:GetCenter()
-  local left, top = frame:GetLeft(), frame:GetTop()
-
-  if not x or not left then return false end
-
-  local scale = anchor:GetEffectiveScale() / frame:GetEffectiveScale()
-  local reach = size * spec.size * scale
-
-  x, y = x * scale - left, top - y * scale
-
-  if set.shown and abs(x - set.x) < 0.5 and abs(y - set.y) < 0.5 and set.reach == reach then return true end
-
-  dim(set)
-
-  local width, height = frame:GetWidth(), frame:GetHeight()
-  local rect = spec.rect
-  local rx, ry = rect[1] * width, rect[2] * height
-  local rw, rh = (rect[3] - rect[1]) * width, (rect[4] - rect[2]) * height
-  local west, east = max(rx, x - reach), min(rx + rw, x + reach)
-  local north, south = max(ry, y - reach), min(ry + rh, y + reach)
-
-  if east - west < 1 or south - north < 1 then return false end
-
-  local columns = math.ceil((east - west) / spec.cell[1])
-  local lines = math.ceil((south - north) / spec.cell[2])
-  local wide, tall = (east - west) / columns, (south - north) / lines
-  local inner, outer = size * spec.hub[1] * scale, size * spec.hub[2] * scale
-  local count = 0
-
-  for line = 1, lines do
-    local y0 = north + (line - 1) * tall
-    local dy = y - y0 - tall / 2
-
-    for column = 1, columns do
-      local x0 = west + (column - 1) * wide
-      local f1, a1, p1 = cornerOf(x0 - x, dy, inner, outer, reach, spec.fall)
-      local f2, a2, p2 = cornerOf(x0 + wide - x, dy, inner, outer, reach, spec.fall)
-
-      if f1 > 0.004 or f2 > 0.004 then
-        count = count + 1
-
-        local cell = set.cells[count]
-
-        if not cell then
-          cell = { textures = {} }
-
-          for layer = 1, spec.stack or 1 do
-            cell.textures[layer] = draw(shelf(set.fond), spec.texture, "ARTWORK", 2, "ADD")
-          end
-
-          set.cells[count] = cell
-        end
-
-        cell.f1, cell.a1, cell.p1 = f1, a1 > 0 and a1 or a2, p1
-        cell.f2, cell.a2, cell.p2 = f2, a2 > 0 and a2 or a1, p2
-
-        for _, texture in ipairs(cell.textures) do
-          texture:SetTexCoord((x0 - rx) / rw, (x0 + wide - rx) / rw, (y0 - ry) / rh, (y0 + tall - ry) / rh)
-          texture:ClearAllPoints()
-          texture:SetPoint("TOPLEFT", frame, "TOPLEFT", x0, -y0)
-          texture:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", x0 + wide, -y0 - tall)
-          texture:Show()
-        end
-      end
-    end
-  end
-
-  set.shown, set.x, set.y, set.reach, set.count = true, x, y, reach, count
-
-  return count > 0
-end
-
-local function shadeOf(spec, low, part)
-  local high = low % RAYS + 1
-  local level = rayLevels[low] + (rayLevels[high] - rayLevels[low]) * part
-  local gold = rayGold[low] + (rayGold[high] - rayGold[low]) * part
-  local from, to = spec.cold, spec.gold
-
-  return min(1, level),
-    from[1] + (to[1] - from[1]) * gold, from[2] + (to[2] - from[2]) * gold, from[3] + (to[3] - from[3]) * gold
-end
-
-local function lightRays(set)
-  local spec = set.spec
-
-  for index = 1, set.count do
-    local cell = set.cells[index]
-    local l1, r1, g1, b1 = shadeOf(spec, cell.a1, cell.p1)
-    local l2, r2, g2, b2 = shadeOf(spec, cell.a2, cell.p2)
-
-    for _, texture in ipairs(cell.textures) do
-      texture:SetGradientAlpha("HORIZONTAL", r1, g1, b1, l1 * cell.f1, r2, g2, b2, l2 * cell.f2)
-    end
-  end
-end
-
-local function trail(angle, head, reach, lead)
-  local behind = (head - angle) % TURN
-
-  local ahead = smooth(0, 1, 1 - (TURN - behind) / lead)
-
-  return max(ahead, exp(-behind / reach))
-end
-
-local function buildRays(light, spec)
-  local both = light.selected * light.active
-
-  for index = 1, RAYS do
-    local angle = RAY * (index - 1)
-    local sweep = light.active * trail(angle, light.sweep, spec.reach, spec.lead) * (spec.sweep + spec.gain * both)
-    local sun = light.selected * (spec.sun + spec.beam * (0.5 + 0.5 * cos(math.rad(4 * turn(angle - light.turn)))))
-
-    rayLevels[index] = sweep + sun * (1 + 0.5 * both * trail(angle, light.sweep, spec.reach, spec.lead)) + spec.flash * light.flash
-    rayGold[index] = sweep > sun and 1 - light.selected * 0.5 or 1
-  end
-end
-
-local function emblemRays(light, spec)
-  local whole = spec.idle + spec.awake * light.power
-
-  for index = 1, RAYS do
-    local angle = RAY * (index - 1)
-    local off = turn(angle - light.needle) / spec.width
-    local needle = exp(-off * off) * (spec.needle + spec.hunt * light.power)
-    local comets = 0
-
-    for ring = 1, 3 do
-      comets = comets + light.power * spec.comet * trail(angle, light.comets[ring], spec.reach, spec.lead)
-    end
-
-    local warm = needle + comets + spec.flash * light.flash
-    local level = whole + warm
-
-    rayLevels[index] = level
-    rayGold[index] = level > 0 and min(1, warm / level * 1.2) or 0
-  end
-end
-
-local function echoLights(sheet)
-  local used = 0
-
-  EbonAPI.BuildMark.lights(function(mark, light)
-    local spec = get("echoBuild")
-    local set = sheet.rays[used + 1]
-
-    if not set then
-      set = beams(sheet.fond, spec)
-      sheet.rays[used + 1] = set
-    end
-
-    if castRays(set, sheet.frame, mark.anchor, mark.size) then
-      buildRays(light, spec)
-      lightRays(set)
-      used = used + 1
-    end
-  end)
-
-  for index = used + 1, #sheet.rays do dim(sheet.rays[index]) end
-
-  local emblem = scene.emblem
-  local spec = get("echoEmblem")
-
-  if emblem and emblem:IsVisible() and castRays(sheet.compassRays, sheet.frame, emblem, emblem:GetWidth()) then
-    local light = emblem.ebonapiLight()
-
-    emblemRays(light, spec)
-    lightRays(sheet.compassRays)
-
-    return min(1, spec.paper + spec.lit * light.power + light.flash)
-  end
-
-  dim(sheet.compassRays)
-
-  return 0
-end
-
 local function buildEchoes(sheet)
-  local fond = sheet.fond
-
-  sheet.parts = { top = {}, bottom = {} }
-  sheet.rays = {}
-  sheet.compassRays = beams(fond, get("echoEmblem"))
-
-  for _, spec in ipairs(get("echoLayers")) do
-    sheet.parts[spec.key] = keep(sheet, glaze(sheet, fond, spec))
-  end
-
-  local cuts = get("echoCuts")
-
-  for _, band in ipairs(get("echoBands")) do
-    for index = 1, cuts do
-      local low, high = (index - 1) / cuts, index / cuts
-      local texture = keep(sheet, glaze(sheet, fond, {
-        texture = band.texture, sublevel = 0, rect = { low, band.rect[2], high, band.rect[4] },
-      }))
-
-      texture:SetTexCoord(low, high, 0, 1)
-      sheet.parts[band.key][index] = texture
-    end
-  end
-
-  for _, rect in ipairs(get("echoFolds")) do
-    keep(sheet, glaze(sheet, fond, { texture = "EchoFold", blend = "BLEND", sublevel = 2, rect = rect }))
-  end
-
-  for _, spec in ipairs(get("echoShades")) do
-    local texture = keep(sheet, glaze(sheet, fond, { texture = "Shade", blend = "BLEND", sublevel = 3, rect = spec.rect }, "OVERLAY"))
-
-    texture:SetAlpha(spec.alpha)
-  end
-end
-
-local function wave(slices, color, base, gain, power, now)
-  local count = #slices
-  local red, green, blue = color[1], color[2], color[3]
-
-  local function strength(index)
-    return min(1, base + gain * power * (0.55 + 0.45 * sin(now * 6 - abs(index - count / 2) * 1.4)))
-  end
-
-  for index, texture in ipairs(slices) do
-    texture:SetGradientAlpha("HORIZONTAL", red, green, blue, strength(index - 1), red, green, blue, strength(index))
-  end
+  if listen.build then listen.build(sheet) end
 end
 
 local function updateEchoes(sheet, elapsed)
   local now = GetTime()
-  local live = moving()
-  local power = 0
+  local flown = false
 
   elapsed = min(elapsed, 0.05)
 
-  for _, list in pairs(lists) do
-    list.power = list.power * exp(-elapsed * get("pulseFade"))
-
-    if list.scroll:IsVisible() then power = max(power, list.power) end
-    if live then moveSparks(list.sparks, list.scroll, elapsed, now) end
+  if moving() then
+    for _, list in pairs(lists) do
+      moveSparks(list.sparks, list.scroll, elapsed, now)
+      flown = flown or flying(list.sparks)
+    end
   end
 
-  sheet.wait = (sheet.wait or 0) + elapsed
+  local rest = true
 
-  if sheet.wait >= RATE or not sheet.target then
-    sheet.wait = 0
-    sheet.target = echoLights(sheet)
+  if listen.update then rest = listen.update(sheet, elapsed, now) end
+
+  if flown then
+    if sheet.clock.rate > SHEET_RATE then sheet.clock.rate = SHEET_RATE end
+
+    return false
   end
 
-  local target = sheet.target
-  local compass = follow(sheet.compass or 0, target, elapsed, 6)
-
-  if power < 0.004 then power = 0 end
-  if abs(compass - target) < 0.004 then compass = target end
-  if power == sheet.power and compass == sheet.compass then return end
-
-  sheet.power, sheet.compass = power, compass
-
-  local tone = get("echoTones")
-
-  wave(sheet.parts.top, tone.top, 0.1, 0.75, power, live and now or 0)
-  wave(sheet.parts.bottom, tone.bottom, 0.04, 0.42, power, live and now or 0)
-  tint(sheet.parts.sides, tone.sides, 0.04 + 0.34 * power)
-  tint(sheet.parts.compass, tone.compass, 0.1 + 0.9 * compass)
+  return rest
 end
 
 local BUILD = { prestige = buildPrestige, echoes = buildEchoes }
@@ -1110,14 +896,12 @@ local function hide(name)
   elseif CLOSE[name] then
     CLOSE[name](sheet)
   else
-    for _, set in ipairs(sheet.rays) do dim(set) end
+    if listen.close then listen.close(sheet) end
 
-    dim(sheet.compassRays)
     sheet.target = nil
 
     for _, list in pairs(lists) do
       list.frame:Hide()
-      list.power = 0
       quench(list.sparks)
     end
 
@@ -1132,12 +916,16 @@ local function show(name, fond, art)
     sheet = newSheet(fond, art)
     sheets[name] = sheet
     BUILD[name](sheet)
-    sheet.frame:SetScript("OnUpdate", function(_, elapsed)
+    sheet.clock = LivingPage.kit.clock(sheet.frame, function(elapsed)
       if not sheet.laid then layout(sheet) end
 
-      UPDATE[name](sheet, elapsed)
-    end)
+      if UPDATE[name](sheet, elapsed) and sheet.laid then sheet.clock:Hide() end
+    end, SHEET_RATE, "living:" .. name)
   end
+
+  sheet.clock.rate = SHEET_RATE
+  sheet.clock.rewind()
+  sheet.clock:Show()
 
   for _, texture in ipairs(sheet.own) do
     if texture ~= sheet.cast then texture:Show() end
@@ -1160,6 +948,8 @@ local function show(name, fond, art)
     for _, spec in ipairs(get("echoLists")) do dressList(spec) end
 
     eachShade(function(entry) entry.shade:Show() end)
+
+    if listen.open then listen.open(sheet) end
   end
 end
 
@@ -1278,7 +1068,90 @@ local function glowGrid(parent, layer, sublevel, textureName, rect, texRect, cel
   return grid
 end
 
+local TOP_SPLIT = 512 / 576
+
+local clocks = setmetatable({}, { __mode = "v" })
+local clockWrapper
+
+local function clockFn(entry)
+  return clockWrapper and clockWrapper("clock:" .. entry.name, "EbonAPI", entry.raw) or entry.raw
+end
+
+local function clock(parent, tick, rate, name)
+  local acc = 0
+  local frame = CreateFrame("Frame", nil, parent)
+  local entry = { name = name, raw = tick }
+
+  entry.fn = clockFn(entry)
+  clocks[entry] = entry
+  frame.rate = rate
+  frame:EnableMouse(false)
+  frame:SetScript("OnUpdate", function(_, elapsed)
+    acc = acc + elapsed
+
+    if acc < frame.rate then return end
+
+    local dt = min(acc, 0.05)
+
+    acc = 0
+    entry.fn(dt)
+  end)
+  frame.rewind = function() acc = 0 end
+
+  return frame
+end
+
+local function wrapClocks(make)
+  clockWrapper = make
+
+  for entry in pairs(clocks) do entry.fn = clockFn(entry) end
+end
+
+local function groundPair(parent, textures, path1, path2, left, top, width, height, crop)
+  local paths = { path1, path2 }
+
+  if not crop then
+    local first, second = width * 512 / 1024, width * 64 / 1024
+
+    for index = 1, 2 do
+      local texture = textures[index]
+
+      texture:SetTexture(paths[index])
+      texture:SetTexCoord(0, 1, 0, 1)
+      texture:ClearAllPoints()
+      texture:SetPoint("TOPLEFT", parent, "TOPLEFT", left, index == 1 and -top or -top - first)
+      texture:SetSize(width, index == 1 and first or second)
+      texture:Show()
+    end
+
+    return
+  end
+
+  local u0, u1, v0, v1 = crop[1], crop[2], crop[3], crop[4]
+  local parts = { { 0, TOP_SPLIT }, { TOP_SPLIT, 1 } }
+
+  for index = 1, 2 do
+    local part = parts[index]
+    local from, to = max(part[1], v0), min(part[2], v1)
+    local texture = textures[index]
+
+    if to > from then
+      local span = part[2] - part[1]
+
+      texture:SetTexture(paths[index])
+      texture:SetTexCoord(u0, u1, (from - part[1]) / span, (to - part[1]) / span)
+      texture:ClearAllPoints()
+      texture:SetPoint("TOPLEFT", parent, "TOPLEFT", left, -(top + (from - v0) / (v1 - v0) * height))
+      texture:SetSize(width, (to - from) / (v1 - v0) * height)
+      texture:Show()
+    else
+      texture:Hide()
+    end
+  end
+end
+
 LivingPage.kit = {
+  clock = clock, wrapClocks = wrapClocks, groundPair = groundPair,
   draw = draw, pin = pin, media = media, shelf = shelf, level = levelShelves,
   sparks = sparks, quench = quench, smooth = smooth, follow = follow, moving = moving, glowGrid = glowGrid,
 }
@@ -1306,8 +1179,14 @@ function LivingPage.page(name, fond, art)
   levelShelves()
 end
 
+LivingPage.wake = wake
+
 EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-  if name ~= "prestigeAnimation" or moving() then return end
+  if name ~= "prestigeAnimation" then return end
+
+  wake()
+
+  if moving() then return end
 
   if sheets.prestige then rest() end
 

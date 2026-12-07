@@ -159,6 +159,8 @@ function PerfPage.setView(root, view)
   return true
 end
 
+local viewBuf = {}
+
 function PerfPage.view(last)
   if type(last) ~= "table" then
     return nil
@@ -182,20 +184,22 @@ function PerfPage.view(last)
     profiling = true
   end
 
-  return {
-    at = last.at,
-    window = last.duration or last.window,
-    profiling = profiling,
-    fps = fps,
-    latency = latency,
-    totals = last.totals,
-    rows = EbonAPI.PerfData.entryRows(last),
-    unattributed = EbonAPI.PerfData.entryUnattributed(last),
-    stats = last.stats,
-    freezes = EbonAPI.PerfData.entryFreezes(last),
-    freezeInfo = last.fz,
-    pieceStats = EbonAPI.PerfData.entryPieceStats(last),
-  }
+  local view = viewBuf
+
+  view.at = last.at
+  view.window = last.duration or last.window
+  view.profiling = profiling
+  view.fps = fps
+  view.latency = latency
+  view.totals = last.totals
+  view.rows = EbonAPI.PerfData.entryRows(last)
+  view.unattributed = EbonAPI.PerfData.entryUnattributed(last)
+  view.stats = last.stats
+  view.freezes = EbonAPI.PerfData.entryFreezes(last)
+  view.freezeInfo = last.fz
+  view.pieceStats = EbonAPI.PerfData.entryPieceStats(last)
+
+  return view
 end
 
 -- Show the "turn the profiler on" button only while the profiler is off (3.3.5 has no SetShown).
@@ -229,8 +233,8 @@ function PerfPage.update(root, snapshot)
   end
 end
 
-function PerfPage.refresh(root, fresh)
-  local ok, live = pcall(EbonAPI.Perf.snapshot, { memory = true, freshMemory = fresh })
+function PerfPage.refresh(root)
+  local ok, live = pcall(EbonAPI.Perf.snapshot, EbonAPI.Perf.MEMORY_OPTS)
 
   if not ok then
     live = nil
@@ -407,7 +411,7 @@ end
 
 function PerfPage.shown(root)
   PerfPage.sync()
-  PerfPage.refresh(root, true)
+  PerfPage.refresh(root)
   PerfPage.asked = nil
   askRestore(runInfo())
 end

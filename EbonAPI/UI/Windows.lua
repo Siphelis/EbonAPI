@@ -7,7 +7,7 @@ local Skins = EbonAPI.Skins
 local DB = EbonAPI.DB
 local Catalog = EbonAPI.Catalog
 
-local type, ipairs, pairs, abs, select = type, ipairs, pairs, math.abs, select
+local type, ipairs, pairs, abs, max, select = type, ipairs, pairs, math.abs, math.max, select
 
 local S = Skins.value
 
@@ -157,6 +157,34 @@ local function protectedNow(frame)
   return locked() and frame.IsProtected and frame:IsProtected()
 end
 
+local function highest(frame, top)
+  for _, child in ipairs({ frame:GetChildren() }) do
+    local level = child:GetFrameLevel()
+
+    if level > top then
+      top = level
+    end
+
+    top = highest(child, top)
+  end
+
+  return top
+end
+
+local function above(frame)
+  local strata, top = frame:GetFrameStrata(), -1
+
+  for _, other in ipairs({ UIParent:GetChildren() }) do
+    if other ~= frame and other:IsShown() and other:GetFrameStrata() == strata then
+      top = highest(other, max(top, other:GetFrameLevel()))
+    end
+  end
+
+  if top >= frame:GetFrameLevel() then
+    EbonAPI.Kit.relevel(frame, top + 1)
+  end
+end
+
 local function raise(frame)
   if frame and frame.Raise and frame:IsShown() then
     if protectedNow(frame) then
@@ -172,6 +200,10 @@ local function raise(frame)
     end
 
     frame:Raise()
+
+    if frame.frontOnShow then
+      above(frame)
+    end
   end
 end
 
@@ -433,6 +465,17 @@ function Windows.place(frame, initial)
   end
 
   placeNow(frame, initial)
+end
+
+function Windows.keep(frame)
+  local saved = positions()
+  local position = saved and frame.id and saved[frame.id]
+
+  if not (frame.adoptOrigin and type(position) == "table" and position.point) then
+    return
+  end
+
+  Windows.place(frame, frame.placeInitial)
 end
 
 local tick = 0

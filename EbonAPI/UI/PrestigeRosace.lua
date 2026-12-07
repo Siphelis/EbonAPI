@@ -316,8 +316,7 @@ local function build(ring, countText)
     end
   end
 
-  local driver = CreateFrame("Frame", nil, ring)
-  driver:SetScript("OnUpdate", function() gleam(ring.ebonapiLight().glints) end)
+  local driver = EbonAPI.LivingPage.kit.clock(ring, function() gleam(ring.ebonapiLight().glints) end, 0, "rosace")
   driver.ebonapiRest = function() gleam() end
 
   local function enter(name)

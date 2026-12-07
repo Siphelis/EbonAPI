@@ -7,6 +7,7 @@ local Lib = EbonAPI.Lib
 local Log = EbonAPI.Log
 local DB = EbonAPI.DB
 local Problems = EbonAPI.Problems
+local Migration = EbonAPI.Migration
 
 local type, pairs, ipairs, tostring, error = type, pairs, ipairs, tostring, error
 local format, concat = string.format, table.concat
@@ -30,6 +31,7 @@ Skins.DEFAULT = DEFAULT
 
 local registered = {}
 local names = {}
+local discovered = nil
 local resolved = nil
 local origins = nil
 local references = nil
@@ -255,6 +257,24 @@ function Skins.checkInstalled()
   end
 end
 
+function Skins.loadChosen()
+  local name = Skins.chosen()
+
+  if name == DEFAULT or registered[name] then
+    return false
+  end
+
+  local folder = discover()[name]
+
+  if not folder then
+    return false
+  end
+
+  LoadAddOn(folder)
+
+  return registered[name] ~= nil
+end
+
 function Skins.resolve()
   local saved = account() and account().skin
   local name = Skins.chosen()
@@ -346,11 +366,42 @@ function Skins.isRegistered(name)
   return registered[name] ~= nil
 end
 
+local function discover()
+  if discovered then
+    return discovered
+  end
+
+  discovered = {}
+
+  for index = 1, GetNumAddOns() do
+    local folder = GetAddOnInfo(index)
+    local name = folder and Migration.metadata(folder, "X-EbonAPI-Skin")
+
+    if name and name ~= DEFAULT then
+      discovered[name] = folder
+    end
+  end
+
+  return discovered
+end
+
+local function known(name)
+  return type(name) == "string" and (registered[name] ~= nil or discover()[name] ~= nil)
+end
+
 function Skins.list()
-  local out, others = { DEFAULT }, {}
+  local out, others, seen = { DEFAULT }, {}, { [DEFAULT] = true }
 
   for _, name in ipairs(names) do
-    if name ~= DEFAULT then
+    if not seen[name] then
+      seen[name] = true
+      others[#others + 1] = name
+    end
+  end
+
+  for name in pairs(discover()) do
+    if not seen[name] then
+      seen[name] = true
       others[#others + 1] = name
     end
   end
@@ -371,7 +422,7 @@ end
 function Skins.chosen()
   local saved = account() and account().skin
 
-  if type(saved) == "string" and registered[saved] then
+  if known(saved) then
     return saved
   end
 
@@ -379,7 +430,7 @@ function Skins.chosen()
 end
 
 function Skins.choose(name)
-  if not registered[name] then
+  if not known(name) then
     error('EbonAPI: unknown skin "' .. tostring(name) .. '" (known: ' .. concat(Skins.list(), ", ") .. ")", 2)
   end
 

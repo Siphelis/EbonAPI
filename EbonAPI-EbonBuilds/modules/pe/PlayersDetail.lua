@@ -95,7 +95,7 @@ end
 
 local function AimLabel()
     if IsAimed() then return T("PLAYERS_UNAIM", "Stop aiming") end
-    return T("PLAYERS_AIM", "Aim at this build")
+    return T("PLAYERS_AIM", "Wish")
 end
 
 local function CanAimEntry(entry, favoriteId)

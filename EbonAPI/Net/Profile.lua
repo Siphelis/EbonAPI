@@ -152,12 +152,11 @@ function Profile.EncodeEchoes(raw)
   return concat(chars, "", 1, n), count
 end
 
-function Profile.DecodeBuild(text)
+local function readBuild(text, ids, stacks)
   if type(text) ~= "string" or len(text) % BUILD_LETTERS ~= 0 then
     return nil
   end
 
-  local ids, stacks = {}, {}
   local count = 0
 
   for i = 1, len(text), BUILD_LETTERS do
@@ -168,11 +167,29 @@ function Profile.DecodeBuild(text)
     end
 
     count = count + 1
-    ids[count] = id
-    stacks[count] = s
+
+    if ids then
+      ids[count] = id
+      stacks[count] = s
+    end
+  end
+
+  return count
+end
+
+function Profile.DecodeBuild(text)
+  local ids, stacks = {}, {}
+  local count = readBuild(text, ids, stacks)
+
+  if not count then
+    return nil
   end
 
   return ids, stacks, count
+end
+
+function Profile.IsBuild(text)
+  return readBuild(text) ~= nil
 end
 
 local function encodeIds(list, limit)
@@ -203,12 +220,11 @@ local function encodeIds(list, limit)
   return concat(out), count
 end
 
-local function decodeIds(text)
+local function readIds(text, ids)
   if len(text) % ID_LETTERS ~= 0 then
     return nil
   end
 
-  local ids = {}
   local count = 0
 
   for i = 1, len(text), ID_LETTERS do
@@ -219,7 +235,21 @@ local function decodeIds(text)
     end
 
     count = count + 1
-    ids[count] = id
+
+    if ids then
+      ids[count] = id
+    end
+  end
+
+  return count
+end
+
+local function decodeIds(text)
+  local ids = {}
+  local count = readIds(text, ids)
+
+  if not count then
+    return nil
   end
 
   return ids, count
@@ -235,6 +265,10 @@ function Profile.DecodeLocked(text)
   end
 
   return decodeIds(text)
+end
+
+function Profile.IsLocked(text)
+  return type(text) == "string" and readIds(text) ~= nil
 end
 
 function Profile.EncodeBans(lists)

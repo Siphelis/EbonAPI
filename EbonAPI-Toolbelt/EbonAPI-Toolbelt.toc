@@ -18,4 +18,5 @@ modules/shared/PresetColumn.lua
 modules/eye/Window.lua
 modules/vendor/Rules.lua
 modules/vendor/BagView.lua
+modules/vendor/LevelView.lua
 modules/vendor/Window.lua

@@ -246,9 +246,15 @@ local function OrbArmed()
   return (orb and orb.IsArmed and orb.IsArmed()) and true or false
 end
 
+local function Marking()
+  local reroll = EbonBuilds.Reroll
+  if reroll and reroll.GetArmed and reroll.GetArmed() then return true end
+  return not OrbArmed()
+end
+
 function Wishlist.Hint(button)
   local id = button.spellId
-  if not id or not button._eorWrapper or button:GetScript("OnClick") ~= button._eorWrapper or OrbArmed() then
+  if not id or not button._eorWrapper or button:GetScript("OnClick") ~= button._eorWrapper or not Marking() then
     return nil
   end
   return wanted[KeyOf(id)] and L.HUNT_UNMARK or L.HUNT_MARK
@@ -286,7 +292,7 @@ local function HookClick(button)
 
   local wrapper = function(self, mouseButton, down)
     local id = self.spellId
-    if id and mouseButton == "LeftButton" and IsControlKeyDown() and not OrbArmed() then
+    if id and mouseButton == "LeftButton" and IsControlKeyDown() and Marking() then
       Wishlist.Toggle(id)
       local enter = self:GetScript("OnEnter")
       if enter then enter(self) end

@@ -2,6 +2,8 @@
 ## Title: EbonAPI - Skin VSCode
 ## X-Part-Of: EbonAPI
 ## Author: Siphelis
+## LoadOnDemand: 1
+## X-EbonAPI-Skin: VSCode
 ## Dependencies: EbonAPI
 
 VSCode.lua

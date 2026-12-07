@@ -325,33 +325,6 @@ function DB.shared()
   return DB.store(nil, nil)
 end
 
-function DB.dump()
-  local db = DB.root()
-  local lines = {
-    "EbonAPIDB  character=" .. (characterKey or "not resolved"),
-  }
-
-  for _, name in ipairs(Lib.sortedKeys(db.addons)) do
-    local bucket = db.addons[name]
-
-    lines[#lines + 1] = "  " .. name
-      .. "  account=" .. Lib.count(bucket.account) .. " keys"
-      .. "  characters=" .. Lib.count(bucket.characters)
-  end
-
-  local markers = Lib.count(db.migrations)
-
-  if markers > 0 then
-    lines[#lines + 1] = "  migrations applied: " .. markers
-  end
-
-  if DB.repaired > 0 then
-    lines[#lines + 1] = "  entries repaired at load: " .. DB.repaired
-  end
-
-  return table.concat(lines, "\n")
-end
-
 function Handle:DB(defaults)
   local store = self._store
 

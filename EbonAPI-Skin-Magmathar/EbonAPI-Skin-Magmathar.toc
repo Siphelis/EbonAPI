@@ -2,6 +2,8 @@
 ## Title: EbonAPI - Skin Magmathar
 ## X-Part-Of: EbonAPI
 ## Author: Siphelis
+## LoadOnDemand: 1
+## X-EbonAPI-Skin: Magmathar
 ## Dependencies: EbonAPI
 
 Rune.lua

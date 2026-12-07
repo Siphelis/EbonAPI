@@ -162,6 +162,8 @@ function RT.SyncArrowModel(tile)
 end
 
 local REFERENCE_W = 142
+local MINI_FILL = 2.5
+local MINI_SPAN = 7.7
 local SCREEN_HEIGHT = 0.6
 local pool = {}
 
@@ -251,6 +253,11 @@ function RT.BuildArrowTile(parent, skin, options)
 
     tile.scrolls = scrolls
     tile.grow = boxWidth / REFERENCE_W
+
+    if options.mini then
+      tile.grow = tile.grow * MINI_FILL * MINI_SPAN / (Core.arrowModelSpan(skin) or MINI_SPAN)
+    end
+
     tile.model = AcquireModel(host, tile)
     tile.model:SetWidth(boxWidth)
     tile.model:SetHeight(boxHeight)
@@ -494,7 +501,7 @@ local function Controller(root)
 end
 
 local function Mini(c, parent, skin, w, h)
-  local tile = RT.BuildArrowTile(parent, skin, { bare = true, boxWidth = w, boxHeight = h })
+  local tile = RT.BuildArrowTile(parent, skin, { bare = true, mini = true, boxWidth = w, boxHeight = h })
 
   c.tiles[#c.tiles + 1] = tile
 
@@ -680,7 +687,6 @@ local function BuildAzeroth(parent, width)
 
   local medal = floor(MEDAL * k + 0.5)
   local radius = CROWN_RADIUS * k
-  local seal = max(8, floor(15 * k + 0.5))
 
   for n = 1, Core.arrowSkinCount() do
     local angle = rad(36 * n - 18)
@@ -705,13 +711,7 @@ local function BuildAzeroth(parent, width)
       label:SetPoint("TOP", entry, "BOTTOM", 0, -2)
     end
 
-    local wax = Round(entry, "OVERLAY", 0.1, 0.02, 0.02, 1, seal + 2)
-    wax:SetPoint("CENTER", entry, "TOPRIGHT", -2 * k, -2 * k)
-
-    local red = Round(entry, "OVERLAY", 0.75, 0.1, 0.1, 1, seal)
-    red:SetPoint("CENTER", wax, "CENTER", 0, 0)
-    wax:Hide()
-    red:Hide()
+    EbonAPI.BuildMark.attach(entry, entry, medal)
 
     entry.paint = function(selected, hovered)
       local lr, lg, lb = Hex(0xD8CCB0)
@@ -725,14 +725,7 @@ local function BuildAzeroth(parent, width)
       end
 
       label:SetTextColor(lr, lg, lb)
-
-      if selected then
-        wax:Show()
-        red:Show()
-      else
-        wax:Hide()
-        red:Hide()
-      end
+      EbonAPI.BuildMark.set(entry, hovered or (selected and not c.hover), selected)
     end
   end
 

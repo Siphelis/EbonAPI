@@ -39,14 +39,58 @@ function R.SetBit(mask, quality, on)
     return mask
 end
 
+R.Slots = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket", "mainhand", "offhand", "ranged" }
+
+local SLOT_OF = {
+    INVTYPE_HEAD = "head",
+    INVTYPE_NECK = "neck",
+    INVTYPE_SHOULDER = "shoulder",
+    INVTYPE_CLOAK = "back",
+    INVTYPE_CHEST = "chest",
+    INVTYPE_ROBE = "chest",
+    INVTYPE_WRIST = "wrist",
+    INVTYPE_HAND = "hands",
+    INVTYPE_WAIST = "waist",
+    INVTYPE_LEGS = "legs",
+    INVTYPE_FEET = "feet",
+    INVTYPE_FINGER = "finger",
+    INVTYPE_TRINKET = "trinket",
+    INVTYPE_WEAPON = "mainhand",
+    INVTYPE_2HWEAPON = "mainhand",
+    INVTYPE_WEAPONMAINHAND = "mainhand",
+    INVTYPE_WEAPONOFFHAND = "offhand",
+    INVTYPE_SHIELD = "offhand",
+    INVTYPE_HOLDABLE = "offhand",
+    INVTYPE_RANGED = "ranged",
+    INVTYPE_RANGEDRIGHT = "ranged",
+    INVTYPE_THROWN = "ranged",
+    INVTYPE_RELIC = "ranged",
+}
+
+function R.ItemChosen(entry, settings)
+    local items = (settings or {}).items or {}
+    return items[entry.itemID] == true
+end
+
+function R.LevelChosen(entry, settings)
+    local levels = (settings or {}).levels or {}
+    local slot = SLOT_OF[entry.equipLoc]
+    local level = entry.level
+    if not slot or not level or level <= 0 then
+        return false
+    end
+    local all = levels.all or 0
+    local own = levels[slot] or 0
+    return level < all or level < own
+end
+
 function R.Chosen(entry, settings)
     settings = settings or {}
-    if settings.mode == "item" then
-        local items = settings.items or {}
-        return items[entry.itemID] == true
-    end
     local matrix = settings.matrix or {}
-    return R.Has(matrix[R.Bucket(entry.classID)] or 0, entry.quality)
+    if R.Has(matrix[R.Bucket(entry.classID)] or 0, entry.quality) then
+        return true
+    end
+    return R.ItemChosen(entry, settings) or R.LevelChosen(entry, settings)
 end
 
 function R.Compute(bag, settings)

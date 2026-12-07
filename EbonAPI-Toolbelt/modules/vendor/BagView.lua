@@ -26,13 +26,6 @@ local CELL = {
     locked = { 0, 0, 0, 0.35 },
 }
 
-local EDGE = {
-    bgFile = NEUTRAL,
-    edgeFile = NEUTRAL,
-    edgeSize = 1,
-    insets = { left = 1, right = 1, top = 1, bottom = 1 },
-}
-
 local function typeName(classID)
     if GetItemClassInfo then
         local name = GetItemClassInfo(classID)
@@ -65,16 +58,6 @@ local function setGray(texture, gray)
         texture:SetVertexColor(1, 1, 1)
     end
     return ok
-end
-
-local function setTabLook(button, active)
-    if active then
-        button:SetBackdropBorderColor(0.9, 0.75, 0.3, 1)
-        button:SetBackdropColor(0, 0, 0, 0)
-    else
-        button:SetBackdropBorderColor(0.35, 0.35, 0.35, 1)
-        button:SetBackdropColor(0, 0, 0, 0)
-    end
 end
 
 function B.Create(parent, opts)
@@ -345,7 +328,7 @@ function B.Create(parent, opts)
                     local row = math.floor((n - 1) / cols)
                     b:ClearAllPoints()
                     b:SetPoint("TOPLEFT", content, "TOPLEFT", GRID_X + col * STEP, -(y + row * STEP))
-                    paintIcon(b, a.itemID, a.count, R.Chosen(a, { mode = "item", items = settings.items }), false, a.quality)
+                    paintIcon(b, a.itemID, a.count, R.ItemChosen(a, settings), false, a.quality)
                 end
                 y = y + math.ceil(#group / cols) * (ICON + GAP) + 4
             end
@@ -378,7 +361,7 @@ function B.Create(parent, opts)
 
     local function refreshTabs()
         for key, btn in pairs(tabs) do
-            setTabLook(btn, key == current)
+            ns.PresetColumn.TabLook(btn, key == current)
             if btn.icon then
                 setGray(btn.icon, key ~= current)
             end
@@ -386,10 +369,7 @@ function B.Create(parent, opts)
     end
 
     local function makeTab(key, index)
-        local btn = CreateFrame("Button", nil, frame)
-        btn:SetSize(TAB_W, TAB_H)
-        btn:SetPoint("TOPLEFT", frame, "TOPLEFT", TAB_X, -(TAB_Y + (index - 1) * TAB_STEP))
-        btn:SetBackdrop(EDGE)
+        local btn = ns.PresetColumn.Tab(frame, TAB_W, TAB_H, TAB_X, -(TAB_Y + (index - 1) * TAB_STEP))
         if key == BAG_TAB then
             local tex = btn:CreateTexture(nil, "ARTWORK")
             tex:SetSize(TAB_ICON, TAB_ICON)

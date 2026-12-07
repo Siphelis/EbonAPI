@@ -14,45 +14,45 @@ local FAMILY_ART = "Interface\\AddOns\\ProjectEbonhold\\assets\\perk_families\\"
 
 local CLASS_ORDER = {
   { token = "WARRIOR", label = "Warrior", specs = {
-    { "Arms", "Interface\\Icons\\Ability_Rogue_Eviscerate" },
-    { "Fury", "Interface\\Icons\\Ability_Warrior_InnerRage" },
-    { "Protection", "Interface\\Icons\\INV_Shield_06" } } },
+    { "Arms", "Interface\\Icons\\Ability_Rogue_Eviscerate", "Melee DPS" },
+    { "Fury", "Interface\\Icons\\Ability_Warrior_InnerRage", "Melee DPS" },
+    { "Protection", "Interface\\Icons\\INV_Shield_06", "Tank" } } },
   { token = "PALADIN", label = "Paladin", specs = {
-    { "Holy", "Interface\\Icons\\Spell_Holy_HolyBolt" },
-    { "Protection", "Interface\\Icons\\Spell_Holy_DevotionAura" },
-    { "Retribution", "Interface\\Icons\\Spell_Holy_AuraOfLight" } } },
+    { "Holy", "Interface\\Icons\\Spell_Holy_HolyBolt", "Healer" },
+    { "Protection", "Interface\\Icons\\Spell_Holy_DevotionAura", "Tank" },
+    { "Retribution", "Interface\\Icons\\Spell_Holy_AuraOfLight", "Melee DPS" } } },
   { token = "HUNTER", label = "Hunter", specs = {
-    { "Beast Mastery", "Interface\\Icons\\Ability_Hunter_BeastTaming" },
-    { "Marksmanship", "Interface\\Icons\\Ability_Marksmanship" },
-    { "Survival", "Interface\\Icons\\Ability_Hunter_SwiftStrike" } } },
+    { "Beast Mastery", "Interface\\Icons\\Ability_Hunter_BeastTaming", "Ranged DPS" },
+    { "Marksmanship", "Interface\\Icons\\Ability_Marksmanship", "Ranged DPS" },
+    { "Survival", "Interface\\Icons\\Ability_Hunter_SwiftStrike", "Ranged DPS" } } },
   { token = "ROGUE", label = "Rogue", specs = {
-    { "Assassination", "Interface\\Icons\\Ability_Rogue_Eviscerate" },
-    { "Combat", "Interface\\Icons\\Ability_BackStab" },
-    { "Subtlety", "Interface\\Icons\\Ability_Stealth" } } },
+    { "Assassination", "Interface\\Icons\\Ability_Rogue_Eviscerate", "Melee DPS" },
+    { "Combat", "Interface\\Icons\\Ability_BackStab", "Melee DPS" },
+    { "Subtlety", "Interface\\Icons\\Ability_Stealth", "Melee DPS" } } },
   { token = "PRIEST", label = "Priest", specs = {
-    { "Discipline", "Interface\\Icons\\Spell_Holy_WordFortitude" },
-    { "Holy", "Interface\\Icons\\Spell_Holy_GuardianSpirit" },
-    { "Shadow", "Interface\\Icons\\Spell_Shadow_ShadowWordPain" } } },
+    { "Discipline", "Interface\\Icons\\Spell_Holy_WordFortitude", "Healer" },
+    { "Holy", "Interface\\Icons\\Spell_Holy_GuardianSpirit", "Healer" },
+    { "Shadow", "Interface\\Icons\\Spell_Shadow_ShadowWordPain", "Caster DPS" } } },
   { token = "DEATHKNIGHT", label = "Death Knight", specs = {
-    { "Blood", "Interface\\Icons\\Spell_Deathknight_BloodPresence" },
-    { "Frost", "Interface\\Icons\\Spell_Deathknight_FrostPresence" },
-    { "Unholy", "Interface\\Icons\\Spell_Deathknight_UnholyPresence" } } },
+    { "Blood", "Interface\\Icons\\Spell_Deathknight_BloodPresence", "Tank" },
+    { "Frost", "Interface\\Icons\\Spell_Deathknight_FrostPresence", "Melee DPS" },
+    { "Unholy", "Interface\\Icons\\Spell_Deathknight_UnholyPresence", "Melee DPS" } } },
   { token = "SHAMAN", label = "Shaman", specs = {
-    { "Elemental", "Interface\\Icons\\Spell_Nature_Lightning" },
-    { "Enhancement", "Interface\\Icons\\Spell_Nature_LightningShield" },
-    { "Restoration", "Interface\\Icons\\Spell_Nature_MagicImmunity" } } },
+    { "Elemental", "Interface\\Icons\\Spell_Nature_Lightning", "Caster DPS" },
+    { "Enhancement", "Interface\\Icons\\Spell_Nature_LightningShield", "Melee DPS" },
+    { "Restoration", "Interface\\Icons\\Spell_Nature_MagicImmunity", "Healer" } } },
   { token = "MAGE", label = "Mage", specs = {
-    { "Arcane", "Interface\\Icons\\Spell_Holy_MagicalSentry" },
-    { "Fire", "Interface\\Icons\\Spell_Fire_FireBolt02" },
-    { "Frost", "Interface\\Icons\\Spell_Frost_FrostBolt02" } } },
+    { "Arcane", "Interface\\Icons\\Spell_Holy_MagicalSentry", "Caster DPS" },
+    { "Fire", "Interface\\Icons\\Spell_Fire_FireBolt02", "Caster DPS" },
+    { "Frost", "Interface\\Icons\\Spell_Frost_FrostBolt02", "Caster DPS" } } },
   { token = "WARLOCK", label = "Warlock", specs = {
-    { "Affliction", "Interface\\Icons\\Spell_Shadow_DeathCoil" },
-    { "Demonology", "Interface\\Icons\\Spell_Shadow_Metamorphosis" },
-    { "Destruction", "Interface\\Icons\\Spell_Shadow_RainOfFire" } } },
+    { "Affliction", "Interface\\Icons\\Spell_Shadow_DeathCoil", "Caster DPS" },
+    { "Demonology", "Interface\\Icons\\Spell_Shadow_Metamorphosis", "Caster DPS" },
+    { "Destruction", "Interface\\Icons\\Spell_Shadow_RainOfFire", "Caster DPS" } } },
   { token = "DRUID", label = "Druid", specs = {
-    { "Balance", "Interface\\Icons\\Spell_Nature_StarFall" },
-    { "Feral Combat", "Interface\\Icons\\Ability_Racial_BearForm" },
-    { "Restoration", "Interface\\Icons\\Spell_Nature_HealingTouch" } } },
+    { "Balance", "Interface\\Icons\\Spell_Nature_StarFall", "Caster DPS" },
+    { "Feral Combat", "Interface\\Icons\\Ability_Racial_BearForm", "Melee DPS" },
+    { "Restoration", "Interface\\Icons\\Spell_Nature_HealingTouch", "Healer" } } },
 }
 
 local QUALITY_DATA = {
@@ -150,6 +150,7 @@ local function build()
         key = key,
         icon = entry[2],
         english = entry[1],
+        role = entry[3],
       }
 
       spec.name = specName(spec)

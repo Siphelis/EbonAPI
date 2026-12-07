@@ -122,6 +122,7 @@ add("media.skin.ashTree", "texture")
 add("media.skin.prestige", "texture")
 add("media.skin.living", "texture")
 add("media.skin.settings", "texture")
+add("media.skin.queue", "texture")
 
 whole("border.size", 1, 8)
 whole("border.round.base", 0, 32)
@@ -1450,42 +1451,6 @@ local DECLARED = {
     ragnarosmount = { color = { 1, 0.42, 0.12 }, force = 1.1, fire = 1, rest = 0.7477, radius = 4.494, x = 0.546, y = 0.046, shade = 0.7, wide = 0.6, flat = 0.3 },
     chimerafiremount = { color = { 1, 0.5, 0.18 }, force = 0.8, fire = 0.5, rest = 0.7477, radius = 7.305, x = -0.717, y = 0.028, shade = 0.95 },
   },
-  ["living.echoLayers"] = {
-    { key = "compass", texture = "EchoCompass", sublevel = -4, rect = { 0.6426, 0.3382, 1.0000, 1.0000 } },
-    { key = "sides", texture = "EchoSides", sublevel = -3, rect = { 0, 0, 1, 1 } },
-  },
-  ["living.echoCuts"] = 5,
-  ["living.echoBands"] = {
-    { key = "top", texture = "EchoFrieze", rect = { 0, 0, 1, 0.1804 } },
-    { key = "bottom", texture = "EchoPages", rect = { 0, 0.8286, 1, 1 } },
-  },
-  ["living.echoFolds"] = {
-    { 0.0391, 0, 0.0775, 1 },
-    { 0.3220, 0, 0.3604, 1 },
-    { 0.8213, 0, 0.8597, 1 },
-  },
-  ["living.echoShades"] = {
-    { rect = { 0.8552, 0.7635, 0.9926, 1.0199 }, alpha = 0.55 },
-    { rect = { 0.4121, 0.0000, 0.5894, 0.0570 }, alpha = 0.55 },
-    { rect = { -0.0325, -0.0385, 0.0591, 0.1296 }, alpha = 0.50 },
-  },
-  ["living.echoTones"] = {
-    top = { 1, 0.82, 0.5 },
-    bottom = { 1, 0.8, 0.56 },
-    sides = { 1, 0.82, 0.58 },
-    compass = { 1, 0.88, 0.66 },
-  },
-  ["living.compass"] = { x = 0.9210, y = 0.8761, radius = 55 },
-  ["living.echoBuild"] = {
-    texture = "EchoRail", rect = { 0, 0, 0.16, 1 }, cell = { 20, 4 }, hub = { 0.4, 0.7 },
-    size = 2.6, fall = 1.15, reach = 60, lead = 50, sweep = 0.64, gain = 0.2, sun = 0.2, beam = 0.34, flash = 0.5,
-    gold = { 1, 0.78, 0.34 }, cold = { 1, 0.9, 0.62 },
-  },
-  ["living.echoEmblem"] = {
-    texture = "EchoCompass", rect = { 0.6426, 0.3382, 1.0000, 1.0000 }, cell = { 20, 5 }, hub = { 0.36, 0.5 },
-    stack = 2, size = 1.75, fall = 1.1, reach = 16, lead = 24, width = 27, idle = 0.12, awake = 0.03, needle = 0.88, hunt = 0, comet = 0.36, flash = 0.6,
-    paper = 0.045, lit = 0.12, gold = { 1, 0.86, 0.55 }, cold = { 0.5, 0.64, 1 },
-  },
   ["living.echoLists"] = {
     {
       scroll = "ProjectEbonholdEchoJournalScroll",
@@ -1528,7 +1493,6 @@ local DECLARED = {
   ["living.lipSlide"] = 8,
   ["living.lipReach"] = 28,
   ["living.pulse"] = 90,
-  ["living.pulseFade"] = 2.2,
   ["living.dust"] = {
     pool = 40, count = 12, low = 0.25, margin = 20, size = 1.6, spread = 5, alpha = 0.75, color = { 1, 0.78, 0.45 },
   },
@@ -1545,7 +1509,6 @@ local DECLARED = {
   ["stal.defaultWidth"] = 1000,       -- view size used before the first layout
   ["stal.defaultHeight"] = 640,
   ["stal.veilLevel"] = 3,
-  ["stal.levelWatch"] = 0.2,
   ["stal.seals"] = {
     width = 1300, height = 666, roof = 0.15, floor = 0.62, pitch = 27, size = 22, icon = 17, ring = 27, mark = 9,
     side = 15, rail = 36, fade = 1.4, glide = 14, dots = 28, dot = 1.6, bead = 9, left = 1120, right = 1290, handle = 22, arrow = 12,

@@ -1,93 +1,44 @@
 local EbonAPI = _G.EbonAPI
 
+EbonAPI.SettingsAmbienceData={brass={size={512,512},rings={{0,0.2063,0.3859,0.5391,0.6733,0.7943,0.906,1.0108,1.1106,1.2066,1.2999,1.3912,1.4813,1.5708,1.6603,1.7504,1.8417,1.935,2.031,2.1308,2.2356,2.3472,2.4683,2.6025,2.7557,2.9353,3.1416,3.3479,3.5275,3.6807,3.8149,3.9359,4.0476,4.1524,4.2522,4.3482,4.4415,4.5328,4.6229,4.7124,4.8019,4.892,4.9833,5.0766,5.1726,5.2723,5.3772,5.4888,5.6099,5.7441,5.8973,6.0769},{0,0.0892,0.1789,0.2698,0.3625,0.4579,0.5568,0.6604,0.7703,0.8887,1.0187,1.1647,1.332,1.5214,1.7172,1.8962,2.0522,2.1896,2.3133,2.4271,2.5337,2.6348,2.7318,2.8257,2.9174,3.0077,3.097,3.1861,3.2755,3.3658,3.4575,3.5514,3.6484,3.7495,3.856,3.9699,4.0936,4.231,4.387,4.566,4.7618,4.9512,5.1185,5.2645,5.3945,5.5129,5.6228,5.7264,5.8253,5.9206,6.0134,6.1043,6.194},{0,0.0898,0.1795,0.2693,0.359,0.4488,0.5386,0.6283,0.7181,0.8078,0.8976,0.9874,1.0771,1.1669,1.2566,1.3464,1.4362,1.5259,1.6157,1.7054,1.7952,1.885,1.9747,2.0645,2.1542,2.244,2.3338,2.4235,2.5133,2.603,2.6928,2.7826,2.8723,2.9621,3.0518,3.1416,3.2314,3.3211,3.4109,3.5006,3.5904,3.6802,3.7699,3.8597,3.9494,4.0392,4.129,4.2187,4.3085,4.3982,4.488,4.5777,4.6675,4.7573,4.847,4.9368,5.0265,5.1163,5.2061,5.2958,5.3856,5.4753,5.5651,5.6549,5.7446,5.8344,5.9241,6.0139,6.1037,6.1934}},knots={2,308,27,29,101,50,2,2,28,30,100,54,34,2,30,30,97,58,33,308,29,29,94,61,68,2,29,30,90,63,101,2,30,30,85,65,135,2,30,30,81,66,169,2,30,30,77,68,203,2,30,30,72,69,237,2,30,30,68,70,271,2,30,30,63,70,305,2,30,30,59,71,339,2,30,30,54,71,373,2,29,30,50,71,406,2,30,30,45,71,440,2,30,30,40,71,474,2,30,30,36,70,2,36,30,30,31,70,36,36,30,30,27,69,70,36,30,30,22,68,104,36,30,30,18,66,138,36,30,30,14,65,172,36,29,30,10,63,66,308,29,29,6,61,205,36,30,30,2,58,239,36,29,30,0,54,99,308,28,29,0,50,272,36,29,30,0,45,305,36,30,30,2,41,131,308,29,29,6,39,339,36,29,30,10,36,372,36,30,30,14,34,406,36,30,30,18,33,440,36,30,30,22,31,474,36,30,30,27,30,2,70,30,30,31,29,36,70,30,30,36,29,70,70,30,30,40,28,104,70,30,30,45,28,138,70,29,30,50,28,171,70,30,30,54,28,205,70,30,30,59,28,239,70,30,30,63,29,273,70,30,30,68,29,307,70,30,30,72,30,341,70,30,30,77,31,375,70,30,30,81,33,409,70,30,30,85,34,443,70,29,30,90,36,164,308,29,29,94,39,476,70,30,30,97,41,2,104,28,30,100,45,197,308,29,29,73,50,34,104,29,30,73,54,67,104,30,30,72,59,101,104,30,30,72,63,135,104,30,30,71,68,169,104,30,30,70,72,230,308,30,29,69,77,203,104,30,30,68,81,237,104,30,30,66,85,271,104,30,30,64,89,305,104,30,30,62,93,264,308,30,29,59,97,298,308,30,29,55,99,239,374,30,27,51,101,35,374,30,28,46,100,339,104,30,30,42,98,373,104,30,30,39,95,407,104,30,30,36,91,441,104,30,30,34,87,475,104,30,30,32,83,2,138,30,30,31,79,36,138,30,30,29,74,70,138,30,30,28,70,104,138,30,30,28,65,138,138,30,30,27,61,172,138,30,30,27,56,206,138,29,30,27,52,239,138,29,30,27,47,272,138,30,30,27,43,306,138,30,30,27,38,340,138,30,30,28,34,374,138,30,30,28,29,408,138,30,30,29,25,442,138,30,30,31,20,476,138,30,30,32,16,2,172,30,30,34,12,36,172,30,30,36,8,70,172,30,30,39,4,104,172,30,30,42,1,332,308,30,29,46,0,69,374,30,28,51,0,138,172,30,30,55,0,366,308,30,29,59,3,172,172,30,30,62,6,206,172,30,30,64,10,240,172,30,30,66,14,274,172,30,30,68,18,400,308,30,29,69,23,308,172,30,30,70,27,342,172,30,30,71,31,376,172,30,30,72,36,410,172,30,30,72,40,444,172,29,30,73,45,434,308,27,29,101,50,477,172,27,30,101,54,2,206,28,30,100,59,34,206,29,30,99,63,465,308,29,29,98,68,67,206,30,30,96,72,101,206,29,30,94,76,134,206,30,30,91,80,168,206,30,30,88,83,2,341,30,29,85,87,36,341,30,29,81,90,202,206,30,30,78,92,236,206,30,30,74,95,270,206,30,30,70,97,304,206,30,30,65,98,70,341,30,29,61,99,103,374,30,28,56,100,273,374,30,27,52,101,307,374,30,27,47,101,137,374,30,28,43,100,104,341,30,29,38,99,338,206,30,30,34,98,372,206,30,30,29,97,406,206,30,30,25,95,440,206,30,30,21,92,138,341,30,29,18,90,172,341,30,29,14,87,474,206,30,30,11,83,2,240,30,30,8,80,36,240,29,30,6,76,69,240,30,30,3,72,206,341,29,29,2,68,103,240,30,30,0,63,137,240,29,30,0,59,170,240,28,30,0,54,239,341,28,29,0,50,202,240,28,30,0,45,234,240,29,30,0,40,267,240,30,30,0,36,271,341,29,29,2,32,301,240,30,30,3,27,335,240,29,30,6,23,368,240,30,30,8,19,402,240,30,30,11,16,304,341,30,29,14,13,338,341,30,29,18,10,436,240,30,30,21,7,470,240,30,30,25,4,2,274,30,30,29,2,36,274,30,30,34,1,70,274,30,30,38,0,372,341,30,29,43,0,171,374,30,28,47,0,205,374,30,28,52,0,406,341,30,29,56,0,104,274,30,30,61,0,138,274,30,30,65,1,172,274,30,30,70,2,206,274,30,30,74,4,240,274,30,30,78,7,440,341,30,29,81,10,474,341,30,29,85,13,274,274,30,30,88,16,308,274,30,30,91,19,342,274,29,30,94,23,375,274,30,30,96,27,2,374,29,29,98,32,409,274,29,30,99,36,442,274,28,30,100,40,474,274,27,30,101,45}}}
+EbonAPI.SettingsAmbienceData.velvet={files={"VelvetNode1"},n=18,u={0,0.2,0.4,0.6,0.8,1,1.2,1.4,1.6,1.8,2,2.25,2.5,2.75,3,3.3333,3.6667,4},len={27.53,27.53,27.53,27.53,27.53,30.08,30.08,30.08,30.08,30.08,31.25,31.25,31.25,31.25,27.49,27.49,27.49},gamma=0.5,sprites={{a=1,l=0.70605,r=0.74072,t=0,b=0.30078,x=164,y=-4,w=72,h=78},{a=1,l=0.1875,r=0.229,t=0,b=0.41016,x=150,y=-4,w=86,h=106},{a=1,l=0.14453,r=0.18701,t=0,b=0.41016,x=148,y=-4,w=88,h=106},{a=1,l=0.0498,r=0.09814,t=0,b=0.41016,x=136,y=-4,w=100,h=106},{a=1,l=0.09863,r=0.14404,t=0,b=0.41016,x=136,y=-4,w=94,h=106},{a=1,l=0.59668,r=0.62744,t=0,b=0.39453,x=132,y=0,w=64,h=102},{a=1,l=0,r=0.04932,t=0,b=0.51172,x=66,y=40,w=102,h=132},{a=1,l=0.62793,r=0.67725,t=0,b=0.37109,x=64,y=92,w=102,h=96},{a=1,l=0.85645,r=0.86572,t=0,b=0.12109,x=56,y=160,w=20,h=32},{a=1,l=0.86621,r=0.87158,t=0,b=0.09766,x=64,y=162,w=12,h=26},{a=1,l=0.88379,r=0.88818,t=0,b=0.03516,x=64,y=178,w=10,h=10},{},{},{},{},{},{},{},{a=1,l=0.74121,r=0.77588,t=0,b=0.30078,x=164,y=-4,w=72,h=78},{a=1,l=0.22949,r=0.271,t=0,b=0.41016,x=150,y=-4,w=86,h=106},{a=1,l=0.27148,r=0.31299,t=0,b=0.41016,x=150,y=-4,w=86,h=106},{a=1,l=0.31348,r=0.35498,t=0,b=0.41016,x=150,y=-4,w=86,h=106},{a=1,l=0.43945,r=0.47998,t=0,b=0.41016,x=150,y=-4,w=84,h=106},{a=1,l=0.56152,r=0.59619,t=0,b=0.40234,x=136,y=-2,w=72,h=104},{a=1,l=0.81152,r=0.8335,t=0,b=0.16016,x=150,y=60,w=46,h=42},{a=1,l=0.87207,r=0.87744,t=0,b=0.03516,x=156,y=92,w=12,h=10},{},{},{},{},{},{},{},{},{},{},{a=1,l=0.77637,r=0.81104,t=0,b=0.30078,x=164,y=-4,w=72,h=78},{a=1,l=0.52148,r=0.56104,t=0,b=0.41016,x=154,y=-4,w=82,h=106},{a=1,l=0.35547,r=0.39697,t=0,b=0.41016,x=150,y=-4,w=86,h=106},{a=1,l=0.39746,r=0.43896,t=0,b=0.41016,x=150,y=-4,w=86,h=106},{a=1,l=0.48047,r=0.521,t=0,b=0.41016,x=150,y=-4,w=84,h=106},{a=1,l=0.67773,r=0.70557,t=0,b=0.36328,x=150,y=8,w=58,h=94},{a=1,l=0.83398,r=0.85596,t=0,b=0.16016,x=154,y=60,w=46,h=42},{a=1,l=0.87793,r=0.8833,t=0,b=0.03516,x=156,y=92,w=12,h=10},{},{},{},{},{},{},{},{},{},{}}}
+
 local SettingsAmbience = {}
 
 EbonAPI.SettingsAmbience = SettingsAmbience
 
-local ipairs = ipairs
-local min, max, sin, cos, sqrt, atan2, floor, random, pi = math.min, math.max, math.sin, math.cos, math.sqrt, math.atan2, math.floor, math.random, math.pi
-local GetTime, CreateFrame = GetTime, CreateFrame
+local ipairs, pairs = ipairs, pairs
+local min, max, sin, cos, sqrt, floor, random, pi = math.min, math.max, math.sin, math.cos, math.sqrt, math.floor, math.random, math.pi
+local GetTime = GetTime
 
 local RATE = 1 / 30
 local DIV = 0.919
 local WIDTH, HEIGHT = 1024, 576
 local MOTES = 34
 local CANDLE_X, CANDLE_Y = 560, -40
-local SPHERE_X, SPHERE_Y, SPHERE_R = 965, 429, 40
-local SPOT = 10 / DIV
 local LONG = 120 / DIV
 local TINT = { 1, 0.886, 0.706 }
-local RING_STEPS = 48
-local RING_REACH = 14
 local PATH = { { 230, 8 }, { 150, 120 }, { 95, 260 }, { 60, 380 }, { 40, 460 } }
-local CURTAIN = { { 0, 0 }, { 300, 0 }, { 300, 40 }, { 130, 140 }, { 90, 300 }, { 40, 480 }, { 0, 480 } }
 local LIGHTS = { { "LightG1", "LightG2" }, { "LightD1", "LightD2" } }
-local EMPTY = {}
+
+local BRASS = EbonAPI.SettingsAmbienceData.brass
+local BRASS_X, BRASS_Y, BRASS_SPAN, BRASS_TEXELS, BRASS_STEPS = 915, 379, 100, 128, 64
+local TWO_PI = 2 * pi
+local VELVET_STEP = 64
 
 local kit = EbonAPI.LivingPage.kit
 
 local state = {}
-local lights, velvet, brass, pool, clock
+local lights, pool, clock, velvetData
 local motes = {}
-local rings = {}
-local spots = { { 0, 0 }, { 0, 0 }, { 0, 0 } }
-local velvetSpot = { { 0, 0 } }
 local gust
 local flTarget, flNow, swTarget, swNow = 0.8, 0.8, 0.5, 0.5
-local gain, gustX, gustY, gustCos, gustSin, gustAlpha = 0, 0, 0, 1, 0, 0
-local idle, acc = nil, 0
-
-local function inCurtain(x, y)
-  local inside = false
-  local count = #CURTAIN
-  local previous = count
-
-  for index = 1, count do
-    local ax, ay = CURTAIN[index][1], CURTAIN[index][2]
-    local bx, by = CURTAIN[previous][1], CURTAIN[previous][2]
-
-    if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then inside = not inside end
-
-    previous = index
-  end
-
-  return inside
-end
-
-local function nearRing(x, y)
-  for _, ring in ipairs(rings) do
-    local dx, dy = x - ring[1], y - ring[2]
-
-    if dx * dx + dy * dy <= RING_REACH * RING_REACH then return true end
-  end
-
-  return false
-end
-
-local function velvetAlpha(x, y)
-  local dx, dy = x - gustX, y - gustY
-  local along = (dx * gustCos + dy * gustSin) / LONG
-  local across = (dy * gustCos - dx * gustSin) / (LONG * 0.38)
-  local radius = sqrt(along * along + across * across)
-
-  if radius >= 1 then return 0 end
-
-  if radius <= 0.6 then return gustAlpha * (1 - radius / 0.6 * 0.55) end
-
-  return gustAlpha * 0.45 * (1 - radius) / 0.4
-end
-
-local function sphereAlpha(x, y)
-  local rest = 1
-
-  for _, spot in ipairs(spots) do
-    local dx, dy = x - spot[1], y - spot[2]
-
-    rest = rest * (1 - max(0, 1 - sqrt(dx * dx + dy * dy) / SPOT))
-  end
-
-  return (1 - rest) * gain
-end
+local idle = nil
+local brassGain, brassLay
+local brassKnots, brassRings, brassTurns = {}, {}, { 0, 0, 0 }
+local velvetTex, velvetLast, velvetStamp = {}, {}, {}
+local velvetLive, velvetPass = {}, 0
+local velvetIds, velvetVals = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
 
 local function spawn(mote)
   local roll = random()
@@ -121,9 +72,131 @@ local function setLights(first, second, boost, layer)
   end
 end
 
+local function velvetProfile(r)
+  if r >= 1 then return 0 end
+
+  if r <= 0.6 then return 1 - r / 0.6 * 0.55 end
+
+  return 0.45 * (1 - r) / 0.4
+end
+
+local function velvetWeights(u, bend)
+  local data = velvetData
+  local n, nodes = data.n, data.u
+  local k = 1
+
+  while k < n - 1 and nodes[k + 1] <= u do k = k + 1 end
+
+  local f = max(0, min(1, (u - nodes[k]) / (nodes[k + 1] - nodes[k])))
+  local t = max(0, min(2, bend / 20 + 1))
+  local l = min(1, floor(t))
+  local g = t - l
+  local ds = data.len[k]
+  local sp = 20 * sin(pi * u / (#PATH - 1))
+  local across = LONG * 0.38
+  local pu = (1 - f) * velvetProfile(f * ds / LONG) + f * velvetProfile((1 - f) * ds / LONG)
+  local pl = (1 - g) * velvetProfile(g * sp / across) + g * velvetProfile((1 - g) * sp / across)
+  local comp = (pu * pl) ^ -data.gamma
+  local count = 0
+
+  for dk = 0, 1 do
+    local wk = dk == 0 and 1 - f or f
+
+    for dl = 0, 1 do
+      local wl = dl == 0 and 1 - g or g
+      local a = floor(min(1, wk * wl * comp) * VELVET_STEP + 0.5)
+
+      if a > 0 then
+        count = count + 1
+        velvetIds[count] = (l + dl) * n + k + dk
+        velvetVals[count] = a
+      end
+    end
+  end
+
+  return count
+end
+
+local function velvetRest()
+  for id in pairs(velvetLive) do
+    velvetLive[id] = nil
+    velvetLast[id] = 0
+    velvetTex[id]:Hide()
+  end
+end
+
+local function stepKnot(id, weight)
+  local knot = brassKnots[id]
+  local q = floor(weight * brassGain * BRASS_STEPS + 0.5)
+
+  if q == knot.q then return end
+
+  knot.q = q
+
+  if q <= 0 then
+    if knot.on then
+      knot.on = false
+      knot.texture:Hide()
+    end
+  else
+    knot.texture:SetAlpha(q / BRASS_STEPS)
+
+    if not knot.on then
+      knot.on = true
+      knot.texture:Show()
+    end
+  end
+end
+
+local function moveRing(ring, turn)
+  local angles, count, cursor = ring.angles, ring.count, ring.cursor
+  local theta = turn - floor(turn / TWO_PI) * TWO_PI
+
+  if theta < angles[cursor] then cursor = 1 end
+
+  while cursor < count and theta >= angles[cursor + 1] do cursor = cursor + 1 end
+
+  ring.cursor = cursor
+
+  local from = angles[cursor]
+  local fraction = (theta - from) / ((angles[cursor + 1] or TWO_PI) - from)
+  local first, second = ring.first + cursor, ring.first + cursor % count + 1
+
+  if ring.a and ring.a ~= first and ring.a ~= second then stepKnot(ring.a, 0) end
+  if ring.b and ring.b ~= first and ring.b ~= second then stepKnot(ring.b, 0) end
+
+  ring.a, ring.b = first, second
+  stepKnot(first, 1 - fraction)
+  stepKnot(second, fraction)
+end
+
+local function moveSphere(t, fl)
+  local angle = t * 0.35
+
+  brassGain = min(1, floor(0.85 * max(0, fl) * 100 + 0.5) / 100)
+  brassTurns[1], brassTurns[2], brassTurns[3] = angle, angle * 1.3 + 2.1, angle * 0.8 + 4.2
+
+  for ring = 1, 3 do moveRing(brassRings[ring], brassTurns[ring]) end
+end
+
+local function douseBrass()
+  for id = 1, #brassKnots do
+    local knot = brassKnots[id]
+
+    if knot.on then
+      knot.on = false
+      knot.texture:Hide()
+    end
+
+    knot.q = 0
+  end
+
+  for ring = 1, 3 do brassRings[ring].a, brassRings[ring].b = nil, nil end
+end
+
 local function douse()
-  velvet:light(velvetAlpha, 0, EMPTY)
-  brass:light(sphereAlpha, 0, EMPTY)
+  velvetRest()
+  douseBrass()
   kit.quench(pool)
 
   for _, mote in ipairs(motes) do mote.shown = false end
@@ -150,19 +223,6 @@ local function flicker(dt, t)
   return flNow + 0.06 * sin(t * 11.3) + 0.04 * sin(t * 17.9 + 2)
 end
 
-local function moveSphere(t, fl)
-  local angle = t * 0.35
-  local turns = { angle, angle * 1.3 + 2.1, angle * 0.8 + 4.2 }
-
-  for index, ring in ipairs({ { SPHERE_R, SPHERE_R * 0.42 }, { SPHERE_R * 0.45, SPHERE_R }, { SPHERE_R, SPHERE_R } }) do
-    spots[index][1] = SPHERE_X + cos(turns[index]) * ring[1]
-    spots[index][2] = SPHERE_Y + sin(turns[index]) * ring[2]
-  end
-
-  gain = 0.85 * max(0, fl)
-  brass:light(sphereAlpha, SPOT, spots)
-end
-
 local function moveVelvet(t)
   if not gust or t > gust.stop + gust.rest then
     gust = {
@@ -172,25 +232,52 @@ local function moveVelvet(t)
   end
 
   if t > gust.stop then
-    velvet:light(velvetAlpha, 0, EMPTY)
+    velvetRest()
 
     return
   end
 
   local part = (t - gust.start) / (gust.stop - gust.start)
   local eased = part * part * (3 - 2 * part)
-  local scaled = eased * (#PATH - 1)
-  local index = min(#PATH - 1, floor(scaled) + 1)
-  local along = scaled - (index - 1)
-  local from, to = PATH[index], PATH[index + 1]
-  local angle = atan2(to[2] - from[2], to[1] - from[1])
+  local gain = floor(min(1, gust.peak * sin(pi * eased) * (0.85 + 0.15 * sin(t * 1000 / 310))) * VELVET_STEP + 0.5)
 
-  gustX = from[1] + (to[1] - from[1]) * along + gust.bend * sin(pi * eased)
-  gustY = from[2] + (to[2] - from[2]) * along
-  gustCos, gustSin = cos(angle), sin(angle)
-  gustAlpha = gust.peak * sin(pi * eased) * (0.85 + 0.15 * sin(t * 1000 / 310))
-  velvetSpot[1][1], velvetSpot[1][2] = gustX, gustY
-  velvet:light(velvetAlpha, LONG, velvetSpot)
+  if gain <= 0 then
+    velvetRest()
+
+    return
+  end
+
+  local count = velvetWeights(eased * (#PATH - 1), gust.bend)
+
+  velvetPass = velvetPass + 1
+
+  for index = 1, count do
+    local id = velvetIds[index]
+    local q = floor(velvetVals[index] * gain / VELVET_STEP + 0.5)
+    local texture = velvetTex[id]
+
+    if texture and q > 0 then
+      velvetStamp[id] = velvetPass
+
+      if velvetLast[id] ~= q then
+        velvetLast[id] = q
+        texture:SetAlpha(q / VELVET_STEP)
+      end
+
+      if not velvetLive[id] then
+        velvetLive[id] = true
+        texture:Show()
+      end
+    end
+  end
+
+  for id in pairs(velvetLive) do
+    if velvetStamp[id] ~= velvetPass then
+      velvetLive[id] = nil
+      velvetLast[id] = 0
+      velvetTex[id]:Hide()
+    end
+  end
 end
 
 local function moveMotes(dt, t, fl)
@@ -218,7 +305,6 @@ local function moveMotes(dt, t, fl)
       local dx, dy = mote.x - CANDLE_X, mote.y - CANDLE_Y
       local near = max(0, 1 - sqrt(dx * dx + dy * dy) * DIV / 700)
 
-      texture:ClearAllPoints()
       texture:SetPoint("CENTER", state.main, "TOPLEFT", left + mote.x * k, -top - mote.y * k)
       texture:SetVertexColor(TINT[1], TINT[2], TINT[3], max(0, min(1, (0.22 + 0.45 * near) * birth * death * fl)))
 
@@ -251,6 +337,49 @@ local function tick(dt)
   moveMotes(dt, t, fl)
 end
 
+local function buildVelvet(main)
+  local data = EbonAPI.SettingsAmbienceData.velvet
+
+  velvetData = data
+
+  for id, sprite in ipairs(data.sprites) do
+    if sprite.a then
+      local texture = main:CreateTexture(nil, "ARTWORK", nil, 2)
+
+      texture:SetTexture(state.base .. data.files[sprite.a])
+      texture:SetBlendMode("ADD")
+      texture:SetTexCoord(sprite.l, sprite.r, sprite.t, sprite.b)
+      texture:Hide()
+      velvetTex[id] = texture
+      velvetLast[id] = 0
+    end
+  end
+end
+
+local function buildBrass(main)
+  local width, height = BRASS.size[1], BRASS.size[2]
+  local file, list, unit, id = state.base .. "BrassKnots", BRASS.knots, BRASS_SPAN / BRASS_TEXELS, 0
+
+  for ring = 1, 3 do
+    local angles = BRASS.rings[ring]
+
+    brassRings[ring] = { angles = angles, count = #angles, first = id, cursor = 1 }
+
+    for _ = 1, #angles do
+      local o = id * 6
+      local x, y, w, h = list[o + 1], list[o + 2], list[o + 3], list[o + 4]
+      local texture = main:CreateTexture(nil, "ARTWORK", nil, 2)
+
+      texture:SetTexture(file)
+      texture:SetBlendMode("ADD")
+      texture:SetTexCoord(x / width, (x + w - 0.5) / width, y / height, (y + h - 0.5) / height)
+      texture:Hide()
+      id = id + 1
+      brassKnots[id] = { texture = texture, x = list[o + 5] * unit, y = list[o + 6] * unit, w = (w - 0.5) * unit, h = (h - 0.5) * unit, q = 0, on = false }
+    end
+  end
+end
+
 local function build(main)
   lights = {}
 
@@ -270,16 +399,8 @@ local function build(main)
     end
   end
 
-  for step = 0, RING_STEPS - 1 do
-    local angle = step / RING_STEPS * 2 * pi
-
-    rings[#rings + 1] = { SPHERE_X + cos(angle) * SPHERE_R, SPHERE_Y + sin(angle) * SPHERE_R * 0.42 }
-    rings[#rings + 1] = { SPHERE_X + cos(angle) * SPHERE_R * 0.45, SPHERE_Y + sin(angle) * SPHERE_R }
-    rings[#rings + 1] = { SPHERE_X + cos(angle) * SPHERE_R, SPHERE_Y + sin(angle) * SPHERE_R }
-  end
-
-  velvet = kit.glowGrid(main, "ARTWORK", 2, state.base .. "Velvet", { 0, 0, 300, 480 }, { 0, 0, 300, 480 }, 16, inCurtain, 1)
-  brass = kit.glowGrid(main, "ARTWORK", 2, state.base .. "Brass", { 915, 379, 1015, 479 }, { 915, 379, 1015, 479 }, 4, nearRing, 2)
+  buildVelvet(main)
+  buildBrass(main)
   pool = kit.sparks(main, MOTES, "ARTWORK", 3)
 
   for index = 1, MOTES do
@@ -292,40 +413,44 @@ local function build(main)
     motes[index] = mote
   end
 
-  clock = CreateFrame("Frame", nil, main)
-  clock:EnableMouse(false)
-  clock:SetScript("OnUpdate", function(_, elapsed)
-    acc = acc + elapsed
+  clock = kit.clock(main, tick, RATE, "settings")
+end
 
-    if acc < RATE then return end
+local function layoutVelvet(main, left, top, k)
+  for id, texture in pairs(velvetTex) do
+    local sprite = velvetData.sprites[id]
 
-    local dt = min(acc, 0.05)
+    texture:ClearAllPoints()
+    texture:SetPoint("TOPLEFT", main, "TOPLEFT", left + sprite.x * k, -top - sprite.y * k)
+    texture:SetSize(sprite.w * k, sprite.h * k)
+  end
+end
 
-    acc = 0
-    tick(dt)
-  end)
+local function layoutBrass(main, left, top, k)
+  if brassLay and brassLay[1] == left and brassLay[2] == top and brassLay[3] == k then return end
+
+  brassLay = { left, top, k }
+
+  for id = 1, #brassKnots do
+    local knot = brassKnots[id]
+
+    knot.texture:ClearAllPoints()
+    knot.texture:SetPoint("TOPLEFT", main, "TOPLEFT", left + (BRASS_X + knot.x) * k, -top - (BRASS_Y + knot.y) * k)
+    knot.texture:SetSize(knot.w * k, knot.h * k)
+  end
 end
 
 local function layout()
   local main, base, left, top, inner, k = state.main, state.base, state.left, state.top, state.inner, state.k
-  local first, second = inner * 512 / 1024, inner * 64 / 1024
 
   for side = 1, 2 do
-    for part = 1, 2 do
-      for copy = 1, 2 do
-        local texture = lights[side][part][copy]
-
-        texture:SetTexture(base .. LIGHTS[side][part])
-        texture:ClearAllPoints()
-        texture:SetPoint("TOPLEFT", main, "TOPLEFT", left, part == 1 and -top or -top - first)
-        texture:SetSize(inner, part == 1 and first or second)
-        texture:Show()
-      end
+    for copy = 1, 2 do
+      kit.groundPair(main, { lights[side][1][copy], lights[side][2][copy] }, base .. LIGHTS[side][1], base .. LIGHTS[side][2], left, top, inner)
     end
   end
 
-  velvet:place(left, top, k)
-  brass:place(left, top, k)
+  layoutVelvet(main, left, top, k)
+  layoutBrass(main, left, top, k)
 
   for _, mote in ipairs(motes) do mote.shown = false end
 end
@@ -337,7 +462,7 @@ function SettingsAmbience.show(main, base, left, top, inner)
 
   layout()
   idle = nil
-  acc = 0
+  clock.rewind()
   clock:Show()
 end
 

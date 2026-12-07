@@ -1953,7 +1953,12 @@ end
 
 local journalUpdate, dressSurface
 do
-local stretched = {}
+local EMBEDDED = {
+  { "ProjectEbonholdEchoJournal", -40 },
+  { "skillTreeFrame", -8 },
+  { "WardrobeFrame", 66 },
+  { "EbonholdPrestigeFrame", -60 },
+}
 
 local function spreadPrestige(frame, delta)
   local tops = {}
@@ -1986,24 +1991,21 @@ local function unify(journal)
     return
   end
 
-  local cur = journal:GetHeight()
-
-  if cur == H then
-    return
-  end
-
-  local delta = H - cur
   journal:SetHeight(H)
 
-  for _, nom in ipairs({"ProjectEbonholdEchoJournal", "skillTreeFrame", "WardrobeFrame", "EbonholdPrestigeFrame"}) do
-    local f = rawget(_G, nom)
+  for _, rang in ipairs(EMBEDDED) do
+    local f = rawget(_G, rang[1])
 
-    if f and f:IsShown() and f:GetHeight() ~= stretched[nom] then
-      f:SetHeight(f:GetHeight() + delta)
-      stretched[nom] = f:GetHeight()
+    if f and f:IsShown() then
+      local cible = H + rang[2]
+      local delta = cible - f:GetHeight()
 
-      if nom == "EbonholdPrestigeFrame" then
-        spreadPrestige(f, delta)
+      if delta ~= 0 then
+        f:SetHeight(cible)
+
+        if rang[1] == "EbonholdPrestigeFrame" then
+          spreadPrestige(f, delta)
+        end
       end
     end
   end
@@ -2316,6 +2318,13 @@ if type(hooksecurefunc) == "function" and type(rawget(_G, "UpdateUIPanelPosition
 
     if adopted and journalShown() then
       Dress.guard(OWNER, tilesApply)
+    end
+
+    local skill = rawget(_G, "skillTreeFrame")
+    local maximized = skill and skill:IsShown() and ProjectEbonholdDB and ProjectEbonholdDB.skillTreeMaximized
+
+    if journal and journal.adoptOrigin and journalShown() and not maximized and EbonAPI.Windows.keep then
+      EbonAPI.Windows.keep(journal)
     end
   end)
 end

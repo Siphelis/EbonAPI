@@ -23,6 +23,7 @@ function Seals.Near() return Seals.Closed() and host and host.hovered or false e
 
 function Seals.Decide(inside, side)
     eligible = inside and side ~= "LEFT" and NS.Dense.Jewels.On() and EbonAPI.LivingTree.frame() ~= nil and host ~= nil
+    NS.Dense.Want()
 end
 
 local function Axis(y, height)
@@ -250,6 +251,7 @@ function Seals.Feed(lists)
     end
     for index = #entries, count + 1, -1 do entries[index] = nil end
     if eligible then Seals.Paint() end
+    NS.Dense.Want()
 end
 
 function Seals.Paint()

@@ -88,6 +88,7 @@ PerfData.clear = clear
 
 -- Scratch tables reused by every call (never returned nor kept).
 local walkBuf, seenBuf = {}, {}
+local NO_ROW = {}
 local groupByKey, groupOrder, groupParents, groupMembers, groupTops = {}, {}, {}, {}, {}
 
 local function cutCycles(parents, order)
@@ -132,8 +133,48 @@ local function rootOf(id, parents)
   return at
 end
 
-function PerfData.group(rows, deps, attach)
-  local out = {}
+local groupOut, groupRowPool, groupListPool, groupRowN, groupListN = {}, {}, {}, 0, 0
+
+local function pooledCopy(row)
+  groupRowN = groupRowN + 1
+
+  local out = groupRowPool[groupRowN]
+
+  if not out then
+    out = {}
+    groupRowPool[groupRowN] = out
+  else
+    clear(out)
+  end
+
+  for k, v in pairs(row) do
+    out[k] = v
+  end
+
+  return out
+end
+
+local function pooledList()
+  groupListN = groupListN + 1
+
+  local list = groupListPool[groupListN]
+
+  if not list then
+    list = {}
+    groupListPool[groupListN] = list
+  end
+
+  for i = #list, 1, -1 do
+    list[i] = nil
+  end
+
+  return list
+end
+
+function PerfData.group(rows, count, deps, attach)
+  local out = groupOut
+
+  groupRowN, groupListN = 0, 0
 
   if type(rows) ~= "table" then
     return out
@@ -145,7 +186,7 @@ function PerfData.group(rows, deps, attach)
   clear(order)
   clear(parents)
 
-  for i = 1, #rows do
+  for i = 1, count do
     local k = key(rows[i].id)
 
     if not byKey[k] then
@@ -171,35 +212,41 @@ function PerfData.group(rows, deps, attach)
 
     if root == k then
       tops[#tops + 1] = k
-      members[k] = members[k] or {}
+      members[k] = members[k] or pooledList()
     else
-      members[root] = members[root] or {}
+      members[root] = members[root] or pooledList()
       members[root][#members[root] + 1] = byKey[k]
     end
   end
+
+  local outN = 0
 
   for i = 1, #tops do
     local k = tops[i]
     local row = byKey[k]
     local kids = members[k]
 
+    outN = outN + 1
+
     if #kids == 0 then
-      local single = copyRow(row)
+      local single = pooledCopy(row)
 
       single.kind = single.kind or "addon"
       single.count = single.count or 1
-      out[#out + 1] = single
+      out[outN] = single
     else
-      local core = copyRow(row)
+      local core = pooledCopy(row)
 
       core.kind = "addon"
       core.core = true
       core.count = core.count or 1
 
-      local children = { core }
+      local children = pooledList()
+
+      children[1] = core
 
       for j = 1, #kids do
-        local child = copyRow(kids[j])
+        local child = pooledCopy(kids[j])
 
         child.kind = child.kind or "addon"
         child.core = false
@@ -215,22 +262,26 @@ function PerfData.group(rows, deps, attach)
         end
       end
 
-      local parent = {
-        id = row.id,
-        title = row.title,
-        kind = "group",
-        core = false,
-        own = own,
-        count = #children,
-        children = children,
-      }
+      local parent = pooledCopy(NO_ROW)
+
+      parent.id = row.id
+      parent.title = row.title
+      parent.kind = "group"
+      parent.core = false
+      parent.own = own
+      parent.count = #children
+      parent.children = children
 
       for j = 1, #SUMMED do
         parent[SUMMED[j]] = sumField(children, SUMMED[j])
       end
 
-      out[#out + 1] = parent
+      out[outN] = parent
     end
+  end
+
+  for i = #out, outN + 1, -1 do
+    out[i] = nil
   end
 
   return out
@@ -492,19 +543,15 @@ function PerfData.filter(rows, mode, query, opts)
 end
 
 function PerfData.fold(last, current, dt, peaks)
-  local nextLast, nextPeaks = {}, {}
-
-  if type(peaks) == "table" then
-    for id, v in pairs(peaks) do
-      nextPeaks[id] = v
-    end
-  end
+  last = type(last) == "table" and last or {}
+  peaks = type(peaks) == "table" and peaks or {}
 
   if type(current) ~= "table" then
-    return nextLast, nextPeaks
+    clear(last)
+
+    return last, peaks
   end
 
-  last = type(last) == "table" and last or {}
   dt = num(dt) or 0
 
   for id, ms in pairs(current) do
@@ -513,19 +560,25 @@ function PerfData.fold(last, current, dt, peaks)
     if ms then
       local before = num(last[id])
 
-      nextLast[id] = ms
+      last[id] = ms
 
       if before and ms >= before and dt > 0 then
         local rate = (ms - before) / dt
 
-        if rate > (nextPeaks[id] or 0) or nextPeaks[id] == nil then
-          nextPeaks[id] = rate
+        if rate > (peaks[id] or 0) or peaks[id] == nil then
+          peaks[id] = rate
         end
       end
     end
   end
 
-  return nextLast, nextPeaks
+  for id in pairs(last) do
+    if num(current[id]) == nil then
+      last[id] = nil
+    end
+  end
+
+  return last, peaks
 end
 
 function PerfData.clock(seconds)

@@ -41,7 +41,7 @@ local function Decorate(button)
     local spellId = button.spellId
     if not spellId or not GameTooltip:IsOwned(button) then return end
     local hint = ns.Wishlist.Hint(button)
-    local stars = Rating.Stars(spellId, true)
+    local stars = Rating.Stars(spellId)
     if not hint and not stars then return end
     decorated = true
 
@@ -85,7 +85,7 @@ local function DecorateCards()
                 Stars.Place(row, "TOP", host, "BOTTOM", 0, CARD_DROP)
                 f._ebStars = row
             end
-            Stars.Set(row, Rating.Stars(f._spellId, true))
+            Stars.Set(row, Rating.Stars(f._spellId))
         elseif row then
             Stars.Set(row, nil)
         end

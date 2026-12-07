@@ -69,10 +69,14 @@ local function box(frame, shape, bgKey, edgeKey)
   local solid = S("media.solid", "Interface\\Buttons\\WHITE8X8")
   local art = Bricks.gameArt("art.game")
   local id = shape .. solid .. (art and "art" or "")
+  if art then
+    Bricks.frame(frame, "small", S("widgets.synthesis.fill", "card"), S("widgets.synthesis.border", "border"))
+    frame.stripShape = id
+    return
+  end
+
   if frame.stripShape ~= id then
-    if art then
-      frame:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-    elseif shape == "round" then
+    if shape == "round" then
       frame:SetBackdrop({ bgFile = solid, edgeFile = S("media.rounded", solid), edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     else
       frame:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1 })
@@ -80,13 +84,8 @@ local function box(frame, shape, bgKey, edgeKey)
     frame.stripShape = id
   end
 
-  if art then
-    frame:SetBackdropColor(1, 1, 1, 1)
-    frame:SetBackdropBorderColor(1, 1, 1, 1)
-  else
-    tint(frame, "SetBackdropColor", bgKey, 1)
-    tint(frame, "SetBackdropBorderColor", edgeKey, 1)
-  end
+  tint(frame, "SetBackdropColor", bgKey, 1)
+  tint(frame, "SetBackdropBorderColor", edgeKey, 1)
 end
 
 -- The value of second `i` (1 to 300, oldest first) of a series, zero before the history starts.

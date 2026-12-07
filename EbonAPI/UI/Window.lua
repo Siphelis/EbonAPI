@@ -1135,6 +1135,7 @@ local function newView(id, parent, closable, card)
   local visibleHeight = height - pageTop - insetY - edge
 
   view.visibleHeight = visibleHeight
+  view.scrollLeft, view.pageTop, view.pageEdge, view.baseHeight = left, pageTop, edge, visibleHeight
   scroll:SetView(view.childWidth, visibleHeight)
 
   for kind, slot in pairs(POOLS) do
@@ -1159,6 +1160,26 @@ local function releaseView(view)
   end
 
   view.hostsUsed = {}
+end
+
+local function bleedsTop(list)
+  for _, child in ipairs(list) do
+    if child.option.bleedTop then
+      return true
+    end
+  end
+
+  return false
+end
+
+local function applyBleed(view, bleed)
+  local shift = bleed and view.pageTop - view.pageEdge or 0
+
+  view.scroll:SetPoint("TOPLEFT", view.frame, "TOPLEFT", view.scrollLeft, -(view.pageTop - shift))
+  view.visibleHeight = view.baseHeight + shift
+  view.scroll:SetView(view.childWidth, view.visibleHeight)
+
+  return shift
 end
 
 local function finishView(view)
@@ -1255,10 +1276,12 @@ local function renderView(view)
   local offset = view.scroll:Offset()
   local height = 0
   local crumbs = ""
+  local shift = 0
 
   releaseView(view)
 
   if view.search or (view == mainView and query ~= "") then
+    applyBleed(view, false)
     height = renderSearch(view)
     crumbs = view.title:GetText()
   else
@@ -1280,8 +1303,12 @@ local function renderView(view)
       view.title:SetText(Options.name(node))
       view.desc:SetText(okDesc and desc or "")
       crumbs = crumbsOf(node)
-      height = layoutList(Options.children(node), view.scroll.child, 0, 0, view.childWidth, node.parent == nil, view.pools, node.option.columns, view.visibleHeight)
+      local children = Options.children(node)
+
+      shift = applyBleed(view, bleedsTop(children))
+      height = shift + layoutList(children, view.scroll.child, 0, shift, view.childWidth, node.parent == nil, view.pools, node.option.columns, view.visibleHeight)
     else
+      applyBleed(view, false)
       view.title:SetText("")
       view.desc:SetText("")
     end
@@ -1748,7 +1775,6 @@ local function arrangeGround(width, wanted)
 
     for index = 1, 2 do
       groundParts[index] = main:CreateTexture(nil, "BORDER")
-      groundParts[index]:SetTexCoord(0, 1, 0, 1)
     end
   end
 
@@ -1756,19 +1782,8 @@ local function arrangeGround(width, wanted)
   local insets = backdrop and backdrop.insets or {}
   local left, right, top = insets.left or 0, insets.right or 0, insets.top or 0
   local inner = width - left - right
-  local first = inner * 512 / 1024
-  local second = inner * 64 / 1024
 
-  groundParts[1]:SetTexture(base .. "1")
-  groundParts[2]:SetTexture(base .. "2")
-  groundParts[1]:ClearAllPoints()
-  groundParts[1]:SetPoint("TOPLEFT", main, "TOPLEFT", left, -top)
-  groundParts[1]:SetSize(inner, first)
-  groundParts[2]:ClearAllPoints()
-  groundParts[2]:SetPoint("TOPLEFT", main, "TOPLEFT", left, -top - first)
-  groundParts[2]:SetSize(inner, second)
-  groundParts[1]:Show()
-  groundParts[2]:Show()
+  EbonAPI.LivingPage.kit.groundPair(main, groundParts, base .. "1", base .. "2", left, top, inner)
   EbonAPI.SettingsAmbience.show(main, base, left, top, inner)
 end
 

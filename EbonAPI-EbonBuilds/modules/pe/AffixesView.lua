@@ -21,7 +21,8 @@ local GROUP_GAP = 12
 local GRID_Y = 28
 local PANEL_WIDTH = 340
 local PANEL_GAP = 20
-local PANEL_LEFT = EbonBuilds.Pe.FilterColumn.WIDTH + EbonBuilds.Pe.FilterColumn.GAP
+local EDGE = 12
+local PANEL_LEFT = EDGE + EbonBuilds.Pe.FilterColumn.WIDTH + EbonBuilds.Pe.FilterColumn.GAP
 local ZONE_GAP = 8
 local ROWS_TOP = 39
 local ROW_HEIGHT = 26
@@ -1112,6 +1113,8 @@ end
 local function buildFilters(frame)
     local FilterColumn = EbonBuilds.Pe.FilterColumn
     view.column = FilterColumn.Create(frame, filterGroups(), onFilter, "left")
+    view.column.Frame:ClearAllPoints()
+    view.column.Frame:SetPoint("TOPLEFT", frame, "TOPLEFT", EDGE, 0)
     view.column.Frame:SetHeight(view.column.Bottom)
     view.zone = EbonBuilds.Pe.UpgradeZone.Create(view.column.Frame)
     view.zone:SetPoint("TOPLEFT", view.column.Frame, "TOPLEFT", 0, -(view.column.Bottom + ZONE_GAP))
@@ -1146,13 +1149,13 @@ layout = function()
 
     local AffixBag = EbonBuilds.Pe.AffixBag
     local gridX = PANEL_LEFT + PANEL_WIDTH + PANEL_GAP
-    local available = width - AffixBag.WIDTH - PANEL_GAP - gridX
+    local available = width - EDGE - AffixBag.WIDTH - PANEL_GAP - gridX
     view.columns = max(1, floor(available / COLUMN_STEP))
     view.gridW = view.columns * COLUMN_STEP
     local bagX = gridX + view.gridW + PANEL_GAP
     put(view.bag.Frame, frame, bagX, 0)
-    view.bag.Frame:SetSize(width - bagX, height)
-    view.bag.Width = width - bagX
+    view.bag.Frame:SetSize(width - EDGE - bagX, height)
+    view.bag.Width = width - EDGE - bagX
     view.bag.Height = height
 
     local legendY = height - LEGEND_HEIGHT
@@ -1180,7 +1183,7 @@ end
 
 EbonBuilds.Pe.Registry.RegisterScreen("affixes", {
     contentWidth = function()
-        return PANEL_WIDTH + PANEL_GAP + GRID_WIDTH + EbonBuilds.Pe.FilterColumn.WIDTH
+        return 2 * EDGE + PANEL_WIDTH + PANEL_GAP + GRID_WIDTH + EbonBuilds.Pe.FilterColumn.WIDTH
     end,
     build = function(parent)
         local frame = CreateFrame("Frame", nil, parent)

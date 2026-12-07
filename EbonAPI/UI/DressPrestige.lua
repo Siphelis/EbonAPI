@@ -366,6 +366,7 @@ local function openScene(frame, preview)
         hooksecurefunc(model, "SetCreature", fitModel)
         hooksecurefunc(model, "SetUnit", fitModel)
         model:HookScript("OnShow", fitModel)
+        model:HookScript("OnHide", EbonAPI.LivingPage.wake)
       end
 
       model:SetScript("OnUpdateModel", placeModel)

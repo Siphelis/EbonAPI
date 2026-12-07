@@ -26,7 +26,7 @@ local REASON_UNAVAILABLE = NS.REASON_UNAVAILABLE
 local SOURCE_PE, SOURCE_SERVER, SOURCE_NONE = "pe", "server", "none"
 local STATE_UNKNOWN = "unknown"
 local BUTTONS = { LeftButton = true, RightButton = true }
-local byte = string.byte
+local byte, find = string.byte, string.find
 
 local buttons = {}          -- id -> bouton PE (mis en cache une fois trouvé)
 local subscribers = {}
@@ -74,9 +74,23 @@ local function MaxRank(node)
 end
 
 -- Instantané complet : une boucle sur les nœuds, à la demande de l'appelant seulement.
-function State.Snapshot()
+local function NewSnap()
+    return { rank = {}, max = {}, state = {}, pending = {}, infinite = {}, known = true, missing = 0 }
+end
+
+local function Clear(snap)
+    wipe(snap.rank)
+    wipe(snap.max)
+    wipe(snap.state)
+    wipe(snap.pending)
+    wipe(snap.infinite)
+    snap.known, snap.missing = true, 0
+    snap.reason, snap.pendingKnown, snap.preset = nil, nil, nil
+    return snap
+end
+
+local function Fill(snap)
     local Data = NS.Dense.Data
-    local snap = { rank = {}, max = {}, state = {}, pending = {}, infinite = {}, known = true, missing = 0 }
     local built, why = Data.Build()
     if not built then
         snap.known, snap.reason = false, why
@@ -116,23 +130,75 @@ function State.Snapshot()
     return snap
 end
 
+function State.Snapshot()
+    return Fill(NewSnap())
+end
+
+local function SameMap(a, b)
+    for k, v in pairs(a) do if b[k] ~= v then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
+local spare
+
+function State.Read(previous)
+    spare = spare and Clear(spare) or NewSnap()
+    local snap = Fill(spare)
+    if previous and previous.known == snap.known and previous.missing == snap.missing and previous.reason == snap.reason
+        and previous.pendingKnown == snap.pendingKnown and SameMap(previous.rank, snap.rank)
+        and SameMap(previous.state, snap.state) and SameMap(previous.pending, snap.pending)
+        and SameMap(previous.max, snap.max) and SameMap(previous.infinite, snap.infinite) then
+        return previous, true
+    end
+    spare = nil
+    return snap, false
+end
+
 local function Digits(text)
     if type(text) ~= "string" then return nil end
-    text = text:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[^%d]", "")
-    return tonumber(text)
+    local value, any, i, n = 0, false, 1, #text
+    while i <= n do
+        local b = byte(text, i)
+        if b == 124 then
+            local e = byte(text, i + 1)
+            if e == 84 then
+                local _, close = find(text, "|t", i + 2, true)
+                i = close and close + 1 or i + 1
+            elseif e == 99 and find(text, "^%x%x%x%x%x%x%x%x", i + 2) then
+                i = i + 10
+            elseif e == 114 then
+                i = i + 2
+            else
+                i = i + 1
+            end
+        else
+            if b >= 48 and b <= 57 then value, any = value * 10 + (b - 48), true end
+            i = i + 1
+        end
+    end
+    return any and value or nil
 end
 
 -- Quatre soldes dans l'ordre de PE (Cost.CURRENCIES = ash, shard, essence, artisan) : le texte
 -- affiché par PE (serveur moins achats en attente) ; à défaut les soldes serveur de Cost.Budgets.
+local balancesOut, EMPTY = {}, {}
+
 function State.Balances()
-    local out = {}
-    local order = NS.Cost and NS.Cost.CURRENCIES or {}
+    local out = balancesOut
+    local order = NS.Cost and NS.Cost.CURRENCIES or EMPTY
+    for i = #out, #order + 1, -1 do out[i] = nil end
     local frame = EbonAPI.Ebonhold.Frame("skillTreeFrame")
     local texts = frame and frame.poolTexts
     local budgets
     for i = 1, #order do
         local key = order[i].key
-        local entry = { currency = key, source = SOURCE_NONE }
+        local entry = out[i]
+        if not entry then
+            entry = {}
+            out[i] = entry
+        end
+        entry.currency, entry.source, entry.amount = key, SOURCE_NONE, nil
         local amount = texts and texts[i] and Digits(texts[i]:GetText())
         if amount then
             entry.amount, entry.source = amount, SOURCE_PE
@@ -140,7 +206,6 @@ function State.Balances()
             budgets = budgets or (NS.Cost.Budgets and NS.Cost.Budgets())
             if budgets and budgets[key] then entry.amount, entry.source = budgets[key], SOURCE_SERVER end
         end
-        out[i] = entry
     end
     return out
 end

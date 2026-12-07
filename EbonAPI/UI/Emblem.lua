@@ -3,12 +3,11 @@ local EbonAPI = _G.EbonAPI
 local Kit = EbonAPI.Kit
 local Bricks = EbonAPI.Bricks
 local Skins = EbonAPI.Skins
-local Stage = EbonAPI.PrestigeStage
 
 local format = string.format
 local type, tostring = type, tostring
 local floor, abs, min, max, sin, cos, exp, sqrt = math.floor, math.abs, math.min, math.max, math.sin, math.cos, math.exp, math.sqrt
-local atan2, deg, pi, random = math.atan2, math.deg, math.pi, math.random
+local atan2, deg, rad, pi, random = math.atan2, math.deg, math.rad, math.pi, math.random
 
 local PI2 = pi * 2
 local PRESS = 0.97
@@ -28,6 +27,10 @@ local ART = "Interface\\AddOns\\EbonAPI\\Media\\Astrolabe\\"
 local VS = { 3, -2.2, 4.6 }
 local AS = { 150, -230, 330 }
 local RINGS = { 43.95, 31.15, 21.9 }
+
+local COMETE = { "Comete1", "Comete2", "Comete3" }
+local GEMME = { "Gemme1", "Gemme2", "Gemme3", "Gemme4" }
+local ANNEAU = { "MecaAnneau1", "MecaAnneau2", "MecaAnneau3" }
 
 local PROVIDERS = {}
 
@@ -99,7 +102,16 @@ local function setAng(L, angle)
 
   if L.g ~= angle then
     L.g = angle
-    L.t:SetTexCoord(Stage.turned(angle))
+
+    local r = rad(angle)
+    local c, s = cos(r), sin(r)
+
+    L.t:SetTexCoord(
+      0.5 + -0.5 * c + -0.5 * s, 0.5 - -0.5 * s + -0.5 * c,
+      0.5 + -0.5 * c + 0.5 * s, 0.5 - -0.5 * s + 0.5 * c,
+      0.5 + 0.5 * c + -0.5 * s, 0.5 - 0.5 * s + -0.5 * c,
+      0.5 + 0.5 * c + 0.5 * s, 0.5 - 0.5 * s + 0.5 * c
+    )
   end
 end
 
@@ -182,17 +194,17 @@ local function pos(a, r, u)
   return cx - ex, cy + ey - len
 end
 
-local function nouvelle(init)
-  return {
-    r = 1.05 + random() * 0.75,
-    u = random(),
-    j = random(),
-    s = 0.012 + random() * 0.026,
-    age = init and random() * 2 or 0,
-    tw = 2 + random() * 6,
-    ph = random() * PI2,
-    bl = random() < 0.18,
-  }
+local function renew(p, init)
+  p.r = 1.05 + random() * 0.75
+  p.u = random()
+  p.j = random()
+  p.s = 0.012 + random() * 0.026
+  p.age = init and random() * 2 or 0
+  p.tw = 2 + random() * 6
+  p.ph = random() * PI2
+  p.bl = random() < 0.18
+
+  return p
 end
 
 local function gerbe(a)
@@ -454,7 +466,7 @@ local function paintLayers(self, a, t)
   local L = self.L
   local k, e, G = a.k, a.e, a.rotG
   local side, unit, U = a.side, a.unit, a.U
-  local d = {}
+  local d = a.dd
 
   for i = 0, 2 do
     d[i + 1] = disp(a, i, t)
@@ -535,7 +547,7 @@ local function paintLayers(self, a, t)
   setAng(L.EtoilesVives, floor(d[3] / 30 + 0.5) * 30 + G)
 
   for i = 1, 3 do
-    local c = L["Comete" .. i]
+    local c = L[COMETE[i]]
 
     setA(c, (1 - k) * (0.12 + 0.06 * sin(t * 0.6 + (i - 1) * 2)) + k * (0.7 + 0.3 * sin(t * 2.3 + (i - 1) * 1.9)) + fb * 0.5, 50)
     setAng(c, d[i] - 90 + G)
@@ -547,7 +559,7 @@ local function paintLayers(self, a, t)
     local dj = ((sq - j) % 4 + 4) % 4
     local pv = exp(-dj * 1.7)
     local br = (0.5 + 0.5 * sin(t * 0.8 + j * 1.5708)) ^ 4
-    local gem = L["Gemme" .. (j + 1)]
+    local gem = L[GEMME[j + 1]]
 
     setA(gem, (1 - k) * (0.1 + 0.22 * br) + k * (0.35 + 0.65 * pv) + fb * 0.8 + a.flare * 0.25, 50)
     setAng(gem, j * 90 + G)
@@ -563,7 +575,7 @@ local function paintLayers(self, a, t)
   local mech = a.e > 0.995 and a.awake or (t * 34 + e * 280)
 
   for i = 0, 2 do
-    local ring = L["MecaAnneau" .. (i + 1)]
+    local ring = L[ANNEAU[i + 1]]
     local sign = i % 2 == 1 and -1 or 1
 
     setA(ring, (0.12 + 0.68 * e) * (i == 1 and 0.85 or 1), 100)
@@ -600,11 +612,15 @@ local PATH_TR = ART .. "Trait"
 local PATH_TRB = ART .. "TraitBleu"
 
 local function dot(self, slot, bl, x, y, z, al)
-  setPath(slot, bl and PATH_SPB or PATH_SPR)
+  local path = bl and PATH_SPB or PATH_SPR
+
+  if slot.p ~= path then setPath(slot, path) end
+
   setSz(slot, z * 2)
   setPt(self, slot, x, -y)
   setA(slot, al, 100)
-  setShown(slot, true)
+
+  if not slot.s then setShown(slot, true) end
 end
 
 local function streak(self, slot, bl, x0, y0, x1, y1, z, al)
@@ -615,12 +631,16 @@ local function streak(self, slot, bl, x0, y0, x1, y1, z, al)
     len = 2 * z
   end
 
-  setPath(slot, bl and PATH_TRB or PATH_TR)
+  local path = bl and PATH_TRB or PATH_TR
+
+  if slot.p ~= path then setPath(slot, path) end
+
   setSz(slot, len)
   setPt(self, slot, (x0 + x1) / 2, -(y0 + y1) / 2)
   setAng(slot, deg(atan2(dx, -dy)) - 90)
   setA(slot, al, 100)
-  setShown(slot, true)
+
+  if not slot.s then setShown(slot, true) end
 end
 
 local function paintParticles(self, a, t, dt)
@@ -630,13 +650,14 @@ local function paintParticles(self, a, t, dt)
   local parts = a.parts
   local added = 0
 
-  while #parts < cible and added < 6 do
-    parts[#parts + 1] = nouvelle(false)
+  while a.np < cible and added < 6 do
+    a.np = a.np + 1
+    renew(parts[a.np], false)
     added = added + 1
   end
 
-  local keep = {}
-  local total = #parts
+  local kept = 0
+  local total = a.np
   local used = 0
 
   for i = 1, total do
@@ -661,15 +682,16 @@ local function paintParticles(self, a, t, dt)
         a.hubFlare = min(1, a.hubFlare + 0.035)
       end
 
-      if #keep + (total - i) >= cible then
+      if kept + (total - i) >= cible then
         skip = true
       else
-        p = nouvelle(false)
+        renew(p, false)
       end
     end
 
     if not skip then
-      keep[#keep + 1] = p
+      kept = kept + 1
+      parts[i], parts[kept] = parts[kept], p
 
       local x, y = pos(a, p.r, p.u)
       local al = min(1, p.age / 0.35) * sm((p.r - 0.08) / 0.3) * (0.3 + 0.7 * k) * (0.55 + 0.45 * sin(t * p.tw + p.ph))
@@ -700,13 +722,15 @@ local function paintParticles(self, a, t, dt)
   end
 
   a.pUsed = used
-  a.parts = keep
+  a.np = kept
 
-  local ks = {}
+  local sparks = a.sparks
+  local ns = #sparks
+  local kn = 0
   local gu = 0
 
-  for s = 1, #a.sparks do
-    local q = a.sparks[s]
+  for s = 1, ns do
+    local q = sparks[s]
 
     q.l = q.l + dt
 
@@ -717,7 +741,8 @@ local function paintParticles(self, a, t, dt)
       q.vy = q.vy * dg
       q.x = q.x + q.vx * dt
       q.y = q.y + q.vy * dt
-      ks[#ks + 1] = q
+      kn = kn + 1
+      sparks[kn] = q
 
       local lf = 1 - q.l / q.L
       local z = q.s * base * (0.6 + lf)
@@ -741,7 +766,11 @@ local function paintParticles(self, a, t, dt)
   end
 
   a.gUsed = gu
-  a.sparks = ks
+
+  for s = kn + 1, ns do
+    sparks[s] = nil
+  end
+
   a.hubFlare = a.hubFlare * exp(-dt * 3)
 
   local fl = min(1, a.hubFlare * 0.6 + a.flare * 0.8)
@@ -815,6 +844,8 @@ local function newState(side, on)
     rotG = 0,
     awake = 0,
     parts = {},
+    np = 0,
+    dd = { 0, 0, 0 },
     sparks = {},
     pUsed = 0,
     gUsed = 0,
@@ -823,9 +854,15 @@ local function newState(side, on)
 
   local count = floor(CAP * (0.14 + 0.86 * a.k) + 0.5)
 
-  for _ = 1, count do
-    a.parts[#a.parts + 1] = nouvelle(true)
+  for i = 1, CAP do
+    a.parts[i] = {}
   end
+
+  for i = 1, count do
+    renew(a.parts[i], true)
+  end
+
+  a.np = count
 
   return a
 end
@@ -984,8 +1021,14 @@ local function showTip(self)
   end
 end
 
-local function stepEngine(button, elapsed)
-  button.engine.step(elapsed)
+local function runClock(button, run)
+  if not button.clock then
+    if not run then return end
+
+    button.clock = EbonAPI.LivingPage.kit.clock(button, function(dt) button.engine.step(dt) end, STEP - 0.000001, "emblem")
+  end
+
+  if run then button.clock:Show() else button.clock:Hide() end
 end
 
 local SETTLE_STEPS = 120
@@ -1004,15 +1047,19 @@ local function settle(button)
   if button.engine.rest then
     button.engine.rest()
   end
+
+  EbonAPI.LivingPage.wake()
 end
 
 local function applyMode(button)
+  EbonAPI.LivingPage.wake()
+
   if animating() then
     if button:IsVisible() then
-      button:SetScript("OnUpdate", stepEngine)
+      runClock(button, true)
     end
   else
-    button:SetScript("OnUpdate", nil)
+    runClock(button, false)
     settle(button)
   end
 end
@@ -1085,7 +1132,7 @@ local function newEmblem(owner, parent, spec)
     end
   end)
   self:SetScript("OnHide", function(button)
-    button:SetScript("OnUpdate", nil)
+    runClock(button, false)
   end)
   self:SetScript("OnShow", function(button)
     local engine = button.engine
@@ -1095,14 +1142,14 @@ local function newEmblem(owner, parent, spec)
     end
 
     if animating() then
-      button:SetScript("OnUpdate", stepEngine)
+      runClock(button, true)
     end
   end)
 
   live[self] = true
 
   if self:IsVisible() and animating() then
-    self:SetScript("OnUpdate", stepEngine)
+    runClock(self, true)
   end
 
   return self

@@ -12,23 +12,23 @@ Core.ARROW_SKIN_DEFAULT = "sheet"
 local SKINS = {
   { id = "sheet", kind = "sheet", labelKey = "ARROW_SKIN_SHEET" },
   { id = "arcane", kind = "model", labelKey = "ARROW_SKIN_ARCANE",
-    path = [[SPELLS\ArcaneShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN, pivot = 0.14 },
+    path = [[SPELLS\ArcaneShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN, pivot = 0.14, span = 1.132 },
   { id = "frost", kind = "model", labelKey = "ARROW_SKIN_FROST",
-    path = [[SPELLS\FrostShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN },
+    path = [[SPELLS\FrostShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN, span = 0.962 },
   { id = "fireshot", kind = "model", labelKey = "ARROW_SKIN_FIRESHOT",
-    path = [[SPELLS\FireShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN },
+    path = [[SPELLS\FireShot_Missile.m2]], scale = 18, facing = MODEL_HALF_TURN, span = 1.105 },
   { id = "wood", kind = "model", labelKey = "ARROW_SKIN_WOOD",
-    path = [[Item\ObjectComponents\AMMO\ArrowFlight_01.m2]], scale = 18, facing = MODEL_HALF_TURN, pivot = 0.73 },
+    path = [[Item\ObjectComponents\AMMO\ArrowFlight_01.m2]], scale = 18, facing = MODEL_HALF_TURN, pivot = 0.73, span = 2.199 },
   { id = "fire", kind = "model", labelKey = "ARROW_SKIN_FIRE",
-    path = [[Item\ObjectComponents\AMMO\ArrowFireFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62 },
+    path = [[Item\ObjectComponents\AMMO\ArrowFireFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62, span = 2.451 },
   { id = "ice", kind = "model", labelKey = "ARROW_SKIN_ICE",
-    path = [[Item\ObjectComponents\AMMO\ArrowIceFlight_01.m2]], scale = 12, facing = MODEL_HALF_TURN, pivot = 0.62 },
+    path = [[Item\ObjectComponents\AMMO\ArrowIceFlight_01.m2]], scale = 12, facing = MODEL_HALF_TURN, pivot = 0.62, span = 2.511 },
   { id = "acid", kind = "model", labelKey = "ARROW_SKIN_ACID",
-    path = [[Item\ObjectComponents\AMMO\ArrowAcidFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62 },
+    path = [[Item\ObjectComponents\AMMO\ArrowAcidFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62, span = 2.399 },
   { id = "magic", kind = "model", labelKey = "ARROW_SKIN_MAGIC",
-    path = [[Item\ObjectComponents\AMMO\ArrowMagicFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62 },
+    path = [[Item\ObjectComponents\AMMO\ArrowMagicFlight_01.m2]], scale = 15, facing = MODEL_HALF_TURN, pivot = 0.62, span = 2.428 },
   { id = "cupid", kind = "model", labelKey = "ARROW_SKIN_CUPID",
-    path = [[SPELLS\HOLIDAYS\Valentines_CupidsArrow_Missle.m2]], scale = 22.5, facing = MODEL_HALF_TURN, pivot = -0.2 },
+    path = [[SPELLS\HOLIDAYS\Valentines_CupidsArrow_Missle.m2]], scale = 22.5, facing = MODEL_HALF_TURN, pivot = -0.2, span = 1.974 },
 }
 
 Core.arrowSkins = SKINS
@@ -91,6 +91,16 @@ function Core.arrowModelScale(skin)
   local base = (type(skin) == "table" and tonumber(skin.scale)) or 6
 
   return base * MODEL_SCALE
+end
+
+function Core.arrowModelSpan(skin)
+  local span = type(skin) == "table" and tonumber(skin.span)
+
+  if not span then
+    return nil
+  end
+
+  return span * Core.arrowModelScale(skin)
 end
 
 function Core.arrowModelOffset(skin, facing)

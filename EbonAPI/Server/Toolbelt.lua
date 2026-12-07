@@ -101,13 +101,14 @@ function Toolbelt.BagItems()
         if entry then
           entry.count = entry.count + (count or 1)
         else
-          local _, _, quality, _, _, itemType, _, _, _, _, price = GetItemInfo(itemID)
+          local _, _, quality, level, _, itemType, _, _, equipLoc, _, price = GetItemInfo(itemID)
 
           if quality and quality < 5 and price and price > 0 then
             entry = {
               itemID = itemID, count = count or 1, quality = quality,
               classID = classes[itemType] or 15, price = price,
               quest = itemType == questName,
+              level = level, equipLoc = equipLoc,
             }
             byId[itemID] = entry
             items[#items + 1] = entry

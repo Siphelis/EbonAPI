@@ -310,8 +310,12 @@ local function texturedFor(style)
   return backdrop
 end
 
+local function gamePane(style)
+  return style ~= "flat" and style ~= "large" and gameArt("art.game")
+end
+
 local function backdropFor(style)
-  if style ~= "flat" and style ~= "large" and gameArt("art.game") then
+  if gamePane(style) then
     return GAME_PANE
   end
 
@@ -355,7 +359,7 @@ end
 local function tintFrame(target)
   local style, bgKey, borderKey = framed[target], framedKeys[target][1], framedKeys[target][2]
 
-  if style ~= "flat" and S("border.style") == "TEXTURE"
+  if style ~= "flat" and not gamePane(style) and S("border.style") == "TEXTURE"
     and (bgKey == nil or bgKey == "bg") and (borderKey == nil or borderKey == "border" or borderKey == bgKey) then
     local size = style == "small" and "small" or "large"
 
@@ -1610,13 +1614,62 @@ Bricks.register("close", "flat", function(parent)
 end)
 
 local GAME_PANEL = "Interface\\Buttons\\UI-Panel-Button-"
+local PANEL_SLICES = { { 0, 0.09375 }, { 0.09375, 0.53125 }, { 0.53125, 0.625 } }
+local PANEL_CAP_RATIO = 12 / 22
+
+local function panelSlices(panel, layer, blend, cap)
+  local parts = {}
+
+  for index, slice in ipairs(PANEL_SLICES) do
+    local part = panel:CreateTexture(nil, layer)
+
+    part:SetTexCoord(slice[1], slice[2], 0, 0.6875)
+
+    if blend then
+      part:SetBlendMode(blend)
+    end
+
+    parts[index] = part
+  end
+
+  local left, middle, right = parts[1], parts[2], parts[3]
+
+  left:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
+  right:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+
+  if cap then
+    left:SetWidth(cap)
+    right:SetWidth(cap)
+  end
+
+  return parts
+end
+
+local function setPanelTexture(parts, path)
+  for _, part in ipairs(parts) do
+    part:SetTexture(path)
+  end
+end
+
+Bricks.panelSlices = panelSlices
+Bricks.setPanelTexture = setPanelTexture
+
+local function setPanelShown(parts, shown)
+  for _, part in ipairs(parts) do
+    Lib.setShown(part, shown)
+  end
+end
 
 local function gamePanelVisual(button)
   local pushed = button.pressedState and not button.disabledState
 
   labelFont(button, "buttonText")
   Palette.unpaint(button.label, "SetTextColor")
-  button.face:SetTexture(GAME_PANEL .. (button.disabledState and "Disabled" or (pushed and "Down" or "Up")))
+  setPanelTexture(button.face, GAME_PANEL .. (button.disabledState and "Disabled" or (pushed and "Down" or "Up")))
   if button.hoverBand and not button.band then
     local band = button:CreateTexture(nil, "HIGHLIGHT")
 
@@ -1629,7 +1682,7 @@ local function gamePanelVisual(button)
 
   local live = button.hovered and not button.disabledState
 
-  Lib.setShown(button.glow, live and not button.hoverBand)
+  setPanelShown(button.glow, live and not button.hoverBand)
 
   if button.band then
     Lib.setShown(button.band, live and button.hoverBand)
@@ -1647,17 +1700,26 @@ end
 function Bricks.flatButton(parent)
   if gameArt("art.game") then
     local panel = centered(baseButton(parent, gamePanelVisual))
-    local face = panel:CreateTexture(nil, "BACKGROUND")
-    local glow = panel:CreateTexture(nil, "HIGHLIGHT")
+    local face = panelSlices(panel, "BACKGROUND")
+    local glow = panelSlices(panel, "HIGHLIGHT", "ADD")
 
-    face:SetTexCoord(0, 0.625, 0, 0.6875)
-    face:SetAllPoints(panel)
-    glow:SetTexture(GAME_PANEL .. "Highlight")
-    glow:SetTexCoord(0, 0.625, 0, 0.6875)
-    glow:SetBlendMode("ADD")
-    glow:SetAllPoints(panel)
-    glow:Hide()
+    setPanelTexture(glow, GAME_PANEL .. "Highlight")
+    setPanelShown(glow, false)
+
+    for _, set in ipairs({ face, glow }) do
+      set[1]:SetWidth(1)
+      set[3]:SetWidth(1)
+    end
+
     panel.face, panel.glow = face, glow
+    panel:HookScript("OnSizeChanged", function(self, _, height)
+      local cap = math.floor(height * PANEL_CAP_RATIO + 0.5)
+
+      for _, set in ipairs({ self.face, self.glow }) do
+        set[1]:SetWidth(cap)
+        set[3]:SetWidth(cap)
+      end
+    end)
     panel:HookScript("OnMouseDown", function(self)
       self.pressedState = true
       self:Visual()

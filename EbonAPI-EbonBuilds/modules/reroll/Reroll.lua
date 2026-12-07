@@ -85,12 +85,12 @@ local lastJudged = nil
 local huntCycleInFlight = false
 
 local orbMultiplier = 1
-ns.selfCall = false
+local MAX_ORBS_PER_DRAW = 100
 
 local function Multiplier()
   local n = orbMultiplier
   if type(n) ~= "number" or n < 1 then return 1 end
-  return math.floor(n)
+  return math.min(math.floor(n), MAX_ORBS_PER_DRAW)
 end
 
 local FLOW = {
@@ -421,9 +421,7 @@ local function SendHuntSpend(spellId)
       "HUNT_NO_ORBS", { N(cost) }
   end
 
-  ns.selfCall = true
   local sent = EbonAPI.Ebonhold.ConfirmSpend(spellId, cost)
-  ns.selfCall = false
 
   if not sent then
     return false, "sendFailed", cost
@@ -608,6 +606,14 @@ function EbonBuilds.Reroll.SetBudget(n)
   Refresh()
 end
 
+function EbonBuilds.Reroll.SetCost(n)
+  if hunt.active or type(n) ~= "number" then return end
+  orbMultiplier = math.max(1, math.min(math.floor(n), MAX_ORBS_PER_DRAW))
+  EbonAPIEbonBuildsDB.globalSettings.huntOrbsPerDraw = orbMultiplier
+  RefreshHuntWindow()
+  Refresh()
+end
+
 function EbonBuilds.Reroll.ColoredName(spellId, quality)
   return ColoredName(spellId, quality)
 end
@@ -767,13 +773,6 @@ local function OnPickResult(_, result)
   Refresh()
 end
 
-local function OnOrbSpend(_, spend)
-  local orbs = spend.orbs
-  if not ns.selfCall and type(orbs) == "number" and orbs >= 1 then
-    orbMultiplier = math.floor(orbs)
-  end
-end
-
 local function OnServerData()
   if hunt.active then Refresh() end
   RefreshHuntWindow()
@@ -852,6 +851,14 @@ local function OpenFloorMenu(row)
     }
   end
   EbonBuilds.api:OpenMenu(items)
+end
+
+function EbonBuilds.Reroll.OpenFloorMenu(row)
+  OpenFloorMenu(row)
+end
+
+function EbonBuilds.Reroll.QualityRGB(q)
+  return QualityRGB(q)
 end
 
 local function OpenRarityMenu()
@@ -983,9 +990,6 @@ local function SetHuntLabel(b, enabled)
   end
 end
 
-local function BuildToggle(root)
-end
-
 function EbonBuilds.Reroll.GetArmed()
   return hunt.armed and true or false
 end
@@ -994,9 +998,6 @@ function EbonBuilds.Reroll.SetArmed(on)
   if (on and true or false) ~= (hunt.armed and true or false) then
     ToggleGuard()
   end
-end
-
-local function OnEchoesVisible(on)
 end
 
 local function Evaluate()
@@ -1082,6 +1083,7 @@ ns.api:TrackFunction("Hunt.WishChanged", OnWishlistChanged)
 local function Boot()
   local saved = EbonAPIEbonBuildsDB and EbonAPIEbonBuildsDB.globalSettings
   budgetWanted = saved and saved.huntBudget or DEFAULT_BUDGET
+  orbMultiplier = saved and saved.huntOrbsPerDraw or 1
   if ns.Wishlist then ns.Wishlist.Load() end
   hunt.wantedSeen = WantedCount()
   if not EbonAPI.Ebonhold.IsPresent() then return end
@@ -1100,7 +1102,6 @@ local function Boot()
   if not subscribed then
     subscribed = true
     ns.api:On("SERVER_PICK_RESULT", OnPickResult)
-    ns.api:On("CLIENT_ORB_SPEND", OnOrbSpend)
     ns.api:On("SERVER_OFFER", OnServerData)
     ns.api:On("SERVER_ORBS", OnServerData)
     if EbonAPI.Ebonhold.OnSpendRequest(DirectSpend) == false then
@@ -1110,8 +1111,6 @@ local function Boot()
 
   ns.OnWishlistChanged = OnWishlistChanged
 
-  ns.OnJournalFound = BuildToggle
-  ns.OnEchoesVisible = OnEchoesVisible
   if EbonBuilds.Pe and EbonBuilds.Pe.Shell then EbonBuilds.Pe.Shell.Install() end
 end
 

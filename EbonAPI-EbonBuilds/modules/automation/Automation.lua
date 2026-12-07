@@ -220,7 +220,7 @@ local function IsOffClass(s, class, matrixMode)
     local bitVal = class and EbonAPI.EchoCatalog.ClassBit(class)
     if mask ~= 0 and bitVal and bit.band(mask, bitVal) == 0 then return true end
     if not matrixMode or (s.weight or 0) > 0 then return false end
-    return EbonBuilds.Matrix.InclusionRate(s.spellId, class) == 0
+    return EbonBuilds.Matrix.RawRate(s.spellId, class) == 0
 end
 
 local function AnnotateScored(scored, banList, whitelist, lockedList, matrixMode)

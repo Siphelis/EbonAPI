@@ -1,6 +1,5 @@
 local Lib = EbonAPI.Lib
 local PANEL = "Interface\\Buttons\\UI-Panel-Button-"
-local SLICES = { { 0, 0.09375 }, { 0.09375, 0.53125 }, { 0.53125, 0.625 } }
 local CAP = 12
 
 local function wirePress(button)
@@ -213,9 +212,9 @@ local function panelButton(parent, B, template, name)
       state = "Down"
     end
 
-    for _, part in ipairs(self.parts) do
-      part:SetTexture(PANEL .. state)
+    B.setPanelTexture(self.parts, PANEL .. state)
 
+    for _, part in ipairs(self.parts) do
       -- A toned button (the accept of a dangerous dialog) tints the game's art with its tone.
       if self.toneBg then
         B.paint(part, "SetVertexColor", self.toneBg)
@@ -231,25 +230,7 @@ local function panelButton(parent, B, template, name)
 
   button.secureOk = true
   button.role = "normal"
-  button.parts = {}
-
-  for index, slice in ipairs(SLICES) do
-    local part = button:CreateTexture(nil, "BACKGROUND")
-
-    part:SetTexCoord(slice[1], slice[2], 0, 0.6875)
-    button.parts[index] = part
-  end
-
-  local left, middle, right = button.parts[1], button.parts[2], button.parts[3]
-
-  left:SetWidth(CAP)
-  left:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-  right:SetWidth(CAP)
-  right:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
-  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
-  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+  button.parts = B.panelSlices(button, "BACKGROUND", nil, CAP)
 
   local glow = button:CreateTexture(nil, "HIGHLIGHT")
 
@@ -345,13 +326,14 @@ EbonAPI:RegisterSkin("Azeroth", {
     addonIcon = "Interface\\Icons\\INV_Misc_QuestionMark",
     pointer = "Interface\\AddOns\\EbonAPI\\Media\\Pointer",
     skin = {
-      echoes = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Echoes",
+      echoes = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\EchoLeather",
       affixes = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Affixes",
       playerBuilds = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\PlayerBuilds",
       ashTree = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\AshTree",
       prestige = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Prestige",
       living = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\",
       settings = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Settings",
+      queue = "Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Queue",
     },
   },
 

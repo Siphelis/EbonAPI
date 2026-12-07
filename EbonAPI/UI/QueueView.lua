@@ -328,7 +328,7 @@ local function scaleText(serie)
   return format("0-%s/s", Format.number(scaleOf(serie)))
 end
 
-local function seriesBars(serie)
+local function seriesBars(serie, list)
   local history = data.history
 
   if not history or not history.last then
@@ -338,7 +338,7 @@ local function seriesBars(serie)
   local last, seconds = history.last, history.seconds
   local newest = floor((last - BIN) / BIN)
   local cells = history[serie.field]
-  local list = {}
+  list = list or {}
 
   for index = 1, BARS do
     local bin = newest - BARS + index
@@ -387,11 +387,20 @@ local function seriesScale(serie)
     current = data.snap.total
   end
 
+  local scale = scaleOf(serie)
+
+  if serie.noteText and serie.noteTop == top and serie.noteCurrent == current and serie.noteScale == scale then
+    return serie.noteText
+  end
+
   local function number(value)
     return serie.field == "len" and Format.number(value) or format("%.1f", value)
   end
 
-  return format(L.QUEUEVIEW_CHART_SCALE, scaleText(serie), number(top), number(current), BIN)
+  serie.noteTop, serie.noteCurrent, serie.noteScale = top, current, scale
+  serie.noteText = format(L.QUEUEVIEW_CHART_SCALE, scaleText(serie), number(top), number(current), BIN)
+
+  return serie.noteText
 end
 
 local function inset()
@@ -461,11 +470,28 @@ local function drawTips(view, over, edge)
 end
 
 local function drawSeries(view)
-  local list, newest = seriesBars(view.serie)
+  local history = data.history
+
+  if not history or not history.last then
+    return
+  end
+
+  local newest = floor((history.last - BIN) / BIN)
+  local list, rebuilt = view.list, false
+
+  if not list or view.drawn ~= newest or view.dirty then
+    list, rebuilt = seriesBars(view.serie, list or {}), true
+    view.list = list
+  end
+
   local top = scaleOf(view.serie, list)
 
-  if not list or (view.drawn == newest and not view.dirty and view.scale == top) then
+  if not rebuilt and view.scale == top then
     return
+  end
+
+  if view.dirty then
+    view.heights, view.colors, view.edge = {}, {}, nil
   end
 
   view.drawn, view.dirty, view.scale = newest, false, top
@@ -475,7 +501,11 @@ local function drawSeries(view)
   local height = frame:GetHeight() - edge * 2
   local room = roomAbove(frame)
   local over = {}
+  local normal = Skins.value("kit.chart.color") or "accent"
+  local heights, colors = view.heights, view.colors
+  local moved = view.edge ~= edge
 
+  view.edge = edge
   view.label:SetText(scaleText(view.serie))
 
   for index = 1, BARS do
@@ -484,20 +514,36 @@ local function drawSeries(view)
     if not bar then
       bar = frame:CreateTexture(nil, "ARTWORK")
       bar:SetTexture(Bricks.media("solid"))
+      bar:SetWidth(PITCH - 1)
       view.bars[index] = bar
+      moved = true
     end
 
     local value = list[index]
+    local color = value > ceiling and "danger" or normal
 
-    Palette.paint(bar, "SetVertexColor", value > ceiling and "danger" or (Skins.value("kit.chart.color") or "accent"))
-    bar:ClearAllPoints()
-    bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", edge + (index - 1) * PITCH, edge)
-    bar:SetWidth(PITCH - 1)
+    if colors[index] ~= color then
+      Palette.paint(bar, "SetVertexColor", color)
+      colors[index] = color
+    end
+
+    if moved then
+      bar:ClearAllPoints()
+      bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", edge + (index - 1) * PITCH, edge)
+    end
 
     local shown = value > 0 and min(height * value / top, value > ceiling and height + room or height) or 0
+    local want = max(1, shown)
 
-    bar:SetHeight(max(1, shown))
-    bar:Show()
+    if heights[index] ~= want then
+      bar:SetHeight(want)
+
+      if not heights[index] then
+        bar:Show()
+      end
+
+      heights[index] = want
+    end
 
     if value > ceiling then
       over[#over + 1] = { index = index, value = value, drawn = shown }
@@ -687,6 +733,12 @@ local function copy(text)
   end
 end
 
+local function feedAmbience()
+  local sent = Queue.sent
+
+  EbonAPI.QueueAmbience.feed(sent.server + sent.channel + sent.whisper, Share and Share.received or 0, data.snap and data.snap.parts and data.snap.parts > 0)
+end
+
 local function tick()
   if not win or not win:IsShown() then
     Bus.untick(TICK)
@@ -700,6 +752,7 @@ local function tick()
 
   local ok, err = pcall(function()
     collect()
+    feedAmbience()
     refreshAll()
   end)
 
@@ -811,6 +864,9 @@ local function build()
   end
 
   win = Kit.window(OWNER, ID, { key = "QUEUEVIEW_TITLE", point = { "CENTER" }, matter = "wood" })
+  win:HookScript("OnShow", function(self) EbonAPI.QueueAmbience.show(self) end)
+  win:HookScript("OnHide", EbonAPI.QueueAmbience.hide)
+  win:HookScript("OnSizeChanged", EbonAPI.QueueAmbience.resize)
 
   local legendHost = host(win, 1)
 
@@ -880,7 +936,7 @@ local function build()
     })
 
     label:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(inset() + 2), -(inset() + 1))
-    views[#views + 1] = { serie = serie, frame = frame, label = label, bars = {}, tips = {}, dirty = true }
+    views[#views + 1] = { serie = serie, frame = frame, label = label, bars = {}, tips = {}, heights = {}, colors = {}, dirty = true }
     refreshed[#refreshed + 1] = note
   end
 
@@ -1020,6 +1076,7 @@ function QueueView.open()
   invalidate()
   win:Open()
   collect()
+  feedAmbience()
   refreshAll()
   Bus.tick(TICK, 1, tick)
 end

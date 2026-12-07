@@ -294,7 +294,7 @@ local function AppearancePage()
     args.styles = Pane("list", RT.ArrowStylesListHeight)
     args.preview = Pane("preview", RT.ArrowStylesPreviewHeight)
   else
-    args.styles = {type = "frame", order = 0, build = RT.BuildArrowStyles, height = RT.ArrowStylesHeight}
+    args.styles = {type = "frame", order = 0, build = RT.BuildArrowStyles, height = RT.ArrowStylesHeight, bleedTop = true}
   end
   return {type = "group", order = 2, name = T("UI_APPEARANCE"), columns = split and 2 or nil, args = args}
 end

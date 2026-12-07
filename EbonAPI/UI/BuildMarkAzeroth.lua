@@ -3,7 +3,7 @@ if not (EbonAPI and EbonAPI.BuildMark and EbonAPI.BuildMark.register) then retur
 local BuildMark = EbonAPI.BuildMark
 
 local cos, sin, ceil, min, max, pi = math.cos, math.sin, math.ceil, math.min, math.max, math.pi
-local deg = math.deg
+local deg, floor = math.deg, math.floor
 
 local TAU = pi * 2
 local BAR = "Interface\\AddOns\\EbonAPI\\Media\\BuildMark\\Barre"
@@ -54,6 +54,8 @@ local function build(mark)
     return BuildMark.radius(size, r)
   end
 
+  local states = {}
+
   local function make(layer, path, over, blend)
     local texture = (over or mark.host):CreateTexture(nil, "OVERLAY", nil, layer)
     texture:SetTexture(path)
@@ -61,6 +63,7 @@ local function build(mark)
     texture:SetPoint("CENTER", mark.anchor, "CENTER", 0, 0)
     texture:SetAlpha(0)
     texture:Hide()
+    states[texture] = { anchor = mark.anchor, x = 0, y = 0, shown = false, alpha = 0 }
     return texture
   end
 
@@ -86,22 +89,64 @@ local function build(mark)
   end
 
   local function put(texture, x, y, side, turn, r, g, b, a)
-    texture:ClearAllPoints()
-    texture:SetPoint("CENTER", mark.anchor, "CENTER", x, y)
-    texture:SetWidth(side)
-    texture:SetHeight(side)
-    texture:SetTexCoord(BuildMark.turned(turn))
-    texture:SetVertexColor(r, g, b)
-    texture:SetAlpha(a)
-    texture:Show()
+    local state = states[texture]
+
+    if state.anchor ~= mark.anchor then
+      texture:ClearAllPoints()
+      state.anchor, state.x, state.y = mark.anchor, nil, nil
+    end
+
+    if state.x ~= x or state.y ~= y then
+      texture:SetPoint("CENTER", mark.anchor, "CENTER", x, y)
+      state.x, state.y = x, y
+    end
+
+    if state.side ~= side then
+      texture:SetWidth(side)
+      texture:SetHeight(side)
+      state.side = side
+    end
+
+    if turn then
+      local key = floor(turn + 0.5) % 360
+
+      if state.key ~= key then
+        texture:SetTexCoord(BuildMark.turned(turn))
+        state.key = key
+      end
+    end
+
+    if state.r ~= r or state.g ~= g or state.b ~= b then
+      texture:SetVertexColor(r, g, b)
+      state.r, state.g, state.b = r, g, b
+    end
+
+    if state.alpha ~= a then
+      texture:SetAlpha(a)
+      state.alpha = a
+    end
+
+    if not state.shown then
+      texture:Show()
+      state.shown = true
+    end
+  end
+
+  local function vanish(texture)
+    local state = states[texture]
+
+    if state.shown then
+      texture:Hide()
+      state.shown = false
+    end
   end
 
   local function hideAll()
     if not rings then return end
-    for k = 1, #rings do rings[k]:Hide() end
-    flash:Hide()
-    for k = 1, TRAIL do trail[k]:Hide() end
-    for i = 1, TICKS do ticks[i]:Hide() end
+    for k = 1, #rings do vanish(rings[k]) end
+    vanish(flash)
+    for k = 1, TRAIL do vanish(trail[k]) end
+    for i = 1, TICKS do vanish(ticks[i]) end
   end
 
   local function draw()
@@ -109,18 +154,10 @@ local function build(mark)
 
     if act > 0 then
       for k = 1, #ACTIVE_RADII do
-        local ring = rings[k]
-        local side = 2 * radius(ACTIVE_RADII[k]) / RING_FILL
-        ring:ClearAllPoints()
-        ring:SetPoint("CENTER", mark.anchor, "CENTER", 0, 0)
-        ring:SetWidth(side)
-        ring:SetHeight(side)
-        ring:SetVertexColor(DARK_R, DARK_G, DARK_B)
-        ring:SetAlpha(act)
-        ring:Show()
+        put(rings[k], 0, 0, 2 * radius(ACTIVE_RADII[k]) / RING_FILL, nil, DARK_R, DARK_G, DARK_B, act)
       end
     else
-      for k = 1, #rings do rings[k]:Hide() end
+      for k = 1, #rings do vanish(rings[k]) end
     end
 
     local sweep = t * 2.1
@@ -132,7 +169,7 @@ local function build(mark)
         put(trail[k], cos(a) * rt, -sin(a) * rt, TRAIL_SIDE, -deg(a), SWEEP_R, SWEEP_G, SWEEP_B, act * k / TRAIL)
       end
     else
-      for k = 1, TRAIL do trail[k]:Hide() end
+      for k = 1, TRAIL do vanish(trail[k]) end
     end
 
     if sel > 0 then
@@ -164,27 +201,20 @@ local function build(mark)
           local mid = r1 + span * 0.5
           put(tick, cos(a) * mid, -sin(a) * mid, side, -deg(a) - 90, r, g, b, alpha)
         else
-          tick:Hide()
+          vanish(tick)
         end
       end
 
       if ts < 0.4 then
         local p = ts / 0.4
         local rf = FLASH_RADIUS + 13 * ease(p)
-        local side = 2 * radius(rf) / RING_FILL
-        flash:ClearAllPoints()
-        flash:SetPoint("CENTER", mark.anchor, "CENTER", 0, 0)
-        flash:SetWidth(side)
-        flash:SetHeight(side)
-        flash:SetVertexColor(PALE_R, PALE_G, PALE_B)
-        flash:SetAlpha(1 - p)
-        flash:Show()
+        put(flash, 0, 0, 2 * radius(rf) / RING_FILL, nil, PALE_R, PALE_G, PALE_B, 1 - p)
       else
-        flash:Hide()
+        vanish(flash)
       end
     else
-      for i = 1, TICKS do ticks[i]:Hide() end
-      flash:Hide()
+      for i = 1, TICKS do vanish(ticks[i]) end
+      vanish(flash)
     end
   end
 

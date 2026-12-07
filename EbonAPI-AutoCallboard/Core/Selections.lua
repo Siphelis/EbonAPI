@@ -127,30 +127,8 @@ function Core.sanitizeDifficulty(value)
   return nil
 end
 
-local ROMAN_STEPS = {
-  { 1000, "M" }, { 900, "CM" }, { 500, "D" }, { 400, "CD" }, { 100, "C" }, { 90, "XC" },
-  { 50, "L" }, { 40, "XL" }, { 10, "X" }, { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" },
-}
-
 function Core.romanNumeral(value)
-  value = math.floor(tonumber(value) or 0)
-
-  if value <= 0 then
-    return tostring(value)
-  end
-
-  local parts = {}
-
-  for i = 1, #(ROMAN_STEPS) do
-    local step = ROMAN_STEPS[i]
-
-    while value >= step[1] do
-      parts[#(parts) + 1] = step[2]
-      value = value - step[1]
-    end
-  end
-
-  return table.concat(parts)
+  return EbonAPI.Numerals.roman(value)
 end
 
 function Core.difficultyLabel(tier)
@@ -164,7 +142,7 @@ function Core.difficultyLabel(tier)
     return L.DIFFICULTY_NORMAL
   end
 
-  return string.format(L.DIFFICULTY_TORMENT, Core.romanNumeral(tier - Core.MIN_DIFFICULTY))
+  return string.format(L.DIFFICULTY_TORMENT, EbonAPI.Numerals.tier(tier - Core.MIN_DIFFICULTY))
 end
 
 Core.MAX_SAVED_SELECTIONS = 50

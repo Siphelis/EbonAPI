@@ -282,13 +282,6 @@ function QueueGroups.build(parent, opts)
   scroll:SetMode("VERTICAL")
   g.scroll = scroll
 
-  local empty = text(root, "muted", "CENTER")
-  empty:SetPoint("CENTER", root, "CENTER", 0, 0)
-  empty:SetWidth(300)
-  empty:SetText(word("QUEUEVIEW_GROUPS_EMPTY"))
-  empty:Hide()
-  g.empty = empty
-
   function g:Frame()
     return root
   end
@@ -897,12 +890,6 @@ function QueueGroups.build(parent, opts)
     if self.countText ~= line then
       self.countText = line
       count:SetText(line)
-    end
-
-    if #list == 0 then
-      empty:Show()
-    else
-      empty:Hide()
     end
 
     self:layout()

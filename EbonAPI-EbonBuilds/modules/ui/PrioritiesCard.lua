@@ -103,7 +103,7 @@ end
 
 local function StarCount(entry)
     if not entry.spellId then return 0 end
-    return ns.Rating.Stars(entry.spellId, true) or 0
+    return ns.Rating.Stars(entry.spellId) or 0
 end
 
 local function WriteBan(entry)

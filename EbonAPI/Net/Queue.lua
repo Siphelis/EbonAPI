@@ -1957,18 +1957,19 @@ local function window(seconds)
 end
 
 -- The whole picture in one pass: the totals, what waits, and the counters by addon and by recipient.
+local viewSnap = { dropped = {}, sent = {}, rate = {} }
+
 function Queue.view()
   local current = now()
   local rows = Queue.content()
   local waitingServer = sLast >= sFirst and sLast - sFirst + 1 or 0
-  local snap = {
-    at = current, capacity = PEER_CAP, laneCap = LANE_CAP, interval = SEND_INTERVAL,
-    total = total(), peers = pLive, server = waitingServer, parts = bigLive,
-    whispers = 0, channel = 0, oldest = 0, since = statsSince,
-    dropped = { offline = dropped.offline, full = dropped.full, failed = dropped.failed },
-    sent = { server = sent.server, channel = sent.channel, whisper = sent.whisper },
-    rate = {},
-  }
+  local snap = viewSnap
+
+  snap.at, snap.capacity, snap.laneCap, snap.interval = current, PEER_CAP, LANE_CAP, SEND_INTERVAL
+  snap.total, snap.peers, snap.server, snap.parts = total(), pLive, waitingServer, bigLive
+  snap.whispers, snap.channel, snap.oldest, snap.since = 0, 0, 0, statsSince
+  snap.dropped.offline, snap.dropped.full, snap.dropped.failed = dropped.offline, dropped.full, dropped.failed
+  snap.sent.server, snap.sent.channel, snap.sent.whisper = sent.server, sent.channel, sent.whisper
 
   for dest = 1, dTop do
     if dKind[dest] == "whisper" then
@@ -2183,11 +2184,20 @@ end
 
 -- One value per second, oldest first: the length at the end of the second, what came in, what
 -- went out, the mean wait of what went out, and the longest wait.
+local historyBuffers = {}
+
 function Queue.history(seconds)
   seconds = seconds and seconds < HISTORY and seconds or HISTORY
   secondOf(now())
 
-  local out = { len = {}, ins = {}, outs = {}, wait = {}, peak = {}, seconds = seconds, last = lastSec }
+  local out = historyBuffers[seconds]
+
+  if not out then
+    out = { len = {}, ins = {}, outs = {}, wait = {}, peak = {} }
+    historyBuffers[seconds] = out
+  end
+
+  out.seconds, out.last = seconds, lastSec
 
   for step = 1, seconds do
     local at = lastSec - seconds + step

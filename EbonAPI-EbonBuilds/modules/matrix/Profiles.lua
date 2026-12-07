@@ -144,9 +144,15 @@ local TEXTL = "[|;]%d+,[^,|;]*,([^,|;]*),([^,|;]*)"
 local SLOT = "[|;](%d+),([^,|;]*),([^,|;]*),([^,|;]*)"
 
 local verdicts, verdictStamp = {}, -1
+local merged = {}
+
+local function Fresh(text, locked)
+    if type(text) ~= "string" or type(locked) ~= "string" then return false end
+    return ns.Const.CompleteBuild(text, locked)
+end
 
 local function Complete(text, locked)
-    local stamp = ns.Matrix.Version()
+    local stamp = ns.Matrix.GlobalVersion()
     if stamp ~= verdictStamp then
         verdictStamp = stamp
         verdicts = {}
@@ -249,6 +255,7 @@ function Profiles.Fold(class)
 end
 
 local function Store(name, player)
+    merged[name] = nil
     local text, why = Encode(player)
     if text then
         Players()[name] = text
@@ -267,6 +274,7 @@ local function Player(name, class)
 end
 
 local function Reshape(name, player, class, change)
+    local oldClass = player.c
     local before = folds[player.c]
     if before then Contribute(before, name, player, -1) end
     change(player)
@@ -274,7 +282,7 @@ local function Reshape(name, player, class, change)
     Store(name, player)
     local after = folds[class]
     if after then Contribute(after, name, player, 1) end
-    ns.Matrix.Touch()
+    ns.Matrix.Touch(oldClass, class)
     ns.Events.Fire("EB_PROFILES_CHANGED")
 end
 
@@ -336,7 +344,7 @@ local function OnBuild(_, sender, class, slot, hash, text, locked)
         return
     end
     if not Clean(sender, class, slot, hash, text, locked) then return end
-    if not Complete(text, locked) then return end
+    if not Fresh(text, locked) then return end
     if locked == EMPTY_L then
         api:Reject("PROFILE.REJECTED", { sender = sender, reason = "reserved", sample = locked })
         return
@@ -390,8 +398,9 @@ local function Field(t, slot)
     return t and t[slot]
 end
 
-function Profiles.Merge(name, class, builds)
+function Profiles.Merge(name, class, builds, sig)
     if name == UnitName("player") then return false end
+    if sig and merged[name] == sig then return false end
     local players = Players()
     if not players[name] and next(builds) == nil then return false end
     for slot, b in pairs(builds) do
@@ -403,7 +412,7 @@ function Profiles.Merge(name, class, builds)
     end
     local accepted, dropped = {}, false
     for slot, b in pairs(builds) do
-        if slot > SAVED_SLOTS or Complete(b.echoes, b.locked) then
+        if slot > SAVED_SLOTS or Fresh(b.echoes, b.locked) then
             accepted[slot] = b
         else
             dropped = true
@@ -446,7 +455,10 @@ function Profiles.Merge(name, class, builds)
         local want = tostring(class) .. "|" .. concat(parts, ";")
         if find(stored, want, 1, true) == 1 then
             local nextChar = byte(stored, #want + 1)
-            if nextChar == nil or nextChar == 124 then return false end
+            if nextChar == nil or nextChar == 124 then
+                merged[name] = sig
+                return false
+            end
         end
         player = Decode(stored)
         changed = player.c ~= class
@@ -466,7 +478,10 @@ function Profiles.Merge(name, class, builds)
             end
         end
     end
-    if not changed then return false end
+    if not changed then
+        merged[name] = sig
+        return false
+    end
 
     Reshape(name, player, class, function(p)
         for slot in pairs(p.h) do
@@ -489,7 +504,12 @@ function Profiles.Merge(name, class, builds)
             end
         end
     end)
+    merged[name] = sig
     return true
+end
+
+function Profiles.Merged(name, sig)
+    return sig ~= nil and merged[name] == sig
 end
 
 function Profiles.EachSlot(fn)
@@ -572,6 +592,7 @@ function Profiles.Migration() return migration end
 function Profiles.Wipe()
     db.account.players = {}
     folds = {}
+    merged = {}
     if ns.Matrix and ns.Matrix.InvalidateBanVotes then
         ns.Matrix.InvalidateBanVotes()
     end

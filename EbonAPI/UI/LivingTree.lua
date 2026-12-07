@@ -329,7 +329,7 @@ local function update(_, elapsed)
       still()
     end
 
-    return
+    return true
   end
 
   if sheet.resting ~= false then
@@ -398,3 +398,7 @@ function LivingTree.pulse(kind)
 end
 
 EbonAPI.LivingPage.add("ashTree", { build = build, open = open, update = update, close = close })
+
+EbonAPI:On("PARAMETER_CHANGED", function(_, name)
+  if name == "backgroundAnimations" then EbonAPI.LivingPage.wake() end
+end)

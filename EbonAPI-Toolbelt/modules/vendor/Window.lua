@@ -10,8 +10,11 @@ local ICON_SIZE = 32
 local ICON_SELL = "Interface\\Icons\\INV_Misc_Coin_01"
 local ICON_REPAIR = "Interface\\Icons\\Trade_BlackSmithing"
 local ICON_MERCHANT = "Interface\\Icons\\INV_Misc_Bag_10"
+local TAB_KEYS = { "type", "item", "level" }
+local TAB_W, TAB_H, TAB_X, TAB_Y = 56, 22, 248, -31
 local frame
 local view
+local levelView
 local subscribed = false
 local pending = false
 local lastIds = {}
@@ -53,9 +56,9 @@ function V.Settings()
     local active = P and P.Active and P.Active("vendor")
     local src = active or Live()
     return {
-        mode = Db().vendorMode or "type",
         matrix = src.matrix or {},
         items = src.items or {},
+        levels = src.levels or {},
     }
 end
 
@@ -67,11 +70,6 @@ function V.Save(key, value)
         Live()[key] = value
     end
     V.Refresh()
-    ns.SellSoon()
-end
-
-function V.SetMode(mode)
-    Db().vendorMode = mode
     ns.SellSoon()
 end
 
@@ -92,23 +90,35 @@ function V.SetRepair(on)
     end
 end
 
+local function SellIds(ids, bag, allowOpen)
+    local byHand = {}
+    for _, it in ipairs(bag) do
+        byHand[it.itemID] = it.quality >= 4 or it.quest
+    end
+    local manual, other = {}, {}
+    for _, id in ipairs(ids) do
+        local t = byHand[id] and manual or other
+        t[#t + 1] = id
+    end
+    if #manual > 0 and (allowOpen or (MerchantFrame and MerchantFrame:IsShown())) then
+        EbonAPI.Toolbelt.SellAtMerchant(manual)
+    end
+    if #other > 0 then EbonAPI.Actions.SellToolbeltList(other) end
+end
+
 function V.AutoSell()
     if not Db().vendorSell or not ns.Owned("vendor") then return end
-    local items = {}
-    for _, it in ipairs(EbonAPI.Toolbelt.BagItems()) do
-        if it.quality < 4 and not it.quest then
-            items[#items + 1] = it
-        end
-    end
-    local ids, count = ns.VendorRules.Compute(items, V.Settings())
+    local bag = EbonAPI.Toolbelt.BagItems()
+    local ids, count = ns.VendorRules.Compute(bag, V.Settings())
     if #ids == 0 then
         lastSold = nil
         return
     end
-    local signature = table.concat(ids, ",") .. ":" .. count
+    local open = MerchantFrame and MerchantFrame:IsShown() and "o" or "c"
+    local signature = table.concat(ids, ",") .. ":" .. count .. ":" .. open
     if signature == lastSold then return end
     lastSold = signature
-    EbonAPI.Actions.SellToolbeltList(ids)
+    SellIds(ids, bag, false)
 end
 
 local function SetMatrixBit(classID, q, on)
@@ -223,7 +233,7 @@ end
 
 local function Values()
     local s = V.Settings()
-    return { matrix = Copy(s.matrix), items = Copy(s.items) }
+    return { matrix = Copy(s.matrix), items = Copy(s.items), levels = Copy(s.levels) }
 end
 
 local function Build()
@@ -242,11 +252,19 @@ local function Build()
         V.Refresh()
     end)
     C.SwitchLabel(f.swRepair, ns.L.TB_SW_REPAIR, f.swSell)
-    f.swMode = C.Switch(f, 248, -34, function(on)
-        V.SetMode(on and "item" or "type")
-        V.Refresh()
-    end)
-    C.SwitchLabel(f.swMode, nil, f.swRepair)
+    f.tabs = {}
+    for i, key in ipairs(TAB_KEYS) do
+        local b = C.Tab(f, TAB_W, TAB_H, TAB_X + (i - 1) * (TAB_W + 2), TAB_Y)
+        local t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        t:SetPoint("CENTER", b, "CENTER", 0, 0)
+        t:SetText(ns.L["TB_TAB_" .. string.upper(key)])
+        b.label = t
+        b:SetScript("OnClick", function()
+            Db().vendorTab = key
+            V.Refresh()
+        end)
+        f.tabs[key] = b
+    end
 
     local area = CreateFrame("Frame", nil, f)
     area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -98)
@@ -263,17 +281,7 @@ local function Build()
     end)
     f.repair:SetPoint("TOPLEFT", f, "TOPLEFT", 364, -61)
     f.sell = IconButton(f, ICON_SELL, "TB_TIP_SELL", function()
-        local byHand = {}
-        for _, it in ipairs(EbonAPI.Toolbelt.BagItems()) do
-            byHand[it.itemID] = it.quality >= 4 or it.quest
-        end
-        local manual, other = {}, {}
-        for _, id in ipairs(lastIds) do
-            local t = byHand[id] and manual or other
-            t[#t + 1] = id
-        end
-        if #manual > 0 then EbonAPI.Toolbelt.SellAtMerchant(manual) end
-        if #other > 0 then EbonAPI.Actions.SellToolbeltList(other) end
+        SellIds(lastIds, EbonAPI.Toolbelt.BagItems(), true)
     end)
     f.sell:SetPoint("TOPLEFT", f, "TOPLEFT", 326, -61)
 
@@ -336,6 +344,18 @@ local function EnsureView()
     return view
 end
 
+local function EnsureLevel()
+    if levelView then return levelView end
+    levelView = ns.VendorLevel.Create(frame.area, {
+        setLevel = function(key, n)
+            local levels = Copy(V.Settings().levels)
+            levels[key] = n > 0 and n or nil
+            V.Save("levels", levels)
+        end,
+    })
+    return levelView
+end
+
 function V.Refresh()
     if not frame or not frame:IsShown() then return end
     local R = ns.VendorRules
@@ -347,9 +367,12 @@ function V.Refresh()
     local auto = EbonAPI.Toolbelt.GetAutomation()
     frame.swSell:SetChecked(Db().vendorSell and true or false)
     frame.swRepair:SetChecked(auto and auto.repair and true or false)
-    local item = s.mode == "item"
-    frame.swMode:SetChecked(item)
-    frame.swMode.label:SetText(item and ns.L.TB_SW_ITEM or ns.L.TB_SW_TYPE)
+    local tab = Db().vendorTab
+    if tab ~= "item" and tab ~= "level" then tab = "type" end
+    for key, b in pairs(frame.tabs) do
+        ns.PresetColumn.TabLook(b, key == tab)
+        if key == tab then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(0.6, 0.6, 0.6) end
+    end
 
     local total = copper or 0
     local parts = { gold = math.floor(total / 10000), silver = math.floor(total / 100) % 100, copper = total % 100 }
@@ -362,13 +385,18 @@ function V.Refresh()
     local pct = EbonAPI.Toolbelt.Durability()
     frame.repair.count:SetText(pct and tostring(math.floor(pct + 0.5)) or "")
 
-    if item then
-        frame.tbl:Hide()
+    if tab ~= "item" and view then view:Hide() end
+    if tab ~= "level" and levelView then levelView:Hide() end
+    if tab ~= "type" then frame.tbl:Hide() end
+    if tab == "item" then
         local v = EnsureView()
         v:Show()
         v:Refresh(bag, s)
+    elseif tab == "level" then
+        local v = EnsureLevel()
+        v:Show()
+        v:Refresh(s)
     else
-        if view then view:Hide() end
         frame.tbl:Show()
         for q = 0, 4 do
             local all = true

@@ -82,7 +82,18 @@ local clock = nil
 local metered = false
 local refreshCpuMs, refreshCpuCalls, refreshMemMs, refreshMemCalls, refreshAll = 0, 0, 0, 0, 0
 
-local function refreshCpu()
+local CPU_REUSE = 0.5
+local lastCpuRefreshAt = nil
+
+local function refreshCpu(force)
+  local at = now()
+
+  if not force and lastCpuRefreshAt and at >= lastCpuRefreshAt and at - lastCpuRefreshAt < CPU_REUSE then
+    return 0
+  end
+
+  lastCpuRefreshAt = at
+
   if not metered then
     return UpdateAddOnCPUUsage()
   end
@@ -101,13 +112,13 @@ end
 -- Last real UpdateAddOnMemoryUsage call (seconds, now()); nil until the first one.
 local lastMemoryRefreshAt = nil
 
--- throttled: skip the costly global sweep unless LIMITS.memoryEvery seconds elapsed since the last real one
--- (the first call always refreshes). Callers that need exact figures pass nothing (always fresh).
-local function refreshMemory(throttled)
+-- Skip the costly global sweep unless LIMITS.memoryEvery seconds elapsed since the last real one (the first call
+-- always refreshes). No caller bypasses this.
+local function refreshMemory()
   if UpdateAddOnMemoryUsage and GetAddOnMemoryUsage then
     local at = now()
 
-    if throttled and lastMemoryRefreshAt and at - lastMemoryRefreshAt < Perf.LIMITS.memoryEvery then
+    if lastMemoryRefreshAt and at >= lastMemoryRefreshAt and at - lastMemoryRefreshAt < Perf.LIMITS.memoryEvery then
       return
     end
 
@@ -300,14 +311,21 @@ function Perf.watch(enabled, owner)
   return isWatching()
 end
 
+local statusBuf = {}
+
 function Perf.status()
-  return { profiling = profiling() and true or false, elapsed = now() - cpuSince }
+  statusBuf.profiling = profiling() and true or false
+  statusBuf.elapsed = now() - cpuSince
+
+  return statusBuf
 end
 
 function Perf.resetAll(keepGrowth)
   if ResetCPUUsage then
     ResetCPUUsage()
   end
+
+  lastCpuRefreshAt = nil
 
   cpuSince = now()
   lastMs = nil
@@ -346,13 +364,20 @@ function Perf.gcAll()
   return before, uiKB()
 end
 
+Perf.MEMORY_OPTS = { memory = true }
+
+local EMPTY_OPTS = {}
+local flatBuf = {}
+local snapBuf = { totals = {} }
+
 function Perf.snapshot(opts)
-  opts = opts or {}
+  opts = opts or EMPTY_OPTS
 
   local t = now()
   local prof = profiling() and true or false
   local window = t - cpuSince
-  local flat = {}
+  local flat = flatBuf
+  local flatN = 0
   local totalMs, totalKB, ownMs, ownKB, loaded = 0, 0, 0, 0, 0
 
   if prof then
@@ -362,7 +387,7 @@ function Perf.snapshot(opts)
   local memBefore = lastMemoryRefreshAt
 
   if opts.memory then
-    refreshMemory(not opts.freshMemory)
+    refreshMemory()
   end
 
   -- A real refresh happened (or no reference yet): only then is growth recomputed; otherwise the last value stays.
@@ -411,7 +436,8 @@ function Perf.snapshot(opts)
       end
 
       scratchDeps[folder] = dependenciesOf(index, folder)
-      local n = #flat + 1
+      flatN = flatN + 1
+      local n = flatN
       local row = rowPool[n]
 
       if not row then
@@ -443,9 +469,13 @@ function Perf.snapshot(opts)
     prevMemAt = t
   end
 
+  for i = flatN + 1, #flat do
+    flat[i] = nil
+  end
+
   local total = nil
 
-  for i = 1, #flat do
+  for i = 1, flatN do
     local row = flat[i]
 
     if row.ms then
@@ -466,7 +496,7 @@ function Perf.snapshot(opts)
     lastMs, peaks = PerfData.fold(lastMs, scratchCpu, lastAt and t - lastAt or 0, peaks)
     lastAt = t
 
-    for i = 1, #flat do
+    for i = 1, flatN do
       flat[i].peak = peaks[flat[i].id]
     end
 
@@ -485,26 +515,28 @@ function Perf.snapshot(opts)
     latency = ping
   end
 
-  return {
-    at = t,
-    window = window,
-    profiling = prof,
-    fps = fps,
-    latency = latency,
-    totals = {
-      ms = prof and totalMs or nil,
-      rate = (prof and window > 0) and totalMs / window or nil,
-      peak = total,
-      memKB = totalKB,
-      uiKB = uiKB(),
-      loaded = loaded,
-      ownMs = prof and ownMs or nil,
-      ownRate = (prof and window > 0) and ownMs / window or nil,
-      ownShare = (prof and totalMs > 0) and ownMs / totalMs or nil,
-      ownKB = ownKB,
-    },
-    rows = PerfData.group(flat, scratchDeps, attach),
-  }
+  local totals = snapBuf.totals
+
+  totals.ms = prof and totalMs or nil
+  totals.rate = (prof and window > 0) and totalMs / window or nil
+  totals.peak = total
+  totals.memKB = totalKB
+  totals.uiKB = uiKB()
+  totals.loaded = loaded
+  totals.ownMs = prof and ownMs or nil
+  totals.ownRate = (prof and window > 0) and ownMs / window or nil
+  totals.ownShare = (prof and totalMs > 0) and ownMs / totalMs or nil
+  totals.ownKB = ownKB
+  totals.msRaw, totals.ownMsRaw, totals.instrument = nil, nil, nil
+
+  snapBuf.at = t
+  snapBuf.window = window
+  snapBuf.profiling = prof
+  snapBuf.fps = fps
+  snapBuf.latency = latency
+  snapBuf.rows = PerfData.group(flat, flatN, scratchDeps, attach)
+
+  return snapBuf
 end
 end
 
@@ -660,6 +692,8 @@ local function clearRun()
   clear(runGrowth)
 end
 
+local runBuf = {}
+
 function Perf.run()
   local data = account().perfRun
   local state = STATE_IDLE
@@ -674,18 +708,18 @@ function Perf.run()
 
   local seen = type(data) == "table" and data or {}
 
-  return {
-    state = state,
-    interrupted = seen.phase == PHASE_INTERRUPTED,
-    started = runStart,
-    duration = seen.duration,
-    profilerByAddon = seen.profilerByAddon and true or false,
-    scan = seen.scan and true or false,
-    restore = seen.restore and true or false,
-    blocked = blocked,
-    pending = pending,
-    elapsed = runStart and now() - runStart or nil,
-  }
+  runBuf.state = state
+  runBuf.interrupted = seen.phase == PHASE_INTERRUPTED
+  runBuf.started = runStart
+  runBuf.duration = seen.duration
+  runBuf.profilerByAddon = seen.profilerByAddon and true or false
+  runBuf.scan = seen.scan and true or false
+  runBuf.restore = seen.restore and true or false
+  runBuf.blocked = blocked
+  runBuf.pending = pending
+  runBuf.elapsed = runStart and now() - runStart or nil
+
+  return runBuf
 end
 
 function Perf.last()
@@ -1324,7 +1358,7 @@ local function calibrate()
 
   local n = LIMITS.instrumentCalibrationLoops
 
-  local update = refreshCpu()
+  local update = refreshCpu(true)
   local before = GetAddOnCPUUsage(OWN_FOLDER) or 0
   local t0 = clock()
 
@@ -1334,7 +1368,7 @@ local function calibrate()
 
   local loop = clock() - t0
 
-  refreshCpu()
+  refreshCpu(true)
 
   local delta = (GetAddOnCPUUsage(OWN_FOLDER) or 0) - before
   local verdict = nil
@@ -1455,6 +1489,7 @@ function Instr.start()
   end
 
   EbonAPI.Bus.wrapTickers(makeTicker)
+  EbonAPI.LivingPage.kit.wrapClocks(makeTicker)
   Frz.start()
   pieceCall("place")
   Instr.active = true
@@ -2207,6 +2242,7 @@ function Instr.stop()
   end
 
   EbonAPI.Bus.wrapTickers(nil)
+  EbonAPI.LivingPage.kit.wrapClocks(nil)
   Frz.stop()
   pieceCall("remove")
 
@@ -2473,7 +2509,7 @@ local function startRun()
   end
 
   Instr.start()
-  Perf.snapshot({ memory = true, freshMemory = true })
+  Perf.snapshot(Perf.MEMORY_OPTS)
   Rec.start(account().perfRun and account().perfRun.duration)
   Rec.sample(true)
   EbonAPI.Bus.tick(RECORD_TICKER, LIMITS.recordEvery, recordTick, "EbonAPI")
@@ -2744,10 +2780,9 @@ local function decorate(row, result, analysis, window, extra)
   end
 end
 
--- The EbonAPI line shows the CPU of EbonAPI minus the cost of the instrument, but only when the calibration established
--- that the profiler refreshes are billed to EbonAPI (updateBilled == true). The cost of the instrument is always kept
--- apart in the record (instrumentMs) and in the pieces of the line (never hidden). Without a verdict (nil) or with false
--- nothing is corrected; the record says why (correctionReason) and keeps the raw updateBilled field.
+-- The EbonAPI line always shows the CPU of EbonAPI minus the cost of the instrument and of the refreshes. That cost is
+-- kept apart in the record (instrumentMs) and in the pieces of the line (never hidden). The calibration verdict
+-- (updateBilled) is only recorded, with correctionReason.
 local function correctRows(rows, ms, window)
   local found = false
 
@@ -2803,7 +2838,7 @@ local function correctForInstrument(snap, extra, record)
   record.correctionReason = (not calibration or not calibration.possible) and "noCalibration"
     or billed == nil and "undecided" or billed == false and "notBilled" or "billed"
 
-  if billed ~= true or not snap.totals.ms then
+  if not snap.totals.ms then
     return
   end
 
@@ -2833,7 +2868,7 @@ local function complete(startedMs, startedWall, scanned)
     refreshCpu()
   end
 
-  local snap = Perf.snapshot({ memory = true, freshMemory = true })
+  local snap = Perf.snapshot(Perf.MEMORY_OPTS)
   local window = snap.window
   local analysis = nil
 
@@ -2853,7 +2888,11 @@ local function complete(startedMs, startedWall, scanned)
   correctForInstrument(snap, extra, record)
 
   local stats = result.stats or {}
-  local totals = snap.totals
+  local totals = {}
+
+  for k, v in pairs(snap.totals) do
+    totals[k] = v
+  end
 
   totals.peak = runPeaks[TOTAL_KEY]
   totals.instrument = record

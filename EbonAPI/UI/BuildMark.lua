@@ -46,6 +46,9 @@ function BuildMark.attach(button, anchor, size)
 
     mark = { host = under, button = button, selected = false, active = false }
     marks[button] = mark
+
+    button:HookScript("OnShow", EbonAPI.LivingPage.wake)
+    button:HookScript("OnHide", EbonAPI.LivingPage.wake)
   end
 
   mark.anchor = anchor or button
@@ -84,6 +87,7 @@ function BuildMark.set(button, selected, active)
   mark.active = active
   mark.engine.set(selected, active)
   relist()
+  EbonAPI.LivingPage.wake()
 
   return true
 end

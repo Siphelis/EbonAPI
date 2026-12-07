@@ -62,7 +62,7 @@ loader:SetScript("OnEvent", function(self, event, addonName)
         return
     end
 
-    if event == "BAG_UPDATE" then
+    if event == "BAG_UPDATE" or event == "MERCHANT_SHOW" then
         ns.SellSoon()
         return
     end
@@ -71,6 +71,7 @@ loader:SetScript("OnEvent", function(self, event, addonName)
     self:UnregisterEvent("ADDON_LOADED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("BAG_UPDATE")
+    self:RegisterEvent("MERCHANT_SHOW")
 
     local lang = ns.Strings[GetLocale()] or ns.Strings.enUS
     setmetatable(lang, { __index = ns.Strings.enUS })

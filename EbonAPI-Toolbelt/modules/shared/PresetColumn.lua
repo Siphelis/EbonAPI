@@ -299,6 +299,31 @@ function C.Segment(parent, x, y, w, h, color, label, quality)
     return b
 end
 
+local TAB_EDGE = {
+    bgFile = "Interface\\Buttons\\WHITE8X8",
+    edgeFile = "Interface\\Buttons\\WHITE8X8",
+    edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+}
+
+function C.TabLook(button, active)
+    if active then
+        button:SetBackdropBorderColor(0.9, 0.75, 0.3, 1)
+    else
+        button:SetBackdropBorderColor(0.35, 0.35, 0.35, 1)
+    end
+    button:SetBackdropColor(0, 0, 0, 0)
+end
+
+function C.Tab(parent, w, h, x, y)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    b:SetBackdrop(TAB_EDGE)
+    C.TabLook(b, false)
+    return b
+end
+
 function C.Token(parent, x, y, w, label, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, 22)

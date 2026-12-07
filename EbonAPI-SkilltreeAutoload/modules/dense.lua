@@ -157,7 +157,7 @@ end
 -- Un rendu complet à partir de l'état de PE. Les erreurs remontent à l'appelant (Guard).
 local function Render()
     local State = NS.Dense.State
-    local snap = State.Snapshot()
+    local snap, same = State.Read(ui.snap)
     local marks = State.PresetMarks()
     snap.preset = marks
     Answer(ui.snap, snap)
@@ -167,13 +167,18 @@ local function Render()
         ui.map:SetHighlight(marks)
     end
     ui.map:Refresh(snap)
-    ui.mini:Refresh(snap)
+    local jewels = NS.Dense.Jewels.On()
+    if not same or not ui.mini.built or ui.jewels ~= jewels then
+        ui.jewels = jewels
+        ui.mini:Refresh(snap)
+    end
     ui.chrome:SetBalances(State.Balances())
     local apply = RefreshApply()
     local notice
     if snap.missing > 0 or not apply then notice = Text("DENSE_UNAVAILABLE") end
     ui.chrome:SetNotice(notice)
     UpdateView()
+    ui.want()
 end
 
 local function Balances()
@@ -203,9 +208,13 @@ local function BuildPieces(root, built, surface, bottom)
 
     local hud = CreateFrame("Frame", nil, root)
     hud:SetAllPoints(surface)
+    local Children
     local function Layer(frame, strata)
         if frame:GetFrameStrata() ~= strata then frame:SetFrameStrata(strata) end
-        for _, child in ipairs({ frame:GetChildren() }) do Layer(child, strata) end
+        Children(strata, frame:GetChildren())
+    end
+    Children = function(strata, ...)
+        for i = 1, select("#", ...) do Layer((select(i, ...)), strata) end
     end
 
     local chrome = Dense_.Chrome.Create(hud, bottom)
@@ -247,12 +256,11 @@ local function BuildPieces(root, built, surface, bottom)
         Dense_.Seals.Layout(strata)
         built.raised = level
     end
-    local wait = 0
-    root:HookScript("OnUpdate", function(_, elapsed)
-        wait = wait + elapsed
-        if wait < EbonAPI.Common.get("stal.levelWatch") then return end
-        wait = 0
-        if not Dense_.Chrome.OnArt() then return end
+    local driver = CreateFrame("Frame", nil, root)
+    driver:Hide()
+    driver:SetScript("OnUpdate", function(self)
+        self:Hide()
+        if not (root:IsVisible() and Dense_.Chrome.OnArt()) then return end
         local edgeLeft, edgeRight = Edges()
         if math.abs(edgeLeft - built.edgeLeft) + math.abs(edgeRight - built.edgeRight) > 0.5 then FitView() end
         local want = Dense_.Jewels.Top(map) + EbonAPI.Common.get("stal.veilLevel")
@@ -260,12 +268,14 @@ local function BuildPieces(root, built, surface, bottom)
             Raise()
         end
     end)
+    built.want = function() driver:Show() end
     chrome.onLayout = function()
         FitView()
         Raise()
     end
     root:HookScript("OnShow", function()
         Raise()
+        built.want()
     end)
     root:HookScript("OnHide", function()
         EbonAPI.DressTree.stackBottomAbove(nil)
@@ -273,7 +283,10 @@ local function BuildPieces(root, built, surface, bottom)
     end)
     FitView()
     root:HookScript("OnShow", FitView)
-    root:HookScript("OnSizeChanged", FitView)
+    root:HookScript("OnSizeChanged", function()
+        FitView()
+        built.want()
+    end)
     map.view:SetFrameLevel(root:GetFrameLevel() + EbonAPI.Common.get("stal.viewLevel"))
     local mini = Dense_.Minimap.Create(map.view)
     built.mini = mini
@@ -299,7 +312,12 @@ local function BuildPieces(root, built, surface, bottom)
             if id then chrome:ShowTip(id, built.snap, node) else chrome:HideTip() end
         end)
     end)
-    map:OnView(function() if ui then Guard(UpdateView) end end)
+    map:OnView(function()
+        if ui then
+            Guard(UpdateView)
+            built.want()
+        end
+    end)
     mini:OnPan(function(x, y) Guard(map.CenterOn, map, x, y, false) end)
     chrome:OnClass(function(classId)
         Guard(NS.Nav.CommitClass, classId)
@@ -425,7 +443,7 @@ end
 local function OnDressed()
     if enabling then return end
     if mode == MODE_ON then
-        Guard(function() ui.map:Refresh(); UpdateView() end)
+        Guard(function() ui.map:Refresh(); UpdateView(); ui.want() end)
     else
         Dense.Sync()
     end
@@ -450,6 +468,10 @@ Subscribe = function()
     for i = 1, #EVENTS do
         NS.api:On(EVENTS[i], function() Guard(Balances) end)
     end
+end
+
+function Dense.Want()
+    if ui and ui.want then ui.want() end
 end
 
 function Dense.ShowPresetMarks(nodeRanks)

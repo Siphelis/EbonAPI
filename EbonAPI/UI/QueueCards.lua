@@ -269,8 +269,8 @@ local function paintShape(card, shape)
   card:SetBackdrop(backdropOf(shape))
 
   if shape == "game" then
-    card:SetBackdropColor(1, 1, 1, 1)
-    card:SetBackdropBorderColor(1, 1, 1, 1)
+    tint(card, "SetBackdropColor", value("widgets.synthesis.fill", "card"), 1)
+    tint(card, "SetBackdropBorderColor", value("widgets.synthesis.border", "border"), 1)
     card.shape = shape
     return
   end
