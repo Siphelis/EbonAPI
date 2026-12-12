@@ -23,9 +23,6 @@ local BARS, BIN, PITCH = 100, 3, 3
 local CHART_WIDTH, CHART_HEIGHT = 308, 60
 local RATE_SCALE = 50
 
--- The window shows the send queue once a second: what it holds and for whom, how long each message
--- has waited, how fast it fills and empties, what left last and how the shared values are asked.
--- Everything is read from Queue.view, Queue.recent, Queue.history and Share.view; nothing moves.
 
 local data = {
   snap = nil, rows = {}, lanes = {}, dests = {}, recent = {}, history = nil, fetch = nil, holders = {}, flights = {},
@@ -45,9 +42,7 @@ local function kindLabel(kind)
 end
 
 local function heldLabel(held, seconds)
-  if not held then
-    return ""
-  end
+  if not held then return "" end
 
   return format(L["QUEUEVIEW_HELD_" .. held] or held, seconds or 0)
 end
@@ -65,9 +60,7 @@ end
 local function lineTotal()
   local snap = data.snap
 
-  if not snap then
-    return ""
-  end
+  if not snap then return "" end
 
   return format(L.QUEUEVIEW_LINE_TOTAL, Format.number(snap.total), Format.number(snap.capacity), Format.number(snap.whispers), Format.number(snap.channel), Format.number(snap.server), Format.number(snap.parts))
 end
@@ -75,9 +68,7 @@ end
 local function lineRate()
   local snap = data.snap
 
-  if not snap then
-    return ""
-  end
+  if not snap then return "" end
 
   local r = snap.rate
 
@@ -87,9 +78,7 @@ end
 local function lineWait()
   local snap = data.snap
 
-  if not snap then
-    return ""
-  end
+  if not snap then return "" end
 
   local r = snap.rate
 
@@ -99,9 +88,7 @@ end
 local function lineOldest()
   local snap = data.snap
 
-  if not snap then
-    return ""
-  end
+  if not snap then return "" end
 
   return format(L.QUEUEVIEW_LINE_OLDEST, snap.oldest, snap.drain, 1 / snap.interval)
 end
@@ -116,9 +103,7 @@ end
 local function lineTotals()
   local snap = data.snap
 
-  if not snap then
-    return ""
-  end
+  if not snap then return "" end
 
   return format(L.QUEUEVIEW_LINE_TOTALS, Format.number(snap.sent.whisper), Format.number(snap.sent.channel), Format.number(snap.sent.server),
     Format.number(snap.dropped.full), Format.number(snap.dropped.offline), Format.number(snap.dropped.failed))
@@ -127,9 +112,7 @@ end
 local function lineFetch()
   local fetch = data.fetch
 
-  if not fetch then
-    return ""
-  end
+  if not fetch then return "" end
 
   return format(L.QUEUEVIEW_FETCH_LINE, Format.number(fetch.live), Format.number(fetch.window), Format.number(fetch.perPeer), Format.number(fetch.waiting), Format.number(fetch.delayed),
     Format.number(fetch.late), fetch.timeout)
@@ -142,9 +125,7 @@ local function buckets(list)
     sum = sum + list[index]
   end
 
-  if sum == 0 then
-    return ""
-  end
+  if sum == 0 then return "" end
 
   local share = {}
 
@@ -245,9 +226,7 @@ local function historyRows()
   local history = data.history
   local out = {}
 
-  if not history then
-    return out
-  end
+  if not history then return out end
 
   for step = history.seconds, 1, -1 do
     out[#out + 1] = {
@@ -259,11 +238,6 @@ local function historyRows()
   return out
 end
 
--- Three series, drawn five minutes back in bars of three seconds. The bars sit on the clock: the
--- seconds 0 to 2 of a group of three are always the same bar, so a bar is drawn once, when its
--- three seconds are over, and never changes afterwards; every three seconds the picture moves by
--- one bar. The scale is fixed, so a bar keeps its height. A value above the scale is drawn red, at
--- full height, and the real peak is written under the chart.
 local SERIES = {
   { id = "len", field = "len", mode = "max", title = "QUEUEVIEW_CHART_LEN" },
   { id = "ins", field = "ins", mode = "mean", title = "QUEUEVIEW_CHART_IN" },
@@ -274,10 +248,6 @@ local views = {}
 
 local LADDER = { 1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100 }
 
--- What goes out belongs to the addon, so its scale follows what is really sent: never below the rate in
--- use nor below the highest bar in view, in the steps of LADDER. It rises at once and falls only when
--- the need is under 70% of the scale, which means the high bars have left the window: it does not jump
--- from second to second. Nothing goes red, the queue keeps its sends under its own rate.
 local function followScale(serie, list)
   local need = 1 / Queue.SEND_INTERVAL
 
@@ -305,14 +275,10 @@ local function followScale(serie, list)
 end
 
 local function scaleOf(serie, list)
-  if serie.field == "len" then
-    return data.snap and data.snap.capacity or 500
-  end
+  if serie.field == "len" then return data.snap and data.snap.capacity or 500 end
 
   if serie.follow then
-    if list then
-      return followScale(serie, list)
-    end
+    if list then return followScale(serie, list) end
 
     return serie.scaled or max(1, ceil(1 / Queue.SEND_INTERVAL - 0.001))
   end
@@ -321,9 +287,7 @@ local function scaleOf(serie, list)
 end
 
 local function scaleText(serie)
-  if serie.field == "len" then
-    return format("0-%s", Format.number(scaleOf(serie)))
-  end
+  if serie.field == "len" then return format("0-%s", Format.number(scaleOf(serie))) end
 
   return format("0-%s/s", Format.number(scaleOf(serie)))
 end
@@ -331,9 +295,7 @@ end
 local function seriesBars(serie, list)
   local history = data.history
 
-  if not history or not history.last then
-    return nil
-  end
+  if not history or not history.last then return nil end
 
   local last, seconds = history.last, history.seconds
   local newest = floor((last - BIN) / BIN)
@@ -364,9 +326,7 @@ end
 local function seriesScale(serie)
   local history = data.history
 
-  if not history or not history.last then
-    return ""
-  end
+  if not history or not history.last then return "" end
 
   local cells = history[serie.field]
   local last, seconds = history.last, history.seconds
@@ -389,9 +349,7 @@ local function seriesScale(serie)
 
   local scale = scaleOf(serie)
 
-  if serie.noteText and serie.noteTop == top and serie.noteCurrent == current and serie.noteScale == scale then
-    return serie.noteText
-  end
+  if serie.noteText and serie.noteTop == top and serie.noteCurrent == current and serie.noteScale == scale then return serie.noteText end
 
   local function number(value)
     return serie.field == "len" and Format.number(value) or format("%.1f", value)
@@ -407,23 +365,17 @@ local function inset()
   return (Skins.value("border.size") or 1) + 1
 end
 
--- How far above its frame a bar may go: up to the title bar of the window, with a margin. A window
--- that is not laid out yet gives two heights of the chart.
 local function roomAbove(frame)
   local top = frame:GetTop()
   local ceiling = win and (win.head and win.head:GetBottom() or win:GetTop())
 
-  if top and ceiling and ceiling > top then
-    return max(0, ceiling - top - 6)
-  end
+  if top and ceiling and ceiling > top then return max(0, ceiling - top - 6) end
 
   return CHART_HEIGHT * 2
 end
 
 local TIPS, TIP_SPACE = 4, 9
 
--- A bar above the scale goes out of the frame to its real height, as far as the room allows; the
--- highest ones carry their real value, whatever the room, at most TIPS of them and TIP_SPACE bars apart.
 local function drawTips(view, over, edge)
   table.sort(over, function(x, y)
     return x.value > y.value
@@ -472,9 +424,7 @@ end
 local function drawSeries(view)
   local history = data.history
 
-  if not history or not history.last then
-    return
-  end
+  if not history or not history.last then return end
 
   local newest = floor((history.last - BIN) / BIN)
   local list, rebuilt = view.list, false
@@ -486,9 +436,7 @@ local function drawSeries(view)
 
   local top = scaleOf(view.serie, list)
 
-  if not rebuilt and view.scale == top then
-    return
-  end
+  if not rebuilt and view.scale == top then return end
 
   if view.dirty then
     view.heights, view.colors, view.edge = {}, {}, nil
@@ -617,9 +565,7 @@ local function fit(host, height)
 end
 
 local function refreshAll()
-  if not win then
-    return
-  end
+  if not win then return end
 
   for _, element in ipairs(refreshed) do
     guard(element.Refresh, element)
@@ -746,9 +692,7 @@ local function tick()
     return
   end
 
-  if frozen then
-    return
-  end
+  if frozen then return end
 
   local ok, err = pcall(function()
     collect()
@@ -761,8 +705,6 @@ local function tick()
   end
 end
 
--- The tab body adapts to the screen: BODY_SHARE of the height of UIParent minus the fixed part of the window,
--- kept between BODY_MIN and BODY_MAX. CHROME is the title bar and the margins of the window.
 local BODY_SHARE, BODY_MIN, BODY_MAX, SCREEN_FALLBACK = 0.92, 160, 270, 768
 local CHART_BOX, CHROME, ROW_GAP = 112, 40, 7
 local bodyHeight, fixedHeight = BODY_MAX, 0
@@ -848,6 +790,13 @@ local function place(piece, frame)
   target:SetAllPoints(frame)
 end
 
+local function whoOptions(onLane)
+  return {
+    width = WIDTH, height = bodyHeight, onEnter = function(who) link(nil, who) end,
+    onLeave = function() link(nil, nil) end, onLane = onLane,
+  }
+end
+
 local function make(name, builder)
   local ok, result = pcall(builder)
 
@@ -859,9 +808,7 @@ local function make(name, builder)
 end
 
 local function build()
-  if win then
-    return win
-  end
+  if win then return win end
 
   win = Kit.window(OWNER, ID, { key = "QUEUEVIEW_TITLE", point = { "CENTER" }, matter = "wood" })
   win:HookScript("OnShow", function(self) EbonAPI.QueueAmbience.show(self) end)
@@ -915,7 +862,6 @@ local function build()
     return band
   end)
 
-  -- The tab body, once: the screen's share minus what the rest of the window takes.
   local stripHeight, spacing = skinNumber("nav.tab.height", 24), skinNumber("kit.spacing", 6)
   local above = (parts.legend and parts.legend:GetHeight() or 0) + (parts.cells and parts.cells:GetHeight() or 0)
 
@@ -940,8 +886,6 @@ local function build()
     refreshed[#refreshed + 1] = note
   end
 
-  -- One host (no automatic layout) holds the tabs at its left and the three buttons at its right, on the same line.
-  local stripHeight = skinNumber("nav.tab.height", 24)
   local line = win:Add("bar", {
     layout = "NONE", width = WIDTH, height = stripHeight + spacing + bodyHeight,
   })
@@ -1016,10 +960,7 @@ local function build()
   local recent = tab("recent", "QUEUEVIEW_TAB_RECENT")
 
   make("activity", function()
-    local activity = EbonAPI.QueueStrips.activity(recent, {
-      width = WIDTH, height = bodyHeight, onEnter = function(who) link(nil, who) end,
-      onLeave = function() link(nil, nil) end, onLane = onLane,
-    })
+    local activity = EbonAPI.QueueStrips.activity(recent, whoOptions(onLane))
 
     place(activity, recent)
 
@@ -1029,10 +970,7 @@ local function build()
   local people = tab("people", "QUEUEVIEW_TAB_PEOPLE")
 
   make("people", function()
-    local registry = EbonAPI.QueueTable.people(people, {
-      width = WIDTH, height = bodyHeight, onEnter = function(who) link(nil, who) end,
-      onLeave = function() link(nil, nil) end, onLane = onLane,
-    })
+    local registry = EbonAPI.QueueTable.people(people, whoOptions(onLane))
 
     place(registry, people)
 
@@ -1052,10 +990,7 @@ local function build()
     return EbonAPI.QueueCards.fetch(fetch, { width = WIDTH, height = bodyHeight, holdersSlot = slot })
   end)
   make("holders", function()
-    local holders = EbonAPI.QueueTable.holders(slot, {
-      width = WIDTH, height = bodyHeight, onEnter = function(peer) link(nil, peer) end,
-      onLeave = function() link(nil, nil) end,
-    })
+    local holders = EbonAPI.QueueTable.holders(slot, whoOptions())
 
     place(holders, slot)
 
@@ -1085,16 +1020,13 @@ function QueueView.window()
   return win
 end
 
--- The built pieces by name (cells, band, groups, activity, people, lanes, fetch, holders, history), for the trials.
 function QueueView.piece(name)
   return parts[name]
 end
 
 function QueueView.series(id)
   for _, serie in ipairs(SERIES) do
-    if serie.id == id then
-      return seriesBars(serie)
-    end
+    if serie.id == id then return seriesBars(serie) end
   end
 end
 

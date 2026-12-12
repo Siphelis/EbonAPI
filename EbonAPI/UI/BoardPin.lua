@@ -29,17 +29,13 @@ local isType = EbonAPI.Lib.isType
 local function placeOf(region)
   local point, relative, _, x, y = region:GetPoint(1)
 
-  if point ~= "TOPLEFT" or relative ~= content then
-    return nil
-  end
+  if point ~= "TOPLEFT" or relative ~= content then return nil end
 
   return -(y or 0), x or 0
 end
 
 local function isHeader(child)
-  if child.spec and child.owner then
-    return child.kind == "cardHeader"
-  end
+  if child.spec and child.owner then return child.kind == "cardHeader" end
 
   return Dress.listHeader(child)
 end
@@ -219,9 +215,7 @@ end
 local function giveBack(copy)
   local real = copy.pinReal
 
-  if not real then
-    return
-  end
+  if not real then return end
 
   local back = maps[copy] and maps[copy].back or { [copy] = real }
 
@@ -283,8 +277,6 @@ local function build()
     viewHeight = function() return scroll:GetHeight() end,
     wheel = wheel,
     kind = function() return "mirror" end,
-    -- a header of the list folds its section on a click (ProjectEbonhold's own OnClick): the copy is a
-    -- button that hands the click to the header it mirrors
     copy = function(band)
       local copy = CreateFrame("Button", nil, band)
 
@@ -312,18 +304,14 @@ end
 local function hookOnce(object, script, fn)
   hooked[object] = hooked[object] or {}
 
-  if hooked[object][script] then
-    return
-  end
+  if hooked[object][script] then return end
 
   hooked[object][script] = true
   object:HookScript(script, fn)
 end
 
 local function release()
-  if state ~= "pinned" then
-    return
-  end
+  if state ~= "pinned" then return end
 
   local offset = scroll:GetVerticalScroll()
 
@@ -352,15 +340,11 @@ local function take()
 end
 
 local function update()
-  if state == "cut" then
-    return
-  end
+  if state == "cut" then return end
 
   local frame = Ebonhold.Frame("EbonholdCallboardFrame")
 
-  if not frame then
-    return
-  end
+  if not frame then return end
 
   local list, child = frame.scroll, frame.content
 
@@ -409,9 +393,7 @@ local function update()
 end
 
 local function guarded(fn)
-  if busy then
-    return
-  end
+  if busy then return end
 
   busy = true
 
@@ -450,9 +432,7 @@ function BoardPin.redraw()
 end
 
 function BoardPin.touched(frame)
-  if state ~= "pinned" or not pin then
-    return
-  end
+  if state ~= "pinned" or not pin then return end
 
   guarded(function()
     pin:Touched(frame)
@@ -468,17 +448,13 @@ function BoardPin.state()
 end
 
 function BoardPin.pinned(index)
-  if not pin then
-    return nil
-  end
+  if not pin then return nil end
 
   return pin:Pinned(index)
 end
 
 function BoardPin.parts()
-  if not pin then
-    return nil
-  end
+  if not pin then return nil end
 
   return { clip = pin.clip, band = pin.band, child = pin.child, sheet = pin.sheet, spacer = spacer }
 end

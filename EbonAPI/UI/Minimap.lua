@@ -25,9 +25,6 @@ local OWNER = EbonAPI.name
 local DISPLAYS = { BUTTON = true, GROUP = true, HIDDEN = true }
 local UNSUPPORTED = { "width", "height", "point", "disabled" }
 
--- Quadrants where the minimap is round, by the shape name minimap addons return from
--- GetMinimapShape (the table of LibDBIcon-1.0). Quadrant 1 is bottom right, then bottom left,
--- top right, top left.
 local SHAPES = {
   ROUND = { true, true, true, true },
   SQUARE = { false, false, false, false },
@@ -66,11 +63,7 @@ local function held(owner)
 end
 
 local function addonDisplay(button)
-  if evaluate(button, button.spec.hidden) then
-    return "HIDDEN"
-  end
-
-  return button.spec.display or "BUTTON"
+  return evaluate(button, button.spec.hidden) and "HIDDEN" or button.spec.display or "BUTTON"
 end
 
 local function displayOf(button)
@@ -82,11 +75,7 @@ end
 function Buttons.isLocked(owner)
   local data = held(owner)
 
-  if Parameters.value(nil, "locked") then
-    return true
-  end
-
-  return data and data.locked or false
+  return Parameters.value(nil, "locked") and true or data and data.locked or false
 end
 
 local function angleOf(button)
@@ -101,13 +90,7 @@ local function place(button, angle)
   local radians = rad(angle)
   local x, y, quadrant = cos(radians), sin(radians), 1
 
-  if x < 0 then
-    quadrant = quadrant + 1
-  end
-
-  if y > 0 then
-    quadrant = quadrant + 2
-  end
+  quadrant = quadrant + (x < 0 and 1 or 0) + (y > 0 and 2 or 0)
 
   local shape = SHAPES[type(GetMinimapShape) == "function" and GetMinimapShape() or "ROUND"] or SHAPES.ROUND
   local offset = S("kit.minimap.offset")
@@ -141,13 +124,7 @@ local function dock(button, parent)
 end
 
 local function titleOf(button)
-  local text = button ~= group and Kit.textOf(button)
-
-  if text then
-    return text
-  end
-
-  return EbonAPI.Settings.addonTitle(button.owner)
+  return button ~= group and Kit.textOf(button) or EbonAPI.Settings.addonTitle(button.owner)
 end
 
 local function scopeOf(button)

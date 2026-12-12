@@ -40,28 +40,16 @@ function EchoCatalog.Database()
 end
 
 function EchoCatalog.Entry(spellId)
-  if type(spellId) ~= "number" then
-    return nil
-  end
+  local database = type(spellId) == "number" and EchoCatalog.Database()
 
-  local database = EchoCatalog.Database()
-
-  if not database then
-    return nil
-  end
-
-  return database[spellId]
+  return database and database[spellId] or nil
 end
 
 function EchoCatalog.Count()
   local database = EchoCatalog.Database()
   local count = 0
 
-  if not database then
-    return count
-  end
-
-  for _ in pairs(database) do
+  for _ in pairs(database or {}) do
     count = count + 1
   end
 
@@ -91,9 +79,7 @@ local function stripQuality(text)
   for _, pattern in ipairs(QUALITY_SUFFIXES) do
     local stripped = text:match("^(.+)" .. pattern)
 
-    if stripped then
-      return stripped
-    end
+    if stripped then return stripped end
   end
 
   return text
@@ -126,14 +112,10 @@ local function groupsOf(database)
   for _, spellId in ipairs(idsOf(database)) do
     local group = database[spellId].groupId
     local key = (type(group) == "number" and group > 0) and group or spellId
-    local list = members[key]
+    local list = members[key] or {}
 
     keys[spellId] = key
-
-    if not list then
-      list = {}
-      members[key] = list
-    end
+    members[key] = list
 
     list[#list + 1] = spellId
   end
@@ -197,9 +179,7 @@ local function namesOf(database)
     sort(list, function(a, b)
       local qa, qb = database[a].quality, database[b].quality
 
-      if qa ~= qb then
-        return qa < qb
-      end
+      if qa ~= qb then return qa < qb end
 
       return a < b
     end)
@@ -211,9 +191,7 @@ local function namesOf(database)
 end
 
 function EchoCatalog.StripQuality(text)
-  if type(text) ~= "string" then
-    return nil, "not_a_string"
-  end
+  if type(text) ~= "string" then return nil, "not_a_string" end
 
   return stripQuality(text)
 end
@@ -222,9 +200,7 @@ local NAME_PREFIXES = { "tome of ", "codex of ", "scroll of ", "manual of ", "gr
 local NAME_QUALITY_SUFFIXES = { " - common", " - uncommon", " - rare", " - epic", " - legendary" }
 
 function EchoCatalog.NormalizeName(text)
-  if type(text) ~= "string" then
-    return nil, "not_a_string"
-  end
+  if type(text) ~= "string" then return nil, "not_a_string" end
 
   local name = text:lower()
 
@@ -245,25 +221,27 @@ function EchoCatalog.NormalizeName(text)
   return name
 end
 
-function EchoCatalog.BaseName(spellId)
-  if type(spellId) ~= "number" then
-    return nil
-  end
+local function lookup(value, missing, use, extra)
+  if type(value) ~= "number" then return nil end
 
   local database, reason = EchoCatalog.Database()
 
-  if not database then
-    return nil, reason
-  end
+  if not database then return missing, reason end
 
+  return use(database, value, extra)
+end
+
+local function baseName(database, spellId)
   local data = database[spellId]
   local raw = data and data.comment
 
-  if type(raw) ~= "string" or raw == "" then
-    return nil
-  end
+  if type(raw) ~= "string" or raw == "" then return nil end
 
   return stripQuality(raw)
+end
+
+function EchoCatalog.BaseName(spellId)
+  return lookup(spellId, nil, baseName)
 end
 
 function EchoCatalog.GroupKey(spellId)
@@ -290,57 +268,33 @@ function EchoCatalog.GroupKey(spellId)
   return groupsOf(database).keys[spellId] or spellId
 end
 
-function EchoCatalog.HasGroup(spellId)
-  if type(spellId) ~= "number" then
-    return nil
-  end
-
-  local database, reason = EchoCatalog.Database()
-
-  if not database then
-    return false, reason
-  end
-
+local function hasGroup(database, spellId)
   local data = database[spellId]
   local group = data and data.groupId
 
   return type(group) == "number" and group > 0
 end
 
-function EchoCatalog.GroupMembers(key)
-  if type(key) ~= "number" then
-    return nil
-  end
+function EchoCatalog.HasGroup(spellId)
+  return lookup(spellId, false, hasGroup)
+end
 
-  local database, reason = EchoCatalog.Database()
-
-  if not database then
-    return nil, reason
-  end
-
+local function groupMembers(database, key)
   return groupsOf(database).members[key]
+end
+
+function EchoCatalog.GroupMembers(key)
+  return lookup(key, nil, groupMembers)
 end
 
 function EchoCatalog.ClassBit(token)
   return CLASS_BITS[token]
 end
 
-function EchoCatalog.GroupSpell(key, classToken)
-  if type(key) ~= "number" then
-    return nil
-  end
-
-  local database, reason = EchoCatalog.Database()
-
-  if not database then
-    return nil, reason
-  end
-
+local function groupSpell(database, key, classToken)
   local list = groupsOf(database).members[key]
 
-  if not list then
-    return key
-  end
+  if not list then return key end
 
   local bitValue = classToken and CLASS_BITS[classToken]
 
@@ -355,45 +309,35 @@ function EchoCatalog.GroupSpell(key, classToken)
   return list[1]
 end
 
+function EchoCatalog.GroupSpell(key, classToken)
+  return lookup(key, nil, groupSpell, classToken)
+end
+
 function EchoCatalog.Names()
   local database, reason = EchoCatalog.Database()
 
-  if not database then
-    return nil, reason
-  end
+  if not database then return nil, reason end
 
   return namesOf(database).names
 end
 
-function EchoCatalog.NameKey(spellId)
-  if type(spellId) ~= "number" then
-    return nil
-  end
-
-  local database, reason = EchoCatalog.Database()
-
-  if not database then
-    return nil, reason
-  end
-
+local function nameKey(database, spellId)
   return namesOf(database).nameOf[spellId]
 end
 
-function EchoCatalog.Variants(spellId)
-  if type(spellId) ~= "number" then
-    return nil
-  end
+function EchoCatalog.NameKey(spellId)
+  return lookup(spellId, nil, nameKey)
+end
 
-  local database, reason = EchoCatalog.Database()
-
-  if not database then
-    return nil, reason
-  end
-
+local function variants(database, spellId)
   local cache = namesOf(database)
   local name = cache.nameOf[spellId]
 
   return name and cache.variants[name]
+end
+
+function EchoCatalog.Variants(spellId)
+  return lookup(spellId, nil, variants)
 end
 
 function EchoCatalog.NameList()
@@ -479,21 +423,13 @@ function EchoCatalog.QualityList()
 end
 
 function EchoCatalog.Description(spellId, stacks)
-  if type(spellId) ~= "number" then
-    return nil
-  end
+  if type(spellId) ~= "number" then return nil end
 
   local utils = Ebonhold.Utils()
 
-  if not utils or type(utils.GetSpellDescription) ~= "function" then
-    return nil
-  end
+  if not utils or type(utils.GetSpellDescription) ~= "function" then return nil end
 
   local ok, text = pcall(utils.GetSpellDescription, spellId, 4000, stacks or 1)
 
-  if ok and type(text) == "string" and text ~= "" then
-    return text
-  end
-
-  return nil
+  return ok and type(text) == "string" and text ~= "" and text or nil
 end

@@ -33,6 +33,7 @@ local COLLAPSE_ALL = 0
 local LIST_KEY = 0
 
 local instances = {}
+local animatingCount = 0
 
 local function StackedText(value)
   local chars = {}
@@ -191,6 +192,18 @@ end
 local function SetAnimating(browser, flag)
   if browser.spec.onAnimating then
     browser.spec.onAnimating(flag)
+  end
+end
+
+local function SetBrowserAnimation(browser, animation)
+  local had = browser.animation ~= nil
+
+  browser.animation = animation
+
+  if had and animation == nil then
+    animatingCount = animatingCount - 1
+  elseif not had and animation ~= nil then
+    animatingCount = animatingCount + 1
   end
 end
 
@@ -1066,19 +1079,19 @@ SetOpen = function(browser, groupId, immediate)
   local window = browser.window
 
   if immediate or not window or not window:IsShown() then
-    browser.animation = nil
+    SetBrowserAnimation(browser, nil)
     SetAnimating(browser, false)
     Refresh(browser)
     return
   end
 
   SetAnimating(browser, true)
-  browser.animation = {
+  SetBrowserAnimation(browser, {
     startedAt = GetTime(),
     progress = 0,
     openingKey = OpenContainerKey(browser),
     closingKey = ContainerKeyFor(browser, previous),
-  }
+  })
 
   Refresh(browser)
 end
@@ -1094,7 +1107,7 @@ local function UpdateAnimation(browser)
   local progress = elapsed / ANIMATION_SECONDS
 
   if progress >= 1 then
-    browser.animation = nil
+    SetBrowserAnimation(browser, nil)
     SetAnimating(browser, false)
     Refresh(browser)
     return
@@ -1164,7 +1177,7 @@ local function Toggle(browser)
   if window:IsShown() then
     window:Hide()
   else
-    browser.animation = nil
+    SetBrowserAnimation(browser, nil)
     SetAnimating(browser, false)
     Refresh(browser)
     window:Show()
@@ -1233,11 +1246,5 @@ function RT.UpdateBrowserAnimations()
 end
 
 function RT.IsAnyBrowserAnimating()
-  for i = 1, #(instances) do
-    if instances[i].IsAnimating() then
-      return true
-    end
-  end
-
-  return false
+  return animatingCount > 0
 end

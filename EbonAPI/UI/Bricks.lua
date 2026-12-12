@@ -72,6 +72,7 @@ Bricks.unpaint = Palette.unpaint
 
 local framed = setmetatable({}, WEAK)
 local framedKeys = setmetatable({}, WEAK)
+local grounds = setmetatable({}, WEAK)
 local shadows = setmetatable({}, WEAK)
 local roots = setmetatable({}, WEAK)
 local buttons = setmetatable({}, WEAK)
@@ -270,6 +271,7 @@ local GAME_PARCHMENT_RIGHT = "Interface\\QuestFrame\\UI-QuestLogDualPane-Right"
 local flat = nil
 local rounded = {}
 local textured = {}
+local solidBackdrops = {}
 
 local function opaqueGround(size)
   return size == "large" and gameArt("art.game")
@@ -379,17 +381,60 @@ local function tintFrame(target)
   paint(target, "SetBackdropBorderColor", borderKey or "border")
 end
 
+local function solidFor(origin)
+  local backdrop = solidBackdrops[origin]
+
+  if not backdrop then
+    backdrop = {}
+
+    for key, value in pairs(origin) do
+      if key ~= "bgFile" and key ~= "tile" and key ~= "tileSize" then
+        backdrop[key] = value
+      end
+    end
+
+    backdrop.bgFile = Bricks.media("solid")
+    solidBackdrops[origin] = backdrop
+  end
+
+  return backdrop
+end
+
+local function pose(target)
+  local backdrop = backdropFor(framed[target])
+  local alpha = grounds[target]
+
+  target:SetBackdrop(alpha and solidFor(backdrop) or backdrop)
+
+  if framedKeys[target] then
+    tintFrame(target)
+
+    if alpha then
+      local color = THEME.bg
+
+      Palette.unpaint(target, "SetBackdropColor")
+      target:SetBackdropColor(color[1], color[2], color[3], alpha)
+    end
+  end
+end
+
 function Bricks.frame(target, style, bgKey, borderKey)
   framed[target] = style or "large"
   framedKeys[target] = { bgKey, borderKey }
-  target:SetBackdrop(backdropFor(framed[target]))
-  tintFrame(target)
+  pose(target)
 
   return target
 end
 
--- T10 (A99.T10): edge key of a Journal frame. Token tree.frames.enabled off (every skin): the edge takes the key of the fill, so the
--- fill stays and no frame is drawn; on: the edge key given by the skin.
+function Bricks.ground(target, alpha)
+  if not framed[target] then
+    return
+  end
+
+  grounds[target] = alpha
+  pose(target)
+end
+
 function Bricks.edge(borderKey, fillKey)
   if S("tree.frames.enabled") then
     return borderKey
@@ -400,6 +445,7 @@ end
 
 function Bricks.unframe(target)
   framed[target] = nil
+  grounds[target] = nil
   Palette.unpaint(target, "SetBackdropColor")
   Palette.unpaint(target, "SetBackdropBorderColor")
   target:SetBackdrop(nil)
@@ -432,7 +478,6 @@ local function layoutShadow(holder)
   local target = shadows[holder]
   local amount = Parameters.value(nil, "shadow")
 
-  -- A window attached to another one (the Skill Tree panel against the Journal) has no shadow unless the skin asks for it.
   if amount <= 0 or (target.kitAttach and not S("window.shadow.attached")) then
     holder:Hide()
     return
@@ -847,16 +892,13 @@ end
 
 function Bricks.apply()
   textured = {}
+  solidBackdrops = {}
 
   Palette.derive(Parameters.value(nil, "background"), Parameters.value(nil, "accent"),
     Parameters.value(nil, "opacity"))
 
-  for target, style in pairs(framed) do
-    target:SetBackdrop(backdropFor(style))
-
-    if framedKeys[target] then
-      tintFrame(target)
-    end
+  for target in pairs(framed) do
+    pose(target)
   end
 
   Palette.repaint()
@@ -895,7 +937,6 @@ local function skinTip()
   end
 end
 
--- anchor (optional): anchor of this bubble only, instead of the global widgets.tooltip.anchor
 function Bricks.tip(owner, title, body, anchor)
   if not GameTooltip or (not title and not body) then
     return
@@ -903,7 +944,6 @@ function Bricks.tip(owner, title, body, anchor)
 
   local heading, text = THEME.heading, THEME.text
 
-  -- A save's own side (ANCHOR_LEFT / ANCHOR_RIGHT): the bubble is centred on the hovered row, apart by the skin's gap.
   local gap = anchor and S("widgets.saves.denseTipGap") or 0
 
   if anchor == "ANCHOR_LEFT" or anchor == "ANCHOR_RIGHT" then
@@ -1036,9 +1076,6 @@ local function stackCollect(count, parentIndex, ...)
   return count
 end
 
--- Keeps a frame above its parent (parent level + 1 + n) and every descendant above its own parent, keeping each
--- descendant's level offset from the frame: a frame created before its ancestors were raised stays under them and loses
--- the mouse to a mouse-enabled panel. Touches the API only when a level is wrong; no-op for non-frames.
 function Bricks.under(frame, n)
   if type(frame) ~= "table" or type(frame.GetParent) ~= "function" or type(frame.SetFrameLevel) ~= "function" then
     return frame
@@ -1145,6 +1182,17 @@ end
 
 Bricks.labelFont = labelFont
 
+local function paintText(button, text)
+  paint(button.label, "SetTextColor", text)
+  labelFont(button, text)
+end
+
+local function paintArrow(button, text)
+  if button.arrow then
+    paint(button.arrow, "SetVertexColor", text)
+  end
+end
+
 local function fillVisual(button)
   local bg, border, text = "button", "buttonBorder", button.textKey or "buttonText"
 
@@ -1160,12 +1208,8 @@ local function fillVisual(button)
 
   paint(button, "SetBackdropColor", bg)
   paint(button, "SetBackdropBorderColor", border)
-  paint(button.label, "SetTextColor", text)
-  labelFont(button, text)
-
-  if button.arrow then
-    paint(button.arrow, "SetVertexColor", text)
-  end
+  paintText(button, text)
+  paintArrow(button, text)
 end
 
 local function lineVisual(button)
@@ -1179,16 +1223,13 @@ local function lineVisual(button)
     text = "buttonHover"
   end
 
-  paint(button.label, "SetTextColor", text)
-  labelFont(button, text)
+  paintText(button, text)
 
   if button.bar then
     Lib.setShown(button.bar, button.selectedState)
   end
 
-  if button.arrow then
-    paint(button.arrow, "SetVertexColor", text)
-  end
+  paintArrow(button, text)
 end
 
 local function listVisual(button)
@@ -1210,12 +1251,8 @@ local function listVisual(button)
   end
 
   button:SetBackdropBorderColor(0, 0, 0, 0)
-  paint(button.label, "SetTextColor", text)
-  labelFont(button, text)
-
-  if button.arrow then
-    paint(button.arrow, "SetVertexColor", text)
-  end
+  paintText(button, text)
+  paintArrow(button, text)
 end
 
 local function flatVisual(button)
@@ -1231,8 +1268,7 @@ local function flatVisual(button)
     Lib.setShown(button.hover, button.hovered and not button.disabledState)
   end
 
-  paint(button.label, "SetTextColor", text)
-  labelFont(button, text)
+  paintText(button, text)
 end
 
 local function anchorLabel(button, bounded)
@@ -1272,8 +1308,6 @@ local function baseButton(parent, visual, template, name)
     anchorLabel(self, true)
   end
 
-  -- Optional tone (palette names for fill and border) worn while the button is idle; no arguments clear it.
-  -- Each brick's visual shows it in its own way.
   function button:SetTone(bg, border)
     self.toneBg, self.toneBorder = bg, border
     self:Visual()
@@ -1355,8 +1389,6 @@ local function fillButton(parent)
   return button
 end
 
--- The skin's own button brick for a secure button, when that brick takes the template and the name (it then
--- marks its widget secureOk). Without it the secure button wears the flat dressed look.
 function Bricks.createSecure(slot, parent, template, name)
   local build = Skins.brick(slot, S(Catalog.slotKey(slot)))
 
@@ -1408,8 +1440,8 @@ local function listButton(parent, role, padding, align)
   return button
 end
 
-local function gameBand(button, texture)
-  local band = button:CreateTexture(nil, "ARTWORK")
+local function gameBand(button, texture, layer)
+  local band = button:CreateTexture(nil, layer or "ARTWORK")
 
   band:SetTexture(texture)
   band:SetBlendMode("ADD")
@@ -1444,6 +1476,15 @@ local function gameTabVisual(button)
   if button.arrow then
     button.arrow:SetVertexColor(button.label:GetTextColor())
   end
+end
+
+local function hoverLayer(button)
+  local hover = button:CreateTexture(nil, "BACKGROUND")
+
+  hover:SetTexture(Bricks.media("solid"))
+  hover:SetAllPoints(button)
+
+  return hover
 end
 
 local function tabButton(parent, visual, bar)
@@ -1494,8 +1535,6 @@ end
 
 Bricks.register("button", "default", fillButton)
 Bricks.register("execute", "default", fillButton)
--- Option of the row bricks: a mark (solid texture, colour widgets.list.selected, opacity widgets.list.selectedAlpha) laid
--- under the row, apart from SetSelected. Created once, on the first SetMarked(true).
 local function markable(row)
   if gameArt("art.game") then
     local band = gameBand(row, GAME_ROW)
@@ -1593,18 +1632,15 @@ Bricks.register("close", "default", function(parent)
   return centered(fillButton(parent))
 end)
 
--- the reset cross of a Filter button: by default the close piece of the skin; a skin gives it its own brick (header.reset.brick)
 Bricks.register("reset", "close", function(parent)
   return Bricks.create("close", parent)
 end)
 
 Bricks.register("close", "flat", function(parent)
   local button = centered(baseButton(parent, flatVisual))
-  local hover = button:CreateTexture(nil, "BACKGROUND")
+  local hover = hoverLayer(button)
   local r, g, b = Palette.unpackColor(S("header.close.hover"))
 
-  hover:SetTexture(Bricks.media("solid"))
-  hover:SetAllPoints(button)
   hover:SetVertexColor(r, g, b, 1)
   hover:Hide()
   button.hover = hover
@@ -1671,13 +1707,7 @@ local function gamePanelVisual(button)
   Palette.unpaint(button.label, "SetTextColor")
   setPanelTexture(button.face, GAME_PANEL .. (button.disabledState and "Disabled" or (pushed and "Down" or "Up")))
   if button.hoverBand and not button.band then
-    local band = button:CreateTexture(nil, "HIGHLIGHT")
-
-    band:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    band:SetBlendMode("ADD")
-    band:SetAllPoints(button)
-    band:Hide()
-    button.band = band
+    gameBand(button, GAME_ROW, "HIGHLIGHT")
   end
 
   local live = button.hovered and not button.disabledState
@@ -1734,10 +1764,8 @@ function Bricks.flatButton(parent)
   end
 
   local button = centered(baseButton(parent, flatVisual))
-  local hover = button:CreateTexture(nil, "BACKGROUND")
+  local hover = hoverLayer(button)
 
-  hover:SetTexture(Bricks.media("solid"))
-  hover:SetAllPoints(button)
   paint(hover, "SetVertexColor", "rowHover")
   hover:Hide()
   button.hover = hover
@@ -2567,6 +2595,27 @@ local function closeOnOutsidePress(self)
   end
 end
 
+local function menuGround(frame)
+  local ground = frame:CreateTexture(nil, "BACKGROUND")
+
+  ground:SetTexture(Bricks.media("solid"))
+
+  local function tint()
+    local inset = insetOf(frame)
+    local color = THEME.menuBg
+
+    ground:ClearAllPoints()
+    ground:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset)
+    ground:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset)
+    ground:SetVertexColor(color[1], color[2], color[3], 1)
+  end
+
+  frame:HookScript("OnShow", tint)
+  tint()
+
+  return ground
+end
+
 local function ensureMenu()
   if menu then
     return menu
@@ -2577,6 +2626,7 @@ local function ensureMenu()
   menu:SetClampedToScreen(true)
   menu:EnableMouse(true)
   Bricks.frame(menu, "small", S("widgets.menu.color"), "border")
+  menuGround(menu)
   menu.rows = {}
   menu.titles = {}
   menu.ranges = {}
@@ -2653,7 +2703,6 @@ function Bricks.menuRanges()
   return menu and menu.ranges or {}
 end
 
--- A measured width is usable only when it is a positive finite number; anything else (nil, 0, NaN) falls back.
 local function usable(value, fallback)
   if type(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then
     return fallback
@@ -2662,7 +2711,6 @@ local function usable(value, fallback)
   return value
 end
 
--- Sets the opacity of the native textures (normal, pushed, highlight, disabled) of a button: 0 hides them under a skin piece.
 local NATIVE_TEXTURES = { "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }
 
 function Bricks.fadeNative(button, alpha)
@@ -2677,10 +2725,8 @@ end
 
 local MENU_MARGIN_ROWS = 1
 local MENU_RANGE_EDITS = 4
+local MENU_MIN_ROWS = 8
 
--- Option of the menu brick: the skin look laid on a native DropDownList (DropDownList1..3): a skin frame under the buttons
--- (tokens widgets.menu.color / widgets.menu.native.*), native backdrops, check and sub-menu arrows hidden and replaced by
--- glyphs of the skin. Entries (info, func) are never touched. Sync re-reads the buttons: call it at every opening.
 local menuLooks = setmetatable({}, { __mode = "k" })
 
 function Bricks.dressMenu(list)
@@ -2699,6 +2745,7 @@ function Bricks.dressMenu(list)
   look.frame = CreateFrame("Frame", nil, list)
   look.frame:SetAllPoints(list)
   look.frame:EnableMouse(false)
+  menuGround(look.frame)
   look.frame:Hide()
 
   local function alphaOf(frame, alpha)
@@ -2902,7 +2949,6 @@ function Bricks.openMenu(anchor, items, current, onPick)
       widget:SetValue(range.value)
       widget:SetDisabledState(item.disabled and true or false)
       widget.onCommit = item.onChange
-      -- The slider needs room for its value box on both sides of the thumb: a multiple of the box width.
       need = math.max(
         need,
         usable(widget.title:GetStringWidth(), 0) + 2 * padding,
@@ -2925,7 +2971,6 @@ function Bricks.openMenu(anchor, items, current, onPick)
         menu:Hide()
         onPick(item.key)
       end
-      -- The row brick reports label + its own insets in TextWidth (the contract), whatever font the skin gives it.
       local measured = usable(widget.label:GetStringWidth(), nil)
 
       need = math.max(need, (measured and usable(widget:TextWidth(), fallback) or fallback) + 2 * padding)
@@ -2940,9 +2985,8 @@ function Bricks.openMenu(anchor, items, current, onPick)
     y = y + size + gap
   end
 
-  -- Wide enough for the content, never narrower than the anchor, content capped to the screen (in menu units).
   local limit = usable(UIParent:GetWidth(), need) / scale - height * MENU_MARGIN_ROWS
-  local base = usable(anchor:GetWidth(), 0)
+  local base = math.min(usable(anchor:GetWidth(), 0), height * MENU_MIN_ROWS)
 
   menu:SetWidth(math.max(base, math.min(need, limit), 1))
   menu:SetHeight(y + padding)
@@ -2951,7 +2995,6 @@ function Bricks.openMenu(anchor, items, current, onPick)
   menu:Show()
 end
 
--- the drop-down indicator of a menu button (select of the Kit, and every "Filter" menu button a skin draws over a native one)
 function Bricks.dropArrow(button)
   local size = S("widgets.select.arrow.size")
   local arrow = button:CreateTexture(nil, "OVERLAY")
@@ -2960,8 +3003,6 @@ function Bricks.dropArrow(button)
   arrow:SetWidth(size)
   arrow:SetHeight(size)
   arrow:SetPoint("RIGHT", button, "RIGHT", -S("widgets.select.arrow.x"), -S("widgets.select.arrow.y"))
-  -- the texture of the client is yellow: a skin whose indicator takes the colour of its button text asks for it grey,
-  -- otherwise the tint is multiplied with the yellow (token widgets.select.arrow.gray)
   if arrow.SetDesaturated then
     arrow:SetDesaturated(S("widgets.select.arrow.gray") and true or false)
   end
@@ -3366,7 +3407,7 @@ Bricks.register("text", "default", function(parent)
   return box
 end)
 
-local function rule(parent)
+local function rule(parent, size, key)
   local line = parent:CreateTexture(nil, "ARTWORK")
 
   if gameArt("art.game") then
@@ -3374,8 +3415,8 @@ local function rule(parent)
     line:SetHeight(32)
   else
     line:SetTexture(Bricks.media("solid"))
-    line:SetHeight(S("widgets.heading.size"))
-    paint(line, "SetVertexColor", "borderDim")
+    line:SetHeight(size or S("widgets.heading.size"))
+    paint(line, "SetVertexColor", key or "borderDim")
   end
 
   return line
@@ -3472,8 +3513,6 @@ local SCROLL_HORIZONTAL = { HORIZONTAL = true, BOTH = true }
 Bricks.SCROLL_VERTICAL = SCROLL_VERTICAL
 Bricks.SCROLL_HORIZONTAL = SCROLL_HORIZONTAL
 
--- Lays out a card: the icon on the left, the title and the line under it beside the icon, up to inset
--- pixels from the right edge, the two lines centered in the height of the card.
 function Bricks.placeCard(row, inset)
   local size = S("board.row.icon")
   local top = max(2, floor((row:GetHeight() - 25) / 2))
@@ -3508,6 +3547,13 @@ local function fillOf(row, sub)
   return texture
 end
 
+local EDGES = {
+  { "SetHeight", "TOPLEFT", "TOPRIGHT" },
+  { "SetHeight", "BOTTOMLEFT", "BOTTOMRIGHT" },
+  { "SetWidth", "TOPLEFT", "BOTTOMLEFT" },
+  { "SetWidth", "TOPRIGHT", "BOTTOMRIGHT" },
+}
+
 local function edgesOf(frame, layer, key)
   local size = S("border.size")
   local lines = {}
@@ -3518,18 +3564,11 @@ local function edgesOf(frame, layer, key)
     paint(lines[index], "SetVertexColor", key)
   end
 
-  lines[1]:SetHeight(size)
-  lines[1]:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-  lines[1]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-  lines[2]:SetHeight(size)
-  lines[2]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-  lines[2]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-  lines[3]:SetWidth(size)
-  lines[3]:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-  lines[3]:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-  lines[4]:SetWidth(size)
-  lines[4]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-  lines[4]:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  for index, edge in ipairs(EDGES) do
+    lines[index][edge[1]](lines[index], size)
+    lines[index]:SetPoint(edge[2], frame, edge[2], 0, 0)
+    lines[index]:SetPoint(edge[3], frame, edge[3], 0, 0)
+  end
 
   return lines
 end
@@ -3540,9 +3579,6 @@ local function shown(regions, state)
   end
 end
 
--- A card in the colors of the palette, drawn on the row it is given (a Button that carries
--- icon, title and sub): a flat background, the hover and the selection over it, an outline when selected,
--- a disk behind a round icon and a round state badge.
 Bricks.register("card", "default", function(row)
   local look = { inset = 12 }
   local bg, hover, pick = fillOf(row, -8), fillOf(row, -7), fillOf(row, -6)
@@ -3640,20 +3676,9 @@ Bricks.register("card", "default", function(row)
   return look
 end)
 
--- A group header of a list of cards in the colors of the palette, drawn on the frame it is given (a Frame that
--- carries text): its text and a line that runs to inset pixels from the right edge.
 Bricks.register("cardHeader", "default", function(header)
   local look = { inset = 4 }
-  local line = header:CreateTexture(nil, "ARTWORK")
-
-  if gameArt("art.game") then
-    line:SetTexture("Interface\\QuestFrame\\UI-HorizontalBreak")
-    line:SetHeight(32)
-  else
-    line:SetTexture(Bricks.media("solid"))
-    line:SetHeight(S("border.size"))
-    paint(line, "SetVertexColor", S("board.header.line"))
-  end
+  local line = rule(header, S("border.size"), S("board.header.line"))
 
   function look:SetInset(inset)
     self.inset = inset
@@ -3662,8 +3687,6 @@ Bricks.register("cardHeader", "default", function(header)
     line:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
   end
 
-  -- Option: the native +/- button of a collapsible header (host) gets a chevron of the skin turned by Bricks.turn; its
-  -- native textures are hidden while dressed. SetOpen keeps the state even before Chevron.
   local function turned(self)
     if self.chevron then
       Bricks.turn(self.chevron, self.open and "DOWN" or "RIGHT")
@@ -3726,8 +3749,6 @@ Bricks.register("cardHeader", "default", function(header)
   return look
 end)
 
--- Dresses the minimap button it is given, whose icon texture already exists: a ring and a disk in
--- the colors of the skin.
 Bricks.register("minimap", "flat", function(button)
   local size, inset, ringWidth, edge = S("kit.minimap.size"), S("kit.minimap.inset"), S("kit.minimap.ring"), S("kit.icon.trim")
   local ring = button:CreateTexture(nil, "BACKGROUND")
@@ -3750,9 +3771,6 @@ Bricks.register("minimap", "flat", function(button)
   return button
 end)
 
--- Option of the scroll brick: the skin look laid on a bar of the client (a Slider, or a ScrollFrame whose bar is
--- <frame>.ScrollBar / <name>ScrollBar): thumb, one track texture and the arrow buttons as "button" pieces over the native
--- ones, which stay the clickable ones. No ScrollFrame is created and no native script is replaced. One look per bar.
 local scrollLooks = setmetatable({}, { __mode = "k" })
 
 local function barOf(native)
@@ -3884,10 +3902,6 @@ function Bricks.scrollOn(native)
   return look
 end
 
--- A view over its child with a bar per scrolled direction, right and bottom. The wheel follows the
--- mode, and Shift + wheel goes across in BOTH; a view that cannot move further, or that the blocked
--- function freezes (secure content in combat), hands the wheel to the scroll around it, in the same
--- direction.
 function Bricks.scrollBox(parent, dress, width, inset)
   local scroll = CreateFrame("ScrollFrame", nil, parent)
   local child = CreateFrame("Frame", nil, scroll)
@@ -4147,8 +4161,6 @@ Bricks.register("scroll", "default", function(parent)
   return Bricks.scrollBox(parent)
 end)
 
--- A multi-line field scrolls: its EditBox moves into a scroll brick inside the framed field, takes
--- the height of its text, and the view follows the cursor. A one-line field stays as it was.
 function Bricks.editArea(field, edit, widthOf)
   local area = { multiline = false }
   local scroll = Bricks.create("scroll", field)
@@ -4304,7 +4316,6 @@ function Bricks.Container(name, matter)
   return frame
 end
 
--- A frame of 1 px in the border color around the picture the given frame covers.
 Bricks.register("picture", "default", function(holder)
   local look = { edges = edgesOf(holder, "OVERLAY", "border") }
 
@@ -4319,8 +4330,6 @@ Bricks.register("picture", "default", function(holder)
   return look
 end)
 
--- A reward slot like the icon element of the Kit, drawn on the frame it is given (a Frame that carries icon
--- and count): the small frame of the skin, the icon inside it, trimmed, and its count.
 Bricks.register("slot", "default", function(box)
   local look = {}
 

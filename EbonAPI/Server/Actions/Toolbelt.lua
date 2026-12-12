@@ -10,9 +10,7 @@ local function mask(value)
 end
 
 local function ids(list)
-  if list == nil then
-    return ""
-  end
+  if list == nil then return "" end
 
   local out = {}
 
@@ -24,22 +22,18 @@ local function ids(list)
 end
 
 local function idList(list, label)
-  if list == nil then
-    return nil
-  end
+  if list == nil then return nil end
 
-  if type(list) ~= "table" then
-    return label .. " must be a list of item ids"
-  end
+  if type(list) ~= "table" then return label .. " must be a list of item ids" end
 
   for _, id in ipairs(list) do
-    if not integer(id) or id <= 0 then
-      return label .. " must hold positive integer item ids"
-    end
+    if not integer(id) or id <= 0 then return label .. " must hold positive integer item ids" end
   end
 end
 
 local function noArguments() end
+
+local function svc(name, cs, fn) Actions.define({ name = name, cs = cs, service = { "ToolbeltService", fn } }) end
 
 local LOOT_FIELDS = { "on", "minQuality", "classMask", "destroy", "destroyMaxQuality", "destroyClassMask" }
 
@@ -49,49 +43,31 @@ local function knownLoot()
   return type(state) == "table" and type(state.loot) == "table" and state.loot or nil
 end
 
-Actions.define({
-  name = "RequestToolbeltState", cs = "REQUEST_TOOLBELT_STATE", service = { "ToolbeltService", "Request" },
-})
+svc("RequestToolbeltState", "REQUEST_TOOLBELT_STATE", "Request")
 
-Actions.define({
-  name = "OpenToolbeltBank", cs = "REQUEST_TOOLBELT_OPEN_BANK", service = { "ToolbeltService", "OpenBank" },
-})
+svc("OpenToolbeltBank", "REQUEST_TOOLBELT_OPEN_BANK", "OpenBank")
 
 Actions.define({
   name = "SellToolbeltItems", cs = "REQUEST_TOOLBELT_SELL", service = { "ToolbeltService", "Sell" },
   callArgs = noArguments,
   guard = function(rules)
-    if rules ~= nil then
-      return "ToolbeltService.Sell takes no rules and sells with the ProjectEbonhold options: call it without rules"
-    end
+    if rules ~= nil then return "ToolbeltService.Sell takes no rules and sells with the ProjectEbonhold options: call it without rules" end
   end,
   check = function(rules)
-    if rules == nil then
-      return nil
-    end
+    if rules == nil then return nil end
 
-    if type(rules) ~= "table" then
-      return "the rules must be a table { quality, types, all, never, always }"
-    end
+    if type(rules) ~= "table" then return "the rules must be a table { quality, types, all, never, always }" end
 
-    if rules.quality ~= nil and (not integer(rules.quality) or rules.quality < 0 or rules.quality > 15) then
-      return "quality must be a mask of 1 (poor), 2 (common), 4 (uncommon), 8 (rare)"
-    end
+    if rules.quality ~= nil and (not integer(rules.quality) or rules.quality < 0 or rules.quality > 15) then return "quality must be a mask of 1 (poor), 2 (common), 4 (uncommon), 8 (rare)" end
 
-    if rules.types ~= nil and not mask(rules.types) then
-      return "types must be a mask of 2 to the power of the item class"
-    end
+    if rules.types ~= nil and not mask(rules.types) then return "types must be a mask of 2 to the power of the item class" end
 
-    if rules.all ~= nil and type(rules.all) ~= "boolean" then
-      return "all must be a boolean"
-    end
+    if rules.all ~= nil and type(rules.all) ~= "boolean" then return "all must be a boolean" end
 
     return idList(rules.never, "never") or idList(rules.always, "always")
   end,
   body = function(rules)
-    if type(rules) ~= "table" then
-      return ""
-    end
+    if type(rules) ~= "table" then return "" end
 
     return format("q:%d|t:%d|all:%d|never:%s|always:%s",
       rules.quality or 0, rules.types or 0, rules.all and 1 or 0, ids(rules.never), ids(rules.always))
@@ -99,48 +75,32 @@ Actions.define({
   why = function() return "nothing left to sell, or the items were already sent" end,
 })
 
-Actions.define({
-  name = "RepairToolbelt", cs = "REQUEST_TOOLBELT_REPAIR", service = { "ToolbeltService", "Repair" },
-})
+svc("RepairToolbelt", "REQUEST_TOOLBELT_REPAIR", "Repair")
 
-Actions.define({
-  name = "OpenToolbeltMail", cs = "REQUEST_TOOLBELT_OPEN_MAIL", service = { "ToolbeltService", "OpenMailbox" },
-})
+svc("OpenToolbeltMail", "REQUEST_TOOLBELT_OPEN_MAIL", "OpenMailbox")
 
 Actions.define({
   name = "SetToolbeltLoot", cs = "REQUEST_TOOLBELT_LOOT_SET", service = { "ToolbeltService", "SetLoot" },
   check = function(fields)
-    if type(fields) ~= "table" then
-      return "the fields must be a table { on, minQuality, classMask, destroy, destroyMaxQuality, destroyClassMask }"
-    end
+    if type(fields) ~= "table" then return "the fields must be a table { on, minQuality, classMask, destroy, destroyMaxQuality, destroyClassMask }" end
 
-    if fields.on ~= nil and type(fields.on) ~= "boolean" then
-      return "on must be a boolean"
-    end
+    if fields.on ~= nil and type(fields.on) ~= "boolean" then return "on must be a boolean" end
 
-    if fields.destroy ~= nil and type(fields.destroy) ~= "boolean" then
-      return "destroy must be a boolean"
-    end
+    if fields.destroy ~= nil and type(fields.destroy) ~= "boolean" then return "destroy must be a boolean" end
 
     for _, key in pairs({ "minQuality", "destroyMaxQuality" }) do
       local value = fields[key]
 
-      if value ~= nil and (not integer(value) or value < 0) then
-        return key .. " must be an item quality of 0 or more"
-      end
+      if value ~= nil and (not integer(value) or value < 0) then return key .. " must be an item quality of 0 or more" end
     end
 
     for _, key in pairs({ "classMask", "destroyClassMask" }) do
-      if fields[key] ~= nil and not mask(fields[key]) then
-        return key .. " must be an integer mask from 0 to 4294967295"
-      end
+      if fields[key] ~= nil and not mask(fields[key]) then return key .. " must be an integer mask from 0 to 4294967295" end
     end
 
     if not EbonAPI.Ebonhold.ServiceFunction("ToolbeltService", "SetLoot") and not knownLoot() then
       for _, key in pairs(LOOT_FIELDS) do
-        if fields[key] == nil then
-          return key .. " is required: ProjectEbonhold keeps the other settings, but its toolbelt state is not known yet (no SS 1270 received)"
-        end
+        if fields[key] == nil then return key .. " is required: ProjectEbonhold keeps the other settings, but its toolbelt state is not known yet (no SS 1270 received)" end
       end
     end
   end,
@@ -148,9 +108,7 @@ Actions.define({
     local loot = knownLoot() or {}
 
     local function pick(key)
-      if fields[key] ~= nil then
-        return fields[key]
-      end
+      if fields[key] ~= nil then return fields[key] end
 
       return loot[key]
     end
@@ -168,39 +126,25 @@ Actions.define({
 Actions.define({
   name = "SetWaystone", cs = "REQUEST_WAYSTONE_SET", service = { "ToolbeltService", "SetWaystone" },
   check = function(slot, checkpointId)
-    if not integer(slot) or slot < 0 then
-      return "the slot must be a non-negative integer"
-    end
+    if not integer(slot) or slot < 0 then return "the slot must be a non-negative integer" end
 
-    if checkpointId ~= nil and (not integer(checkpointId) or checkpointId < 0) then
-      return "the checkpoint id must be a non-negative integer (0 clears the slot)"
-    end
+    if checkpointId ~= nil and (not integer(checkpointId) or checkpointId < 0) then return "the checkpoint id must be a non-negative integer (0 clears the slot)" end
   end,
   body = function(slot, checkpointId) return format("%d:%d", slot, checkpointId or 0) end,
 })
 
-Actions.define({
-  name = "OpenToolbeltAuction", cs = "REQUEST_TOOLBELT_OPEN_AUCTION", service = { "ToolbeltService", "OpenAuctionHouse" },
-})
+svc("OpenToolbeltAuction", "REQUEST_TOOLBELT_OPEN_AUCTION", "OpenAuctionHouse")
 
-Actions.define({
-  name = "OpenToolbeltGuildBank", cs = "REQUEST_TOOLBELT_GUILD_BANK", service = { "ToolbeltService", "OpenGuildBank" },
-})
+svc("OpenToolbeltGuildBank", "REQUEST_TOOLBELT_GUILD_BANK", "OpenGuildBank")
 
-Actions.define({
-  name = "PlaceToolbeltForge", cs = "REQUEST_TOOLBELT_FORGE", service = { "ToolbeltService", "PlaceForge" },
-})
+svc("PlaceToolbeltForge", "REQUEST_TOOLBELT_FORGE", "PlaceForge")
 
-Actions.define({
-  name = "OpenToolbeltMerchant", cs = "REQUEST_TOOLBELT_OPEN_MERCHANT", service = { "ToolbeltService", "OpenMerchant" },
-})
+svc("OpenToolbeltMerchant", "REQUEST_TOOLBELT_OPEN_MERCHANT", "OpenMerchant")
 
 Actions.define({
   name = "SellToolbeltList", cs = "REQUEST_TOOLBELT_SELL",
   check = function(itemIDs)
-    if type(itemIDs) ~= "table" or #itemIDs == 0 then
-      return "the item ids must be a non-empty list of positive integers"
-    end
+    if type(itemIDs) ~= "table" or #itemIDs == 0 then return "the item ids must be a non-empty list of positive integers" end
 
     return idList(itemIDs, "the item ids")
   end,
@@ -220,44 +164,28 @@ Actions.define({
   end,
 })
 
-local function automationProblem(reason)
+local function automationFail(code, reason)
   local Problems = EbonAPI.Problems
 
-  return { sent = false, problem = Problems.report(Problems.new("EbonAPI", "ACTION.BAD_ARGS", {
-    action = "SetToolbeltAutomation", reason = reason,
-  })) }
+  return { sent = false, problem = Problems.report(Problems.new("EbonAPI", code, { action = "SetToolbeltAutomation", reason = reason })) }
 end
 
-local function automationUnsent(reason)
-  local Problems = EbonAPI.Problems
+local function automationProblem(reason) return automationFail("ACTION.BAD_ARGS", reason) end
 
-  return { sent = false, problem = Problems.report(Problems.new("EbonAPI", "ACTION.NOT_SENT", {
-    action = "SetToolbeltAutomation", reason = reason,
-  })) }
-end
+local function automationUnsent(reason) return automationFail("ACTION.NOT_SENT", reason) end
 
 function Actions.SetToolbeltAutomation(fields)
-  if type(fields) ~= "table" then
-    return automationProblem("the fields must be a table { sell, repair }")
-  end
+  if type(fields) ~= "table" then return automationProblem("the fields must be a table { sell, repair }") end
 
-  if fields.sell ~= nil and type(fields.sell) ~= "boolean" then
-    return automationProblem("sell must be a boolean")
-  end
+  if fields.sell ~= nil and type(fields.sell) ~= "boolean" then return automationProblem("sell must be a boolean") end
 
-  if fields.repair ~= nil and type(fields.repair) ~= "boolean" then
-    return automationProblem("repair must be a boolean")
-  end
+  if fields.repair ~= nil and type(fields.repair) ~= "boolean" then return automationProblem("repair must be a boolean") end
 
-  if fields.sell == nil and fields.repair == nil then
-    return automationProblem("sell or repair is required")
-  end
+  if fields.sell == nil and fields.repair == nil then return automationProblem("sell or repair is required") end
 
   local options = EbonAPI.Lib.safeGet(EbonAPI.Ebonhold.OptionsService)
 
-  if type(options) ~= "table" or type(options.SetSetting) ~= "function" then
-    return automationUnsent("ProjectEbonhold is not loaded or has no options service")
-  end
+  if type(options) ~= "table" or type(options.SetSetting) ~= "function" then return automationUnsent("ProjectEbonhold is not loaded or has no options service") end
 
   local pairsToWrite = { { "vendorAutoSell", fields.sell }, { "vendorAutoRepair", fields.repair } }
 
@@ -265,9 +193,7 @@ function Actions.SetToolbeltAutomation(fields)
     if pair[2] ~= nil then
       local ok, err = pcall(options.SetSetting, options, pair[1], pair[2])
 
-      if not ok then
-        return automationUnsent("ProjectEbonhold raised: " .. tostring(err))
-      end
+      if not ok then return automationUnsent("ProjectEbonhold raised: " .. tostring(err)) end
     end
   end
 

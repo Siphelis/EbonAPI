@@ -42,40 +42,27 @@ local function translate(key, default)
 end
 
 local function rgba(color, fallback)
-  if type(color) == "number" then
-    return floor(color / 65536) % 256 / 255, floor(color / 256) % 256 / 255, color % 256 / 255, 1
-  end
+  if type(color) == "number" then return floor(color / 65536) % 256 / 255, floor(color / 256) % 256 / 255, color % 256 / 255, 1 end
 
-  if type(color) == "table" then
-    return color[1] or color.r or 1, color[2] or color.g or 1, color[3] or color.b or 1, color[4] or color.a or 1
-  end
+  if type(color) == "table" then return color[1] or color.r or 1, color[2] or color.g or 1, color[3] or color.b or 1, color[4] or color.a or 1 end
 
   return fallback[1], fallback[2], fallback[3], fallback[4]
 end
 
+local EXPECTS = {
+  { "name", "string", "a text" }, { "subtitle", "string", "a text" },
+  { "count", "number", "a number" }, { "missing", "number", "a number" },
+  { "echoes", "table", "a table" }, { "onClick", "function", "a function" },
+  { "selected", "boolean", "a boolean" },
+}
+
 local function checkSpec(owner, spec, level)
-  for _, name in ipairs({ "name", "subtitle" }) do
-    if spec[name] ~= nil and type(spec[name]) ~= "string" then
-      error(format("EbonAPI: %s: buildCard %s expects a text, got %s", owner, name, tostring(spec[name])), level + 1)
+  for _, rule in ipairs(EXPECTS) do
+    local name = rule[1]
+
+    if spec[name] ~= nil and type(spec[name]) ~= rule[2] then
+      error(format("EbonAPI: %s: buildCard %s expects %s, got %s", owner, name, rule[3], tostring(spec[name])), level + 1)
     end
-  end
-
-  for _, name in ipairs({ "count", "missing" }) do
-    if spec[name] ~= nil and type(spec[name]) ~= "number" then
-      error(format("EbonAPI: %s: buildCard %s expects a number, got %s", owner, name, tostring(spec[name])), level + 1)
-    end
-  end
-
-  if spec.echoes ~= nil and type(spec.echoes) ~= "table" then
-    error(format("EbonAPI: %s: buildCard echoes expects a table, got %s", owner, tostring(spec.echoes)), level + 1)
-  end
-
-  if spec.onClick ~= nil and type(spec.onClick) ~= "function" then
-    error(format("EbonAPI: %s: buildCard onClick expects a function, got %s", owner, tostring(spec.onClick)), level + 1)
-  end
-
-  if spec.selected ~= nil and type(spec.selected) ~= "boolean" then
-    error(format("EbonAPI: %s: buildCard selected expects a boolean, got %s", owner, tostring(spec.selected)), level + 1)
   end
 end
 
@@ -96,7 +83,7 @@ local function newIcon(box)
   icon.back = icon:CreateTexture(nil, "BACKGROUND")
   icon.back:SetAllPoints(icon)
   icon.back:SetTexture(Bricks.media("circle"))
-    icon.pic = icon:CreateTexture(nil, "BORDER")
+  icon.pic = icon:CreateTexture(nil, "BORDER")
   icon.pic:SetPoint("TOPLEFT", icon, "TOPLEFT", 3, -3)
   icon.pic:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -3, 3)
   icon.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -132,19 +119,9 @@ local function layoutIcons(box)
 
     if type(echo) == "table" then
       icon.ring:SetVertexColor(rgba(echo.color, { rgba(widget("empty", EMPTY_COLOR), EMPTY_COLOR) }))
-      if echo.icon then
-        icon.pic:SetTexture(echo.icon)
-        icon.pic:Show()
-      else
-        icon.pic:Hide()
-      end
-
-      if echo.locked then
-        icon.lock:Show()
-      else
-        icon.lock:Hide()
-      end
-
+      if echo.icon then icon.pic:SetTexture(echo.icon) end
+      icon.pic[echo.icon and "Show" or "Hide"](icon.pic)
+      icon.lock[echo.locked and "Show" or "Hide"](icon.lock)
       icon:Show()
     else
       icon:Hide()

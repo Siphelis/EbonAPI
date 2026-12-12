@@ -79,16 +79,10 @@ end
 
 Keys.packetOf = packetOf
 
--- Fingerprints are sums: a key weighs fnv64(name "=" state), a packet is the sum (modulo 2^64) of
--- its keys, an addon the sum of its packets. A sum does not depend on the order of its terms, so
--- put and remove update it by taking the old line out and putting the new one in (O(1)), and
--- nothing is sorted. The sums of an addon are built once (O(keys)) when first asked for.
 local function sumsOf(addon, own)
   local hi, lo = sumHi[addon], sumLo[addon]
 
-  if hi then
-    return hi, lo
-  end
+  if hi then return hi, lo end
 
   hi, lo = {}, {}
 
@@ -108,7 +102,6 @@ local function sumsOf(addon, own)
   return hi, lo
 end
 
--- One key went from old to new (either may be nil): update the sums that exist, drop what depends on them.
 local function touch(addon, name, old, new)
   local hi, lo = sumHi[addon], sumLo[addon]
   local at = packetOf(name) + 1
@@ -141,35 +134,23 @@ local function offender(text, pattern)
   local at = find(text, pattern)
   local char = match(text, "^[\192-\255][\128-\191]*", at) or sub(text, at, at)
 
-  if char == " " then
-    return "a space"
-  end
+  if char == " " then return "a space" end
 
   local code = byte(char)
 
-  if code < 32 or code == 127 then
-    return format("a control character (byte %d)", code)
-  end
+  if code < 32 or code == 127 then return format("a control character (byte %d)", code) end
 
   return format('the character "%s"', char)
 end
 
 local function nameProblem(name)
-  if type(name) ~= "string" then
-    return "share key name must be a string, got " .. type(name)
-  end
+  if type(name) ~= "string" then return "share key name must be a string, got " .. type(name) end
 
-  if name == "" then
-    return "share key name is empty"
-  end
+  if name == "" then return "share key name is empty" end
 
-  if find(name, "[^%w_]") then
-    return format('share key "%s" contains %s (allowed: %s)', name, offender(name, "[^%w_]"), NAME_ALLOWED)
-  end
+  if find(name, "[^%w_]") then return format('share key "%s" contains %s (allowed: %s)', name, offender(name, "[^%w_]"), NAME_ALLOWED) end
 
-  if len(name) > NAME_MAX then
-    return format('share key "%s" is %d characters long (maximum %d)', name, len(name), NAME_MAX)
-  end
+  if len(name) > NAME_MAX then return format('share key "%s" is %d characters long (maximum %d)', name, len(name), NAME_MAX) end
 
   return nil
 end
@@ -185,9 +166,7 @@ local function readState(name, state)
     return nil, format('share key "%s": state must be a whole number, got %s', name, type(state))
   end
 
-  if not value or value ~= floor(value) or value < 0 or value > WHOLE_MAX then
-    return nil, format('share key "%s": state %s is not a whole number (0 to %s)', name, shown, WHOLE_TEXT)
-  end
+  if not value or value ~= floor(value) or value < 0 or value > WHOLE_MAX then return nil, format('share key "%s": state %s is not a whole number (0 to %s)', name, shown, WHOLE_TEXT) end
 
   return format("%.0f", value)
 end
@@ -195,9 +174,7 @@ end
 function Keys.read(name, state)
   local problem = nameProblem(name)
 
-  if problem then
-    return nil, problem
-  end
+  if problem then return nil, problem end
 
   return readState(name, state)
 end
@@ -224,9 +201,7 @@ function Keys.put(addon, name, state)
 
   local old = own[name]
 
-  if old == state then
-    return false
-  end
+  if old == state then return false end
 
   own[name] = state
   touch(addon, name, old, state)
@@ -245,9 +220,7 @@ function Keys.remove(addon, name)
   local own = held[addon]
   local old = own and own[name]
 
-  if old == nil then
-    return false
-  end
+  if old == nil then return false end
 
   own[name] = nil
   touch(addon, name, old, nil)
@@ -284,9 +257,7 @@ end
 function Keys.names(addon)
   local own = base()[addon]
 
-  if not own then
-    return {}
-  end
+  if not own then return {} end
 
   return sortedNames(own)
 end
@@ -294,15 +265,11 @@ end
 function Keys.part(addon)
   local own = base()[addon]
 
-  if not own then
-    return nil
-  end
+  if not own then return nil end
 
   local cached = parts[addon]
 
-  if cached then
-    return cached
-  end
+  if cached then return cached end
 
   local hi, lo = sumsOf(addon, own)
   local sHi, sLo = 0, 0
@@ -317,13 +284,10 @@ function Keys.part(addon)
   return cached
 end
 
--- The 16 packet fingerprints, 11 characters each. Read only: the table is kept.
 function Keys.packets(addon)
   local own = base()[addon]
 
-  if not own then
-    return EMPTY
-  end
+  if not own then return EMPTY end
 
   local hi, lo = sumsOf(addon, own)
   local cached = packets[addon]
@@ -359,9 +323,7 @@ function Keys.namesIn(addon, wanted)
   local own = base()[addon]
   local names = {}
 
-  if not own then
-    return names
-  end
+  if not own then return names end
 
   for name in pairs(own) do
     if wanted[packetOf(name)] then
@@ -374,7 +336,6 @@ function Keys.namesIn(addon, wanted)
   return names
 end
 
--- Read only: the sorted list lives until an addon appears or goes away.
 function Keys.addons()
   local held = base()
 

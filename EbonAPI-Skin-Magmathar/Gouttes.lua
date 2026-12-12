@@ -671,6 +671,18 @@ local function lancerDepuis(xe, ye, rayon)
   return true, angle, libre, S, es
 end
 
+local function densite()
+  local P = EbonAPI and EbonAPI.Parameters
+  local lire = P and P.animationDensity
+  if type(lire) ~= "function" then return 1 end
+  return lire() or 1
+end
+
+local function mise(n, d)
+  if d <= 0 then return 0 end
+  return min(MAX_PAR_CADRE, max(1, floor(n * d + 0.5)))
+end
+
 local function orbite(cadre, ancre, rayon)
   local R = { n = 0, occ = {} }
   local places = {}
@@ -814,12 +826,13 @@ local function orbite(cadre, ancre, rayon)
       o.repos = o.repos - dt
       if o.repos <= 0 then o.repos = nil end
     end
+    local permises = mise(ORBITE_GOUTTES, densite())
     for g = 1, ORBITE_GOUTTES do
       local G = gouttes[g]
       local place = places[g]
       if not G.on then
         G.attente = G.attente - dt
-        if G.attente <= 0 and not o.repos then
+        if G.attente <= 0 and not o.repos and g <= permises then
           if viser(G, true) then
             G.on, G.age, G.fuite = true, 0, nil
           else
@@ -970,9 +983,10 @@ end
 
 local function bornes(frame)
   local w, h = frame:GetWidth() or 0, frame:GetHeight() or 0
-  if w < TPETIT_LARGEUR or h < TPETIT_HAUTEUR then return TPETIT_MIN, TPETIT_MAX end
-  if w >= GRAND_LARGEUR and h >= GRAND_HAUTEUR then return GRAND_MIN, GRAND_MAX end
-  return PETIT_MIN, PETIT_MAX
+  local d = densite()
+  if w < TPETIT_LARGEUR or h < TPETIT_HAUTEUR then return mise(TPETIT_MIN, d), mise(TPETIT_MAX, d) end
+  if w >= GRAND_LARGEUR and h >= GRAND_HAUTEUR then return mise(GRAND_MIN, d), mise(GRAND_MAX, d) end
+  return mise(PETIT_MIN, d), mise(PETIT_MAX, d)
 end
 
 local function avancer(S, elapsed)
@@ -1045,13 +1059,8 @@ end
 
 local evaluerTout
 local PAS = 1 / 20
-local cumul = 0
 
-local function pas(_, ecoule)
-  cumul = cumul + ecoule
-  if cumul < PAS then return end
-  local elapsed = cumul
-  cumul = 0
+local function pas(elapsed)
   local stale = false
   for i = 1, nbActifs do
     local S = actifs[i]
@@ -1065,9 +1074,10 @@ local function pas(_, ecoule)
 end
 
 local function reglageActif()
-  local lire = EbonAPI and EbonAPI.GetBackgroundAnimations
+  local P = EbonAPI and EbonAPI.Parameters
+  local lire = P and P.animating
   if type(lire) ~= "function" then return true end
-  return lire(EbonAPI) ~= false
+  return lire() and true or false
 end
 
 evaluerTout = function()
@@ -1098,8 +1108,7 @@ evaluerTout = function()
   for i = n + 1, nbActifs do actifs[i] = nil end
   nbActifs = n
   if not moteur then
-    moteur = CreateFrame("Frame", nil, UIParent)
-    moteur:SetScript("OnUpdate", pas)
+    moteur = EbonAPI.LivingPage.kit.clock(UIParent, pas, PAS, "MagmatharGouttes")
     moteur:Hide()
   end
   local veut = n > 0
@@ -1126,7 +1135,13 @@ end)
 
 if EbonAPI and EbonAPI.On then
   EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-    if name == "backgroundAnimations" then evaluerTout() end
+    if name == "animationQuality" then
+      for frame in pairs(connus) do
+        local S = etats[frame]
+        if S then S.tcible = 0 end
+      end
+      evaluerTout()
+    end
   end)
 end
 

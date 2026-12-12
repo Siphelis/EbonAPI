@@ -7,11 +7,6 @@ local Palette = EbonAPI.Palette
 local Modules = EbonAPI.ModuleLoader
 
 local gsub = string.gsub
-
--- The game's addon list (Esc, AddOns) writes each title from the `.toc`, whose color is fixed. EbonAPI and its
--- modules are repainted here in the accent color of the interface, so they follow the player's choice. The
--- character screen cannot do it: no addon code runs there, and the list shows the plain `.toc` titles.
-
 local hooked = false
 
 local function bare(text)
@@ -45,9 +40,7 @@ function AddonList.refresh()
 end
 
 function AddonList.install()
-  if hooked or type(rawget(_G, "AddonList_Update")) ~= "function" then
-    return
-  end
+  if hooked or type(rawget(_G, "AddonList_Update")) ~= "function" then return end
 
   hooked = true
 

@@ -1,22 +1,16 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueStrips = EbonAPI.QueueStrips or {}
 
--- The History tab of the send queue window: four heat strips of 150 cells (two seconds each, the
--- larger of the two), an axis, then ten thumbnails of 30 seconds. `:SetHistory(Queue.history(300))`
--- repaints only the cells, texts and bars whose values changed; nothing is created after the build.
-
 local QueueStrips = EbonAPI.QueueStrips
-local Skins = EbonAPI.Skins
 local Palette = EbonAPI.Palette
 local Bricks = EbonAPI.Bricks
 local QueueParts = EbonAPI.QueueParts
 
 local floor, ceil, max, min, format = math.floor, math.ceil, math.max, math.min, string.format
-local pcall, tonumber, tostring, type = pcall, tonumber, tostring, type
+local pcall, tonumber = pcall, tonumber
 
 local THEME = Palette.THEME
 local CELLS, SECONDS, TILES, STEP, BARS = 150, 300, 10, 30, 6
--- top of the flow text in a thumbnail: it takes two lines (in, then out), the thumbnail is raised to hold them
 local FLOW_Y = 58
 local SERIES = {
   { id = "len", title = "QUEUEVIEW_HIST_LEN", scale = 500, color = "heading", kind = "number" },
@@ -25,18 +19,29 @@ local SERIES = {
   { id = "peak", title = "QUEUEVIEW_HIST_WAIT", scale = 60, color = "caution", kind = "seconds" },
 }
 
-local word = EbonAPI.QueueParts.word
+local word, S, num, tint = QueueParts.word, QueueParts.value, QueueParts.num, QueueParts.tint
 
-local S = EbonAPI.QueueParts.value
-local num = EbonAPI.QueueParts.num
+local function put(obj, point, rel, x, y, w, relPoint)
+  obj:ClearAllPoints()
+  obj:SetPoint(point, rel, relPoint or point, x, y)
+  if w then
+    obj:SetWidth(w)
+  end
+end
+
+local function memText(stats, mem, key, fs, text)
+  if mem[key] ~= text then
+    mem[key] = text
+    fs:SetText(text)
+    stats.paints = stats.paints + 1
+  end
+end
 
 local function sig(key)
   local color = THEME[key] or THEME.text
 
   return color[1] + color[2] * 1000 + color[3] * 1000000
 end
-
-local tint = EbonAPI.QueueParts.tint
 
 local function relative(t)
   if t == 0 then
@@ -88,7 +93,6 @@ local function box(frame, shape, bgKey, edgeKey)
   tint(frame, "SetBackdropBorderColor", edgeKey, 1)
 end
 
--- The value of second `i` (1 to 300, oldest first) of a series, zero before the history starts.
 local function at(list, n, i)
   local real = i - (SECONDS - n)
   if real < 1 then
@@ -113,9 +117,7 @@ function QueueStrips.history(parent, opts)
 
   local function tip(row, index)
     local line = strip.rows[row]
-    if not line or not GameTooltip then
-      return
-    end
+    if not line or not GameTooltip then return end
 
     GameTooltip:SetOwner(line.heat, "ANCHOR_TOP")
     GameTooltip:ClearLines()
@@ -132,9 +134,8 @@ function QueueStrips.history(parent, opts)
 
   for r, spec in ipairs(SERIES) do
     local line = { spec = spec, values = {}, cells = {}, alphas = {}, mem = {} }
-    line.name = Bricks.text(frame, "small", "muted")
+    line.name, line.value = Bricks.text(frame, "small", "muted"), Bricks.text(frame, "normal", "title")
     line.name:SetJustifyH("LEFT")
-    line.value = Bricks.text(frame, "normal", "title")
     line.value:SetJustifyH("LEFT")
     line.heat = CreateFrame("Frame", nil, frame)
     line.heat:EnableMouse(true)
@@ -229,20 +230,14 @@ function QueueStrips.history(parent, opts)
 
     for r, line in ipairs(self.rows) do
       local y = -(r - 1) * (rowH + gapRow)
-      line.name:ClearAllPoints()
-      line.name:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y - 1)
-      line.name:SetWidth(labelW)
-      line.value:ClearAllPoints()
-      line.value:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y - 14)
-      line.value:SetWidth(labelW)
-      line.heat:ClearAllPoints()
-      line.heat:SetPoint("TOPLEFT", frame, "TOPLEFT", labelW + 10, y)
+      put(line.name, "TOPLEFT", frame, 0, y - 1, labelW)
+      put(line.value, "TOPLEFT", frame, 0, y - 14, labelW)
+      put(line.heat, "TOPLEFT", frame, labelW + 10, y)
       line.heat:SetSize(heatW, rowH)
       line.cellWidth, line.inset = cw, inset
       for g = 1, CELLS do
         local cell = line.cells[g]
-        cell:ClearAllPoints()
-        cell:SetPoint("TOPLEFT", line.heat, "TOPLEFT", inset + (g - 1) * cw, -inset)
+        put(cell, "TOPLEFT", line.heat, inset + (g - 1) * cw, -inset)
         cell:SetSize(cw, rowH - inset * 2)
       end
 
@@ -252,13 +247,12 @@ function QueueStrips.history(parent, opts)
     local axisY = -4 * (rowH + gapRow) + gapRow - 2
     local span = heatW / 5
     for i, text in ipairs(self.axis) do
-      text:ClearAllPoints()
       if i == 1 then
-        text:SetPoint("TOPLEFT", frame, "TOPLEFT", labelW + 10, axisY)
+        put(text, "TOPLEFT", frame, labelW + 10, axisY)
       elseif i == 6 then
-        text:SetPoint("TOPRIGHT", frame, "TOPLEFT", labelW + 10 + heatW, axisY)
+        put(text, "TOPRIGHT", frame, labelW + 10 + heatW, axisY, nil, "TOPLEFT")
       else
-        text:SetPoint("TOP", frame, "TOPLEFT", labelW + 10 + (i - 1) * span, axisY)
+        put(text, "TOP", frame, labelW + 10 + (i - 1) * span, axisY, nil, "TOPLEFT")
       end
     end
 
@@ -267,24 +261,15 @@ function QueueStrips.history(parent, opts)
     local tileW = max(20, (width - gap * (TILES - 1)) / TILES)
     local barW = max(2, min(10, floor((tileW - 12 - (BARS - 1) * 2) / BARS)))
     for j, tile in ipairs(self.tiles) do
-      tile:ClearAllPoints()
-      tile:SetPoint("TOPLEFT", frame, "TOPLEFT", (j - 1) * (tileW + gap), tilesY)
+      put(tile, "TOPLEFT", frame, (j - 1) * (tileW + gap), tilesY)
       tile:SetSize(tileW, tileH)
-      tile.when:ClearAllPoints()
-      tile.when:SetPoint("TOPLEFT", tile, "TOPLEFT", 6, -5)
-      tile.when:SetWidth(tileW - 8)
+      put(tile.when, "TOPLEFT", tile, 6, -5, tileW - 8)
       for k, bar in ipairs(tile.bars) do
-        bar:ClearAllPoints()
-        bar:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", 6 + (k - 1) * (barW + 2), tileH - 42)
-        bar:SetWidth(barW)
+        put(bar, "BOTTOMLEFT", tile, 6 + (k - 1) * (barW + 2), tileH - 42, barW)
       end
 
-      tile.avg:ClearAllPoints()
-      tile.avg:SetPoint("TOPLEFT", tile, "TOPLEFT", 6, -45)
-      tile.avg:SetWidth(tileW - 8)
-      tile.flow:ClearAllPoints()
-      tile.flow:SetPoint("TOPLEFT", tile, "TOPLEFT", 6, -FLOW_Y)
-      tile.flow:SetWidth(tileW - 8)
+      put(tile.avg, "TOPLEFT", tile, 6, -45, tileW - 8)
+      put(tile.flow, "TOPLEFT", tile, 6, -FLOW_Y, tileW - 8)
       tile.flow:SetHeight(2 * line)
       tile.mem.box = nil
       tile.mem.heights = nil
@@ -334,11 +319,7 @@ function QueueStrips.history(parent, opts)
 
       local recolor = line.mem.color ~= colorSig
       line.mem.color = colorSig
-      if line.mem.name ~= word(spec.title) then
-        line.mem.name = word(spec.title)
-        line.name:SetText(line.mem.name)
-        stats.paints = stats.paints + 1
-      end
+      memText(stats, line.mem, "name", line.name, word(spec.title))
 
       for g = 1, CELLS do
         local i = (g - 1) * 2 + 1
@@ -350,7 +331,7 @@ function QueueStrips.history(parent, opts)
         local cell = line.cells[g]
         if recolor then
           tint(cell, "SetVertexColor", spec.color, 1)
-          line.alphas[g] = nil -- the tint resets the region alpha: force the SetAlpha below
+          line.alphas[g] = nil
         end
 
         if line.alphas[g] ~= alpha then
@@ -362,11 +343,7 @@ function QueueStrips.history(parent, opts)
 
       local current = at(list, n, SECONDS)
       local text = shown(spec.kind, current)
-      if line.mem.text ~= text then
-        line.mem.text = text
-        line.value:SetText(text)
-        stats.paints = stats.paints + 1
-      end
+      memText(stats, line.mem, "text", line.value, text)
 
       if line.tipIndex then
         tip(r, line.tipIndex)
@@ -395,23 +372,9 @@ function QueueStrips.history(parent, opts)
         stats.paints = stats.paints + 1
       end
 
-      if tile.mem.when ~= when then
-        tile.mem.when = when
-        tile.when:SetText(when)
-        stats.paints = stats.paints + 1
-      end
-
-      if tile.mem.avg ~= avg then
-        tile.mem.avg = avg
-        tile.avg:SetText(avg)
-        stats.paints = stats.paints + 1
-      end
-
-      if tile.mem.flow ~= flow then
-        tile.mem.flow = flow
-        tile.flow:SetText(flow)
-        stats.paints = stats.paints + 1
-      end
+      memText(stats, tile.mem, "when", tile.when, when)
+      memText(stats, tile.mem, "avg", tile.avg, avg)
+      memText(stats, tile.mem, "flow", tile.flow, flow)
 
       local barColor = sig("heading")
       local recolor = tile.mem.barColor ~= barColor

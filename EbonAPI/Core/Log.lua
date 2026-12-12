@@ -1,9 +1,7 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Log = {}
 
-local Log = EbonAPI.Log
-local Lib = EbonAPI.Lib
-local Handle = EbonAPI.Handle
+local Log, Lib, Handle = EbonAPI.Log, EbonAPI.Lib, EbonAPI.Handle
 
 local type, tostring, select = type, tostring, select
 local format, concat = string.format, table.concat
@@ -23,9 +21,7 @@ Log.LEVELS = {
 local function join(...)
   local count = select("#", ...)
 
-  if count == 1 then
-    return tostring((...))
-  end
+  if count == 1 then return tostring((...)) end
 
   local parts = {}
 
@@ -41,26 +37,17 @@ local CAPACITY = 128
 Log.CAPACITY = CAPACITY
 
 local tAt, tKind, tOwner, tA, tB = {}, {}, {}, {}, {}
-local cursor = 0
-local filled = 0
+local cursor, filled = 0, 0
 
-local debugOwners = {}
-local debugAll = false
-local counts = {}
+local debugOwners, debugAll, counts = {}, false, {}
 
 function Log.trace(kind, owner, a, b, at)
   cursor = cursor % CAPACITY + 1
 
-  tAt[cursor] = at or (GetTime and GetTime() or 0)
-  tKind[cursor] = kind
-  tOwner[cursor] = owner
-  tA[cursor] = a
-  tB[cursor] = b
+  tAt[cursor], tKind[cursor], tOwner[cursor], tA[cursor], tB[cursor] = at or (GetTime and GetTime() or 0), kind, owner, a, b
   counts[kind] = (counts[kind] or 0) + 1
 
-  if filled < CAPACITY then
-    filled = filled + 1
-  end
+  if filled < CAPACITY then filled = filled + 1 end
 end
 
 function Log.count(kind)
@@ -115,9 +102,7 @@ function Log.error(owner, ...)
 end
 
 function Log.debug(owner, ...)
-  if Log.isDebug(owner) then
-    Log.trace("debug", owner, join(...))
-  end
+  if Log.isDebug(owner) then Log.trace("debug", owner, join(...)) end
 end
 
 local TRACE_CAPACITY = 32
@@ -126,13 +111,9 @@ local rings = {}
 local function raw(value)
   local kind = type(value)
 
-  if kind == "string" or kind == "number" or kind == "boolean" then
-    return value
-  end
+  if kind == "string" or kind == "number" or kind == "boolean" then return value end
 
-  if value == nil then
-    return nil
-  end
+  if value == nil then return nil end
 
   return kind
 end
@@ -148,23 +129,16 @@ function Log.note(owner, kind, a, b)
   local cursor = ring.cursor % TRACE_CAPACITY + 1
 
   ring.cursor = cursor
-  ring.at[cursor] = GetTime and GetTime() or 0
-  ring.kind[cursor] = kind
-  ring.a[cursor] = raw(a)
-  ring.b[cursor] = raw(b)
+  ring.at[cursor], ring.kind[cursor], ring.a[cursor], ring.b[cursor] = GetTime and GetTime() or 0, kind, raw(a), raw(b)
 
-  if ring.filled < TRACE_CAPACITY then
-    ring.filled = ring.filled + 1
-  end
+  if ring.filled < TRACE_CAPACITY then ring.filled = ring.filled + 1 end
 end
 
 function Log.recent(owner, limit)
   local lines = {}
   local ring = rings[owner]
 
-  if not ring then
-    return lines
-  end
+  if not ring then return lines end
 
   local now = GetTime and GetTime() or 0
   local index = ring.cursor
@@ -172,23 +146,17 @@ function Log.recent(owner, limit)
   limit = limit or 10
 
   for _ = 1, ring.filled do
-    if #lines >= limit then
-      break
-    end
+    if #lines >= limit then break end
 
     local text = ring.a[index] ~= nil and tostring(ring.a[index]) or ""
 
-    if ring.b[index] ~= nil then
-      text = text .. " " .. tostring(ring.b[index])
-    end
+    if ring.b[index] ~= nil then text = text .. " " .. tostring(ring.b[index]) end
 
     lines[#lines + 1] = format("%6.1fs  %-5s  %-14s  %s", now - ring.at[index], ring.kind[index], owner, text)
 
     index = index - 1
 
-    if index == 0 then
-      index = ring.filled
-    end
+    if index == 0 then index = ring.filled end
   end
 
   return lines

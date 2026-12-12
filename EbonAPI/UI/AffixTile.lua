@@ -5,13 +5,11 @@ local Kit = EbonAPI.Kit
 local Palette = EbonAPI.Palette
 
 local format, lower = string.format, string.lower
-local type, tostring, pairs = type, tostring, pairs
+local type, tostring, pairs, ipairs = type, tostring, pairs, ipairs
 local floor = math.floor
 
-local WIDTH, HEIGHT = 62, 78
-local SIZE = 38
+local WIDTH, HEIGHT, SIZE, RIM = 62, 78, 38, 1
 local ICON = SIZE * 0.8
-local RIM = 1
 local ASSETS = "Interface\\AddOns\\ProjectEbonhold\\assets\\"
 local SWIRL = "Interface\\Cooldown\\star4"
 local NAME_GAP = 2
@@ -55,41 +53,35 @@ local function colorOf(category)
   return rgb("palette.muted")
 end
 
+local CHECKS = {
+  { "category", "string", "text" },
+  { "equipped", "boolean", "a boolean" },
+  { "bagged", "boolean", "a boolean" },
+  { "rank", "number", "a number" },
+  { "text", "string", "text" },
+  { "label", "string", "text" },
+  { "icon", "string", "text" },
+  { "iconSize", "number", "a number" },
+}
+
 local function checkAffixTile(owner, spec, level)
-  if spec.category ~= nil and type(spec.category) ~= "string" then
-    error(format("EbonAPI: %s: affixTile category expects a text, got %s", owner, tostring(spec.category)), level + 1)
-  end
-
-  if spec.state ~= nil and not STATES[spec.state] then
-    error(format("EbonAPI: %s: affixTile state expects equipped, learned, bag or unlearned, got %s", owner,
-      tostring(spec.state)), level + 1)
-  end
-
-  for _, name in pairs({ "equipped", "bagged" }) do
-    if spec[name] ~= nil and type(spec[name]) ~= "boolean" then
-      error(format("EbonAPI: %s: affixTile %s expects a boolean, got %s", owner, name, tostring(spec[name])), level + 1)
+  for i, c in ipairs(CHECKS) do
+    if i == 2 and spec.state ~= nil and not STATES[spec.state] then
+      error(format("EbonAPI: %s: affixTile state expects equipped, learned, bag or unlearned, got %s", owner,
+        tostring(spec.state)), level + 1)
     end
-  end
 
-  if spec.rank ~= nil and type(spec.rank) ~= "number" then
-    error(format("EbonAPI: %s: affixTile rank expects a number, got %s", owner, tostring(spec.rank)), level + 1)
-  end
+    local v = spec[c[1]]
 
-  for _, name in pairs({ "text", "label", "icon" }) do
-    if spec[name] ~= nil and type(spec[name]) ~= "string" then
-      error(format("EbonAPI: %s: affixTile %s expects a text, got %s", owner, name, tostring(spec[name])), level + 1)
+    if v ~= nil and type(v) ~= c[2] then
+      error(format("EbonAPI: %s: affixTile %s expects %s, got %s", owner, c[1], c[3] == "text" and "a text" or c[3],
+        tostring(v)), level + 1)
     end
-  end
-
-  if spec.iconSize ~= nil and type(spec.iconSize) ~= "number" then
-    error(format("EbonAPI: %s: affixTile iconSize expects a number, got %s", owner, tostring(spec.iconSize)), level + 1)
   end
 end
 
 local function setAnimations(tile, on)
-  if not tile.animations then
-    return
-  end
+  if not tile.animations then return end
 
   for _, group in pairs(tile.animations) do
     if on then
@@ -162,8 +154,6 @@ local function render(tile)
   tile.ring:SetVertexColor(cr * shade, cg * shade, cb * shade, 1)
 
   if type(spec.icon) == "string" then
-    tile.picture:Show()
-
     if tile.picture.path ~= spec.icon then
       tile.picture.path = spec.icon
       SetPortraitToTexture(tile.picture, spec.icon)
@@ -171,6 +161,7 @@ local function render(tile)
 
     tile.picture:SetDesaturated(not learned)
     tile.picture:SetVertexColor(shade, shade, shade, 1)
+    tile.picture:Show()
     tile.rank:ClearAllPoints()
     tile.rank:SetPoint("BOTTOM", tile.ring, "BOTTOM", 0, -2)
   else
@@ -214,7 +205,6 @@ local function render(tile)
   else
     tile.name:SetTextColor(nr * DIM, ng * DIM, nb * DIM, 1)
   end
-
 end
 
 local function newAffixTile(owner, parent, spec)

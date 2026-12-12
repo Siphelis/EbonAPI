@@ -512,20 +512,38 @@ function Profiles.Merged(name, sig)
     return sig ~= nil and merged[name] == sig
 end
 
-function Profiles.EachSlot(fn)
-    for name, value in pairs(Players()) do
-        if type(value) == "string" then
-            local class = ClassOf(value)
-            for slot, hash, text, lf in gmatch(value, SLOT) do
-                if lf == EMPTY_L then lf = "" elseif lf == "" then lf = nil end
-                fn(name, class, tonumber(slot), hash, text, lf)
-            end
-        else
-            for slot, text in pairs(value.e) do
-                fn(name, value.c, slot, value.h[slot], text, value.l and value.l[slot])
-            end
+local function eachSlotOf(name, value, fn)
+    if type(value) == "string" then
+        local class = ClassOf(value)
+        for slot, hash, text, lf in gmatch(value, SLOT) do
+            if lf == EMPTY_L then lf = "" elseif lf == "" then lf = nil end
+            fn(name, class, tonumber(slot), hash, text, lf)
+        end
+    else
+        for slot, text in pairs(value.e) do
+            fn(name, value.c, slot, value.h[slot], text, value.l and value.l[slot])
         end
     end
+end
+
+function Profiles.EachSlot(fn)
+    for name, value in pairs(Players()) do
+        eachSlotOf(name, value, fn)
+    end
+end
+
+function Profiles.EachSlotOf(name, fn)
+    local value = Players()[name]
+    if value ~= nil then eachSlotOf(name, value, fn) end
+end
+
+function Profiles.PlayerNames()
+    local names, n = {}, 0
+    for name in pairs(Players()) do
+        n = n + 1
+        names[n] = name
+    end
+    return names
 end
 
 function Profiles.Get(name)

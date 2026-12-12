@@ -1,62 +1,41 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Affixes = {}
 
-local Affixes = EbonAPI.Affixes
-local Bus = EbonAPI.Bus
+local Affixes, Bus = EbonAPI.Affixes, EbonAPI.Bus
 
 local type, pairs, tonumber, strsplit, gsub, concat = type, pairs, tonumber, strsplit, string.gsub, table.concat
 local sub, match, format = string.sub, string.match, string.format
 
-local MIN_ENCHANT = 10000
-local CHANGE_ID = "affixes-changed"
-local CHANGE_DELAY = 0.2
-local OPCODE_LEARNED = 513
+local MIN_ENCHANT, CHANGE_ID, CHANGE_DELAY, OPCODE_LEARNED = 10000, "affixes-changed", 0.2, 513
 
-local learnedReceived = false
-local learnedSpells = nil
-local learnedFamilies = {}
-local linePrefixes = {}
-local bagSignature = nil
+local learnedReceived, learnedSpells, learnedFamilies, linePrefixes, bagSignature = false, nil, {}, {}, nil
 
 local function database()
   local pe = _G.ProjectEbonhold
   local db = pe and pe.AffixDatabase
 
-  if type(db) ~= "table" then
-    return nil
-  end
-
-  return db
+  if type(db) == "table" then return db end
 end
 
 local function resolve(index, key)
   local db = database()
   local ref = db and db[index] and db[index][key]
 
-  if not ref or not db.families then
-    return nil
-  end
+  if not ref or not db.families then return nil end
 
   local family = db.families[ref.familyId]
 
-  if not family then
-    return nil
-  end
+  if not family then return nil end
 
   return { familyId = ref.familyId, rank = ref.rank, family = family, entry = family.ranks and family.ranks[ref.rank] }
 end
 
 local function enchantOf(link)
-  if type(link) ~= "string" then
-    return nil
-  end
+  if type(link) ~= "string" then return nil end
 
-  local field = select(8, strsplit(":", link))
-  local enchantId = tonumber(field)
+  local enchantId = tonumber((select(8, strsplit(":", link))))
 
-  if not enchantId or enchantId < MIN_ENCHANT then
-    return nil
-  end
+  if not enchantId or enchantId < MIN_ENCHANT then return nil end
 
   return enchantId
 end
@@ -64,15 +43,11 @@ end
 local function describe(link)
   local enchantId = enchantOf(link)
 
-  if not enchantId then
-    return nil
-  end
+  if not enchantId then return nil end
 
   local found = resolve("byEnchant", enchantId)
 
-  if not found then
-    return nil
-  end
+  if not found then return nil end
 
   return {
     familyId = found.familyId,
@@ -109,9 +84,7 @@ end
 function Affixes.GetFamilyName(family)
   local original = type(family) == "table" and family.name
 
-  if type(original) ~= "string" then
-    return nil
-  end
+  if type(original) ~= "string" then return nil end
 
   local source = service()
 
@@ -124,9 +97,7 @@ function Affixes.GetFamilyName(family)
     scratch.name = nil
     scratch.familyName = nil
 
-    if ok and type(translated) == "string" and translated ~= "" then
-      return translated
-    end
+    if ok and type(translated) == "string" and translated ~= "" then return translated end
   end
 
   return original
@@ -136,38 +107,27 @@ local function hasMarkers(text)
   return type(text) == "string" and text:find("@value@", 1, true) ~= nil
 end
 
-local SCAN_NAME = "EbonAPIAffixScanTooltip"
-local CARRIER_ITEM = 6948
-local clientTemplates = {}
-local scanner = nil
+local SCAN_NAME, CARRIER_ITEM, clientTemplates, scanner = "EbonAPIAffixScanTooltip", 6948, {}, nil
 
 local function carrierItem()
   for slot = 1, 19 do
     local link = GetInventoryItemLink("player", slot)
     local itemId = link and tonumber(match(link, "item:(%d+)"))
 
-    if itemId then
-      return itemId
-    end
+    if itemId then return itemId end
   end
 
   return CARRIER_ITEM
 end
 
 local function clientTemplate(enchantId)
-  if type(enchantId) ~= "number" then
-    return nil
-  end
+  if type(enchantId) ~= "number" then return nil end
 
   local cached = clientTemplates[enchantId]
 
-  if cached then
-    return cached
-  end
+  if cached then return cached end
 
-  if not scanner then
-    scanner = CreateFrame("GameTooltip", SCAN_NAME, nil, "GameTooltipTemplate")
-  end
+  scanner = scanner or CreateFrame("GameTooltip", SCAN_NAME, nil, "GameTooltipTemplate")
 
   scanner:SetOwner(WorldFrame, "ANCHOR_NONE")
   scanner:SetHyperlink(format("item:%d:%d", carrierItem(), enchantId))
@@ -199,27 +159,21 @@ local function templateOf(entry)
   local original = entry.text
   local client = hasMarkers(original) and clientTemplate(entry.enchantId)
 
-  if client then
-    return client
-  end
+  if client then return client end
 
   local source = service()
 
   if source and type(source.DisplayText) == "function" then
     local ok, translated = pcall(source.DisplayText, entry)
 
-    if ok and type(translated) == "string" and translated ~= "" and (hasMarkers(translated) or not hasMarkers(original)) then
-      return translated
-    end
+    if ok and type(translated) == "string" and translated ~= "" and (hasMarkers(translated) or not hasMarkers(original)) then return translated end
   end
 
   return original
 end
 
 function Affixes.RenderText(entry, twoHanded)
-  if type(entry) ~= "table" or type(entry.text) ~= "string" then
-    return nil
-  end
+  if type(entry) ~= "table" or type(entry.text) ~= "string" then return nil end
 
   local template = templateOf(entry)
   local ui = _G.ExtractionUI
@@ -228,9 +182,7 @@ function Affixes.RenderText(entry, twoHanded)
   if type(render) == "function" then
     local rendered = render(template, twoHanded)
 
-    if rendered then
-      return rendered
-    end
+    if rendered then return rendered end
   end
 
   local text = gsub(template, "@value@(.-)@value@", "%1")
@@ -241,11 +193,7 @@ end
 function Affixes.AllowedCategories(equipLoc)
   local source = EbonAPI.AffixSlots
 
-  if type(source) ~= "table" then
-    return nil
-  end
-
-  return source[equipLoc]
+  if type(source) == "table" then return source[equipLoc] end
 end
 
 function Affixes.GetEquipped()
@@ -281,9 +229,7 @@ function Affixes.GetBagged()
 end
 
 function Affixes.ServerPosition(bag, slot)
-  if bag == 0 then
-    return 255, 22 + slot
-  end
+  if bag == 0 then return 255, 22 + slot end
 
   return 18 + bag, slot - 1
 end
@@ -293,9 +239,7 @@ function Affixes.IsLearnedReceived()
 end
 
 function Affixes.GetLearned()
-  if not learnedReceived then
-    return nil
-  end
+  if not learnedReceived then return nil end
 
   local result = {}
 
@@ -313,9 +257,7 @@ end
 function Affixes.GetFromLink(link)
   local info = describe(link)
 
-  if not info then
-    return nil
-  end
+  if not info then return nil end
 
   local family = info.family
 
@@ -333,18 +275,12 @@ function Affixes.GetEffect(enchantId)
   return EbonAPI.AffixEffects and EbonAPI.AffixEffects[enchantId]
 end
 
-local PREFIX_LENGTH = 24
-local MAX_SCAN = 6
+local PREFIX_LENGTH, MAX_SCAN = 24, 6
 
 local function normalize(text)
-  if type(text) ~= "string" then
-    return ""
-  end
+  if type(text) ~= "string" then return "" end
 
-  text = gsub(text, "|c%x%x%x%x%x%x%x%x", "")
-  text = gsub(text, "|r", "")
-  text = gsub(text, "@value@", "")
-  text = gsub(text, "@range@", "")
+  text = gsub(gsub(gsub(gsub(text, "|c%x%x%x%x%x%x%x%x", ""), "|r", ""), "@value@", ""), "@range@", "")
 
   return (gsub(text, "[%d%p%s]", ""))
 end
@@ -352,16 +288,12 @@ end
 local function prefixesFor(enchantId)
   local cached = linePrefixes[enchantId]
 
-  if cached then
-    return cached
-  end
+  if cached then return cached end
 
   local found = resolve("byEnchant", enchantId)
   local entry = found and found.entry
 
-  if not entry or type(entry.text) ~= "string" then
-    return nil
-  end
+  if not entry or type(entry.text) ~= "string" then return nil end
 
   local list = {}
   local sources = { entry.text }
@@ -375,14 +307,10 @@ local function prefixesFor(enchantId)
   for index = 1, #sources do
     local prefix = sub(normalize(sources[index]), 1, PREFIX_LENGTH)
 
-    if prefix ~= "" then
-      list[#list + 1] = prefix
-    end
+    if prefix ~= "" then list[#list + 1] = prefix end
   end
 
-  if #list == 0 then
-    return nil
-  end
+  if #list == 0 then return nil end
 
   linePrefixes[enchantId] = list
 
@@ -403,9 +331,7 @@ local function matches(prefixes, current)
   local flat = normalize(current)
 
   for position = 1, #prefixes do
-    if flat:find(prefixes[position], 1, true) then
-      return true
-    end
+    if flat:find(prefixes[position], 1, true) then return true end
   end
 
   return false
@@ -414,15 +340,11 @@ end
 function Affixes.FindTooltipLine(tooltip, enchantId, hint, name)
   name = name or (tooltip and tooltip:GetName())
 
-  if not name then
-    return nil
-  end
+  if not name then return nil end
 
   local prefixes = prefixesFor(enchantId)
 
-  if not prefixes then
-    return nil
-  end
+  if not prefixes then return nil end
 
   if hint then
     local line = _G[name .. "TextLeft" .. hint]
@@ -435,9 +357,7 @@ function Affixes.FindTooltipLine(tooltip, enchantId, hint, name)
 
   local last = tooltip:NumLines()
 
-  if last > MAX_SCAN + 1 then
-    last = MAX_SCAN + 1
-  end
+  if last > MAX_SCAN + 1 then last = MAX_SCAN + 1 end
 
   for index = 2, last do
     local line = _G[name .. "TextLeft" .. index]
@@ -472,9 +392,7 @@ end
 local function onBagUpdate()
   local current = signature()
 
-  if current == bagSignature then
-    return
-  end
+  if current == bagSignature then return end
 
   bagSignature = current
   changed()
@@ -486,18 +404,14 @@ Bus.on("BAG_UPDATE", onBagUpdate)
 local function subscribeLearned()
   local Decoders = EbonAPI.Decoders
 
-  if not (Decoders and Decoders.subscribe) then
-    return false
-  end
+  if not (Decoders and Decoders.subscribe) then return false end
 
   return Decoders.subscribe(OPCODE_LEARNED, function(value)
     learnedSpells = type(value) == "table" and value.spellIds or {}
     learnedFamilies = {}
     for index = 1, #learnedSpells do
       local found = resolve("bySpell", learnedSpells[index])
-      if found then
-        learnedFamilies[found.familyId] = true
-      end
+      if found then learnedFamilies[found.familyId] = true end
     end
     learnedReceived = true
     changed()
@@ -505,9 +419,7 @@ local function subscribeLearned()
 end
 
 local function onPlayerLogin()
-  if subscribeLearned() then
-    return
-  end
+  if subscribeLearned() then return end
 
   Bus.after("affixes-learned-sub", 1, function()
     subscribeLearned()

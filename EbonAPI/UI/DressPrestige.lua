@@ -21,6 +21,8 @@ local raised = 0
 
 local function value(token) return EbonAPI.Skins.value(token) end
 
+local function cfg(name) return EbonAPI.Common.get(name) end
+
 local function look(token)
   return { style = Replace.look(token), bg = value("tree.prestige.fill"), border = value("tree.prestige.border") }
 end
@@ -85,10 +87,10 @@ local function laid(native, brick, parent, place)
   return piece
 end
 
-local function near(a, b) return math.abs((a or 0) - b) <= EbonAPI.Common.get("prestige.tolerance") end
+local function near(a, b) return math.abs((a or 0) - b) <= cfg("prestige.tolerance") end
 
 local function sized(w, h, name)
-  local size = EbonAPI.Common.get(name)
+  local size = cfg(name)
 
   return near(w, size[1]) and near(h, size[2])
 end
@@ -124,25 +126,21 @@ local function restoreBackdrops()
 end
 
 local function gameFill(region)
-  local theme = EbonAPI.Palette.THEME[EbonAPI.Common.get("prestige.gameFill")]
+  local theme = EbonAPI.Palette.THEME[cfg("prestige.gameFill")]
   local r, g, b, a = region:GetVertexColor()
 
   tinted[#tinted + 1] = {
     region = region, c = { r or 1, g or 1, b or 1, a or 1 }, desaturated = false,
     texture = region:GetTexture(), coords = { region:GetTexCoord() },
   }
-  region:SetTexture(EbonAPI.Common.get("prestige.gameFillTexture"))
+  region:SetTexture(cfg("prestige.gameFillTexture"))
   region:SetTexCoord(0, 1, 0, 1)
   region:SetDesaturated(false)
   region:SetVertexColor(theme[1], theme[2], theme[3], 1)
 end
 
 local function tintFill(region)
-  if EbonAPI.Bricks.gameArt("art.game") then
-    gameFill(region)
-
-    return
-  end
+  if EbonAPI.Bricks.gameArt("art.game") then return gameFill(region) end
 
   local theme = EbonAPI.Palette.THEME[value("tree.prestige.barFill")]
   if not (theme and region.GetVertexColor and region.SetVertexColor) then return end
@@ -291,7 +289,7 @@ local function fitModel(model)
   if not scene then return end
 
   local preview, area = scene.preview, scene.area
-  local pager = EbonAPI.Common.get("prestige.pagerHeight")
+  local pager = cfg("prestige.pagerHeight")
   local left, right, top, bottom = 0, 0, 0, pager
   local host = preview
 
@@ -322,8 +320,8 @@ end
 
 local function openScene(frame, preview)
   local journal = frame:GetParent()
-  local inset = EbonAPI.Common.get("prestige.sceneInset")
-  local edges = EbonAPI.Common.get("prestige.previewEdges")
+  local inset = cfg("prestige.sceneInset")
+  local edges = cfg("prestige.previewEdges")
   local area = frame.ebonapiScene
 
   placer.place(preview, {
@@ -332,7 +330,7 @@ local function openScene(frame, preview)
   })
 
   placer.place(preview.header, {
-    { "TOP", preview, "TOP", 0, edges.top - EbonAPI.Common.get("prestige.headerTop") },
+    { "TOP", preview, "TOP", 0, edges.top - cfg("prestige.headerTop") },
   })
 
   if not preview.ebonapiSceneHooked then
@@ -388,10 +386,15 @@ local function closeScene()
   EbonAPI.LivingPage.closeScene()
 
   local frame = _G.EbonholdPrestigeFrame
-  if frame and raised > 0 then
-    frame:SetFrameLevel(max(0, frame:GetFrameLevel() - raised))
-  end
+  if frame and raised > 0 then frame:SetFrameLevel(max(0, frame:GetFrameLevel() - raised)) end
   raised = 0
+end
+
+local function stopAnimated()
+  if animated then
+    animated:Hide()
+    animated = nil
+  end
 end
 
 local function setRing(frame)
@@ -408,10 +411,7 @@ local function setRing(frame)
   local fixed = frame.ebonapiPrestigeFixed
   local ring = frame.ebonapiPrestigeRing
 
-  if animated then
-    animated:Hide()
-    animated = nil
-  end
+  stopAnimated()
 
   if count then
     if fixed then fixed:Hide() end
@@ -444,25 +444,17 @@ local function setRing(frame)
     if not ring.ebonapiStillHooked then
       ring.ebonapiStillHooked = true
       ring:HookScript("OnShow", function()
-        if not EbonAPI.Parameters.prestigeAnimation() then
-          EbonAPI.Freeze.hold(ring)
-        end
+        if not EbonAPI.Parameters.animating() then EbonAPI.Freeze.hold(ring) end
       end)
 
       if hooksecurefunc then
         hooksecurefunc(count, "SetText", function()
-          if ring.ebonapiFrozen and ring:IsVisible() then
-            EbonAPI.Freeze.hold(ring)
-          end
+          if ring.ebonapiFrozen and ring:IsVisible() then EbonAPI.Freeze.hold(ring) end
         end)
       end
     end
 
-    if EbonAPI.Parameters.prestigeAnimation() then
-      EbonAPI.Freeze.release(ring)
-    else
-      EbonAPI.Freeze.hold(ring)
-    end
+    EbonAPI.Freeze[EbonAPI.Parameters.animating() and "release" or "hold"](ring)
   else
     if ring then ring:Hide() end
     if not fixed then
@@ -487,13 +479,15 @@ local function dress()
   dressed = true
   inkTexts(frame)
 
+  local sep = cfg("prestige.separator")
+
   eachRegion(frame, function(region)
     local w, h = region:GetWidth(), region:GetHeight()
-    if texturePath(region):find(EbonAPI.Common.get("prestige.circleTexture"), 1, true) then
+    if texturePath(region):find(cfg("prestige.circleTexture"), 1, true) then
       Replace.hide(region)
       frame.ebonapiCircle = { region = region, w = w, h = h }
       setRing(frame)
-    elseif near(h, EbonAPI.Common.get("prestige.separator")[2]) and w > EbonAPI.Common.get("prestige.separator")[1] then
+    elseif near(h, sep[2]) and w > sep[1] then
       Replace.hide(region)
     end
   end)
@@ -531,7 +525,7 @@ local function dress()
         end
       else
         eachRegion(child, function(region)
-          if texturePath(region):find(EbonAPI.Common.get("tree.progressTexture"), 1, true) then
+          if texturePath(region):find(cfg("tree.progressTexture"), 1, true) then
             if region:GetDrawLayer() == "BACKGROUND" then
               Replace.hide(region)
             else
@@ -555,11 +549,7 @@ end
 local function undress()
   dressed = false
   restoreBackdrops()
-
-  if animated then
-    animated:Hide()
-    animated = nil
-  end
+  stopAnimated()
 
   local fixed = _G.EbonholdPrestigeFrame and _G.EbonholdPrestigeFrame.ebonapiPrestigeFixed
   if fixed then
@@ -572,15 +562,13 @@ local function undress()
   closeScene()
   placer.giveBack()
 
-  for _, slot in pairs(slots) do
-    slot:Hide()
-  end
+  for _, slot in pairs(slots) do slot:Hide() end
 end
 
 Replace.tab("Prestige", { dress = dress, undress = undress })
 
 EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-  if name == "prestigeAnimation" and dressed then
+  if name == "animationQuality" and dressed then
     setRing(_G.EbonholdPrestigeFrame)
   end
 end)

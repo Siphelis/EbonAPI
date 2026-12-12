@@ -4,11 +4,9 @@ EbonAPI.Hash = {}
 local Hash = EbonAPI.Hash
 
 local byte, sub, len, concat = string.byte, string.sub, string.len, table.concat
-local floor = math.floor
-local bxor = bit.bxor
+local floor, bxor = math.floor, bit.bxor
 
-local TWO32 = 4294967296
-local LOW24 = 16777216
+local TWO32, LOW24 = 4294967296, 16777216
 local OFFSET_HI, OFFSET_LO = 3421674724, 2216829733
 local ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
@@ -41,9 +39,7 @@ local out = {}
 
 function Hash.encode64(hi, lo)
   for index = 11, 7, -1 do
-    local digit = lo % 64
-
-    out[index] = digits[digit]
+    out[index] = digits[lo % 64]
     lo = floor(lo / 64)
   end
 
@@ -51,22 +47,17 @@ function Hash.encode64(hi, lo)
   hi = floor(hi / 16)
 
   for index = 5, 1, -1 do
-    local digit = hi % 64
-
-    out[index] = digits[digit]
+    out[index] = digits[hi % 64]
     hi = floor(hi / 64)
   end
 
   return concat(out, "", 1, 11)
 end
 
--- 64-bit sums over two 32-bit halves (exact in a double): the order of the terms never matters.
 function Hash.add(hi, lo, hi2, lo2)
   lo = lo + lo2
 
-  if lo >= TWO32 then
-    return (hi + hi2 + 1) % TWO32, lo - TWO32
-  end
+  if lo >= TWO32 then return (hi + hi2 + 1) % TWO32, lo - TWO32 end
 
   return (hi + hi2) % TWO32, lo
 end
@@ -74,9 +65,7 @@ end
 function Hash.sub(hi, lo, hi2, lo2)
   lo = lo - lo2
 
-  if lo < 0 then
-    return (hi - hi2 - 1) % TWO32, lo + TWO32
-  end
+  if lo < 0 then return (hi - hi2 - 1) % TWO32, lo + TWO32 end
 
   return (hi - hi2) % TWO32, lo
 end
@@ -92,9 +81,7 @@ function Hash.before(a, b)
   for index = 1, size do
     local x, y = byte(a, index), byte(b, index)
 
-    if x ~= y then
-      return x < y
-    end
+    if x ~= y then return x < y end
   end
 
   return la < lb

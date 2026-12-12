@@ -109,11 +109,9 @@ end
 
 local function animated()
   local parameters = EbonAPI.Parameters
-  local read = parameters and parameters.huntAnimation
+  local read = parameters and parameters.animating
 
-  if type(read) ~= "function" then
-    return true
-  end
+  if type(read) ~= "function" then return true end
 
   return read() ~= false
 end
@@ -121,27 +119,15 @@ end
 local function dim(mark, on)
   local icon = mark.icon
 
-  if not icon then
-    return
-  end
+  if not icon or not (on or mark.dimmed) then return end
 
-  if on then
-    mark.dimmed = true
+  mark.dimmed = on or nil
 
-    if icon.SetDesaturated then
-      icon:SetDesaturated(true)
-    end
+  if icon.SetDesaturated then icon:SetDesaturated(on) end
 
-    icon:SetVertexColor(DIM, DIM, DIM)
-  elseif mark.dimmed then
-    mark.dimmed = nil
+  local v = on and DIM or 1
 
-    if icon.SetDesaturated then
-      icon:SetDesaturated(false)
-    end
-
-    icon:SetVertexColor(1, 1, 1)
-  end
+  icon:SetVertexColor(v, v, v)
 end
 
 function EchoMark.attach(button, anchor, size, icon)
@@ -162,9 +148,7 @@ end
 function EchoMark.set(button, role)
   local mark = marks[button]
 
-  if not mark then
-    return false
-  end
+  if not mark then return false end
 
   if role ~= nil and not ROLES[role] then
     error(format("EbonAPI: EchoMark.set: role expects want, drop or nil, got %s", tostring(role)), 2)
@@ -181,9 +165,7 @@ function EchoMark.set(button, role)
   if role and not mark.engine then
     local provider = PROVIDERS[Skins.active()]
 
-    if not provider then
-      return false
-    end
+    if not provider then return false end
 
     mark.engine = provider.build(mark)
   end
@@ -213,9 +195,7 @@ end
 
 if type(EbonAPI.On) == "function" then
   EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-    if name ~= "huntAnimation" then
-      return
-    end
+    if name ~= "animationQuality" then return end
 
     local moving = animated()
 

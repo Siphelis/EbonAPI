@@ -2,11 +2,9 @@ EbonAPI = EbonAPI or {}
 EbonAPI.Character = {}
 
 local Character = EbonAPI.Character
-local Lib = EbonAPI.Lib
-local Bus = EbonAPI.Bus
+local Lib, Bus = EbonAPI.Lib, EbonAPI.Bus
 
-local cache = nil
-local dirty = true
+local cache, dirty = nil, true
 
 local OWNER = "EbonAPI.Character"
 
@@ -21,16 +19,9 @@ local function build()
   local _, classToken = UnitClass("player")
   stats.classToken = classToken
 
-  local _, strength = UnitStat("player", 1)
-  local _, agility = UnitStat("player", 2)
-  local _, stamina = UnitStat("player", 3)
-  local _, intellect = UnitStat("player", 4)
-  local _, spirit = UnitStat("player", 5)
-  stats.strength = strength
-  stats.agility = agility
-  stats.stamina = stamina
-  stats.intellect = intellect
-  stats.spirit = spirit
+  for i, key in ipairs({"strength", "agility", "stamina", "intellect", "spirit"}) do
+    stats[key] = select(2, UnitStat("player", i))
+  end
 
   local apBase, apPos, apNeg = UnitAttackPower("player")
   stats.attackPower = (apBase or 0) + (apPos or 0) + (apNeg or 0)
@@ -56,20 +47,14 @@ local function build()
   stats.critRatingRanged = rating(CR_CRIT_RANGED, 10)
   stats.critRatingSpell = rating(CR_CRIT_SPELL, 11)
 
-  local hasteConstant = CR_HASTE_MELEE or 18
+  local hasteConstant, hitConstant = CR_HASTE_MELEE or 18, CR_HIT_MELEE or 6
   stats.hasteRating = GetCombatRating(hasteConstant) or 0
   stats.hastePercent = GetCombatRatingBonus(hasteConstant)
-
-  local hitConstant = CR_HIT_MELEE or 6
   stats.hitRating = GetCombatRating(hitConstant) or 0
   stats.hitPercent = GetCombatRatingBonus(hitConstant)
-
-  local expertiseConstant = CR_EXPERTISE or 24
-  stats.expertiseRating = GetCombatRating(expertiseConstant) or 0
+  stats.expertiseRating = GetCombatRating(CR_EXPERTISE or 24) or 0
   stats.expertisePercent = GetExpertise()
-
-  local armorPenConstant = CR_ARMOR_PENETRATION or 25
-  stats.armorPenRating = GetCombatRating(armorPenConstant) or 0
+  stats.armorPenRating = GetCombatRating(CR_ARMOR_PENETRATION or 25) or 0
   stats.armorPenPercent = GetArmorPenetration()
 
   stats.defenseRating = GetCombatRating(2) or 0
@@ -94,11 +79,7 @@ local function build()
   }
 
   local mainHandLink = GetInventoryItemLink("player", 16)
-  local equipSlot = nil
-  if mainHandLink then
-    equipSlot = select(9, GetItemInfo(mainHandLink))
-  end
-  stats.twoHanded = equipSlot == "INVTYPE_2HWEAPON"
+  stats.twoHanded = (mainHandLink and select(9, GetItemInfo(mainHandLink))) == "INVTYPE_2HWEAPON"
   stats.titanGrip = (IsSpellKnown and IsSpellKnown(46917)) and true or false
 
   return stats
@@ -117,21 +98,6 @@ function Character.GetStats()
   return Lib.copyDeep(cache)
 end
 
-local EVENTS = {
-  "UNIT_STATS",
-  "UNIT_AURA",
-  "UNIT_DAMAGE",
-  "UNIT_ATTACK_SPEED",
-  "UNIT_ATTACK_POWER",
-  "UNIT_MAXHEALTH",
-  "UNIT_MAXPOWER",
-  "UNIT_LEVEL",
-  "PLAYER_LEVEL_UP",
-  "PLAYER_EQUIPMENT_CHANGED",
-  "COMBAT_RATING_UPDATE",
-  "SPELLS_CHANGED",
-}
-
-for i = 1, #EVENTS do
-  Bus.on(EVENTS[i], markDirty, OWNER)
+for _, event in ipairs({"UNIT_STATS", "UNIT_AURA", "UNIT_DAMAGE", "UNIT_ATTACK_SPEED", "UNIT_ATTACK_POWER", "UNIT_MAXHEALTH", "UNIT_MAXPOWER", "UNIT_LEVEL", "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "COMBAT_RATING_UPDATE", "SPELLS_CHANGED"}) do
+  Bus.on(event, markDirty, OWNER)
 end

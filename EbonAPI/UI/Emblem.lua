@@ -44,25 +44,19 @@ function Emblem.available(name)
 end
 
 function Emblem.register(name, skinName, provider)
-  if type(name) ~= "string" or name == "" then
-    error(format("EbonAPI: Emblem.register: name expects a non-empty string, got %s", tostring(name)), 2)
-  end
-
-  if type(skinName) ~= "string" or skinName == "" then
-    error(format("EbonAPI: Emblem.register: skinName expects a non-empty string, got %s", tostring(skinName)), 2)
+  for _, pair in ipairs({ { "name", name }, { "skinName", skinName } }) do
+    if type(pair[2]) ~= "string" or pair[2] == "" then
+      error(format("EbonAPI: Emblem.register: %s expects a non-empty string, got %s", pair[1], tostring(pair[2])), 2)
+    end
   end
 
   if type(provider) ~= "table" or type(provider.build) ~= "function" then
     error("EbonAPI: Emblem.register: provider expects a table with a build function", 2)
   end
 
-  local skins = PROVIDERS[name]
+  local skins = PROVIDERS[name] or {}
 
-  if not skins then
-    skins = {}
-    PROVIDERS[name] = skins
-  end
-
+  PROVIDERS[name] = skins
   skins[skinName] = provider
 end
 
@@ -138,12 +132,7 @@ end
 local function setShown(L, on)
   if L.s ~= on then
     L.s = on
-
-    if on then
-      L.t:Show()
-    else
-      L.t:Hide()
-    end
+    if on then L.t:Show() else L.t:Hide() end
   end
 end
 
@@ -264,9 +253,7 @@ local function runDirector(a, target)
 end
 
 local function vers(a, state)
-  if state == a.etat then
-    return
-  end
+  if state == a.etat then return end
 
   local t = a.t
 
@@ -1036,7 +1023,7 @@ local SETTLE_DT = 0.03
 local live = setmetatable({}, { __mode = "k" })
 
 local function animating()
-  return EbonAPI.Parameters.huntAnimation()
+  return EbonAPI.Parameters.animating()
 end
 
 local function settle(button)
@@ -1065,7 +1052,7 @@ local function applyMode(button)
 end
 
 EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-  if name ~= "huntAnimation" then
+  if name ~= "animationQuality" then
     return
   end
 

@@ -4,15 +4,11 @@ local tonumber, type, match, gmatch, gsub, upper = tonumber, type, string.match,
 EbonAPI.Decoders.register(530, {
   name = "SEND_ECHO_DISCOVERY", family = "EchoLoadouts", mode = "state",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
     local out = { entries = {}, counts = {}, disabled = {} }
 
-    if body == "" then
-      return out
-    end
+    if body == "" then return out end
 
     for entry in gmatch(body, "([^,]+)") do
       local idText, countText, enabledText = match(entry, "^(%d+):?(%d*):?(%d*)$")
@@ -25,15 +21,11 @@ EbonAPI.Decoders.register(530, {
         out.entries[#out.entries + 1] = { spellId = spellId, count = count, enabled = enabled }
         out.counts[spellId] = count
 
-        if not enabled then
-          out.disabled[spellId] = true
-        end
+        if not enabled then out.disabled[spellId] = true end
       end
     end
 
-    if #out.entries == 0 then
-      return nil, "no_entry"
-    end
+    if #out.entries == 0 then return nil, "no_entry" end
 
     return out
   end,
@@ -42,9 +34,7 @@ EbonAPI.Decoders.register(530, {
 EbonAPI.Decoders.register(531, {
   name = "SEND_ECHO_LOADOUTS_SHARED", family = "EchoLoadouts", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
     local list = {}
 
@@ -74,9 +64,7 @@ EbonAPI.Decoders.register(531, {
         if #echoes > 0 then
           local token = class and gsub(upper(class), "[^A-Z]", "") or nil
 
-          if token == "" then
-            token = nil
-          end
+          if token == "" then token = nil end
 
           list[#list + 1] = { author = author, name = name, class = token, echoes = echoes }
         end
@@ -90,13 +78,9 @@ EbonAPI.Decoders.register(531, {
 EbonAPI.Decoders.register(540, {
   name = "SEND_PERK_LOADOUTS", family = "EchoLoadouts", mode = "state",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
-    if body == "" then
-      return { enabled = false, active = 1, design = 0, maxSlots = 0, unlocked = 0, costs = {}, slots = {} }
-    end
+    if body == "" then return { enabled = false, active = 1, design = 0, maxSlots = 0, unlocked = 0, costs = {}, slots = {} } end
 
     local out = { enabled = true, costs = {}, slots = {} }
     local first = true
@@ -107,9 +91,7 @@ EbonAPI.Decoders.register(540, {
 
         local active, design, maxSlots, unlocked, costs = match(record, "^(%d+)|(%d+)|(%d+)|(%d+)|(.*)$")
 
-        if not active then
-          return nil, "bad_header"
-        end
+        if not active then return nil, "bad_header" end
 
         out.active, out.design = tonumber(active), tonumber(design)
         out.maxSlots, out.unlocked = tonumber(maxSlots), tonumber(unlocked)
@@ -158,9 +140,7 @@ EbonAPI.Decoders.register(540, {
       end
     end
 
-    if first then
-      return nil, "bad_header"
-    end
+    if first then return nil, "bad_header" end
 
     return out
   end,
@@ -169,34 +149,24 @@ EbonAPI.Decoders.register(540, {
 EbonAPI.Decoders.register(541, {
   name = "SEND_PERK_LOADOUT_RESULT", family = "EchoLoadouts", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
     local status, op, detail = match(body, "^([^,]+),([^,]+),(.*)$")
 
-    if not status then
-      return nil, "bad_format"
-    end
+    if not status then return nil, "bad_format" end
 
-    if status ~= "OK" and status ~= "FAIL" then
-      return nil, "bad_status"
-    end
+    if status ~= "OK" and status ~= "FAIL" then return nil, "bad_status" end
 
     local out = { status = status, ok = status == "OK", op = op, detail = detail }
 
     if out.ok then
       local slot = match(detail, "^(%d+)")
 
-      if slot then
-        out.slot = tonumber(slot)
-      end
+      if slot then out.slot = tonumber(slot) end
 
       local _, skipped = match(detail, "^(%d+),(%d+)$")
 
-      if skipped then
-        out.skipped = tonumber(skipped)
-      end
+      if skipped then out.skipped = tonumber(skipped) end
     else
       out.reason = detail
     end
@@ -208,21 +178,15 @@ EbonAPI.Decoders.register(541, {
 EbonAPI.Decoders.register(542, {
   name = "SEND_PERK_LOADOUT_ACTIVE", family = "EchoLoadouts", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
     local active, design = match(body, "^(%d+)|(%d+)$")
 
-    if active then
-      return { active = tonumber(active), design = tonumber(design) }
-    end
+    if active then return { active = tonumber(active), design = tonumber(design) } end
 
     active = match(body, "^(%d+)$")
 
-    if active then
-      return { active = tonumber(active), design = 0 }
-    end
+    if active then return { active = tonumber(active), design = 0 } end
 
     return nil, "bad_format"
   end,

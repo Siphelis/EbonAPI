@@ -2,9 +2,7 @@ EbonAPI = EbonAPI or {}
 EbonAPI.TormentSlider = {}
 
 local TormentSlider = EbonAPI.TormentSlider
-local DB = EbonAPI.DB
-local Problems = EbonAPI.Problems
-local Kit = EbonAPI.Kit
+local DB, Problems, Kit = EbonAPI.DB, EbonAPI.Problems, EbonAPI.Kit
 
 Problems.declare("EbonAPI", "EBONAPI", {
   ["TORMENT.SLIDER_SHAPE"] = { class = "rejet", key = "field" },
@@ -13,9 +11,7 @@ Problems.declare("EbonAPI", "EBONAPI", {
 local store = nil
 
 local function held()
-  if not DB.isAttached() then
-    return nil
-  end
+  if not DB.isAttached() then return nil end
 
   if not store then
     store = DB.store("EbonAPI", { account = { tormentSlider = { on = true } } })
@@ -27,9 +23,7 @@ end
 function TormentSlider.isOn()
   local values = held()
 
-  if not values then
-    return true
-  end
+  if not values then return true end
 
   return values.on ~= false
 end
@@ -51,17 +45,11 @@ function TormentSlider.setOn(on)
 end
 
 local function isTormentFrame(parent)
-  if not parent or not parent.GetParent then
-    return false
-  end
+  if not parent or not parent.GetParent then return false end
 
-  if _G.ProjectEbonholdLFDTormentPanel ~= nil and parent == _G.ProjectEbonholdLFDTormentPanel then
-    return true
-  end
+  if _G.ProjectEbonholdLFDTormentPanel ~= nil and parent == _G.ProjectEbonholdLFDTormentPanel then return true end
 
-  local canvas = parent:GetParent()
-
-  return _G.HardmodeCanvas ~= nil and canvas == _G.HardmodeCanvas
+  return _G.HardmodeCanvas ~= nil and parent:GetParent() == _G.HardmodeCanvas
 end
 
 local function shortLabel(v)
@@ -79,25 +67,20 @@ local function clampTier(cfg, v)
 end
 
 local function habillage(parent, cfg, frame)
-  if not isTormentFrame(parent) then
-    return
-  end
+  if not isTormentFrame(parent) then return end
 
   local ladder = frame.ladder
 
   if type(ladder) ~= "table" or type(ladder.GetPoint) ~= "function" or type(ladder.GetWidth) ~= "function" then
-    Problems.reject("EbonAPI", "TORMENT.SLIDER_SHAPE", { field = "ladder" })
-    return
+    return Problems.reject("EbonAPI", "TORMENT.SLIDER_SHAPE", { field = "ladder" })
   end
 
   if type(frame.SetValue) ~= "function" then
-    Problems.reject("EbonAPI", "TORMENT.SLIDER_SHAPE", { field = "SetValue" })
-    return
+    return Problems.reject("EbonAPI", "TORMENT.SLIDER_SHAPE", { field = "SetValue" })
   end
 
   if type(cfg) ~= "table" or type(cfg.GetMax) ~= "function" or type(cfg.OnSelect) ~= "function" then
-    Problems.reject("EbonAPI", "TORMENT.SLIDER_SHAPE", { field = "cfg" })
-    return
+    return Problems.reject("EbonAPI", "TORMENT.SLIDER_SHAPE", { field = "cfg" })
   end
 
   local slider = nil

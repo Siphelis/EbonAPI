@@ -7,14 +7,8 @@ local Palette = EbonAPI.Palette
 local type, ipairs, pairs = type, ipairs, pairs
 local floor = math.floor
 
-local HEIGHT = 26
-local LABEL_X = 4
-local VALUE_X = 110
-local LABEL_WIDTH = 100
-local EDGE = 1
-local MARGIN = 4
-local NONE_KEY = "AFFIX_ROW_NONE"
-local NONE = "none"
+local HEIGHT, LABEL_X, VALUE_X, LABEL_WIDTH, EDGE, MARGIN = 26, 4, 110, 100, 1, 4
+local NONE_KEY, NONE = "AFFIX_ROW_NONE", "none"
 
 local tr = EbonAPI.Lib.textOr
 local FALLBACK = {
@@ -126,11 +120,7 @@ local function build(owner, parent, spec)
 
   function row:SetHover(on)
     for _, line in ipairs(self.edges) do
-      if on then
-        line:Show()
-      else
-        line:Hide()
-      end
+      if on then line:Show() else line:Hide() end
     end
   end
 
@@ -143,8 +133,7 @@ local function build(owner, parent, spec)
 
   function row:kitRefresh()
     local current = self.spec
-    local text
-    local r, g, b
+    local text, r, g, b
 
     self.slot = current.slot
     self.name:SetText(current.label or "")

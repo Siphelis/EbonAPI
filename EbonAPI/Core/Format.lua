@@ -33,11 +33,7 @@ function Format.number(value)
 
   grouped = text .. grouped
 
-  if negative then
-    return "-" .. grouped
-  end
-
-  return grouped
+  return negative and "-" .. grouped or grouped
 end
 
 function Format.compact(value)
@@ -45,27 +41,19 @@ function Format.compact(value)
 
   local size = abs(value)
 
-  if size < 10000 then
-    return Format.number(value)
-  end
+  if size < 10000 then return Format.number(value) end
 
   local tier
 
   for index = 1, #COMPACT do
     tier = COMPACT[index]
 
-    if not tier.below or size < tier.below then
-      break
-    end
+    if not tier.below or size < tier.below then break end
   end
 
   local text = format(L[tier.format], size / tier.divisor)
 
-  if value < 0 then
-    return "-" .. text
-  end
-
-  return text
+  return value < 0 and "-" .. text or text
 end
 
 function Format.percent(value)
@@ -83,17 +71,13 @@ end
 function Format.bytes(value)
   value = Lib.num(value)
 
-  if value >= 1048576 then
-    return format(L.BYTES_MB, value / 1048576)
-  end
+  if value >= 1048576 then return format(L.BYTES_MB, value / 1048576) end
 
   return format(L.BYTES_KB, value / 1024)
 end
 
 function Format.boolean(value)
-  if value then
-    return L.YES or "yes"
-  end
+  if value then return L.YES or "yes" end
 
   return L.NO or "no"
 end
@@ -107,9 +91,7 @@ local function splitCopper(value)
 end
 
 local function unit(count, key, color)
-  if color then
-    return count .. color .. L[key] .. Log.COLOR.RESET
-  end
+  if color then return count .. color .. L[key] .. Log.COLOR.RESET end
 
   return count .. L[key]
 end
@@ -118,23 +100,15 @@ local function amount(value, colors)
   local gold, silver, copper, negative = splitCopper(value)
   local parts = {}
 
-  if gold > 0 then
-    insert(parts, unit(Format.number(gold), "UNIT_GOLD_SHORT", colors and colors.GOLD))
-  end
+  if gold > 0 then insert(parts, unit(Format.number(gold), "UNIT_GOLD_SHORT", colors and colors.GOLD)) end
 
-  if gold > 0 or silver > 0 then
-    insert(parts, unit(silver, "UNIT_SILVER_SHORT", colors and colors.SILVER))
-  end
+  if gold > 0 or silver > 0 then insert(parts, unit(silver, "UNIT_SILVER_SHORT", colors and colors.SILVER)) end
 
   insert(parts, unit(copper, "UNIT_COPPER_SHORT", colors and colors.COPPER))
 
   local text = concat(parts, " ")
 
-  if negative then
-    return "-" .. text
-  end
-
-  return text
+  return negative and "-" .. text or text
 end
 
 function Format.money(value)
@@ -152,17 +126,11 @@ function Format.duration(seconds)
   local minutes = floor((seconds - hours * 3600) / 60)
   local rest = seconds - hours * 3600 - minutes * 60
 
-  local h = L.UNIT_HOUR_SHORT or "h"
-  local m = L.UNIT_MIN_SHORT or "m"
-  local s = L.UNIT_SEC_SHORT or "s"
+  local h, m, s = L.UNIT_HOUR_SHORT or "h", L.UNIT_MIN_SHORT or "m", L.UNIT_SEC_SHORT or "s"
 
-  if hours > 0 then
-    return hours .. h .. " " .. minutes .. m
-  end
+  if hours > 0 then return hours .. h .. " " .. minutes .. m end
 
-  if minutes > 0 then
-    return minutes .. m .. " " .. rest .. s
-  end
+  if minutes > 0 then return minutes .. m .. " " .. rest .. s end
 
   return rest .. s
 end
@@ -172,17 +140,13 @@ function Format.seconds(value)
 end
 
 function Format.secondsRemaining(untilTime)
-  if not untilTime or not GetTime then
-    return Format.duration(0)
-  end
+  if not untilTime or not GetTime then return Format.duration(0) end
 
   return Format.duration(ceil(untilTime - GetTime()))
 end
 
 function Format.list(values, separator)
-  if type(values) ~= "table" then
-    return ""
-  end
+  if type(values) ~= "table" then return "" end
 
   local parts = {}
 

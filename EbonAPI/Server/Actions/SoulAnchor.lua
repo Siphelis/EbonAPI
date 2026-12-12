@@ -15,18 +15,12 @@ Actions.define({
   guard = function(release)
     local pe = _G.ProjectEbonhold
 
-    if type(pe) ~= "table" or type(pe.sendToServer) ~= "function" then
-      return "ProjectEbonhold cannot send to the server (no sendToServer): Contracts.Anchor would do nothing"
-    end
+    if type(pe) ~= "table" or type(pe.sendToServer) ~= "function" then return "ProjectEbonhold cannot send to the server (no sendToServer): Contracts.Anchor would do nothing" end
 
     local state = contracts().anchorState
 
-    if release and state ~= 1 then
-      return "the soul is not anchored here: nothing to release"
-    end
+    if release and state ~= 1 then return "the soul is not anchored here: nothing to release" end
 
-    if not release and state == 1 then
-      return "the soul is already anchored here: pass release = true to release it"
-    end
+    if not release and state == 1 then return "the soul is already anchored here: pass release = true to release it" end
   end,
 })

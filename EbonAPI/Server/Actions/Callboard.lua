@@ -1,17 +1,13 @@
 local Actions = EbonAPI.Actions
 
-local type, tostring = type, tostring
+local tostring = tostring
 
-local integer = Actions.integer
-
-Actions.define({
-  name = "RequestCallboard", cs = "REQUEST_CALLBOARD_DATA", service = { "Callboard", "Request" },
-})
+Actions.define({ name = "RequestCallboard", cs = "REQUEST_CALLBOARD_DATA", service = { "Callboard", "Request" } })
 
 Actions.define({
   name = "AcceptCallboardQuest", cs = "REQUEST_CALLBOARD_ACCEPT", service = { "Callboard", "Accept" },
   check = Actions.within(1, nil, "the quest id must be a positive integer"),
-  body = function(questId) return tostring(questId) end,
+  body = Actions.spellBody,
 })
 
 Actions.define({
@@ -24,5 +20,5 @@ Actions.define({
 Actions.define({
   name = "ChooseCallboardStartZone", cs = "REQUEST_CALLBOARD_START_ZONE", service = { "Callboard", "ChooseStartZone" },
   check = Actions.within(1, 8, "the start zone must be an integer from 1 to 8"),
-  body = function(zone) return tostring(zone) end,
+  body = Actions.spellBody,
 })

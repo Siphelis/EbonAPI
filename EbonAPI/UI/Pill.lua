@@ -1,9 +1,7 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Pill = {}
 
-local Pill = EbonAPI.Pill
-local Bricks = EbonAPI.Bricks
-local Kit = EbonAPI.Kit
+local Pill, Bricks, Kit = EbonAPI.Pill, EbonAPI.Bricks, EbonAPI.Kit
 
 local format, lower, ceil = string.format, string.lower, math.ceil
 local ipairs, pcall, type, tostring = ipairs, pcall, type, tostring
@@ -72,13 +70,9 @@ function FUNCTIONS:kitRefresh()
     text = (L and L[spec.key]) or spec.key
   end
 
-  if text == nil and spec.level == nil then
-    return
-  end
+  if text == nil and spec.level == nil then return end
 
-  if text == nil then
-    text = self.label:GetText()
-  end
+  if text == nil then text = self.label:GetText() end
 
   self:SetState(LEVELS[level] and level or self.level, text)
 end

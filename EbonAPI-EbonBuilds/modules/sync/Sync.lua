@@ -17,6 +17,7 @@ local HEX = "0123456789abcdef"
 
 local lastRequestTime = 0
 local ownKey = nil
+local ownBuilds, ownName, ownClass, ownText
 local seen = nil
 local accepted = {}
 
@@ -61,6 +62,7 @@ local function OwnText()
     local class = Codec.PlayerClass()
     local builds = State.GetBuilds()
     if not name or not class or not builds or type(builds.slots) ~= "table" then return nil end
+    if builds == ownBuilds and name == ownName and class == ownClass then return ownText end
     local limit = math.min(tonumber(builds.maxSlots) or SAVED_SLOTS, SAVED_SLOTS)
     local parts = {}
     for _, build in ipairs(State.sortedBuilds()) do
@@ -73,7 +75,9 @@ local function OwnText()
             end
         end
     end
-    return FORMAT .. "|" .. name .. "|" .. class .. "|" .. table.concat(parts, ";")
+    ownBuilds, ownName, ownClass = builds, name, class
+    ownText = FORMAT .. "|" .. name .. "|" .. class .. "|" .. table.concat(parts, ";")
+    return ownText
 end
 
 local function Publish()

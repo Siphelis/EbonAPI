@@ -8,14 +8,7 @@ local find, sub, lower, gsub, match, gmatch = string.find, string.sub, string.lo
 
 local FOLDER = "addons[\\/]([^\\/]+)[\\/]"
 local PE_PATH = "addons\\projectebonhold\\"
-local MAX_RAW = 30
-local MAX_RING = 30
-local MAX_BURSTS = 64
-local MAX_NEIGHBORS = 5
-local NEIGHBOR_SECONDS = 10
-local STACK_LINES = 8
-local MAX_QUEUE = 8
-local MAX_DRAIN = 16
+local MAX_RAW, MAX_RING, MAX_BURSTS, MAX_NEIGHBORS, NEIGHBOR_SECONDS, STACK_LINES, MAX_QUEUE, MAX_DRAIN = 30, 30, 64, 5, 10, 8, 8, 16
 
 local previous, older
 local busy, forwarding, ready, listening = false, false, false, false
@@ -27,9 +20,7 @@ local ringName, ringMessage, ringAt = {}, {}, {}
 local ringHead, ringCount = 0, 0
 local queue, queueCount = {}, 0
 
-Catch.internal = nil
-Catch.internalCount = 0
-Catch.lost = 0
+Catch.internal, Catch.internalCount, Catch.lost = nil, 0, 0
 
 local reportInternal
 
@@ -37,17 +28,13 @@ local function internal(err)
   Catch.internal = err
   Catch.internalCount = Catch.internalCount + 1
 
-  if ready then
-    reportInternal(err)
-  end
+  if ready then reportInternal(err) end
 end
 
 local function guarded(fn, ...)
   local ok, err = pcall(fn, ...)
 
-  if not ok then
-    internal(err)
-  end
+  if not ok then internal(err) end
 
   return ok
 end
@@ -55,9 +42,7 @@ end
 local function folderOf(text, lowered, init)
   local first, last, folder = find(lowered, FOLDER, init)
 
-  if not first then
-    return nil
-  end
+  if not first then return nil end
 
   return folder, sub(text, last - #folder, last - 1), last + 1
 end
@@ -136,9 +121,7 @@ function Catch.declare(name, stack, globals)
   if folder then
     declared[folder] = name
 
-    if folders then
-      folders[folder] = name
-    end
+    if folders then folders[folder] = name end
   end
 
   if type(globals) == "table" then
@@ -164,15 +147,11 @@ local function connectedIn(text, lowered)
   while true do
     local folder, _, following = folderOf(text, lowered, init)
 
-    if not folder then
-      return nil
-    end
+    if not folder then return nil end
 
     local name = folders[folder]
 
-    if name then
-      return name
-    end
+    if name then return name end
 
     init = following
   end
@@ -187,9 +166,7 @@ end
 local function foreignName(message, lm, stack, ls)
   local folder, original = folderOf(message, lm, 1)
 
-  if not folder then
-    folder, original = folderOf(stack, ls, 1)
-  end
+  if not folder then folder, original = folderOf(stack, ls, 1) end
 
   if folder then
     return find(folder, "^blizzard_") and "Blizzard" or original
@@ -209,9 +186,7 @@ local function attribute(message, stack)
   local line = match(stack, "^[^\n]*")
   local name = connectedIn(message, lm) or connectedIn(line, lower(line))
 
-  if name then
-    return name
-  end
+  if name then return name end
 
   name = connectedIn(stack, ls)
 
@@ -229,9 +204,7 @@ local function attribute(message, stack)
     for id in gmatch(chunk, "[%a_][%w_]*") do
       name = globalOwner[id]
 
-      if name then
-        return name
-      end
+      if name then return name end
     end
   end
 
@@ -244,9 +217,7 @@ local function trimStack(stack)
   for _ = 1, STACK_LINES do
     position = find(stack, "\n", position + 1, true)
 
-    if not position then
-      return stack
-    end
+    if not position then return stack end
   end
 
   return sub(stack, 1, position - 1)
@@ -260,9 +231,7 @@ local function foreign(name, message, at)
   ringHead = index
   ringName[index], ringMessage[index], ringAt[index] = name, message, at
 
-  if ringCount < MAX_RING then
-    ringCount = ringCount + 1
-  end
+  if ringCount < MAX_RING then ringCount = ringCount + 1 end
 
   EbonAPI.Problems.foreign(name, message, at)
 end
@@ -286,9 +255,7 @@ end
 local function reportInternalError(err)
   local text = tostring(err)
 
-  if not folders then
-    build()
-  end
+  if not folders then build() end
 
   local addon, _, other = attribute(text, "")
 
@@ -301,9 +268,7 @@ local function reportInternalError(err)
   end
 end
 
-reportInternal = function(err)
-  pcall(reportInternalError, err)
-end
+reportInternal = function(err) pcall(reportInternalError, err) end
 
 local function bug(addon, message, stack, at, triggered, signature)
   local Problems = EbonAPI.Problems
@@ -340,9 +305,7 @@ local function record(message, stack, owner, own, at)
     return
   end
 
-  if not folders then
-    build()
-  end
+  if not folders then build() end
 
   local addon, triggered, other
 
@@ -396,9 +359,7 @@ local function capture(message, stack, owner, own, at)
     if rounds >= MAX_DRAIN then
       Catch.lost = Catch.lost + queueCount
 
-      for index = 1, queueCount * 4 do
-        queue[index] = nil
-      end
+      for index = 1, queueCount * 4 do queue[index] = nil end
 
       queueCount = 0
       break
@@ -429,9 +390,7 @@ function Catch.forward(message)
     return older ~= nil and call(older, message)
   end
 
-  if not previous then
-    return false
-  end
+  if not previous then return false end
 
   forwarding = true
   call(previous, message)
@@ -441,9 +400,7 @@ function Catch.forward(message)
 end
 
 local function catch(message)
-  if not forwarding then
-    capture(tostring(message), debugstack and debugstack(3, 12, 0) or "", nil, false)
-  end
+  if not forwarding then capture(tostring(message), debugstack and debugstack(3, 12, 0) or "", nil, false) end
 
   return Catch.forward(message)
 end
@@ -475,13 +432,9 @@ function Catch.neighbors(now)
 end
 
 local function action(code, addon, name)
-  if not ready then
-    return
-  end
+  if not ready then return end
 
-  if not folders then
-    build()
-  end
+  if not folders then build() end
 
   addon, name = tostring(addon or "?"), tostring(name or "?")
 
@@ -513,9 +466,7 @@ function Catch.login()
     listening = true
 
     for event, code in pairs(ACTIONS) do
-      EbonAPI.Bus.onCore(event, function(addon, name)
-        guarded(action, code, addon, name)
-      end)
+      EbonAPI.Bus.onCore(event, function(addon, name) guarded(action, code, addon, name) end)
     end
   end
 end
@@ -546,9 +497,7 @@ function Catch.problemsReady()
     capture(message, stack, owner, own, at)
   end
 
-  if Catch.internal ~= nil then
-    reportInternal(Catch.internal)
-  end
+  if Catch.internal ~= nil then reportInternal(Catch.internal) end
 
   pourLost()
 end

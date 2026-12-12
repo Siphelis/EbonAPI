@@ -4,7 +4,6 @@ local Lib = EbonAPI.Lib
 local Log = EbonAPI.Log
 local Bus = EbonAPI.Bus
 local DB = EbonAPI.DB
-local Locale = EbonAPI.Locale
 local Bridge = EbonAPI.Bridge
 local Channel = EbonAPI.Channel
 local Profile = EbonAPI.Profile
@@ -30,9 +29,7 @@ local safeCall = Lib.safeCall
 local onAddonLoaded, onPlayerLogin
 
 onAddonLoaded = function(name)
-  if name ~= ADDON_NAME then
-    return
-  end
+  if name ~= ADDON_NAME then return end
 
   Bus.offCore("ADDON_LOADED", onAddonLoaded)
 

@@ -76,9 +76,7 @@ end
 local function hideAll(state)
   local dots = state.dots
 
-  if not dots then
-    return
-  end
+  if not dots then return end
 
   for p = 1, 4 do
     local dot = dots[p]
@@ -101,15 +99,11 @@ local function draw(state)
   local birth = min(1, state.age / BIRTH)
   local left = 1
 
-  if state.mode == "leaving" then
-    left = max(0, min(1, (state.target - state.d) / FADE))
-  end
+  if state.mode == "leaving" then left = max(0, min(1, (state.target - state.d) / FADE)) end
 
   local trail = min(TRAIL, state.d)
 
-  if state.mode == "leaving" then
-    trail = trail * max(0.15, left)
-  end
+  if state.mode == "leaving" then trail = trail * max(0.15, left) end
 
   local sizeK = (0.5 + 0.5 * birth) * (0.4 + 0.6 * left)
   local alpha = birth * left
@@ -164,9 +158,7 @@ local function relist()
   liveCount = count
 
   if count > 0 then
-    if driver then
-      driver:Show()
-    end
+    if driver then driver:Show() end
   elseif driver then
     driver:Hide()
   end
@@ -197,9 +189,7 @@ local function tick(_, elapsed)
     end
   end
 
-  if changed then
-    relist()
-  end
+  if changed then relist() end
 end
 
 local function ensureDriver()
@@ -213,9 +203,7 @@ function SelectMark.set(button, selected, r, g, b)
   local state = states[button]
 
   if not state then
-    if not selected then
-      return
-    end
+    if not selected then return end
 
     local host = CreateFrame("Frame", nil, button)
 
@@ -231,9 +219,7 @@ function SelectMark.set(button, selected, r, g, b)
     state.w = button:GetWidth()
     state.h = button:GetHeight()
 
-    if not state.dots then
-      build(state)
-    end
+    if not state.dots then build(state) end
 
     if state.mode == "off" then
       state.d = 0

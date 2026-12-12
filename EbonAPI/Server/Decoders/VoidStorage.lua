@@ -9,20 +9,14 @@ Decoders.register(100, {
   family = "VoidStorage",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
-    if body == "" then
-      return { tab = nil, items = {}, empty = true }
-    end
+    if body == "" then return { tab = nil, items = {}, empty = true } end
 
     local parts = split(body, ";")
     local tab = tonumber(parts[1])
 
-    if not tab or tab < 1 then
-      return nil, "invalid tab index"
-    end
+    if not tab or tab < 1 then return nil, "invalid tab index" end
 
     local items = {}
 

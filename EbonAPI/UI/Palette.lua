@@ -1,10 +1,7 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Palette = {}
 
-local Palette = EbonAPI.Palette
-local Catalog = EbonAPI.Catalog
-local Skins = EbonAPI.Skins
-local Lib = EbonAPI.Lib
+local Palette, Catalog, Skins, Lib = EbonAPI.Palette, EbonAPI.Catalog, EbonAPI.Skins, EbonAPI.Lib
 
 local pairs, ipairs, type, setmetatable = pairs, ipairs, type, setmetatable
 local floor, max, min = math.floor, math.max, math.min
@@ -22,12 +19,8 @@ local CLASSES = {
 }
 local SCALED = { bg = true, bgSoft = true, card = true, headerBg = true, navBg = true, pageBg = true, footerBg = true, menuBg = true }
 local AGAINST_BACKGROUND = { "heading", "buttonHover", "checked", "thumb", "focus", "success", "danger", "caution" }
-local WHITE = { 1, 1, 1 }
-local BLACK = { 0, 0, 0 }
-local WEAK = { __mode = "k" }
-
-local THEME = {}
-local CLASS = {}
+local WHITE, BLACK, WEAK = { 1, 1, 1 }, { 0, 0, 0 }, { __mode = "k" }
+local THEME, CLASS = {}, {}
 
 for class, list in pairs(CLASSES) do
   for _, key in ipairs(list) do
@@ -43,12 +36,9 @@ for _, key in ipairs(KEYS) do
   THEME[key] = { 0, 0, 0, 1 }
 end
 
-Palette.THEME = THEME
-Palette.KEYS = KEYS
-Palette.CLASS = CLASS
+Palette.THEME, Palette.KEYS, Palette.CLASS = THEME, KEYS, CLASS
 
-local painted = {}
-local alphas = setmetatable({}, WEAK)
+local painted, alphas = {}, setmetatable({}, WEAK)
 
 function Palette.unpackColor(value)
   return floor(value / 65536) / 255, floor(value / 256) % 256 / 255, value % 256 / 255
@@ -87,9 +77,7 @@ local function reach(key, against, toward, readable)
   local step = Skins.value("contrast.step")
 
   for _ = 1, Skins.value("contrast.attempts") do
-    if ratio(color, against) >= readable then
-      return
-    end
+    if ratio(color, against) >= readable then return end
 
     for index = 1, 3 do
       color[index] = color[index] + (toward - color[index]) * step
@@ -98,9 +86,7 @@ local function reach(key, against, toward, readable)
 
   local got = ratio(color, against)
 
-  if got < readable then
-    unreachable(key, got, readable)
-  end
+  if got < readable then unreachable(key, got, readable) end
 end
 
 local function setGrey(color, value)
@@ -156,9 +142,7 @@ function Palette.derive(background, accent, opacity)
         changed, groundChanged = true, true
       end
 
-      if SCALED[key] then
-        value[4] = min(1, a * opacity / reference.opacity)
-      end
+      if SCALED[key] then value[4] = min(1, a * opacity / reference.opacity) end
     elseif class == "foreground" then
       if newGround then
         setGrey(value, neutral)
@@ -187,8 +171,7 @@ function Palette.derive(background, accent, opacity)
       readable)
   end
 
-  local selected = THEME.selected
-  local selectedText = THEME.selectedText
+  local selected, selectedText = THEME.selected, THEME.selectedText
 
   if accent ~= Skins.reference("palette.selectedText").accent then
     local onDark = ratio(selected, { dark, dark, dark }) >= ratio(selected, { light, light, light })
@@ -216,9 +199,7 @@ function Palette.derive(background, accent, opacity)
 
       local got = ratio(Palette.blend(muted, ground), ground)
 
-      if got < readable then
-        unreachable("muted", got, readable)
-      end
+      if got < readable then unreachable("muted", got, readable) end
     end
   end
 end
@@ -233,17 +214,7 @@ function Palette.code(key)
   return format("|cff%02x%02x%02x", floor(color[1] * 255 + 0.5), floor(color[2] * 255 + 0.5), floor(color[3] * 255 + 0.5))
 end
 
-function Palette.paint(target, method, key)
-  local list = painted[method]
-
-  if not list then
-    list = setmetatable({}, WEAK)
-    painted[method] = list
-  end
-
-  key = known(key)
-  list[target] = key
-
+local function apply(target, method, key)
   local color = THEME[key]
 
   target[method](target, color[1], color[2], color[3], color[4])
@@ -255,7 +226,19 @@ function Palette.paint(target, method, key)
   end
 end
 
--- region alpha that survives a later SetVertexColor with alpha (the client lets the vertex alpha override SetAlpha)
+function Palette.paint(target, method, key)
+  local list = painted[method]
+
+  if not list then
+    list = setmetatable({}, WEAK)
+    painted[method] = list
+  end
+
+  key = known(key)
+  list[target] = key
+  apply(target, method, key)
+end
+
 function Palette.alpha(target, a)
   target:SetAlpha(a)
   alphas[target] = a
@@ -268,23 +251,11 @@ end
 function Palette.unpaint(target, method)
   local list = painted[method]
 
-  if list then
-    list[target] = nil
-  end
+  if list then list[target] = nil end
 end
 
 function Palette.repaint()
   for method, list in pairs(painted) do
-    for target, key in pairs(list) do
-      local color = THEME[key]
-
-      target[method](target, color[1], color[2], color[3], color[4])
-
-      if method == "SetVertexColor" then
-        local a = alphas[target]
-
-        if a then target:SetAlpha(a) end
-      end
-    end
+    for target, key in pairs(list) do apply(target, method, key) end
   end
 end

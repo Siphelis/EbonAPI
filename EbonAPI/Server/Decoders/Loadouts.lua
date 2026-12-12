@@ -3,15 +3,11 @@ local type, tonumber = type, tonumber
 local match, gmatch = string.match, string.gmatch
 
 local function decodeLoadouts(body)
-  if type(body) ~= "string" or body == "" then
-    return nil, "empty"
-  end
+  if type(body) ~= "string" or body == "" then return nil, "empty" end
 
   local globalPart, loadoutsPart = match(body, "^([^_]+)_?(.*)$")
 
-  if not globalPart then
-    return nil, "bad_format"
-  end
+  if not globalPart then return nil, "bad_format" end
 
   local nums = {}
 
@@ -19,9 +15,7 @@ local function decodeLoadouts(body)
     nums[#nums + 1] = tonumber(n)
   end
 
-  if not nums[2] then
-    return nil, "bad_header"
-  end
+  if not nums[2] then return nil, "bad_header" end
 
   local global = {
     selectedLoadoutId = nums[1],
@@ -79,9 +73,7 @@ end
 local function decodeResult(body)
   local flag = match(tostring(body), "^([01])$")
 
-  if not flag then
-    return nil, "bad_flag"
-  end
+  if not flag then return nil, "bad_flag" end
 
   return { success = flag == "1" }
 end

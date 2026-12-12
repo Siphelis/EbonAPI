@@ -208,36 +208,13 @@ function Handle:SubscribeServer(opcode, fn)
     return false
   end
 
-  local owned = self._decoders
-
-  if not owned then
-    owned = {}
-    self._decoders = owned
-  end
-
-  owned[#owned + 1] = opcode
-  owned[#owned + 1] = fn
+  Bridge.Map.own(self, "_decoders", opcode, fn)
 
   return true
 end
 
 function Handle:UnsubscribeServer(opcode, fn)
-  local owned = self._decoders
-
-  if not owned then
-    return false
-  end
-
-  for index = #owned - 1, 1, -2 do
-    if owned[index] == opcode and owned[index + 1] == fn then
-      table.remove(owned, index + 1)
-      table.remove(owned, index)
-
-      return Decoders.unsubscribe(opcode, fn)
-    end
-  end
-
-  return false
+  return Bridge.Map.disown(self, "_decoders", opcode, fn) and Decoders.unsubscribe(opcode, fn)
 end
 
 function Handle:ServerState(opcode)
@@ -245,15 +222,5 @@ function Handle:ServerState(opcode)
 end
 
 EbonAPI:AddTeardown(function(handle)
-  local owned = handle._decoders
-
-  if not owned then
-    return
-  end
-
-  for index = #owned - 1, 1, -2 do
-    Decoders.unsubscribe(owned[index], owned[index + 1])
-    owned[index + 1] = nil
-    owned[index] = nil
-  end
+  Bridge.Map.drain(handle, "_decoders", Decoders.unsubscribe)
 end)

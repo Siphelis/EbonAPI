@@ -243,6 +243,19 @@ local function batir(c, rnd, toutes)
   return { n = n, pts = pts, e = c.e, ox = c.ox, oy = c.oy }
 end
 
+local function densite()
+  local P = EbonAPI and EbonAPI.Parameters
+  local lire = P and P.animationDensity
+  if type(lire) ~= "function" then return 1 end
+  return lire() or 1
+end
+
+local function nombreCible()
+  local d = densite()
+  if d <= 0 then return min(MAX_TRONCONS, CIBLE) end
+  return min(MAX_TRONCONS, max(1, floor(CIBLE * d + 0.5)))
+end
+
 local function choisir(liste, toutes)
   local longues = {}
   for i = 1, #liste do
@@ -256,7 +269,7 @@ local function choisir(liste, toutes)
     return a.oy < b.oy
   end)
   local rnd = alea(GRAINE)
-  local nb = min(CIBLE, #longues)
+  local nb = min(nombreCible(), #longues)
   local base = rnd() * TAU
   local pris, troncons = {}, {}
   for k = 0, nb - 1 do
@@ -478,7 +491,7 @@ local function recalculer(S)
   local cx, cy = ring:GetCenter()
   local W = ring:GetWidth()
   if not (m and m.tile and m.tile > 0 and cx and cy and W and W > 0) then return end
-  local cle = string.format("%d:%d:%d:%d", floor(cx - m.left + 0.5), floor(m.top - cy + 0.5), floor(m.tile + 0.5), floor(W + 0.5))
+  local cle = string.format("%d:%d:%d:%d:%d", floor(cx - m.left + 0.5), floor(m.top - cy + 0.5), floor(m.tile + 0.5), floor(W + 0.5), nombreCible())
   if S.cle == cle then return end
   S.cle = cle
   local liste, toutes = chercherCandidats(m, cx, cy, W)
@@ -539,7 +552,7 @@ local function chercherEnRetard(S, elapsed)
   if trouverMosaique(S.ring) then
     equiper(S)
   elseif S.essais >= ESSAIS_MOSAIQUE then
-    S.f:SetScript("OnUpdate", nil)
+    S.h:Hide()
   end
 end
 
@@ -573,7 +586,7 @@ local function construire(ring, sansGoutte)
     else
       S.essais = 0
       S.acc = 0
-      S.f:SetScript("OnUpdate", function(_, elapsed) pasDeTemps(S, elapsed) end)
+      S.h:Show()
     end
     return
   end
@@ -589,7 +602,7 @@ local function construire(ring, sansGoutte)
   S.f = f
   f.ebonapiRest = function() cacherGoutte(S) end
   ETATS[ring] = S
-  f:SetScript("OnUpdate", function(_, elapsed) pasDeTemps(S, elapsed) end)
+  S.h = EbonAPI.LivingPage.kit.clock(f, function(dt) pasDeTemps(S, dt) end, PAS, "MagmatharRougeoiement")
   if trouverMosaique(ring) then equiper(S) end
 end
 
@@ -607,4 +620,16 @@ ns.ROUGEOIEMENT = {
 EbonAPI.PrestigeAnimations.coeur = function(ring, countText)
   original(ring, countText)
   if ring then construire(ring) end
+end
+
+if EbonAPI and EbonAPI.On then
+  EbonAPI:On("PARAMETER_CHANGED", function(_, name)
+    if name ~= "animationQuality" then return end
+    for _, S in pairs(ETATS) do
+      if S.equipe then
+        cacherGoutte(S)
+        if densite() > 0 then recalculer(S) end
+      end
+    end
+  end)
 end

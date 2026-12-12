@@ -306,6 +306,30 @@ state.nameTimer=state.nameTimer or EbonBuilds.Timer.New("UpgradeZone names")
 EbonBuilds.Timer.Arm(state.nameTimer,NAME_DELAY,refresh)
 end
 
+local function countText(quote)
+if quote.held>=quote.needed then
+return GREEN..quote.held.."/"..quote.needed..CLOSE
+end
+return(quote.held>0 and GREEN or RED)..quote.held..CLOSE..RED.."/"..quote.needed..CLOSE
+end
+
+local function refusal()
+return RED..T("AFF_UPG_NOT_UPGRADABLE")..CLOSE
+end
+
+local function blocked(current)
+if current>=MAX_TIER then
+return false
+end
+for tier=current+1,MAX_TIER do
+local quote=state.quotes[tier]
+if not(quote and quote.none)then
+return false
+end
+end
+return true
+end
+
 local function markTexts(current)
 local texts={}
 for tier=1,MAX_TIER do
@@ -315,7 +339,7 @@ texts[tier]=""
 elseif not quote then
 texts[tier]="..."
 else
-texts[tier]=(quote.held>=quote.needed and GREEN or RED)..quote.held.."/"..quote.needed..CLOSE
+texts[tier]=countText(quote)
 end
 end
 return texts
@@ -426,13 +450,15 @@ state.target=current+1
 end
 el.choice:SetValue(state.target or current)
 
-if current>=MAX_TIER then
+local locked=blocked(current)
+if current>=MAX_TIER or locked then
+show(el.choice,not locked)
 show(el.tierName,false)
 show(el.reagent,false)
 show(el.mark,false)
 show(el.button,false)
-show(el.max,true)
-local text=state.result or""
+show(el.max,not locked)
+local text=state.result or(locked and refusal())or""
 setText(el.state,text)
 show(el.state,text~="")
 layout()
@@ -457,7 +483,7 @@ local markName
 if arrived then
 markName=itemName(quote.tokenId)or T("AFF_UPG_MARKS")
 el.reagent.spec.icon=GetItemIcon(quote.tokenId)
-el.reagent.spec.count=(payable and GREEN or RED)..quote.held.."/"..quote.needed..CLOSE
+el.reagent.spec.count=countText(quote)
 el.reagent.tokenId=quote.tokenId
 el.reagent:Refresh()
 setText(el.mark,markName)
@@ -475,11 +501,11 @@ local text=""
 if state.result then
 text=state.result
 elseif quote and quote.none then
-text=T("AFF_UPG_NO_MARKS")
+text=refusal()
 elseif not arrived then
 text=T("AFF_UPG_LOADING")
 elseif not payable then
-text=format(T("AFF_UPG_MISSING"),quote.needed-quote.held,markName)
+text=RED..format(T("AFF_UPG_MISSING"),quote.needed-quote.held,markName)..CLOSE
 elseif EbonAPI.Toolbelt.Owned("anvil")~=true then
 text=T("AFF_UPG_AVAILABLE")
 end

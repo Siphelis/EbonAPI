@@ -28,7 +28,6 @@ end
 
 local FUNCTIONS = {}
 
--- Side of the icon when one is set: the counter height minus widgets.counter.inset on each side.
 local function iconSize()
   return S("widgets.counter.height") - 2 * S("widgets.counter.inset")
 end
@@ -39,7 +38,9 @@ end
 
 function FUNCTIONS:Layout()
   self:SetHeight(S("widgets.counter.height"))
-  self.dot:SetSize(markSize(self), markSize(self))
+  local mark = markSize(self)
+
+  self.dot:SetSize(mark, mark)
   self.dot:ClearAllPoints()
   self.dot:SetPoint("LEFT", self, "LEFT", pad(), 0)
   self.text:ClearAllPoints()
@@ -63,8 +64,6 @@ function FUNCTIONS:SetToken(name)
   Bricks.paint(self, "SetBackdropBorderColor", key)
 end
 
--- SetIcon(texture): shows a texture path in place of the coloured dot (the border keeps the token colour);
--- SetIcon(nil) brings the dot back.
 function FUNCTIONS:SetIcon(texture)
   if texture ~= nil and type(texture) ~= "string" then
     error(format("EbonAPI: counter SetIcon expects a texture path or nil, got %s", tostring(texture)), 2)

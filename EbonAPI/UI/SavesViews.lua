@@ -1,10 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.SavesViews = { views = {} }
 
--- The cells and the three views (list, grid, gauge) of the "saves" widget, rings and icons (atlas).
--- This file holds the shared pieces (atlas coordinates, ring, state icon) and the list view; the grid and the
--- gauge views, and the drawer, come with the next tasks. See the contract, section 7.
-
 local Views = EbonAPI.SavesViews
 local Bricks = EbonAPI.Bricks
 local Data = EbonAPI.SavesData
@@ -27,47 +23,37 @@ function Views.iconCoords(name)
   return Bricks.glyphCoords(name)
 end
 
--- Frame:SetShown does not exist in the 3.3.5 client.
 local show = EbonAPI.Lib.setShown
 
 local function lookKey(name)
   return S("widgets.saves." .. name)
 end
 
--- A layout token of the saves block (widgets.saves.metric.*): sizes, offsets and texts come from the skin.
 local function metric(name)
   return lookKey("metric." .. name)
 end
 
--- Tints a texture by a palette key and remembers its alpha (Bricks.alpha), so a repaint keeps it.
 local function tint(texture, key, alpha)
   Bricks.paint(texture, "SetVertexColor", key)
   Bricks.alpha(texture, alpha)
 end
 
--- A skin token of the saves block with a coded fallback (the values of the default skin) when the skin gives none.
 local function lookOr(name, default)
   local value = lookKey(name)
 
-  if value == nil or value == "" then
-    return default
-  end
+  if value == nil or value == "" then return default end
 
   return value
 end
 
 Views.lookOr = lookOr
 
--- RRGGBB text to the three 0..1 components (nil when the text is not a colour).
 function Views.hexColor(hex)
-  if type(hex) ~= "string" or not hex:match("^%x%x%x%x%x%x$") then
-    return nil
-  end
+  if type(hex) ~= "string" or not hex:match("^%x%x%x%x%x%x$") then return nil end
 
   return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
 
--- A small square of a given colour (item.dot / item.currencyDot) with a border of the skin: `token` is "dot" or "coin".
 local function newPastille(parent, token)
   local pastille = CreateFrame("Frame", nil, parent)
   local solid = Bricks.media("solid")
@@ -82,7 +68,6 @@ local function newPastille(parent, token)
   pastille.fill:SetPoint("TOPLEFT", pastille, "TOPLEFT", metric("inset"), -metric("inset"))
   pastille.fill:SetPoint("BOTTOMRIGHT", pastille, "BOTTOMRIGHT", -metric("inset"), metric("inset"))
 
-  -- Shows the pastille for `hex` (hidden when it is not a colour); returns the width it takes (0 when hidden).
   function pastille:Set(hex)
     local r, g, b = Views.hexColor(hex)
     local size = lookOr(self.token .. ".size", self.token == "coin" and 6 or 8)
@@ -108,7 +93,6 @@ end
 
 Views.newPastille = newPastille
 
--- A texture of the icon atlas, tinted by a palette key.
 local function iconTexture(parent, name, key, layer)
   local texture = parent:CreateTexture(nil, layer or "OVERLAY")
 
@@ -125,7 +109,6 @@ end
 
 Views.iconTexture = iconTexture
 
--- The three superposed textures of a ring: track, activated now, owned.
 local function newRing(parent, size)
   local ring = { size = size }
 
@@ -178,7 +161,6 @@ end
 
 Views.newRing = newRing
 
--- The icon and the colour that tell the state when nothing can be activated.
 local function stateIcon(item)
   if item.state == "active" then
     return "check", "success"
@@ -209,18 +191,13 @@ local function paintCell(cell)
   show(cell.chosen, cell.selected and true or false)
 end
 
--- A gauge row is always framed: when the skin gives no fill or border, the rows use well / borderDim.
 local function gaugeFrame(cell, selected)
   local fill, border = lookKey("row.fill"), lookKey("row.border")
   local style = lower(lookKey("row.frame"))
 
-  if type(fill) ~= "string" or fill == "" then
-    fill = "well"
-  end
+  if type(fill) ~= "string" or fill == "" then fill = "well" end
 
-  if type(border) ~= "string" or border == "" then
-    border = "borderDim"
-  end
+  if type(border) ~= "string" or border == "" then border = "borderDim" end
 
   cell.border = selected and lookKey("row.selected") or border
   Bricks.frame(cell, style == "flat" and "small" or style, fill, cell.border)
@@ -231,9 +208,7 @@ local function placeTip(box, owner)
   local screen = UIParent:GetEffectiveScale() or 1
   local left, right, top, bottom = box:GetLeft(), box:GetRight(), owner:GetTop(), owner:GetBottom()
 
-  if not tip or not tip:IsShown() or not left or not right or not top or not bottom then
-    return
-  end
+  if not tip or not tip:IsShown() or not left or not right or not top or not bottom then return end
 
   local function units(frame, value)
     return value * (frame:GetEffectiveScale() or 1) / screen
@@ -262,15 +237,11 @@ local function placeTip(box, owner)
   if rightOfPanel then
     x = panelRight + gap
 
-    if x + w > sw then
-      x = nil
-    end
+    if x + w > sw then x = nil end
   else
     x = panelLeft - gap - w
 
-    if x < 0 then
-      x = nil
-    end
+    if x < 0 then x = nil end
   end
 
   if not x then
@@ -288,20 +259,15 @@ local function placeTip(box, owner)
   tip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x * tipScreen, y * tipScreen)
 end
 
--- Plugs the mouse on a cell of the list: choose, activate (double click), menu, tooltip, hover.
 local function wireCell(box, cell)
   cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   cell:SetScript("OnClick", function(self, button)
     local item = self.item
 
-    if not item then
-      return
-    end
+    if not item then return end
 
     if button == "RightButton" then
-      if not item.readonly then
-        box:OpenMenu(item.id, self)
-      end
+      if not item.readonly then box:OpenMenu(item.id, self) end
 
       return
     end
@@ -358,7 +324,6 @@ local function newCell(box, gauge)
   cell.gauge = gauge and true or false
 
   if gauge then
-    -- The row is its own bar: owned part, then the part activated now (textures of the solid media).
     cell.barOwned = cell:CreateTexture(nil, "BORDER")
     cell.barOwned:SetTexture(solid)
     Bricks.alpha(cell.barOwned, 0.5)
@@ -369,9 +334,7 @@ local function newCell(box, gauge)
     cell.pct:SetJustifyH("RIGHT")
     cell.pct:SetWidth(metric("pctWidth"))
 
-    if cell.pct.SetWordWrap then
-      cell.pct:SetWordWrap(false)
-    end
+    if cell.pct.SetWordWrap then cell.pct:SetWordWrap(false) end
   else
     cell.ring = newRing(cell, lookKey("ring.size"))
   end
@@ -379,9 +342,7 @@ local function newCell(box, gauge)
   cell.name = Bricks.text(cell, fontRole, "text")
   cell.name:SetJustifyH("LEFT")
 
-  if cell.name.SetWordWrap then
-    cell.name:SetWordWrap(false)
-  end
+  if cell.name.SetWordWrap then cell.name:SetWordWrap(false) end
 
   cell.dotMark = newPastille(cell, "dot")
   cell.coinMark = newPastille(cell, "coin")
@@ -393,9 +354,7 @@ local function newCell(box, gauge)
   cell.go.icon = iconTexture(cell.go, "play", "success")
   cell.go.icon:SetAllPoints(cell.go)
   cell.go:SetScript("OnClick", function(self)
-    if cell.item then
-      box:Activate(cell.item.id)
-    end
+    if cell.item then box:Activate(cell.item.id) end
   end)
   cell.go:SetScript("OnEnter", function(self)
     local item = cell.item
@@ -425,7 +384,6 @@ local function newCell(box, gauge)
     paintCell(self)
   end
 
-  -- Gauge rows: the two bars follow the owned and the activated parts of the save.
   function cell:SetBars(item)
     local inner = max(0, self:GetWidth() - 2)
     local owned = item.state == "active" and 1 or min(1, max(0, item.owned or 0))
@@ -562,20 +520,14 @@ local function newHeader(box)
   header.dots.icon:SetAllPoints(header.dots)
 
   for _, fs in ipairs({ header.title, header.count }) do
-    if fs.SetWordWrap then
-      fs:SetWordWrap(false)
-    end
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
   end
 
   header:SetScript("OnClick", function(self)
-    if self.groupId ~= nil then
-      box:ToggleFold(self.groupId)
-    end
+    if self.groupId ~= nil then box:ToggleFold(self.groupId) end
   end)
   header.dots:SetScript("OnClick", function()
-    if header.groupId ~= nil then
-      box:OpenGroupMenu(header.groupId, header.dots)
-    end
+    if header.groupId ~= nil then box:OpenGroupMenu(header.groupId, header.dots) end
   end)
 
   function header:SetBlock(block, shut)
@@ -583,9 +535,7 @@ local function newHeader(box)
     local active = 0
 
     for _, item in ipairs(block.items) do
-      if item.state == "active" then
-        active = active + 1
-      end
+      if item.state == "active" then active = active + 1 end
     end
 
     self.groupId = group.id
@@ -617,7 +567,6 @@ local function newHeader(box)
   return header
 end
 
--- The base of the three views (its Layout is the one of the list and the gauge): groups, cells, budget cursor.
 local function baseView(box, kind, make)
   local view = { box = box, cells = {}, headers = {}, kind = kind }
   local cellPool = Bricks.pool(function() return make(box) end)
@@ -629,10 +578,6 @@ local function baseView(box, kind, make)
   view.cursor:SetJustifyH("CENTER")
   view.cursor:Hide()
 
-  -- The card of a group (skins whose group.frame is not FLAT, with a group.fill): a filled block with a thin border under
-  -- the header and the cells of the group, from y `top` to y `bottom`. It is made of textures of the scroll child (BACKGROUND
-  -- layer): the regions of a frame are always drawn under all its child frames (headers, cells), whatever their levels or
-  -- strata, which an opaque card frame cannot guarantee (it could cover the whole list).
   local cardPool = Bricks.pool(function()
     local card = {}
     local solid = Bricks.media("solid")
@@ -666,9 +611,7 @@ local function baseView(box, kind, make)
   function view:Card(top, bottom, width)
     local style, fill = lower(S("widgets.saves.group.frame")), S("widgets.saves.group.fill")
 
-    if style == "flat" or style == "" or type(fill) ~= "string" or fill == "" then
-      return
-    end
+    if style == "flat" or style == "" or type(fill) ~= "string" or fill == "" then return end
 
     local child = box.scroll.child
     local card = cardPool:acquire(child)
@@ -755,7 +698,6 @@ local function baseView(box, kind, make)
         y = y + headerHeight + gap
       end
 
-      -- A group that slides keeps its rows hidden: only its height is reserved.
       local slot = block.group and box:Slot("g:" .. tostring(block.group.id))
       local inner = y
 
@@ -763,9 +705,7 @@ local function baseView(box, kind, make)
         y = y + slot.height
       elseif not block.shut then
         for _, item in ipairs(block.items) do
-          if arranged.cursorBefore == item.id then
-            y = y + self:PlaceCursor(y, width) + gap
-          end
+          if arranged.cursorBefore == item.id then y = y + self:PlaceCursor(y, width) + gap end
 
           local cell = cellPool:acquire(child)
 
@@ -782,7 +722,6 @@ local function baseView(box, kind, make)
           self.cells[#self.cells + 1] = cell
           y = y + rowHeight + gap
 
-          -- The inline drawer: box:InlineDrawer(item, cell, y, width) places it and returns its height.
           local drawer = box:Slot("d:" .. tostring(item.id))
 
           if drawer then
@@ -795,18 +734,12 @@ local function baseView(box, kind, make)
           end
         end
 
-        if arranged.cursorBefore == "end" and not block.group then
-          y = y + self:PlaceCursor(y, width) + gap
-        end
+        if arranged.cursorBefore == "end" and not block.group then y = y + self:PlaceCursor(y, width) + gap end
       end
 
-      if block.group and not slot and not block.shut then
-        box:Measure("g:" .. tostring(block.group.id), y - inner)
-      end
+      if block.group and not slot and not block.shut then box:Measure("g:" .. tostring(block.group.id), y - inner) end
 
-      if block.group then
-        self:Card(top, y - gap, width)
-      end
+      if block.group then self:Card(top, y - gap, width) end
     end
 
     return max(0, y - gap)
@@ -825,14 +758,10 @@ Views.views.gauge = function(box)
   end)
 end
 
--- The grid view: square cells spread over the width, state icon, name, mini gauge; the drawer always docks.
 local STATE_BORDER = { active = "success", blocked = "caution", error = "danger", short = "borderDim" }
 
--- The palette key of the border of a grid cell, by state.
 local function slotBorder(item)
-  if item.state == "ready" or item.state == "step" then
-    return lookKey("owned")
-  end
+  if item.state == "ready" or item.state == "step" then return lookKey("owned") end
 
   return STATE_BORDER[item.state] or "borderDim"
 end
@@ -854,7 +783,6 @@ local function newSlot(box)
   tint(slot.chosen, lookKey("row.selected"), 0.38)
   slot.chosen:Hide()
 
-  -- The sharp outline of the chosen cell: an edge-only frame over the cell.
   slot.outline = CreateFrame("Frame", nil, slot)
   Bricks.under(slot.outline)
   slot.outline:SetAllPoints(slot)
@@ -878,9 +806,7 @@ local function newSlot(box)
   slot.name:SetJustifyH("CENTER")
   slot.name:SetJustifyV("MIDDLE")
 
-  if slot.name.SetWordWrap then
-    slot.name:SetWordWrap(true)
-  end
+  if slot.name.SetWordWrap then slot.name:SetWordWrap(true) end
 
   slot.barOwned = slot:CreateTexture(nil, "ARTWORK")
   slot.barOwned:SetTexture(solid)
@@ -996,7 +922,6 @@ Views.views.grid = function(box)
       if not block.shut then
         local column = 0
 
-        -- Closes the unfinished line (before the full-width budget cursor, and at the end of a block).
         local function endLine()
           if column > 0 then
             y = y + side + gap
@@ -1019,21 +944,15 @@ Views.views.grid = function(box)
           self.cells[#self.cells + 1] = slot
           column = column + 1
 
-          if column >= columns then
-            endLine()
-          end
+          if column >= columns then endLine() end
         end
 
         endLine()
 
-        if arranged.cursorBefore == "end" and not block.group then
-          y = y + self:PlaceCursor(y, width) + gap
-        end
+        if arranged.cursorBefore == "end" and not block.group then y = y + self:PlaceCursor(y, width) + gap end
       end
 
-      if block.group then
-        self:Card(top, y - gap, width)
-      end
+      if block.group then self:Card(top, y - gap, width) end
     end
 
     return max(0, y - gap)
@@ -1042,14 +961,10 @@ Views.views.grid = function(box)
   return view
 end
 
--- The drawer: detail of the chosen save (ring, name, state in clear, nodes, remaining cost, progressive switch,
--- activate button). One frame per widget; `inline` puts it under the chosen cell, `dock` at the bottom of the widget.
 local TINT = { active = "success", ready = "success", short = "muted", blocked = "caution", error = "danger" }
 
 local function stateTint(item)
-  if item.state == "step" then
-    return lookKey("later")
-  end
+  if item.state == "step" then return lookKey("later") end
 
   return TINT[item.state] or "muted"
 end
@@ -1095,9 +1010,7 @@ function Views.drawer(box)
   drawer.doneText:SetJustifyH("RIGHT")
 
   for _, fs in ipairs({ drawer.state, drawer.name, drawer.nodes, drawer.rest, drawer.doneText }) do
-    if fs.SetWordWrap then
-      fs:SetWordWrap(false)
-    end
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
   end
 
   drawer.dotMark = newPastille(drawer, "dot")
@@ -1109,9 +1022,7 @@ function Views.drawer(box)
   drawer.dots.icon = iconTexture(drawer.dots, "dots", "muted")
   drawer.dots.icon:SetAllPoints(drawer.dots)
   drawer.dots:SetScript("OnClick", function(self)
-    if drawer.item then
-      box:OpenMenu(drawer.item.id, self)
-    end
+    if drawer.item then box:OpenMenu(drawer.item.id, self) end
   end)
   drawer.dots:SetScript("OnEnter", function(self)
     if drawer.item then
@@ -1130,7 +1041,6 @@ function Views.drawer(box)
 
     if item then
       box:ToggleMode(item.id)
-      -- The model is the truth: STAL sends the new value through SetModel; until then show the item as it is.
       drawer.toggle:SetValue(drawer.item and drawer.item.progressive and true or false)
     end
   end
@@ -1172,7 +1082,6 @@ function Views.drawer(box)
     return self
   end
 
-  -- Lays the content out for `width`, sets the frame size and returns the height.
   function drawer:Fit(width)
     local left, right, gap = metric("stripWidth") + metric("pad") + metric("inset"), metric("pad"), metric("gap")
     local textLeft = left + big + 6
@@ -1213,7 +1122,6 @@ function Views.drawer(box)
     self.coinMark:ClearAllPoints()
 
     if self.coinMark:IsShown() and lookOr("coin.line", false) == true then
-      -- coin.line: the currency sits on its own line under the nodes: pastille, then the amount.
       local coinSize = self.coinMark:GetWidth()
 
       y = y + smallHeight + gap

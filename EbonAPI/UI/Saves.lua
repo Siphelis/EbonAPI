@@ -1,32 +1,19 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Saves = { looks = {} }
 
--- The "saves" widget: tool bar, drawer, status line, keyboard, Kit type and default brick of the slot "saves".
--- This file holds the core (model, state, views, callbacks, status line, Kit type, default brick); the tool bar,
--- the keyboard come with the next tasks, through the hooks marked below. See the contract, section 3.
-
-local Saves = EbonAPI.Saves
-local Bricks = EbonAPI.Bricks
-local Common = EbonAPI.Common
-local Kit = EbonAPI.Kit
-local Lib = EbonAPI.Lib
-local Data = EbonAPI.SavesData
-local Views = EbonAPI.SavesViews
+local Saves, Bricks, Common, Kit, Lib, Data, Views = EbonAPI.Saves, EbonAPI.Bricks, EbonAPI.Common, EbonAPI.Kit, EbonAPI.Lib, EbonAPI.SavesData, EbonAPI.SavesViews
 
 local format, max, min = string.format, math.max, math.min
 local ipairs, pairs, pcall, type, tostring, next = ipairs, pairs, pcall, type, tostring, next
 local S = Bricks.value
-local STATUS_DELAY = 9
-local FOLD_STAGES = 8
+local STATUS_DELAY, FOLD_STAGES = 9, 8
 
 Bricks.CONTRACT.saves = {
   "SetModel", "SetView", "SetDetail", "SetSort", "SetStatus", "SetHeight", "SetWidth", "Select", "Selected",
   "Refresh", "PreferredWidth",
 }
 
-local VIEWS = EbonAPI.SavesData.VIEWS
-local DETAILS = EbonAPI.SavesData.DETAILS
-local SORTS = EbonAPI.SavesData.SORTS
+local VIEWS, DETAILS, SORTS = Data.VIEWS, Data.DETAILS, Data.SORTS
 local CALLBACKS = {
   "onActivate", "onMode", "onMenu", "onGroupMenu", "onHover", "onLeave", "onNew", "onSelect", "onOpen", "onView", "onSort",
 }
@@ -44,24 +31,15 @@ local function lookKey(name)
 end
 
 local function statusColor(kind)
-  if kind == "ok" then
-    return "success"
-  elseif kind == "bad" then
-    return "danger"
-  end
-
-  return "muted"
+  return kind == "ok" and "success" or kind == "bad" and "danger" or "muted"
 end
 
--- Behaviour of the widget (frame methods), copied on each box by Saves.build.
 local BOX = {}
 
 function BOX:CallBack(name, ...)
   local fn = self.spec and self.spec[name]
 
-  if type(fn) ~= "function" then
-    return nil
-  end
+  if type(fn) ~= "function" then return nil end
 
   local ok, result = pcall(fn, ...)
 
@@ -85,11 +63,8 @@ function BOX:ViewObject()
   end
 
   if self.viewName ~= name then
-    if self.viewObject then
-      self.viewObject:Release()
-    end
+    if self.viewObject then self.viewObject:Release() end
 
-    -- Each view is built once and kept: a round trip of the three views creates no new frame.
     self.viewObjects = self.viewObjects or {}
     self.viewName = name
 
@@ -103,13 +78,8 @@ function BOX:ViewObject()
   return self.viewObject
 end
 
--- The drawer follows the view: the grid always docks it.
 function BOX:EffectiveDetail()
-  if self.state.view == "grid" then
-    return "dock"
-  end
-
-  return self.state.detail
+  return self.state.view == "grid" and "dock" or self.state.detail
 end
 
 function BOX:Drawer()
@@ -121,7 +91,6 @@ function BOX:Drawer()
   return self.drawer
 end
 
--- Places the drawer under a cell of the scrolled content; returns its height.
 function BOX:InlineDrawer(item, cell, y, width)
   local drawer = self:Drawer()
 
@@ -138,7 +107,6 @@ function BOX:InlineDrawer(item, cell, y, width)
   return height
 end
 
--- The docked drawer: fixed at the bottom of the widget; returns the height it takes (0 when closed).
 function BOX:DockDrawer(width)
   local state = self.state
   local item = state.open and state.selected and self.byId[state.selected]
@@ -165,13 +133,10 @@ end
 function BOX:Relayout()
   local model = self.model
 
-  if not model then
-    return self
-  end
+  if not model then return self end
 
   local state = self.state
 
-  -- A slide only shows in the list and gauge views of a visible widget: elsewhere it jumps to its end.
   if self.fx and (state.view == "grid" or not self:IsVisible()) then
     self:FxStop()
   end
@@ -181,7 +146,6 @@ function BOX:Relayout()
   local bar = S("widgets.scroll.width") + 2
   local arranged = Data.arrange(model, state)
 
-  -- A chosen save that is gone, folded or filtered out has no drawer.
   if state.open then
     local shown = false
 
@@ -192,14 +156,10 @@ function BOX:Relayout()
       end
     end
 
-    if not shown then
-      state.open = false
-    end
+    if not shown then state.open = false end
   end
 
-  if self.drawer then
-    self.drawer:Hide()
-  end
+  if self.drawer then self.drawer:Hide() end
 
   self.dockHeight = self:DockDrawer(width)
   self:Place()
@@ -236,9 +196,7 @@ function BOX:Relayout()
 end
 
 function BOX:OpenId()
-  local state = self.state
-
-  return state.open and state.selected or nil
+  return self.state.open and self.state.selected or nil
 end
 
 function BOX:Place()
@@ -253,8 +211,7 @@ function BOX:SetModel(model)
   local ok, problem = Data.check(model)
 
   if not ok then
-    Lib.report(format("EbonAPI: %s: saves: SetModel: %s", tostring(self.owner or "EbonAPI"), tostring(problem)),
-      self.owner or "EbonAPI")
+    Lib.report(format("EbonAPI: %s: saves: SetModel: %s", tostring(self.owner or "EbonAPI"), tostring(problem)), self.owner or "EbonAPI")
 
     return self
   end
@@ -282,9 +239,8 @@ function BOX:SetView(view)
   end
 
   self.state.view = view
-  self:UpdateBar()
 
-  return self:Relayout()
+  return self:UpdateBar():Relayout()
 end
 
 function BOX:SetDetail(detail)
@@ -305,9 +261,7 @@ function BOX:SetSort(sort, grouped)
 
   self.state.sort = sort
 
-  if grouped ~= nil then
-    self.state.grouped = grouped and true or false
-  end
+  if grouped ~= nil then self.state.grouped = grouped and true or false end
 
   return self:Relayout()
 end
@@ -353,21 +307,13 @@ function BOX:PreferredWidth()
   return max(160, min(400, width))
 end
 
--- Keyboard. A frame with EnableKeyboard swallows every key of the 3.3.5 client (movement included) and there is no
--- SetPropagateKeyboardInput: the keys are read through a hidden one-pixel EditBox (self.keys) that takes the focus on a
--- click in the widget and gives it back as soon as the mouse leaves, on Escape, when the widget hides and when it
--- loses the focus by itself.
 local ARROWS = { UP = "UP", DOWN = "DOWN", LEFT = "LEFT", RIGHT = "RIGHT" }
 
--- The 3.3.5 client has no OnArrowPressed script on an EditBox (SetScript raises "doesn't have a script"): when the
--- script is refused, the arrows are read from OnKeyDown, which carries the key name. Only the arrows reach the handler.
 local function onArrows(edit, handler)
   local function arrow(_, key)
     local name = ARROWS[Lib.upper and Lib.upper(tostring(key)) or tostring(key):upper()]
 
-    if name then
-      handler(name)
-    end
+    if name then handler(name) end
   end
 
   if not pcall(edit.SetScript, edit, "OnArrowPressed", arrow) then
@@ -378,9 +324,7 @@ end
 function BOX:Focus()
   local keys = self.keys
 
-  if not keys or self.keysOn or not self:IsShown() then
-    return self
-  end
+  if not keys or self.keysOn or not self:IsShown() then return self end
 
   self.keysOn = true
   keys:Show()
@@ -388,9 +332,7 @@ function BOX:Focus()
   keys:SetScript("OnUpdate", function()
     self.keepKeys = nil
 
-    if not self:IsShown() or not self:IsMouseOver() then
-      self:ReleaseKeys()
-    end
+    if not self:IsShown() or not self:IsMouseOver() then self:ReleaseKeys() end
   end)
   keys:SetFocus()
 
@@ -400,9 +342,7 @@ end
 function BOX:ReleaseKeys()
   local keys = self.keys
 
-  if not keys or not self.keysOn then
-    return self
-  end
+  if not keys or not self.keysOn then return self end
 
   self.keysOn = false
   keys:SetScript("OnUpdate", nil)
@@ -412,21 +352,17 @@ function BOX:ReleaseKeys()
   return self
 end
 
--- Scrolls the content so that the cell of a save is entirely in view.
 function BOX:Reveal(id)
   local view = self.viewObject
   local scroll = self.scroll
 
-  if not view or not scroll then
-    return self
-  end
+  if not view or not scroll then return self end
 
   for _, cell in ipairs(view:Cells()) do
     if cell.saveId == id then
       local _, _, _, _, y = cell:GetPoint(1)
       local top = -(y or 0)
 
-      -- The first save brings its group title (and the budget cursor) into view with it.
       if self.arranged and self.arranged.ids[1] == id then
         top = 0
       end
@@ -447,20 +383,15 @@ function BOX:Reveal(id)
   return self
 end
 
--- Moves the chosen save by `delta` places among the visible ones (bounded); the drawer keeps its state.
 function BOX:Step(delta)
   local state = self.state
   local ids = self.arranged and self.arranged.ids
 
-  if not ids then
-    return self
-  end
+  if not ids then return self end
 
   local target = Data.neighbor(ids, state.selected, delta)
 
-  if target == nil or target == state.selected then
-    return self
-  end
+  if target == nil or target == state.selected then return self end
 
   state.selected = target
   self:CallBack("onSelect", target)
@@ -469,7 +400,6 @@ function BOX:Step(delta)
   return self:Reveal(target)
 end
 
--- One key read by the hidden field; `keyName` is UP, DOWN, LEFT, RIGHT, ENTER, SPACE, M or ESCAPE.
 function BOX:Key(keyName)
   local state = self.state
   local selected = state.selected
@@ -528,8 +458,6 @@ function BOX:BuildKeys()
   keys:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0)
   keys:SetAutoFocus(false)
   keys:SetMaxLetters(1)
-  -- Fully transparent: the focused EditBox draws a blinking text cursor whose height does not follow the one-pixel
-  -- frame (it ran the height of the screen); the keys reach the scripts whatever the alpha.
   keys:SetAlpha(0)
   keys:Hide()
 
@@ -540,7 +468,6 @@ function BOX:BuildKeys()
     self:Key("ENTER")
   end)
   keys:SetScript("OnEscapePressed", function()
-    -- The client drops the focus after Escape: when the drawer was open, this first Escape only closes it.
     self.keepKeys = self.state.open and true or nil
     self:Key("ESCAPE")
   end)
@@ -576,24 +503,16 @@ function BOX:BuildKeys()
   return self
 end
 
--- Applies the fields of a Kit spec (view, detail, sort, grouped) through the setters; an unknown value is reported and
--- ignored.
 function BOX:Configure(spec)
   local function apply(name, ...)
     local ok, problem = pcall(self[name], self, ...)
 
-    if not ok then
-      Lib.report(problem, self.owner or "EbonAPI")
-    end
+    if not ok then Lib.report(problem, self.owner or "EbonAPI") end
   end
 
-  if spec.view then
-    apply("SetView", spec.view)
-  end
+  if spec.view then apply("SetView", spec.view) end
 
-  if spec.detail then
-    apply("SetDetail", spec.detail)
-  end
+  if spec.detail then apply("SetDetail", spec.detail) end
 
   if spec.sort then
     apply("SetSort", spec.sort, spec.grouped)
@@ -604,13 +523,10 @@ function BOX:Configure(spec)
   return self
 end
 
--- Choose a save; choosing the chosen one again opens or closes the drawer.
 function BOX:Pick(id)
   local state = self.state
 
-  if not self.byId[id] then
-    return self
-  end
+  if not self.byId[id] then return self end
 
   self:Focus()
 
@@ -627,7 +543,6 @@ function BOX:Pick(id)
     return self:Relayout()
   end
 
-  -- The inline drawer closes under the old row and opens under the new one.
   local closing = was and (was ~= id or not state.open) and { "d:" .. tostring(was) } or {}
   local opening = state.open and { "d:" .. tostring(id) } or {}
 
@@ -643,9 +558,7 @@ end
 function BOX:DoubleClick(id)
   local item = self.byId[id]
 
-  if not item then
-    return self
-  end
+  if not item then return self end
 
   self:Focus()
 
@@ -675,10 +588,7 @@ end
 function BOX:OpenMenu(id, anchor)
   local item = self:Find(id)
 
-  -- A read-only item (a preset delivered with STAL) has no menu.
-  if item and item.readonly then
-    return self
-  end
+  if item and item.readonly then return self end
 
   self:CallBack("onMenu", id, anchor)
 
@@ -714,13 +624,10 @@ function BOX:ToggleFold(groupId)
   return self:Slide(opening, closing)
 end
 
--- The vertical slide of a group (key "g:<id>") and of an inline drawer (key "d:<save id>"): the view reserves the
--- height of a slot while it moves and keeps its content hidden; widgets.saves.fold is the time, 0 jumps at once.
 function BOX:Slot(key)
   return self.fx and self.fx.slots[key]
 end
 
--- Called by the views for each slot they lay out in full: its height, gap included.
 function BOX:Measure(key, size)
   self.sizes = self.sizes or {}
   self.sizes[key] = size
@@ -738,9 +645,7 @@ end
 function BOX:FxStep(elapsed)
   local fx = self.fx
 
-  if not fx then
-    return
-  end
+  if not fx then return end
 
   local changed = false
 
@@ -753,7 +658,6 @@ function BOX:FxStep(elapsed)
       fx.slots[key] = nil
       changed = true
     else
-      -- By stages: a relayout of a long list costs several milliseconds, so it only runs when a stage is reached.
       local stage = math.floor(share * FOLD_STAGES)
 
       if stage ~= slot.stage then
@@ -800,7 +704,6 @@ function BOX:FxStart(key, from, to)
   fx.slots[key] = { from = from, to = to, height = from, stage = 0, elapsed = 0, duration = S("widgets.saves.fold") }
 end
 
--- Lays out after a state change; the slots of `opening` grow from their height now, those of `closing` shrink from it.
 function BOX:Slide(opening, closing)
   local duration = S("widgets.saves.fold") or 0
   local state = self.state
@@ -863,7 +766,6 @@ function BOX:Unhover()
   return self
 end
 
--- T16: true when the pointer is inside the visible list (scroll) enlarged by the margin on the 4 sides
 function BOX:IsPointerNear()
   local scroll = self.scroll
 
@@ -876,8 +778,6 @@ function BOX:IsPointerNear()
   return scroll:IsMouseOver(margin, -margin, -margin, margin) and true or false
 end
 
--- The status line: empty gives its room back to the list (statusHeight = 0); a text takes statusRoom and goes away
--- after STATUS_DELAY seconds, driven by an OnUpdate that exists only during that delay.
 function BOX:SetStatus(message, kind)
   local line = self.status
   local before = self.statusHeight
@@ -917,7 +817,6 @@ function BOX:SetStatus(message, kind)
   return self
 end
 
--- Tool bar: three view buttons on the left; sort and "+" on the right.
 local BUTTON, BAR_PAD = 22, 2
 local VIEW_ICONS = { list = "list", grid = "grid", gauge = "gauge" }
 local VIEW_TIPS = { list = "SAVES_VIEW_LIST", grid = "SAVES_VIEW_GRID", gauge = "SAVES_VIEW_GAUGE" }
@@ -951,7 +850,6 @@ local function setPressed(button, on)
   Bricks.paint(button, "SetBackdropBorderColor", on and "focus" or "buttonBorder")
 end
 
--- Pressed state of the view buttons.
 function BOX:UpdateBar()
   if not self.bar then
     return self
@@ -974,7 +872,6 @@ function BOX:OpenSortMenu()
     items[#items + 1] = {
       text = text(entry[2]), checked = state.sort == sort,
       onClick = function()
-        -- Not "and false or": that always gives the second value.
         if sort == "cost" then
           self:ChooseSort(sort, false)
         else
@@ -994,7 +891,6 @@ function BOX:OpenSortMenu()
   return Kit.openMenu(self.owner or "EbonAPI", items, self.bar)
 end
 
--- A change made by the player: apply, tell the owner, and say when the cost sort cuts the groups.
 function BOX:ChooseSort(sort, grouped)
   local cut = sort == "cost" and self.state.grouped and grouped == false
 

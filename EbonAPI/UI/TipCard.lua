@@ -2,8 +2,7 @@ EbonAPI = EbonAPI or {}
 EbonAPI.TipCard = {}
 
 local TipCard = EbonAPI.TipCard
-local Bricks = EbonAPI.Bricks
-local Kit = EbonAPI.Kit
+local Bricks, Kit = EbonAPI.Bricks, EbonAPI.Kit
 
 local format, lower, ceil = string.format, string.lower, math.ceil
 local ipairs, type, tostring = ipairs, type, tostring
@@ -21,16 +20,20 @@ local function lineAt(self, index)
   local row = self.rows[index]
 
   if not row then
-    row = {
-      left = Bricks.text(self, "small", "widgets.tipcard.text"),
-      right = Bricks.text(self, "small", "widgets.tipcard.muted"),
-    }
+    row = { left = Bricks.text(self, "small", "widgets.tipcard.text"), right = Bricks.text(self, "small", "widgets.tipcard.muted") }
     row.left:SetJustifyH("LEFT")
     row.right:SetJustifyH("RIGHT")
     self.rows[index] = row
   end
 
   return row
+end
+
+local function place(fs, self, width, text, point, x, y)
+  fs:SetWidth(width)
+  fs:SetText(text)
+  fs:ClearAllPoints()
+  fs:SetPoint(point, self, point, x, y)
 end
 
 function FUNCTIONS:Fill(data)
@@ -40,10 +43,7 @@ function FUNCTIONS:Fill(data)
   local top = -pad()
   local used = 0
 
-  self.title:SetWidth(inner)
-  self.title:SetText(data.title or "")
-  self.title:ClearAllPoints()
-  self.title:SetPoint("TOPLEFT", self, "TOPLEFT", pad(), top)
+  place(self.title, self, inner, data.title or "", "TOPLEFT", pad(), top)
 
   if data.title and data.title ~= "" then
     used = ceil(self.title:GetStringHeight() or 0) + pad() / 2
@@ -52,10 +52,7 @@ function FUNCTIONS:Fill(data)
     self.title:Hide()
   end
 
-  self.body:SetWidth(inner)
-  self.body:SetText(data.body or "")
-  self.body:ClearAllPoints()
-  self.body:SetPoint("TOPLEFT", self, "TOPLEFT", pad(), top - used)
+  place(self.body, self, inner, data.body or "", "TOPLEFT", pad(), top - used)
 
   if data.body and data.body ~= "" then
     used = used + ceil(self.body:GetStringHeight() or 0) + pad() / 2
@@ -65,7 +62,6 @@ function FUNCTIONS:Fill(data)
   end
 
   local lines = data.lines or {}
-
   local gap = pad() / 2
 
   for index, line in ipairs(lines) do
@@ -84,11 +80,7 @@ function FUNCTIONS:Fill(data)
     row.right:SetWidth(rightWidth)
     row.right:ClearAllPoints()
     row.right:SetPoint("TOPRIGHT", self, "TOPRIGHT", -pad(), top - used)
-
-    row.left:SetWidth(rightWidth > 0 and inner - rightWidth - gap or inner)
-    row.left:SetText(left ~= "" and left or " ")
-    row.left:ClearAllPoints()
-    row.left:SetPoint("TOPLEFT", self, "TOPLEFT", pad(), top - used)
+    place(row.left, self, rightWidth > 0 and inner - rightWidth - gap or inner, left ~= "" and left or " ", "TOPLEFT", pad(), top - used)
 
     row.left:Show()
     row.right:Show()
@@ -105,11 +97,7 @@ function FUNCTIONS:Fill(data)
 end
 
 function FUNCTIONS:Show(anchor, data)
-  if anchor == nil then
-    self.kitShow(self)
-
-    return
-  end
+  if anchor == nil then return self.kitShow(self) end
 
   self:Fill(data)
   self:ClearAllPoints()
@@ -151,22 +139,20 @@ end
 
 Bricks.register("tipcard", "default", TipCard.build)
 
+local ALLOWED = { kind = 1, name = 1, key = 1, id = 1, visible = 1, hidden = 1, shortcut = 1, menu = 1, tip = 1, tipTitle = 1, tipBody = 1 }
+
 local function checkTipCard(owner, spec, level)
   for name in pairs(spec) do
-    if type(name) == "string" and name ~= "kind" and name ~= "name" and name ~= "key" and name ~= "id"
-      and not name:find("^on%u") and name ~= "visible" and name ~= "hidden" and name ~= "shortcut"
-      and name ~= "menu" and name ~= "tip" and name ~= "tipTitle" and name ~= "tipBody" then
+    if type(name) == "string" and not ALLOWED[name] and not name:find("^on%u") then
       error(format("EbonAPI: %s: tipcard has no spec field %s", owner, tostring(name)), level + 1)
     end
   end
 end
 
-local function newTipCard(owner, parent, spec)
+Kit.addKind("tipcard", function(owner, parent, spec)
   local box = Bricks.create("tipcard", parent)
 
   box.owner, box.spec = owner, spec
 
   return box
-end
-
-Kit.addKind("tipcard", newTipCard, checkTipCard)
+end, checkTipCard)

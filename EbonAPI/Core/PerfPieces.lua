@@ -75,18 +75,19 @@ end
 
 local targets, targetN = {}, 0
 
-for i = 1, #SCRIPT_TARGETS do
-  local parts, n = split(SCRIPT_TARGETS[i][1])
+local function addTarget(path, script)
+  local parts, n = split(path)
 
   targetN = targetN + 1
-  targets[targetN] = { parts = parts, n = n, script = SCRIPT_TARGETS[i][2], label = labelOf(parts, n) }
+  targets[targetN] = { parts = parts, n = n, script = script, label = labelOf(parts, n) }
+end
+
+for i = 1, #SCRIPT_TARGETS do
+  addTarget(SCRIPT_TARGETS[i][1], SCRIPT_TARGETS[i][2])
 end
 
 for i = 1, #FUNCTION_TARGETS do
-  local parts, n = split(FUNCTION_TARGETS[i])
-
-  targetN = targetN + 1
-  targets[targetN] = { parts = parts, n = n, label = labelOf(parts, n) }
+  addTarget(FUNCTION_TARGETS[i])
 end
 
 local extTables = {}
@@ -124,15 +125,11 @@ local function walk(parts, n)
   local node = _G
 
   for i = 1, n do
-    if type(node) ~= "table" then
-      return nil
-    end
+    if type(node) ~= "table" then return nil end
 
     local ok, value = pcall(step, node, parts[i])
 
-    if not ok then
-      return nil
-    end
+    if not ok then return nil end
 
     node = value
   end
@@ -257,28 +254,20 @@ local function placeFrame(owner, script, label)
 
   local byOwner = index[owner]
 
-  if byOwner and byOwner[script] then
-    return false
-  end
+  if byOwner and byOwner[script] then return false end
 
   local okProt, protected = pcall(owner.IsProtected, owner)
 
-  if not okProt or protected then
-    return false
-  end
+  if not okProt or protected then return false end
 
   local okGet, orig = pcall(owner.GetScript, owner, script)
 
-  if not okGet or type(orig) ~= "function" then
-    return false
-  end
+  if not okGet or type(orig) ~= "function" then return false end
 
   local st = statFor(label, script == "OnEvent")
   local wrapper = script == "OnEvent" and makeEvent(orig, st) or makeFunction(orig, st)
 
-  if not pcall(owner.SetScript, owner, script, wrapper) then
-    return false
-  end
+  if not pcall(owner.SetScript, owner, script, wrapper) then return false end
 
   record(owner, script, orig, wrapper, script, st)
 
@@ -286,21 +275,15 @@ local function placeFrame(owner, script, label)
 end
 
 local function placeField(owner, key, label)
-  if type(owner) ~= "table" then
-    return false
-  end
+  if type(owner) ~= "table" then return false end
 
   local byOwner = index[owner]
 
-  if byOwner and byOwner[key] then
-    return false
-  end
+  if byOwner and byOwner[key] then return false end
 
   local orig = owner[key]
 
-  if type(orig) ~= "function" then
-    return false
-  end
+  if type(orig) ~= "function" then return false end
 
   local st = statFor(label, false)
   local wrapper = makeFunction(orig, st)
@@ -315,9 +298,7 @@ local function scanBody()
   local placed = 0
 
   for i = 1, targetN do
-    if priorityN >= priorityCap then
-      break
-    end
+    if priorityN >= priorityCap then break end
 
     local target = targets[i]
     local done = false
@@ -337,9 +318,7 @@ local function scanBody()
   end
 
   for i = 1, #extTables do
-    if extensionN >= extensionCap then
-      break
-    end
+    if extensionN >= extensionCap then break end
 
     local ext = extTables[i]
     local owner = walk(ext.parts, ext.n)
@@ -357,9 +336,7 @@ local function scanBody()
       table.sort(keys)
 
       for j = 1, keyN do
-        if extensionN >= extensionCap then
-          break
-        end
+        if extensionN >= extensionCap then break end
 
         if placeField(owner, keys[j], ext.name .. "." .. keys[j]) then
           extensionN = extensionN + 1
@@ -388,16 +365,12 @@ local function cardsTenth(value)
 end
 
 local function cardsHook(button, index)
-  if cardsHooked[button] then
-    return
-  end
+  if cardsHooked[button] then return end
 
   cardsHooked[button] = true
 
   local function note(what)
-    if not active then
-      return
-    end
+    if not active then return end
 
     if #cardsEvents >= CARDS_EVENT_CAP then
       cardsDropped = cardsDropped + 1
@@ -408,26 +381,18 @@ local function cardsHook(button, index)
     cardsEvents[#cardsEvents + 1] = string.format("%.2f;%s;%d", GetTime() - cardsStart, what, index)
   end
 
-  button:HookScript("OnEnter", function()
-    note("enter")
-  end)
-  button:HookScript("OnLeave", function()
-    note("leave")
-  end)
+  button:HookScript("OnEnter", function() note("enter") end)
+  button:HookScript("OnLeave", function() note("leave") end)
 end
 
 local function cardsFocus()
   local focus = GetMouseFocus()
 
-  if not focus then
-    return "none"
-  end
+  if not focus then return "none" end
 
   local name = focus:GetName()
 
-  if name then
-    return name
-  end
+  if name then return name end
 
   local parent = focus:GetParent()
 
@@ -442,9 +407,7 @@ local function cardsFrame(elapsed)
     frame, buttons, roots = lootCards.Frames()
   end
 
-  if not frame or not frame:IsShown() then
-    return
-  end
+  if not frame or not frame:IsShown() then return end
 
   for index = 1, #buttons do
     cardsHook(buttons[index], index)
@@ -470,9 +433,7 @@ local function cardsFrame(elapsed)
 end
 
 function Pieces.cards()
-  if #cardsFrames == 0 and #cardsEvents == 0 then
-    return nil
-  end
+  if #cardsFrames == 0 and #cardsEvents == 0 then return nil end
 
   return { fmt = "t;dtMs;rootTops;perkCenterY;focus", frames = cardsFrames, events = cardsEvents, dropped = cardsDropped }
 end
@@ -500,15 +461,11 @@ function Pieces.place()
 end
 
 function Pieces.retry()
-  if not active or priorityN + extensionN >= priorityCap + extensionCap then
-    return 0
-  end
+  if not active or priorityN + extensionN >= priorityCap + extensionCap then return 0 end
 
   local at = GetTime()
 
-  if at - lastTry < RETRY_EVERY then
-    return 0
-  end
+  if at - lastTry < RETRY_EVERY then return 0 end
 
   lastTry = at
 
@@ -538,27 +495,16 @@ function Pieces.remove()
 end
 
 function Pieces.original(owner, key, current)
-  local byOwner = index[owner]
-  local rec = byOwner and byOwner[key]
+  local rec = index[owner] and index[owner][key]
 
-  if rec and rec.wrapper == current then
-    return rec.orig
-  end
-
-  return current
+  return rec and rec.wrapper == current and rec.orig or current
 end
 
-function Pieces.placed()
-  return recordN
-end
+function Pieces.placed() return recordN end
 
-function Pieces.depth()
-  return depth
-end
+function Pieces.depth() return depth end
 
-function Pieces.stats()
-  return stats
-end
+function Pieces.stats() return stats end
 
 function Pieces.takeCost()
   local taken = cost
@@ -569,9 +515,7 @@ function Pieces.takeCost()
 end
 
 function Pieces.frame(elapsed)
-  if active then
-    cardsFrame(elapsed)
-  end
+  if active then cardsFrame(elapsed) end
 
   for i = touchedN, 1, -1 do
     local st = touched[i]

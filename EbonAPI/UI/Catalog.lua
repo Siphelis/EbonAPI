@@ -14,7 +14,6 @@ local STRATA = {
   BACKGROUND = true, LOW = true, MEDIUM = true, HIGH = true, DIALOG = true,
   FULLSCREEN = true, FULLSCREEN_DIALOG = true, TOOLTIP = true,
 }
--- R7d
 Catalog.strataOrder = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 local OUTLINE = { NONE = true, OUTLINE = true, THICKOUTLINE = true, MONOCHROME = true }
 local AUTO_OUTLINE = { AUTO = true, NONE = true, OUTLINE = true, THICKOUTLINE = true, MONOCHROME = true }
@@ -63,6 +62,12 @@ local function choice(key, values)
   add(key, "choice", { values = values })
 end
 
+local function each(kind, keys)
+  for _, key in ipairs(keys) do
+    add(key, kind)
+  end
+end
+
 local function brick(key, slot)
   add(key, "brick", { slot = slot })
 end
@@ -99,30 +104,12 @@ number("fonts.shadow.y", -4, 4)
 add("fonts.shadow.color", "color")
 number("fonts.shadow.alpha", 0, 1)
 
-add("media.solid", "texture")
-add("media.rounded", "texture")
-add("media.arrow", "texture")
-add("media.shadow", "texture")
-add("media.grain", "texture")
-add("media.circle", "texture")
-add("media.chevron", "texture")
-add("media.ring", "texture")
-add("media.icons", "texture")
-add("media.sidebar", "texture")
-add("media.error", "texture")
-add("media.warning", "texture")
-add("media.icon", "texture")
-add("media.addonIcon", "texture")
-add("media.pointer", "texture")
-add("media.rosace", "texture")
-add("media.skin.echoes", "texture")
-add("media.skin.affixes", "texture")
-add("media.skin.playerBuilds", "texture")
-add("media.skin.ashTree", "texture")
-add("media.skin.prestige", "texture")
-add("media.skin.living", "texture")
-add("media.skin.settings", "texture")
-add("media.skin.queue", "texture")
+each("texture", {
+  "media.solid", "media.rounded", "media.arrow", "media.shadow", "media.grain", "media.circle", "media.chevron",
+  "media.ring", "media.icons", "media.sidebar", "media.error", "media.warning", "media.icon", "media.addonIcon",
+  "media.pointer", "media.rosace", "media.skin.echoes", "media.skin.affixes", "media.skin.playerBuilds",
+  "media.skin.ashTree", "media.skin.prestige", "media.skin.living", "media.skin.settings", "media.skin.queue"
+})
 
 whole("border.size", 1, 8)
 whole("border.round.base", 0, 32)
@@ -172,10 +159,9 @@ number("window.fade", 0, 2)
 add("window.sound.open", "sound")
 add("window.sound.close", "sound")
 
-add("windows.detach.header", "boolean")
-add("windows.detach.nav", "boolean")
-add("windows.detach.page", "boolean")
-add("windows.detach.pages", "boolean")
+each("boolean", {
+  "windows.detach.header", "windows.detach.nav", "windows.detach.page", "windows.detach.pages"
+})
 add("windows.detach.list", "list")
 whole("windows.gap", 0, 60)
 whole("windows.snap", 0, 60)
@@ -274,10 +260,9 @@ number("nav.rail.crop", 0, 0.45)
 add("nav.rail.indicatorColor", "key")
 add("nav.rail.desaturate", "boolean")
 number("nav.rail.dim", 0, 1)
-add("nav.rail.filter", "boolean")
-add("nav.tree.collapsible", "boolean")
-add("nav.tree.expanded", "boolean")
-add("nav.tree.guides", "boolean")
+each("boolean", {
+  "nav.rail.filter", "nav.tree.collapsible", "nav.tree.expanded", "nav.tree.guides"
+})
 whole("nav.tree.chevron", 4, 40)
 add("nav.tree.chevronColor", "key")
 add("nav.tree.guideColor", "key")
@@ -329,14 +314,13 @@ add("page.strip.show", "boolean")
 whole("page.strip.height", 10, 80)
 number("page.strip.padding", 0, 60)
 whole("page.strip.border", 0, 8)
-add("page.strip.color", "key")
-add("page.strip.tab", "key")
-add("page.strip.accent", "key")
-add("page.strip.text", "key")
+each("key", {
+  "page.strip.color", "page.strip.tab", "page.strip.accent", "page.strip.text"
+})
 whole("page.strip.tabs", 1, 12)
-add("page.strip.idle", "key")
-add("page.strip.idleText", "key")
-add("page.strip.separator", "key")
+each("key", {
+  "page.strip.idle", "page.strip.idleText", "page.strip.separator"
+})
 whole("page.strip.close", 0, 40)
 add("page.strip.font", "role")
 whole("page.strip.separatorWidth", 1, 8)
@@ -410,14 +394,11 @@ add("widgets.menu.title.font", "role")
 add("widgets.menu.title.color", "key")
 add("widgets.menu.color", "key")
 choice("widgets.menu.title.align", ALIGN)
--- Replace: drop-down lists of the client (DropDownList1..3) opened from the Filter / weapon menus of the PE Collections tabs
 add("widgets.menu.native.dress", "boolean")
-add("widgets.menu.native.border", "key")
-add("widgets.menu.native.text", "key")
-add("widgets.menu.native.dim", "key")
-add("widgets.menu.native.check", "key")
-add("widgets.menu.native.arrow", "key")
-add("widgets.menu.native.hover", "key")
+each("key", {
+  "widgets.menu.native.border", "widgets.menu.native.text", "widgets.menu.native.dim", "widgets.menu.native.check",
+  "widgets.menu.native.arrow", "widgets.menu.native.hover"
+})
 add("widgets.menu.native.font", "role")
 add("widgets.menu.native.checkGlyph", "text")
 add("widgets.menu.native.arrowGlyph", "text")
@@ -444,22 +425,17 @@ whole("widgets.input.linePad", 0, 40)
 whole("widgets.input.bottom", 0, 40)
 whole("widgets.input.gap", 0, 20)
 
-add("widgets.checkBox.fill", "color")
-add("widgets.echoTile.markColor", "color")
-add("widgets.echoTile.stacksColor", "color")
-add("widgets.echoTile.missingFill", "color")
-add("widgets.echoTile.missingBorder", "color")
+each("color", {
+  "widgets.checkBox.fill", "widgets.echoTile.markColor", "widgets.echoTile.stacksColor",
+  "widgets.echoTile.missingFill", "widgets.echoTile.missingBorder"
+})
 add("widgets.echoTile.round", "boolean")
 add("widgets.echoTile.nameQualityColor", "boolean")
-add("widgets.echoTile.disc.0", "texture")
-add("widgets.echoTile.ring.0", "texture")
-add("widgets.echoTile.disc.1", "texture")
-add("widgets.echoTile.ring.1", "texture")
-add("widgets.echoTile.disc.2", "texture")
-add("widgets.echoTile.ring.2", "texture")
-add("widgets.echoTile.disc.3", "texture")
-add("widgets.echoTile.ring.3", "texture")
-add("widgets.echoTile.book", "texture")
+each("texture", {
+  "widgets.echoTile.disc.0", "widgets.echoTile.ring.0", "widgets.echoTile.disc.1", "widgets.echoTile.ring.1",
+  "widgets.echoTile.disc.2", "widgets.echoTile.ring.2", "widgets.echoTile.disc.3", "widgets.echoTile.ring.3",
+  "widgets.echoTile.book"
+})
 whole("widgets.echoTile.width", 20, 200)
 whole("widgets.echoTile.height", 20, 300)
 whole("widgets.echoTile.nameTop", 0, 200)
@@ -471,19 +447,12 @@ number("widgets.echoTile.ringShift", -10, 10)
 number("widgets.echoTile.markScale", 0.1, 1)
 number("widgets.echoTile.bookScale", 0, 1)
 number("widgets.echoTile.bookCorner", -6, 10)
-add("widgets.buildCard.selectedFill", "color")
-add("widgets.buildCard.empty", "color")
-add("widgets.buildCard.avatar", "color")
-add("widgets.buildCard.missing", "color")
-add("widgets.buildCard.back", "color")
-add("widgets.buildRow.neutral", "color")
-add("widgets.buildRow.fillNormal", "color")
-add("widgets.buildRow.fillSelected", "color")
-add("widgets.buildRow.edgeNormal", "color")
-add("widgets.buildRow.hole", "color")
-add("widgets.buildRow.missing", "color")
-add("widgets.railDisc.neutral", "color")
-add("widgets.railDisc.empty", "color")
+each("color", {
+  "widgets.buildCard.selectedFill", "widgets.buildCard.empty", "widgets.buildCard.avatar",
+  "widgets.buildCard.missing", "widgets.buildCard.back", "widgets.buildRow.neutral", "widgets.buildRow.fillNormal",
+  "widgets.buildRow.fillSelected", "widgets.buildRow.edgeNormal", "widgets.buildRow.hole",
+  "widgets.buildRow.missing", "widgets.railDisc.neutral", "widgets.railDisc.empty"
+})
 
 brick("widgets.heading.brick", "heading")
 whole("widgets.heading.height", 10, 80)
@@ -502,15 +471,15 @@ whole("widgets.synthesis.tile.height", 30, 120)
 whole("widgets.synthesis.gap", 0, 30)
 add("widgets.synthesis.label.font", "role")
 add("widgets.synthesis.value.font", "role")
-add("widgets.synthesis.group.color", "key")
-add("widgets.synthesis.fill", "key")
-add("widgets.synthesis.border", "key")
-add("widgets.synthesis.selected", "key")
+each("key", {
+  "widgets.synthesis.group.color", "widgets.synthesis.fill", "widgets.synthesis.border",
+  "widgets.synthesis.selected"
+})
 
 local LOOK_FRAME = { LARGE = true, SMALL = true, FLAT = true }
 
 brick("widgets.saves.brick", "saves")
-add("widgets.saves.tiled", "boolean") -- true = the saves panel is laid out in tiles (read by the STAL module)
+add("widgets.saves.tiled", "boolean")
 brick("widgets.stacked.brick", "stacked")
 choice("widgets.saves.view", { list = true, grid = true, gauge = true })
 choice("widgets.saves.detail", { inline = true, dock = true })
@@ -523,10 +492,9 @@ add("widgets.saves.small.font", "role")
 whole("widgets.saves.row.height", 20, 48)
 whole("widgets.saves.row.gap", 0, 10)
 choice("widgets.saves.row.frame", LOOK_FRAME)
-add("widgets.saves.row.fill", "key")
-add("widgets.saves.row.border", "key")
-add("widgets.saves.row.hover", "key")
-add("widgets.saves.row.selected", "key")
+each("key", {
+  "widgets.saves.row.fill", "widgets.saves.row.border", "widgets.saves.row.hover", "widgets.saves.row.selected"
+})
 whole("widgets.saves.cell.size", 36, 80)
 whole("widgets.saves.cell.gap", 0, 12)
 choice("widgets.saves.cell.frame", LOOK_FRAME)
@@ -536,9 +504,9 @@ add("widgets.saves.group.fill", "key")
 add("widgets.saves.group.color", "key")
 add("widgets.saves.group.upper", "boolean")
 choice("widgets.saves.drawer.frame", LOOK_FRAME)
-add("widgets.saves.drawer.fill", "key")
-add("widgets.saves.drawer.border", "key")
-add("widgets.saves.owned", "key")
+each("key", {
+  "widgets.saves.drawer.fill", "widgets.saves.drawer.border", "widgets.saves.owned"
+})
 whole("widgets.saves.dot.size", 4, 24)
 add("widgets.saves.dot.border", "key")
 whole("widgets.saves.coin.size", 4, 24)
@@ -570,64 +538,62 @@ whole("widgets.saves.metric.toggleMin", 8, 60)
 whole("widgets.saves.metric.cursorHeight", 8, 40)
 whole("widgets.saves.metric.levelStep", 0, 5)
 whole("widgets.saves.metric.listMargin", 0, 30)
-number("widgets.saves.metric.doubleClick", 0.1, 2) -- seconds between two clicks counted as a double click
-number("widgets.saves.metric.minBar", 0, 1) -- narrowest width of a progress bar, px
-number("widgets.saves.metric.nodesShare", 0.1, 1) -- share of the drawer width given to the nodes text
-number("widgets.saves.metric.restShare", 0.1, 1) -- share of the drawer width given to the remaining-cost text
-add("widgets.saves.metric.percentSuffix", "text")
-add("widgets.saves.metric.countSeparator", "text")
-add("widgets.saves.metric.unknown", "text")
+number("widgets.saves.metric.doubleClick", 0.1, 2)
+number("widgets.saves.metric.minBar", 0, 1)
+number("widgets.saves.metric.nodesShare", 0.1, 1)
+number("widgets.saves.metric.restShare", 0.1, 1)
+each("text", {
+  "widgets.saves.metric.percentSuffix", "widgets.saves.metric.countSeparator", "widgets.saves.metric.unknown"
+})
 
 brick("widgets.choice.brick", "choice")
 add("widgets.choice.font", "role")
 whole("widgets.choice.segment.height", 16, 48)
 whole("widgets.choice.segment.gap", 0, 10)
 choice("widgets.choice.segment.frame", LOOK_FRAME)
-add("widgets.choice.segment.fill", "key")
-add("widgets.choice.segment.border", "key")
-add("widgets.choice.segment.selected", "key")
+each("key", {
+  "widgets.choice.segment.fill", "widgets.choice.segment.border", "widgets.choice.segment.selected"
+})
 choice("widgets.choice.segment.reached.frame", LOOK_FRAME)
-add("widgets.choice.segment.reached.fill", "key")
-add("widgets.choice.segment.reached.border", "key")
-add("widgets.choice.segment.reached.text", "key")
+each("key", {
+  "widgets.choice.segment.reached.fill", "widgets.choice.segment.reached.border",
+  "widgets.choice.segment.reached.text"
+})
 whole("widgets.choice.chips.height", 14, 40)
 whole("widgets.choice.chips.gap", 0, 12)
 choice("widgets.choice.chips.frame", LOOK_FRAME)
-add("widgets.choice.chips.fill", "key")
-add("widgets.choice.chips.border", "key")
-add("widgets.choice.chips.selected", "key")
-add("widgets.choice.chips.count", "key")
+each("key", {
+  "widgets.choice.chips.fill", "widgets.choice.chips.border", "widgets.choice.chips.selected",
+  "widgets.choice.chips.count"
+})
 choice("widgets.choice.chips.reached.frame", LOOK_FRAME)
-add("widgets.choice.chips.reached.fill", "key")
-add("widgets.choice.chips.reached.border", "key")
-add("widgets.choice.chips.reached.text", "key")
+each("key", {
+  "widgets.choice.chips.reached.fill", "widgets.choice.chips.reached.border", "widgets.choice.chips.reached.text"
+})
 
 brick("widgets.pill.brick", "pill")
 whole("widgets.pill.height", 10, 32)
 choice("widgets.pill.frame", LOOK_FRAME)
 add("widgets.pill.font", "role")
-add("widgets.pill.fill", "key")
-add("widgets.pill.border", "key")
-add("widgets.pill.ok", "key")
-add("widgets.pill.warn", "key")
-add("widgets.pill.bad", "key")
-add("widgets.pill.info", "key")
+each("key", {
+  "widgets.pill.fill", "widgets.pill.border", "widgets.pill.ok", "widgets.pill.warn", "widgets.pill.bad",
+  "widgets.pill.info"
+})
 
 brick("widgets.tile.brick", "tile")
 whole("widgets.tile.width", 80, 400)
 whole("widgets.tile.height", 30, 160)
 choice("widgets.tile.frame", LOOK_FRAME)
-add("widgets.tile.fill", "key")
-add("widgets.tile.border", "key")
-add("widgets.tile.accent", "key")
-add("widgets.tile.label.font", "role")
-add("widgets.tile.value.font", "role")
-add("widgets.tile.sub.font", "role")
+each("key", {
+  "widgets.tile.fill", "widgets.tile.border", "widgets.tile.accent"
+})
+each("role", {
+  "widgets.tile.label.font", "widgets.tile.value.font", "widgets.tile.sub.font"
+})
 whole("widgets.tile.gauge.height", 2, 20)
-add("widgets.tile.gauge.fill", "key")
-add("widgets.tile.gauge.back", "key")
-add("widgets.tile.gauge.warn", "key")
-add("widgets.tile.gauge.bad", "key")
+each("key", {
+  "widgets.tile.gauge.fill", "widgets.tile.gauge.back", "widgets.tile.gauge.warn", "widgets.tile.gauge.bad"
+})
 
 brick("widgets.bare.brick", "bare")
 choice("widgets.bare.frame", LOOK_FRAME)
@@ -644,46 +610,38 @@ whole("widgets.counter.dot", 4, 24)
 whole("widgets.counter.inset", 0, 12)
 number("widgets.counter.trim", 0, 0.45)
 add("widgets.counter.tint", "color")
-add("widgets.counter.token.gold", "key")
-add("widgets.counter.token.silver", "key")
-add("widgets.counter.token.copper", "key")
-add("widgets.counter.token.ash", "key")
-add("widgets.counter.token.shard", "key")
-add("widgets.counter.token.essence", "key")
-add("widgets.counter.token.artisan", "key")
+each("key", {
+  "widgets.counter.token.gold", "widgets.counter.token.silver", "widgets.counter.token.copper",
+  "widgets.counter.token.ash", "widgets.counter.token.shard", "widgets.counter.token.essence",
+  "widgets.counter.token.artisan"
+})
 brick("widgets.round.brick", "round")
 whole("widgets.round.size", 16, 64)
-add("widgets.round.fill", "key")
-add("widgets.round.border", "key")
-add("widgets.round.activeFill", "key")
-add("widgets.round.activeBorder", "key")
-add("widgets.round.text", "key")
-add("widgets.round.activeText", "key")
-add("widgets.round.hover", "key")
+each("key", {
+  "widgets.round.fill", "widgets.round.border", "widgets.round.activeFill", "widgets.round.activeBorder",
+  "widgets.round.text", "widgets.round.activeText", "widgets.round.hover"
+})
 brick("widgets.zoom.brick", "zoom")
 whole("widgets.zoom.height", 14, 40)
 whole("widgets.zoom.gap", 0, 16)
-add("widgets.zoom.fill", "key")
-add("widgets.zoom.border", "key")
-add("widgets.zoom.text", "key")
-add("widgets.zoom.button", "key")
+each("key", {
+  "widgets.zoom.fill", "widgets.zoom.border", "widgets.zoom.text", "widgets.zoom.button"
+})
 brick("widgets.miniview.brick", "miniview")
 whole("widgets.miniview.width", 60, 400)
 whole("widgets.miniview.height", 40, 300)
-add("widgets.miniview.fill", "key")
-add("widgets.miniview.border", "key")
-add("widgets.miniview.view", "key")
-add("widgets.miniview.viewBorder", "key")
-add("widgets.miniview.dot", "key")
+each("key", {
+  "widgets.miniview.fill", "widgets.miniview.border", "widgets.miniview.view", "widgets.miniview.viewBorder",
+  "widgets.miniview.dot"
+})
 number("widgets.miniview.viewAlpha", 0, 1)
 add("widgets.miniview.showDot", "boolean")
 brick("widgets.tipcard.brick", "tipcard")
 choice("widgets.tipcard.frame", LOOK_FRAME)
-add("widgets.tipcard.fill", "key")
-add("widgets.tipcard.border", "key")
-add("widgets.tipcard.title", "key")
-add("widgets.tipcard.text", "key")
-add("widgets.tipcard.muted", "key")
+each("key", {
+  "widgets.tipcard.fill", "widgets.tipcard.border", "widgets.tipcard.title", "widgets.tipcard.text",
+  "widgets.tipcard.muted"
+})
 whole("widgets.tipcard.width", 120, 480)
 whole("widgets.tipcard.padding", 2, 24)
 
@@ -693,11 +651,10 @@ choice("widgets.map.frame", LOOK_FRAME)
 add("widgets.map.border", "key")
 add("widgets.map.label.font", "role")
 whole("widgets.map.label.min", 16, 200)
-add("widgets.map.accent.fill", "key")
-add("widgets.map.gray.low", "key")
-add("widgets.map.gray.high", "key")
-add("widgets.saves.now", "key")
-add("widgets.saves.later", "key")
+each("key", {
+  "widgets.map.accent.fill", "widgets.map.gray.low", "widgets.map.gray.high", "widgets.saves.now",
+  "widgets.saves.later"
+})
 whole("widgets.saves.ring.size", 12, 32)
 whole("widgets.saves.ring.big", 24, 64)
 
@@ -712,7 +669,6 @@ choice("widgets.group.frame", { LARGE = true, SMALL = true, FLAT = true })
 
 add("widgets.list.selected", "key")
 number("widgets.list.selectedAlpha", 0, 1)
--- S2 (A99.T6): brick of the rows that dress a native list (Replace); a transparent list row keeps the names readable
 choice("widgets.list.rowBrick", { list = true, fill = true })
 brick("widgets.scroll.brick", "scroll")
 whole("widgets.scroll.width", 1, 40)
@@ -744,9 +700,9 @@ number("widgets.queue.band.sub2.size", 6, 40)
 add("widgets.queue.ring.color", "key")
 whole("widgets.queue.group.headHeight", 16, 80)
 whole("widgets.queue.group.rowHeight", 12, 60)
-add("widgets.queue.group.headBg", "key")
-add("widgets.queue.group.headEdge", "key")
-add("widgets.queue.group.bodyBg", "key")
+each("key", {
+  "widgets.queue.group.headBg", "widgets.queue.group.headEdge", "widgets.queue.group.bodyBg"
+})
 number("widgets.queue.group.edgeAlpha", 0, 1)
 add("widgets.queue.group.guide", "boolean")
 whole("widgets.queue.table.row", 10, 80)
@@ -763,20 +719,11 @@ choice("widgets.cards.shape", { square = true, bevel = true, round = true, pill 
 whole("widgets.cards.gap", 0, 30)
 whole("widgets.cards.pad", 0, 30)
 
-add("kit.quality.0", "color")
-add("kit.quality.1", "color")
-add("kit.quality.2", "color")
-add("kit.quality.3", "color")
-add("kit.quality.4", "color")
-add("kit.quality.5", "color")
-add("kit.quality.6", "color")
-add("kit.category.offensive", "color")
-add("kit.category.defensive", "color")
-add("kit.category.resource", "color")
-add("kit.category.utility", "color")
-add("kit.category.mobility", "color")
-add("kit.affix.equipped", "color")
-add("kit.affix.none", "color")
+each("color", {
+  "kit.quality.0", "kit.quality.1", "kit.quality.2", "kit.quality.3", "kit.quality.4", "kit.quality.5",
+  "kit.quality.6", "kit.category.offensive", "kit.category.defensive", "kit.category.resource",
+  "kit.category.utility", "kit.category.mobility", "kit.affix.equipped", "kit.affix.none"
+})
 
 whole("kit.padding", 0, 40)
 whole("kit.followLevel", 0, 100)
@@ -784,8 +731,7 @@ add("kit.followAbove", "boolean")
 whole("kit.followLevelInside", 0, 200)
 whole("kit.followLevelBase", 0, 200)
 whole("kit.releaseLevel", 0, 20)
-whole("tree.stack.levelStep", 0, 5) -- frame levels the tree chrome, surface and bottom frame sit above the native frame
--- R7g: frame levels of waste tolerated between the lowest and the highest window before the order is packed again
+whole("tree.stack.levelStep", 0, 5)
 whole("tree.stack.compact", 10, 10000)
 whole("kit.spacing", 0, 40)
 whole("kit.inset", 0, 20)
@@ -797,29 +743,29 @@ add("kit.bar.color", "key")
 add("kit.bar.border", "key")
 whole("kit.header", 12, 60)
 whole("kit.control", 8, 60)
+add("kit.search.icon", "texture")
 whole("kit.icon.size", 12, 96)
 whole("kit.icon.inset", 0, 12)
 number("kit.icon.trim", 0, 0.2)
-add("kit.icon.color", "key")
-add("kit.icon.border", "key")
-add("kit.icon.hover", "key")
-add("kit.icon.checked", "key")
+each("key", {
+  "kit.icon.color", "kit.icon.border", "kit.icon.hover", "kit.icon.checked"
+})
 whole("kit.badge.size", 6, 40)
 whole("kit.badge.level", 1, 10)
 add("kit.badge.color", "key")
 add("kit.badge.text", "key")
 whole("kit.band.height", 12, 60)
 number("kit.band.alpha", 0, 1)
-add("kit.band.text", "key")
-add("kit.tag.color", "key")
-add("kit.tag.text", "key")
+each("key", {
+  "kit.band.text", "kit.tag.color", "kit.tag.text"
+})
 add("kit.tag.font", "role")
 whole("kit.tag.padding", 0, 20)
 whole("kit.questlog.check", 8, 32)
 whole("kit.progress.height", 4, 60)
-add("kit.progress.color", "key")
-add("kit.progress.background", "key")
-add("kit.progress.border", "key")
+each("key", {
+  "kit.progress.color", "kit.progress.background", "kit.progress.border"
+})
 whole("kit.row", 10, 60)
 whole("kit.rows.action", 8, 60)
 add("kit.rows.fill", "key")
@@ -828,6 +774,9 @@ add("kit.rows.mark", "key")
 number("kit.rows.markAlpha", 0, 1)
 add("kit.rows.suffix", "key")
 whole("kit.slot", 10, 80)
+number("kit.slot.zone.tint", 0, 1)
+whole("kit.slot.zone.edge", 1, 6)
+whole("kit.swatch.size", 4, 40)
 whole("kit.indent", 0, 60)
 whole("kit.list", 40, 800)
 add("kit.collection.color", "key")
@@ -846,10 +795,9 @@ add("kit.table.selected", "key")
 add("kit.table.hover", "key")
 whole("kit.table.indent", 0, 40)
 whole("kit.table.bar.height", 2, 20)
-add("kit.table.bar.fill", "key")
-add("kit.table.bar.back", "key")
-add("kit.table.group.fill", "key")
-add("kit.table.group.chevron", "key")
+each("key", {
+  "kit.table.bar.fill", "kit.table.bar.back", "kit.table.group.fill", "kit.table.group.chevron"
+})
 whole("kit.toast.width", 100, 600)
 number("kit.toast.duration", 1, 30)
 whole("kit.toast.top", 0, 600)
@@ -873,18 +821,14 @@ number("kit.timer.every", 0.01, 1)
 add("kit.timer.font", "role")
 add("kit.chart.color", "key")
 whole("kit.chart.height", 20, 400)
-add("kit.chart.background", "key")
-add("kit.chart.border", "key")
-add("kit.chart.column", "key")
-add("kit.chart.label", "key")
-add("kit.chart.value", "key")
+each("key", {
+  "kit.chart.background", "kit.chart.border", "kit.chart.column", "kit.chart.label", "kit.chart.value"
+})
 add("kit.chart.font", "role")
-add("kit.chart.series.s1", "color")
-add("kit.chart.series.s2", "color")
-add("kit.chart.series.s3", "color")
-add("kit.chart.series.s4", "color")
-add("kit.chart.series.s5", "color")
-add("kit.chart.others", "color")
+each("color", {
+  "kit.chart.series.s1", "kit.chart.series.s2", "kit.chart.series.s3", "kit.chart.series.s4", "kit.chart.series.s5",
+  "kit.chart.others"
+})
 whole("kit.chart.line", 8, 40)
 whole("kit.dialog.width", 160, 800)
 whole("kit.dialog.copy", 20, 400)
@@ -955,36 +899,26 @@ whole("board.row.height", 20, 120)
 whole("board.row.gap", 0, 40)
 whole("board.row.icon", 12, 64)
 add("board.row.font", "role")
-add("board.panel.color", "key")
-add("board.panel.border", "key")
-add("board.strip.color", "key")
-add("board.strip.rule", "key")
-add("board.tab.idle", "key")
-add("board.tab.border", "key")
+each("key", {
+  "board.panel.color", "board.panel.border", "board.strip.color", "board.strip.rule", "board.tab.idle",
+  "board.tab.border"
+})
 whole("board.tab.padding", 0, 40)
 add("board.button.idle", "key")
-add("board.art.frame", "boolean")
-add("art.game", "boolean")
-add("art.parchment", "boolean")
+each("boolean", {
+  "board.art.frame", "art.game", "art.parchment"
+})
 brick("board.card.brick", "card")
 brick("board.cardHeader.brick", "cardHeader")
 brick("board.picture.brick", "picture")
 brick("board.slot.brick", "slot")
 
-add("chat.prefix", "color")
-add("chat.text", "color")
-add("chat.error", "color")
-add("chat.warn", "color")
-add("chat.success", "color")
-add("chat.highlight", "color")
-add("chat.muted", "color")
-add("chat.gold", "color")
-add("chat.silver", "color")
-add("chat.copper", "color")
+each("color", {
+  "chat.prefix", "chat.text", "chat.error", "chat.warn", "chat.success", "chat.highlight", "chat.muted", "chat.gold",
+  "chat.silver", "chat.copper"
+})
 
--- T10 (A99.T10): false = no frame (edge) drawn around the pieces of the Journal, the fills stay
 add("tree.frames.enabled", "boolean")
--- T12 (E1): fill of the panels that ProjectEbonhold pieces are replaced with, when the caller gives none
 add("tree.piece.fill", "key")
 number("tree.title.top", -60, 60)
 whole("tree.bottom.height", 16, 100)
@@ -995,19 +929,17 @@ whole("tree.bottom.edge", 0, 40)
 whole("tree.tab.trim", 0, 60)
 whole("tree.title.margin", 0, 200)
 number("tree.title.drop", -60, 60)
-add("tree.button.fill", "key")
-add("tree.button.border", "key")
-add("tree.banner.fill", "key")
-add("tree.banner.border", "key")
-add("tree.paper.fill", "key")
+each("key", {
+  "tree.button.fill", "tree.button.border", "tree.banner.fill", "tree.banner.border", "tree.paper.fill"
+})
 add("tree.paper.bare", "boolean")
 choice("tree.prestige.circleFrame", LOOK_FRAME)
-add("tree.prestige.animation", "text") -- "" = none; any other name is an animation a skin registers in EbonAPI.PrestigeAnimations (unknown name = none)
+add("tree.prestige.animation", "text")
 add("tree.prestige.fill", "key")
 add("tree.prestige.border", "key")
-add("tree.prestige.barFill", "text") -- palette color name; "" leaves the native art as it is
+add("tree.prestige.barFill", "text")
 add("tree.prestige.barDesaturate", "boolean")
-add("tree.prestige.text", "text") -- palette key of the texts of the Prestige panels; "" leaves the native colour
+add("tree.prestige.text", "text")
 add("tree.paper.border", "key")
 whole("tree.dense.pad", 0, 20)
 whole("tree.dense.gap", 0, 20)
@@ -1021,30 +953,20 @@ number("tree.dense.hubIconScale", 0.2, 2)
 number("tree.dense.hubRingScale", 0.5, 2)
 whole("tree.dense.hubRadius", 50, 3000)
 add("tree.dense.hubKey", "key")
-add("tree.dense.centerIcon", "texture")
-add("tree.dense.centerGlow", "texture")
-add("tree.dense.hubAura", "texture")
-add("tree.dense.hubRing", "texture")
-add("tree.dense.nodeHaloTex", "texture")
-add("tree.dense.normalHaloTex", "texture")
-add("tree.dense.hubIcon", "texture")
-add("tree.dense.currencyAsh", "texture")
-add("tree.dense.currencyShard", "texture")
-add("tree.dense.currencyEssence", "texture")
-add("tree.dense.currencyArtisan", "texture")
+each("texture", {
+  "tree.dense.centerIcon", "tree.dense.centerGlow", "tree.dense.hubAura", "tree.dense.hubRing",
+  "tree.dense.nodeHaloTex", "tree.dense.normalHaloTex", "tree.dense.hubIcon", "tree.dense.currencyAsh",
+  "tree.dense.currencyShard", "tree.dense.currencyEssence", "tree.dense.currencyArtisan"
+})
 whole("tree.dense.nodePx", 1, 8)
 whole("tree.dense.hubPx", 1, 16)
 whole("tree.dense.maxDots", 1, 32)
 number("tree.dense.dotStep", 1, 10)
 number("tree.dense.dotMin", 0, 10)
-add("tree.dense.linkKey", "key")
-add("tree.dense.linkLitKey", "key")
-add("tree.dense.stateActive", "key")
-add("tree.dense.stateReady", "key")
-add("tree.dense.stateNopoints", "key")
-add("tree.dense.stateLocked", "key")
-add("tree.dense.stateUnknown", "key")
-add("tree.dense.mapLinkLitKey", "key")
+each("key", {
+  "tree.dense.linkKey", "tree.dense.linkLitKey", "tree.dense.stateActive", "tree.dense.stateReady",
+  "tree.dense.stateNopoints", "tree.dense.stateLocked", "tree.dense.stateUnknown", "tree.dense.mapLinkLitKey"
+})
 number("tree.dense.pendingAlpha", 0, 1)
 number("tree.dense.haloAlpha", 0, 1)
 number("tree.dense.normalHaloAlpha", 0, 1)
@@ -1067,7 +989,6 @@ choice("tree.piece.panel", LOOK_FRAME)
 choice("tree.piece.bar", LOOK_FRAME)
 choice("tree.piece.scroll", LOOK_FRAME)
 choice("tree.piece.slot", LOOK_FRAME)
--- S4 (A99.T9): palette key of the edge of the Transmogrify bar piece (the bg key = no visible frame around the bar)
 add("tree.piece.barBorder", "key")
 number("tree.dense.minZoom", 0.01, 1)
 number("tree.dense.maxZoom", 1, 10)
@@ -1086,10 +1007,9 @@ whole("tree.dense.linkLitPx", 1, 16)
 add("tree.dense.linkTexStraight", "texture")
 add("tree.dense.linkTexTilted", "texture")
 number("tree.dense.linkTexFactor", 0.5, 2)
-add("tree.dense.presetKey", "key")
-add("tree.dense.pendingKey", "key")
-add("tree.dense.rankKey", "key")
-add("tree.dense.noticeKey", "key")
+each("key", {
+  "tree.dense.presetKey", "tree.dense.pendingKey", "tree.dense.rankKey", "tree.dense.noticeKey"
+})
 add("tree.dense.navTipFallback", "color")
 whole("tree.journal.portraitSize", 20, 200)
 number("tree.journal.portraitLeft", -100, 100)
@@ -1097,29 +1017,24 @@ number("tree.journal.portraitTop", -100, 100)
 number("tree.journal.iconLeft", -100, 100)
 whole("tree.journal.portraitMargin", 0, 20)
 add("tree.journal.ringColor", "text")
-whole("tree.journal.ringInset", 0, 20) -- px the ring disc spans beyond the icon on each side
+whole("tree.journal.ringInset", 0, 20)
 add("tree.journal.tabs", "list")
 number("tree.journal.fadeAlpha", 0, 1)
--- T14: tuile journal.footer (barre du bas de l'onglet actif : noms globaux des pieces natives a y poser, par onglet)
 add("windows.detach.footer", "boolean")
-add("windows.tile.content", "boolean") -- R7f
--- R7h: content frame of each journal page, "+" joins frames whose union is the content
+add("windows.tile.content", "boolean")
 add("windows.tilePages", "list")
--- R7h end
 whole("tree.journal.height", 400, 1200)
 whole("tree.journal.footerHeight", 10, 200)
-add("tree.journal.footer.SkillTree", "list")
-add("tree.journal.footer.Transmog", "list")
-add("tree.journal.footer.Mounts", "list")
-add("tree.journal.footer.Companions", "list")
--- T16: skin share of the Saves hover margin (px, added to Common saves.hoverMargin)
+each("list", {
+  "tree.journal.footer.SkillTree", "tree.journal.footer.Transmog", "tree.journal.footer.Mounts",
+  "tree.journal.footer.Companions"
+})
 number("saves.hoverMarginAdd", -100, 100)
 whole("journal.tab.seat.leftAdd", -50, 50)
 whole("journal.tab.seat.topAdd", -50, 50)
 whole("journal.tab.seat.rightAdd", -50, 50)
 whole("journal.tab.seat.bottomAdd", -50, 50)
 whole("journal.tab.textPadAdd", -50, 50)
--- R7a
 whole("journal.title.gapAdd", -50, 50)
 whole("board.pe.row", 20, 120)
 whole("board.pe.gap", 0, 20)
@@ -1278,31 +1193,20 @@ function Catalog.problem(entry, value)
   return nil
 end
 
--- Common: the values EbonAPI keeps for EVERY skin (neither colours nor sizes of a look, so no skin token): stacking
--- order relative to a parent frame, technical timer delays, behaviour flags, native frames recognised by size or
--- texture name, and the work limits of the dense tree. They are declared ONCE, here. The code reads them with
--- EbonAPI.Common.get(name) (or api:Common(name)) at the moment of use; a skin or another addon replaces one with
--- EbonAPI.Common.set(name, value) (or api:Common(name, value)), the new value must have the declared type.
 EbonAPI.Common = {}
 
 local Common = EbonAPI.Common
 
 local DECLARED = {
-  -- DressTreeBody / DressTree: frame levels, relative to the parent frame
-  ["tree.progressTexture"] = "progression_bar", -- part of the texture path of the native gauge art (found, then replaced)
-  ["tree.searchIcon"] = "Interface\\Common\\UI-Searchbox-Icon", -- magnifier of the skin search field (replaces the native one)
-  ["tree.searchIconSize"] = 14,       -- its size and the space around it, in the field (px)
+  ["tree.progressTexture"] = "progression_bar",
+  ["tree.searchIcon"] = "Interface\\Common\\UI-Searchbox-Icon",
+  ["tree.searchIconSize"] = 14,
   ["tree.searchIconGap"] = 4,
-  -- every dress: technical delay of the timers that wait for the native frame to settle
   ["dress.timerDelay"] = 0.01,
-  -- Saves: status line (lines of room, padding under them, inset from the bottom edge) in px / font lines
   ["saves.statusLines"] = 2,
   ["saves.statusPad"] = 4,
-  -- T16: Saves hover zone: margin (px) added on the 4 sides of the visible list; the skin token saves.hoverMarginAdd is added to it
   ["saves.hoverMargin"] = 8,
-  -- R7c
   ["journal.nativeArt"] = "framegeneral",
-  -- R7a
   ["journal.title.gap"] = 8,
   ["journal.tab.seat.left"] = 9,
   ["journal.tab.seat.top"] = -6,
@@ -1310,52 +1214,39 @@ local DECLARED = {
   ["journal.tab.seat.bottom"] = 4,
   ["journal.tab.textPad"] = 8,
   ["saves.statusInset"] = 2,
-  -- DressTree: smallest height of a piece drawn from a measure (a zero height would hide it)
   ["tree.pieceMinHeight"] = 1,
-  -- Dress: the board is replaced by every skin (false: only when the skin sets board.dress)
   ["dress.replaceAll"] = true,
-  -- DressMounts: offset of the filter reset cross from the top right corner of the filter button (SharedUIPanelTemplates.xml:633-636)
   ["mounts.resetCrossX"] = -3,
   ["mounts.resetCrossY"] = 0,
-  -- DressCompanions: same offset for the filter reset cross of the Companions tab
   ["companions.resetCrossX"] = -3,
   ["companions.resetCrossY"] = 0,
-  -- DressTransmog: same offset for the filter reset cross of the Transmog tab
   ["transmog.resetCrossX"] = -3,
   ["transmog.resetCrossY"] = 0,
-  -- Dress: icon of the board portrait, constant ICON_BOARD of ProjectEbonhold (callboard_ui.lua:63); used when the
-  -- hook of SetPortraitToTexture did not keep the path of the native portrait
   ["board.portraitIcon"] = "Interface\\Icons\\INV_Misc_Note_01",
-  -- Dress: icon of the travel button drawn over the native one (size, offset from the left edge, texture trim)
   ["board.travelIconSize"] = 18,
   ["board.travelIconX"] = 8,
   ["board.travelIconTrim"] = 0.08,
   ["board.travelIconLevel"] = 4,
-  -- Dress: tabs of the board (text width cap, height, minimum middle part, padding around the text, outer padding)
   ["board.tabTextMax"] = 120,
   ["board.tabHeight"] = 32,
   ["board.tabMiddleMin"] = 40,
   ["board.tabTextPad"] = 20,
   ["board.tabOuterPad"] = 40,
-  -- Dress: column of the list's scroll bar, right of the rows (callboard_ui.lua:874-877)
   ["board.listBar"] = 22,
-  -- Dress: quest paper behind the detail (used width and width of the file, in pixels) and its three border lines
   ["board.paperWidth"] = 326,
   ["board.paperTexture"] = "Interface\\LFGFrame\\UI-LFG-BACKGROUND-QUESTPAPER",
   ["board.paperFileWidth"] = 512,
   ["board.paperLineDark"] = { 0.16, 0.11, 0.06 },
   ["board.paperLineLight"] = { 0.42, 0.32, 0.20 },
-  -- Dress: thickness of the paper lines, frame levels above the host frame
   ["board.paperLineThickness"] = 1,
   ["board.levelBox"] = 1,
   ["board.levelRow"] = 2,
   ["board.levelMap"] = 6,
-  -- DressPrestige: native frames recognised by size (width, height) and tolerance in pixels
   ["prestige.tolerance"] = 1,
   ["prestige.gameFill"] = "selected",
   ["prestige.gameFillTexture"] = "Interface\\TargetingFrame\\UI-StatusBar",
   ["prestige.circleTexture"] = "dragonflightmajorfactionstuskarr",
-  ["prestige.separator"] = { 100, 1 },     -- height 1, wider than 100
+  ["prestige.separator"] = { 100, 1 },
   ["prestige.deal"] = { 420, 42 },
   ["prestige.preview"] = { 240, 310 },
   ["prestige.previewButton"] = { 26, 26 },
@@ -1499,14 +1390,13 @@ local DECLARED = {
   ["living.echoShade"] = {
     size = 1, grow = 1.06, near = -4, far = -9, alpha = 0.72, lifted = 0.6, lift = 3, time = 0.12, hold = 3600,
   },
-  -- STAL dense tree: stacking, data limits, geometry maths and behaviour (nothing drawn)
-  ["stal.haloSublevel"] = -8,         -- lowest drawing sublevel of the engine (3.3.5): the halo goes under all the BACKGROUND art of its button
-  ["stal.viewLevel"] = 1,             -- node view sits this many levels over the dense root
-  ["stal.miniLevel"] = 6,             -- minimap sits this many levels over the node view
-  ["stal.miniMargin"] = 8,            -- minimap distance from the bottom right corner of the node view (px)
-  ["stal.zoomReadout"] = 44,         -- zoom control: width of the percent readout, room for "100 %" between the - and + buttons (px)
-  ["stal.spacingScale"] = 0.8,        -- data units to pixels, before the zoom
-  ["stal.defaultWidth"] = 1000,       -- view size used before the first layout
+  ["stal.haloSublevel"] = -8,
+  ["stal.viewLevel"] = 1,
+  ["stal.miniLevel"] = 6,
+  ["stal.miniMargin"] = 8,
+  ["stal.zoomReadout"] = 44,
+  ["stal.spacingScale"] = 0.8,
+  ["stal.defaultWidth"] = 1000,
   ["stal.defaultHeight"] = 640,
   ["stal.veilLevel"] = 3,
   ["stal.seals"] = {
@@ -1537,20 +1427,20 @@ local DECLARED = {
     slideLeast = 0.05, coastHold = 0.09, coastLeast = 60, coastFade = 4.2,
     milestones = "16 26 36 47 58 69 126 203 207 217 238 245 250 256 268 284 296 307 311 314 316 334 398 421 423 432 434 436 441 444 454 457 460 599-601 616-617 704-709 711 713-714 824 861-863 1027-1032 1034 1036 1038-1046 1048 30056-30095",
   },
-  ["stal.maxButtons"] = 300,          -- pool of node buttons (never created beyond)
+  ["stal.maxButtons"] = 300,
   ["stal.maxLinks"] = 350,
   ["stal.linkMinLength"] = 1,
-  ["stal.linkAxisTolerance"] = 0.5,   -- under this many pixels a link is drawn straight
+  ["stal.linkAxisTolerance"] = 0.5,
   ["stal.dragThreshold"] = 2,
   ["stal.dragInterval"] = 0.016,
   ["stal.centerSeconds"] = 0.25,
-  ["stal.minimapMiddle"] = 0.5,       -- middle of each part of a segment (minimap dots)
-  ["stal.roundSizeKey"] = "widgets.round.size", -- name of the skin token of the class buttons
-  ["stal.rankOffsetX"] = -2,          -- rank text offset from the node's bottom right corner (PE skillTree.lua:2972)
+  ["stal.minimapMiddle"] = 0.5,
+  ["stal.roundSizeKey"] = "widgets.round.size",
+  ["stal.rankOffsetX"] = -2,
   ["stal.rankOffsetY"] = 2,
-  ["stal.iconTint"] = { 1, 1, 1 },    -- vertex colour of the node icon
-  ["stal.iconTrim"] = 0.07,           -- texture trim of the node icon (PE skillTree.lua:3910)
-  ["stal.defaultCurrency"] = "ash",   -- currency key used when a balance has none
+  ["stal.iconTint"] = { 1, 1, 1 },
+  ["stal.iconTrim"] = 0.07,
+  ["stal.defaultCurrency"] = "ash",
 }
 
 local current = {}
@@ -1589,7 +1479,6 @@ function Common.names()
   return Lib.sortedKeys(DECLARED)
 end
 
--- Public API: api:Common(name) reads, api:Common(name, value) replaces and returns the value now in force.
 function EbonAPI.Handle:Common(name, value)
   if value ~= nil then
     Common.set(name, value)

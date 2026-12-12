@@ -26,9 +26,7 @@ local function api(name)
 end
 
 local function fail(reason)
-  if reported then
-    return
-  end
+  if reported then return end
 
   reported = true
   Lib.report("QuestLogSelect: " .. reason, OWNER)
@@ -62,7 +60,6 @@ local function proxy(button)
       handler()
     end
   end
-
   return view
 end
 
@@ -81,13 +78,9 @@ local function readZoneIds(header, ids)
   while index <= total do
     local _, _, _, _, head, _, _, _, questID = GetQuestLogTitle(index)
 
-    if head then
-      break
-    end
+    if head then break end
 
-    if questID then
-      ids[#ids + 1] = questID
-    end
+    if questID then ids[#ids + 1] = questID end
 
     index = index + 1
   end
@@ -107,24 +100,16 @@ local function zoneIds(header)
   local ok, err = pcall(readZoneIds, header, ids)
   CollapseQuestHeader(headerIndex)
 
-  if not ok then
-    error(err, 0)
-  end
-
+  if not ok then error(err, 0) end
   return ids
 end
 
 local function zoneChecked(ids)
-  if #ids == 0 then
-    return false
-  end
+  if #ids == 0 then return false end
 
   for _, questID in ipairs(ids) do
-    if not QuestLog.isChecked(questID) then
-      return false
-    end
+    if not QuestLog.isChecked(questID) then return false end
   end
-
   return true
 end
 
@@ -142,15 +127,11 @@ end
 local function questBox(row)
   local box = row.ebonapiSelect
 
-  if box then
-    return box
-  end
+  if box then return box end
 
   box = Kit.create(OWNER, "toggle", row, {
     onChange = function(self, value)
-      if row._questID then
-        QuestLog.check({ row._questID }, value)
-      end
+      if row._questID then QuestLog.check({ row._questID }, value) end
     end,
   })
 
@@ -159,16 +140,13 @@ local function questBox(row)
   box:SetPoint("TOPRIGHT", row.track, "TOPRIGHT", 0, 0)
   sized(box, row.track)
   row.ebonapiSelect = box
-
   return box
 end
 
 local function zoneBox(header)
   local box = header.ebonapiSelect
 
-  if box then
-    return box
-  end
+  if box then return box end
 
   box = Kit.create(OWNER, "toggle", header, {
     tip = L.QUESTLOG_SELECT_ZONE,
@@ -182,26 +160,18 @@ local function zoneBox(header)
   box:SetPoint("RIGHT", header, "RIGHT", -2, 0)
   box:SetSize(S("kit.questlog.check"), S("kit.questlog.check"))
   header.ebonapiSelect = box
-
   return box
 end
 
 local function release(frame)
-  if frame.ebonapiSelect then
-    frame.ebonapiSelect:Hide()
-  end
+  if frame.ebonapiSelect then frame.ebonapiSelect:Hide() end
 
-  if frame.track then
-    frame.track:Show()
-  end
+  if frame.track then frame.track:Show() end
 end
 
 local function decorate(frame)
   if not frame:IsShown() then
-    if frame.ebonapiSelect then
-      frame.ebonapiSelect:Hide()
-    end
-
+    if frame.ebonapiSelect then frame.ebonapiSelect:Hide() end
     return
   end
 
@@ -236,9 +206,7 @@ local function sweep()
 end
 
 local function reserve(height)
-  if reserved == height then
-    return
-  end
+  if reserved == height then return end
 
   reserved = height
   DragonUI.WorldMap.SetListInset(height)
@@ -250,7 +218,6 @@ local function refreshBar()
   if not show then
     bar:Hide()
     reserve(0)
-
     return
   end
 
@@ -262,9 +229,7 @@ end
 local function setMode(on)
   on = on and true or false
 
-  if on == active then
-    return
-  end
+  if on == active then return end
 
   active = on
   wasBusy = false
@@ -273,7 +238,6 @@ local function setMode(on)
   if on then
     sweep()
     refreshBar()
-
     return
   end
 
@@ -283,15 +247,12 @@ local function setMode(on)
 end
 
 local function changed()
-  if not active then
-    return
-  end
+  if not active then return end
 
   local busy = QuestLogSelection.busy()
 
   if wasBusy and not busy then
     setMode(false)
-
     return
   end
 
@@ -316,9 +277,7 @@ local function buildToggle()
   for index = 1, search:GetNumPoints() do
     local point, target, targetPoint, px, py = search:GetPoint(index)
 
-    if point == "TOPRIGHT" then
-      at, relative, relativeAt, x, y = point, target, targetPoint, px, py
-    end
+    if point == "TOPRIGHT" then at, relative, relativeAt, x, y = point, target, targetPoint, px, py end
   end
 
   toggle:ClearAllPoints()
@@ -357,23 +316,17 @@ end
 local function awaitPanel()
   local map = api("WorldMapFrame")
 
-  if waiting or not map or not map.HookScript then
-    return
-  end
+  if waiting or not map or not map.HookScript then return end
 
   waiting = true
 
   map:HookScript("OnShow", function()
-    if not installed then
-      Lib.safeCall(QuestLogSelect.install)
-    end
+    if not installed then Lib.safeCall(QuestLogSelect.install) end
   end)
 end
 
 function QuestLogSelect.install()
-  if installed then
-    return
-  end
+  if installed then return end
 
   local missing
 
@@ -387,7 +340,6 @@ function QuestLogSelect.install()
 
   if not panel then
     awaitPanel()
-
     return
   end
 
@@ -409,7 +361,6 @@ function QuestLogSelect.install()
 
   if missing then
     fail("missing " .. missing .. ", selection mode not installed")
-
     return
   end
 
@@ -430,14 +381,10 @@ function QuestLogSelect.install()
   end
 
   hooksecurefunc(child, "SetHeight", function()
-    if active then
-      Lib.safeCall(sweep)
-    end
+    if active then Lib.safeCall(sweep) end
   end)
 
   panel:HookScript("OnHide", function()
-    if active then
-      setMode(false)
-    end
+    if active then setMode(false) end
   end)
 end

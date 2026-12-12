@@ -3,9 +3,7 @@ EbonAPI.ClientData = {}
 
 EbonAPI.ClientData.FRAME_ART = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\FrameGeneral\\"
 
-local ClientData = EbonAPI.ClientData
-local EchoCatalog = EbonAPI.EchoCatalog
-local Handle = EbonAPI.Handle
+local ClientData, EchoCatalog, Handle = EbonAPI.ClientData, EbonAPI.EchoCatalog, EbonAPI.Handle
 
 local type, ipairs, floor = type, ipairs, math.floor
 
@@ -85,9 +83,7 @@ local function specName(spec)
   local L = EbonAPI.L
   local text = L and L["SPEC_" .. spec.class .. "_" .. spec.index]
 
-  if type(text) == "string" and text ~= "" then
-    return text
-  end
+  if type(text) == "string" and text ~= "" then return text end
 
   return spec.english
 end
@@ -96,9 +92,7 @@ local function clientColor(token)
   local colors = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[token]
 
   if type(colors) == "table" and type(colors.r) == "number" and type(colors.g) == "number"
-    and type(colors.b) == "number" then
-    return colors.r, colors.g, colors.b
-  end
+    and type(colors.b) == "number" then return colors.r, colors.g, colors.b end
 
   return 0.5, 0.5, 0.5
 end
@@ -117,9 +111,7 @@ end
 local function clientName(token)
   local names = type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[token]
 
-  if type(names) == "string" and names ~= "" then
-    return names
-  end
+  if type(names) == "string" and names ~= "" then return names end
 
   return token
 end
@@ -166,23 +158,15 @@ end
 local function currentLanguage()
   local Locale = EbonAPI.Locale
 
-  if type(Locale) == "table" and type(Locale.current) == "function" then
-    return Locale.current()
-  end
-
-  return nil
+  if type(Locale) == "table" and type(Locale.current) == "function" then return Locale.current() end
 end
 
 local function ready()
-  if not classes then
-    build()
-  end
+  if not classes then build() end
 
   local language = currentLanguage()
 
-  if language ~= nil and language == writtenLanguage then
-    return
-  end
+  if language ~= nil and language == writtenLanguage then return end
 
   for _, card in ipairs(classes) do
     for _, spec in ipairs(card.specs) do
@@ -199,9 +183,7 @@ function ClientData.Classes()
 end
 
 function ClientData.Class(token)
-  if type(token) ~= "string" then
-    return nil
-  end
+  if type(token) ~= "string" then return nil end
 
   ready()
   return classByToken[token]
@@ -210,17 +192,13 @@ end
 function ClientData.Spec(token, index)
   local card = ClientData.Class(token)
 
-  if not card or type(index) ~= "number" then
-    return nil
-  end
+  if not card or type(index) ~= "number" then return nil end
 
   return card.specs[index]
 end
 
 function ClientData.SpecByKey(key)
-  if type(key) ~= "string" then
-    return nil
-  end
+  if type(key) ~= "string" then return nil end
 
   ready()
   return specByKey[key]
@@ -245,9 +223,7 @@ local function buildQualities()
 end
 
 function ClientData.Qualities()
-  if not qualities then
-    buildQualities()
-  end
+  if not qualities then buildQualities() end
 
   return qualities
 end
@@ -273,9 +249,7 @@ function ClientData.Families()
 end
 
 function ClientData.Family(raw)
-  if raw == nil or raw == "None" then
-    return "No family"
-  end
+  if raw == nil or raw == "None" then return "No family" end
 
   return FAMILY_ALIASES[raw] or raw
 end

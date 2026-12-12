@@ -57,9 +57,7 @@ end
 local function readId(text, i)
   local a, b, c, d = decode[byte(text, i)], decode[byte(text, i + 1)], decode[byte(text, i + 2)], decode[byte(text, i + 3)]
 
-  if not a or not b or not c or not d then
-    return nil
-  end
+  if not a or not b or not c or not d then return nil end
 
   return ECHO_BASE + ((a * 64 + b) * 64 + c) * 64 + d
 end
@@ -100,9 +98,7 @@ function Profile.ClassToken(index)
 end
 
 function Profile.PlayerClass()
-  if not UnitClass then
-    return nil
-  end
+  if not UnitClass then return nil end
 
   local _, token = UnitClass("player")
 
@@ -153,18 +149,14 @@ function Profile.EncodeEchoes(raw)
 end
 
 local function readBuild(text, ids, stacks)
-  if type(text) ~= "string" or len(text) % BUILD_LETTERS ~= 0 then
-    return nil
-  end
+  if type(text) ~= "string" or len(text) % BUILD_LETTERS ~= 0 then return nil end
 
   local count = 0
 
   for i = 1, len(text), BUILD_LETTERS do
     local id, s = readId(text, i), decode[byte(text, i + ID_LETTERS)]
 
-    if not id or not s then
-      return nil
-    end
+    if not id or not s then return nil end
 
     count = count + 1
 
@@ -181,9 +173,7 @@ function Profile.DecodeBuild(text)
   local ids, stacks = {}, {}
   local count = readBuild(text, ids, stacks)
 
-  if not count then
-    return nil
-  end
+  if not count then return nil end
 
   return ids, stacks, count
 end
@@ -221,18 +211,14 @@ local function encodeIds(list, limit)
 end
 
 local function readIds(text, ids)
-  if len(text) % ID_LETTERS ~= 0 then
-    return nil
-  end
+  if len(text) % ID_LETTERS ~= 0 then return nil end
 
   local count = 0
 
   for i = 1, len(text), ID_LETTERS do
     local id = readId(text, i)
 
-    if not id then
-      return nil
-    end
+    if not id then return nil end
 
     count = count + 1
 
@@ -248,9 +234,7 @@ local function decodeIds(text)
   local ids = {}
   local count = readIds(text, ids)
 
-  if not count then
-    return nil
-  end
+  if not count then return nil end
 
   return ids, count
 end
@@ -260,9 +244,7 @@ function Profile.EncodeLocked(ids)
 end
 
 function Profile.DecodeLocked(text)
-  if type(text) ~= "string" then
-    return nil
-  end
+  if type(text) ~= "string" then return nil end
 
   return decodeIds(text)
 end
@@ -291,22 +273,16 @@ function Profile.EncodeBans(lists)
 end
 
 function Profile.DecodeBans(text)
-  if type(text) ~= "string" then
-    return nil
-  end
+  if type(text) ~= "string" then return nil end
 
   local lists = {}
 
-  if text == "" then
-    return lists
-  end
+  if text == "" then return lists end
 
   for chunk in gmatch(text, "[^;]+") do
     local ids = decodeIds(chunk)
 
-    if not ids then
-      return nil
-    end
+    if not ids then return nil end
 
     lists[#lists + 1] = ids
   end
@@ -331,22 +307,16 @@ local function onSlots(sender, body)
 
   class = tonumber(class)
 
-  if not class then
-    return reject(sender, "slots: malformed message", body)
-  end
+  if not class then return reject(sender, "slots: malformed message", body) end
 
-  if class < 1 or class > CLASS_MAX then
-    return reject(sender, "slots: class " .. class .. " is outside 1 to " .. CLASS_MAX, body)
-  end
+  if class < 1 or class > CLASS_MAX then return reject(sender, "slots: class " .. class .. " is outside 1 to " .. CLASS_MAX, body) end
 
   local slots = {}
 
   for slot in gmatch(list, "%d+") do
     slot = tonumber(slot)
 
-    if slot < 1 or slot > SLOT_MAX then
-      return reject(sender, "slots: slot " .. slot .. " is outside 1 to " .. SLOT_MAX, body)
-    end
+    if slot < 1 or slot > SLOT_MAX then return reject(sender, "slots: slot " .. slot .. " is outside 1 to " .. SLOT_MAX, body) end
 
     slots[#slots + 1] = slot
   end
@@ -360,29 +330,17 @@ local function onBuild(sender, body)
 
   class, slot = tonumber(class), tonumber(slot)
 
-  if not class then
-    return reject(sender, "build: malformed message", body)
-  end
+  if not class then return reject(sender, "build: malformed message", body) end
 
-  if class < 1 or class > CLASS_MAX then
-    return reject(sender, "build: class " .. class .. " is outside 1 to " .. CLASS_MAX, body)
-  end
+  if class < 1 or class > CLASS_MAX then return reject(sender, "build: class " .. class .. " is outside 1 to " .. CLASS_MAX, body) end
 
-  if slot < 1 or slot > SLOT_MAX then
-    return reject(sender, "build: slot " .. slot .. " is outside 1 to " .. SLOT_MAX, body)
-  end
+  if slot < 1 or slot > SLOT_MAX then return reject(sender, "build: slot " .. slot .. " is outside 1 to " .. SLOT_MAX, body) end
 
-  if len(echoes) % BUILD_LETTERS ~= 0 or len(echoes) > BUILD_ECHOES_MAX * BUILD_LETTERS then
-    return reject(sender, "build: echo list of " .. len(echoes) .. " characters is not a multiple of " .. BUILD_LETTERS .. " up to " .. BUILD_ECHOES_MAX * BUILD_LETTERS, body)
-  end
+  if len(echoes) % BUILD_LETTERS ~= 0 or len(echoes) > BUILD_ECHOES_MAX * BUILD_LETTERS then return reject(sender, "build: echo list of " .. len(echoes) .. " characters is not a multiple of " .. BUILD_LETTERS .. " up to " .. BUILD_ECHOES_MAX * BUILD_LETTERS, body) end
 
-  if len(locked) % ID_LETTERS ~= 0 or len(locked) > BUILD_ECHOES_MAX * ID_LETTERS then
-    return reject(sender, "build: locked list of " .. len(locked) .. " characters is not a multiple of " .. ID_LETTERS .. " up to " .. BUILD_ECHOES_MAX * ID_LETTERS, body)
-  end
+  if len(locked) % ID_LETTERS ~= 0 or len(locked) > BUILD_ECHOES_MAX * ID_LETTERS then return reject(sender, "build: locked list of " .. len(locked) .. " characters is not a multiple of " .. ID_LETTERS .. " up to " .. BUILD_ECHOES_MAX * ID_LETTERS, body) end
 
-  if Profile.Signature(class .. ":" .. slot .. ":" .. echoes .. ":" .. locked) ~= hash then
-    return reject(sender, "build: signature does not match", body)
-  end
+  if Profile.Signature(class .. ":" .. slot .. ":" .. echoes .. ":" .. locked) ~= hash then return reject(sender, "build: signature does not match", body) end
 
   Profile.received = Profile.received + 1
   EbonAPI:Emit("PROFILE_BUILD", sender, class, slot, hash, echoes, locked)
@@ -393,44 +351,30 @@ local function onBans(sender, body)
 
   class = tonumber(class)
 
-  if not class then
-    return reject(sender, "bans: malformed message", body)
-  end
+  if not class then return reject(sender, "bans: malformed message", body) end
 
-  if class < 1 or class > CLASS_MAX then
-    return reject(sender, "bans: class " .. class .. " is outside 1 to " .. CLASS_MAX, body)
-  end
+  if class < 1 or class > CLASS_MAX then return reject(sender, "bans: class " .. class .. " is outside 1 to " .. CLASS_MAX, body) end
 
-  if len(lists) > BANS_LETTERS_MAX then
-    return reject(sender, "bans: lists of " .. len(lists) .. " characters, the limit is " .. BANS_LETTERS_MAX, body)
-  end
+  if len(lists) > BANS_LETTERS_MAX then return reject(sender, "bans: lists of " .. len(lists) .. " characters, the limit is " .. BANS_LETTERS_MAX, body) end
 
   local count = 0
 
   for chunk in gmatch(lists, "[^;]+") do
     count = count + 1
 
-    if count > BAN_LISTS_MAX then
-      return reject(sender, "bans: more than " .. BAN_LISTS_MAX .. " lists", body)
-    end
+    if count > BAN_LISTS_MAX then return reject(sender, "bans: more than " .. BAN_LISTS_MAX .. " lists", body) end
 
-    if len(chunk) % ID_LETTERS ~= 0 or len(chunk) > LIST_ECHOES_MAX * ID_LETTERS then
-      return reject(sender, "bans: list of " .. len(chunk) .. " characters is not a multiple of " .. ID_LETTERS .. " up to " .. LIST_ECHOES_MAX * ID_LETTERS, body)
-    end
+    if len(chunk) % ID_LETTERS ~= 0 or len(chunk) > LIST_ECHOES_MAX * ID_LETTERS then return reject(sender, "bans: list of " .. len(chunk) .. " characters is not a multiple of " .. ID_LETTERS .. " up to " .. LIST_ECHOES_MAX * ID_LETTERS, body) end
   end
 
-  if Profile.Signature(class .. ":" .. lists) ~= hash then
-    return reject(sender, "bans: signature does not match", body)
-  end
+  if Profile.Signature(class .. ":" .. lists) ~= hash then return reject(sender, "bans: signature does not match", body) end
 
   Profile.received = Profile.received + 1
   EbonAPI:Emit("PROFILE_BANS", sender, class, hash, lists)
 end
 
 local function reference()
-  if not store or not store.char then
-    return nil
-  end
+  if not store or not store.char then return nil end
 
   local ref = store.char.profile
 
@@ -465,9 +409,7 @@ local function lockedOf(build)
 end
 
 local function say(key, op, body, apply)
-  if inflight[key] == body then
-    return true
-  end
+  if inflight[key] == body then return true end
 
   local queued = Channel.say(LETTER, op, body, function(ok)
     if inflight[key] == body then
@@ -479,9 +421,7 @@ local function say(key, op, body, apply)
     end
   end)
 
-  if not queued then
-    return false
-  end
+  if not queued then return false end
 
   inflight[key] = body
   sent[op] = sent[op] + 1
@@ -490,20 +430,14 @@ local function say(key, op, body, apply)
 end
 
 local function flush()
-  if not enabled or not Channel.isWanted() then
-    return false
-  end
+  if not enabled or not Channel.isWanted() then return false end
 
   local class = Profile.PlayerClass()
   local ref = reference()
 
-  if not class or not ref then
-    return false
-  end
+  if not class or not ref then return false end
 
-  if not Channel.isJoined() then
-    return false
-  end
+  if not Channel.isJoined() then return false end
 
   local complete = true
   local builds = State.GetBuilds()
@@ -601,9 +535,7 @@ function Profile.SetBans(addon, lists)
 
   local class = Profile.PlayerClass()
 
-  if not class then
-    return false
-  end
+  if not class then return false end
 
   local text = Profile.EncodeBans(lists)
 
@@ -626,18 +558,14 @@ end
 local function requestBuilds()
   Bus.untick("EbonAPI:profile")
 
-  if not Channel.isWanted() then
-    return
-  end
+  if not Channel.isWanted() then return end
 
   Bridge.request(CS.REFRESH_PERKS, "", REQUEST_INTERVAL)
   Bridge.request(CS.REFRESH_BUILDS, "", REQUEST_INTERVAL)
 end
 
 function Profile.enable()
-  if enabled then
-    return false
-  end
+  if enabled then return false end
 
   enabled = true
 
@@ -665,9 +593,7 @@ function Profile.enable()
 end
 
 function Profile.disable()
-  if not enabled then
-    return false
-  end
+  if not enabled then return false end
 
   enabled = false
 
@@ -684,9 +610,7 @@ function Profile.disable()
 end
 
 EbonAPI._consumerHook = function()
-  if not enabled then
-    return
-  end
+  if not enabled then return end
 
   Channel.require()
 

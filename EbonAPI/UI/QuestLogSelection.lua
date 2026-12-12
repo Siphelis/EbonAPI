@@ -18,10 +18,7 @@ end
 function QuestLogSelection.label()
   local position, size = QuestLog.progress()
 
-  if position then
-    return format(L.QUESTLOG_ABANDON_PROGRESS, position, size)
-  end
-
+  if position then return format(L.QUESTLOG_ABANDON_PROGRESS, position, size) end
   return format(L.QUESTLOG_ABANDON_SELECTED, QuestLogSelection.count())
 end
 
@@ -31,14 +28,9 @@ end
 
 function QuestLogSelection.refresh(abandon, cancel, active)
   if not active then
-    if abandon then
-      abandon:Hide()
-    end
+    if abandon then abandon:Hide() end
 
-    if cancel then
-      cancel:Hide()
-    end
-
+    if cancel then cancel:Hide() end
     return
   end
 
@@ -68,29 +60,21 @@ function QuestLogSelection.refresh(abandon, cancel, active)
 end
 
 function QuestLogSelection.abandon()
-  if not QuestLogSelection.canAbandon() then
-    return
-  end
+  if not QuestLogSelection.canAbandon() then return end
 
   QuestLog.abandon(QuestLog.checkedList())
 end
 
 function QuestLogSelection.cancel(exit)
-  if QuestLogSelection.busy() then
-    return
-  end
+  if QuestLogSelection.busy() then return end
 
   QuestLog.clear()
 
-  if exit then
-    exit()
-  end
+  if exit then exit() end
 end
 
 function QuestLogSelection.bind(abandon, cancel, exit)
-  if abandon then
-    abandon:SetScript("OnClick", QuestLogSelection.abandon)
-  end
+  if abandon then abandon:SetScript("OnClick", QuestLogSelection.abandon) end
 
   if cancel then
     cancel:SetScript("OnClick", function()

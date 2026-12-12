@@ -1,41 +1,11 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Stacked = EbonAPI.Stacked or {}
 
--- The "stacked" Kit type: bars over time, each bar a stack of one segment per module (detail of an addon on the
--- Performances page: 26 slices of 5 s, one segment per module, the rest folded into an "Others" segment).
---
--- Data contract (api:Create("stacked", parent, spec), then frame:SetSeries(data), or spec.series = a table or a
--- function returning one, read on Refresh and on a skin change):
---   data = {
---     slices  = { { { module = "EbonAPI", value = 12.5 }, { module = "AutoCallboard", value = 3 }, ... }, ... },
---               oldest slice first; one bar per slice; a segment { others = true, value = n } is the "Others" segment.
---     ceiling = optional number: fixed top of the scale. Without it the scale is the highest total of the slices
---               drawn (auto scale on the visible maximum). Bars above a fixed ceiling are clamped to the track.
---     labels  = optional { unit = "ms/s", first = "2:10 ago", last = "now" }: the top of the scale is written as
---               "<max> <unit>" at the top left; first and last go under the first and the last bar.
---     modules = optional list of module names fixing the order of the colors (otherwise the order of first
---               appearance in the slices). The first N modules (N = number of kit.chart.series.sN keys of the skin,
---               at most 5) take the series colors; every other module is folded into the "Others" segment.
---     tips    = optional list (one entry per slice) of { title = text, body = text } or a function
---               (index, slice) returning title, body; shown on the bar's hover. The caller supplies the text.
---   }
--- Segments are stacked bottom-up in the color order, "Others" last (top). The sum of the segment heights of a bar is
--- exactly the bar height. Nothing runs while idle: the frame draws on SetSeries, Refresh and a skin change.
--- Skin keys: kit.chart.series.s1..s5 and kit.chart.others (colors 0xRRGGBB), plus the kit.chart.* keys of the chart.
--- Useful fields for tests and legends: frame.bars[i] (the bar frame, bar.segs[j] its textures, bar.total),
--- frame:Modules() (the colored module names in order), frame:ColorOf(module) (r, g, b of its segment).
-
-local Stacked = EbonAPI.Stacked
-local Bricks = EbonAPI.Bricks
-local Kit = EbonAPI.Kit
-local Palette = EbonAPI.Palette
-local Lib = EbonAPI.Lib
-local Format = EbonAPI.Format
+local Bricks, Kit, Palette, Lib, Format = EbonAPI.Bricks, EbonAPI.Kit, EbonAPI.Palette, EbonAPI.Lib, EbonAPI.Format
 
 local format, max, min = string.format, math.max, math.min
 local ipairs, pcall, type, tostring, tonumber = ipairs, pcall, type, tostring, tonumber
-local S = Bricks.value
-local MAX_SERIES = 5
+local S, MAX_SERIES = Bricks.value, 5
 
 Bricks.CONTRACT.stacked = { "SetSeries", "Modules", "ColorOf" }
 
@@ -75,7 +45,6 @@ local function shown(value)
   return format("%.1f", value)
 end
 
--- Reads the data: color order of the modules, then per slice the amount of each colored module and of "Others".
 local function digest(data, count)
   local order, index = {}, {}
 
@@ -193,22 +162,22 @@ local function build(parent)
 
     self.order = order
     self.scale = scale
-    self.top:ClearAllPoints()
-    self.top:SetPoint("TOPLEFT", self, "TOPLEFT", inset + 2, -inset)
-    self.top:SetText(scale > 0 and (shown(scale) .. (labels.unit and (" " .. labels.unit) or "")) or "")
-    self.first:ClearAllPoints()
-    self.first:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", inset + 2, inset)
-    self.first:SetText(labels.first or "")
-    self.last:ClearAllPoints()
-    self.last:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -inset - 2, inset)
-    self.last:SetText(labels.last or "")
+
+    local function write(text, point, x, y, value)
+      text:ClearAllPoints()
+      text:SetPoint(point, self, point, x, y)
+      text:SetText(value)
+    end
+
+    write(self.top, "TOPLEFT", inset + 2, -inset, scale > 0 and (shown(scale) .. (labels.unit and (" " .. labels.unit) or "")) or "")
+    write(self.first, "BOTTOMLEFT", inset + 2, inset, labels.first or "")
+    write(self.last, "BOTTOMRIGHT", -inset - 2, inset, labels.last or "")
 
     for position, row in ipairs(rows) do
       local bar = self:kitBar(position)
       local ratio = scale > 0 and min(1, row.total / scale) or 0
       local barHeight = track * ratio
-      local base, used = 0, 0
-      local segment = 0
+      local base, segment = 0, 0
 
       bar:ClearAllPoints()
       bar:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", inset + (position - 1) * (barWidth + gap), inset + line)

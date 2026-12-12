@@ -137,18 +137,14 @@ local function newZoom(owner, parent, spec)
   local height = S("widgets.zoom.height")
 
   box.owner, box.spec = owner, spec
-  box.minus = Kit.create(owner, "button", box, {
-    text = SIGNS.minus, width = height, centerTight = true,
-    onClick = function()
-      box:Step(-1)
-    end,
-  })
-  box.plus = Kit.create(owner, "button", box, {
-    text = SIGNS.plus, width = height, centerTight = true,
-    onClick = function()
-      box:Step(1)
-    end,
-  })
+  for _, name in ipairs({ "minus", "plus" }) do
+    box[name] = Kit.create(owner, "button", box, {
+      text = SIGNS[name], width = height, centerTight = true,
+      onClick = function()
+        box:Step(name == "plus" and 1 or -1)
+      end,
+    })
+  end
   box.readoutWidth = spec.width and (spec.width - 2 * height - 2 * S("widgets.zoom.gap")) or 4 * height
 
   return box

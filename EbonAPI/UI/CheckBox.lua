@@ -44,6 +44,25 @@ local function layer(parent, drawLayer, r, g, b)
   return texture
 end
 
+local function borders(parent, size, r, g, b)
+  local top, bottom, left, right = layer(parent, "BORDER", r, g, b), layer(parent, "BORDER", r, g, b), layer(parent, "BORDER", r, g, b), layer(parent, "BORDER", r, g, b)
+
+  top:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+  top:SetHeight(size)
+  bottom:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+  bottom:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+  bottom:SetHeight(size)
+  left:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(size)
+  right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(size)
+
+  return { top, bottom, left, right }
+end
+
 local function newSquare(box)
   local square = CreateFrame("Frame", nil, box)
 
@@ -58,36 +77,14 @@ local function newSquare(box)
 
   fill:SetAllPoints(square)
 
-  local top = layer(square, "BORDER", gr, gg, gb)
-
-  top:SetPoint("TOPLEFT", square, "TOPLEFT", 0, 0)
-  top:SetPoint("TOPRIGHT", square, "TOPRIGHT", 0, 0)
-  top:SetHeight(EDGE)
-
-  local bottom = layer(square, "BORDER", gr, gg, gb)
-
-  bottom:SetPoint("BOTTOMLEFT", square, "BOTTOMLEFT", 0, 0)
-  bottom:SetPoint("BOTTOMRIGHT", square, "BOTTOMRIGHT", 0, 0)
-  bottom:SetHeight(EDGE)
-
-  local left = layer(square, "BORDER", gr, gg, gb)
-
-  left:SetPoint("TOPLEFT", square, "TOPLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", square, "BOTTOMLEFT", 0, 0)
-  left:SetWidth(EDGE)
-
-  local right = layer(square, "BORDER", gr, gg, gb)
-
-  right:SetPoint("TOPRIGHT", square, "TOPRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", square, "BOTTOMRIGHT", 0, 0)
-  right:SetWidth(EDGE)
+  local edges = borders(square, EDGE, gr, gg, gb)
 
   local mark = layer(square, "ARTWORK", gr, gg, gb)
 
   mark:SetPoint("TOPLEFT", square, "TOPLEFT", MARK_INSET, -MARK_INSET)
   mark:SetPoint("BOTTOMRIGHT", square, "BOTTOMRIGHT", -MARK_INSET, MARK_INSET)
 
-  return fill, { top, bottom, left, right }, mark
+  return fill, edges, mark
 end
 
 local function paint(self)
@@ -102,11 +99,7 @@ local function paint(self)
   self.kitMark:SetVertexColor(lift(gr, amount), lift(gg, amount), lift(gb, amount), 1)
   self.kitFill:SetVertexColor(lift(fr, amount), lift(fg, amount), lift(fb, amount), 1)
 
-  if self.checked then
-    self.kitMark:Show()
-  else
-    self.kitMark:Hide()
-  end
+  self.kitMark[self.checked and "Show" or "Hide"](self.kitMark)
 end
 
 local function newCheckBox(owner, parent, spec)
@@ -121,9 +114,7 @@ local function newCheckBox(owner, parent, spec)
   box:RegisterForClicks("LeftButtonUp")
 
   box:SetScript("OnClick", function(self)
-    if self.kitOff then
-      return
-    end
+    if self.kitOff then return end
 
     self:SetChecked(not self.checked)
 
@@ -133,9 +124,7 @@ local function newCheckBox(owner, parent, spec)
   end)
 
   box:SetScript("OnEnter", function(self)
-    if self.kitOff then
-      return
-    end
+    if self.kitOff then return end
 
     self.kitHover = true
     paint(self)

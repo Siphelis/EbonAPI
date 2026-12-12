@@ -31,37 +31,27 @@ local function build(mark)
   local t = 0
   local want, drop
 
-  local function layer(n, path, r, g, b)
+  local function layer(n, path, r, g, b, size)
     local texture = mark.host:CreateTexture(nil, "BACKGROUND", nil, n)
     texture:SetTexture(path)
     texture:SetVertexColor(r, g, b)
     texture:SetPoint("CENTER", mark.anchor, "CENTER", 0, 0)
     texture:SetAlpha(0)
     texture:Hide()
+    texture:SetWidth(size)
+    texture:SetHeight(size)
     return texture
   end
 
   local function makeWant()
     local size = mark.size
-    local limbSize = size * 1.7
-    local fineSize = size * 1.58
-    local set = {
-      limb = layer(2, LIMB, GOLD_R, GOLD_G, GOLD_B),
-      fine = layer(1, FINE, GOLD_R, GOLD_G, GOLD_B),
-      spikes = {},
-    }
-
-    set.limb:SetWidth(limbSize)
-    set.limb:SetHeight(limbSize)
-    set.fine:SetWidth(fineSize)
-    set.fine:SetHeight(fineSize)
+    local set = { layer(2, LIMB, GOLD_R, GOLD_G, GOLD_B, size * 1.7), layer(1, FINE, GOLD_R, GOLD_G, GOLD_B, size * 1.58) }
 
     for index = 1, 4 do
-      local spike = layer(3, SPIKE, GOLD_R, GOLD_G, GOLD_B)
-      spike:SetWidth(9)
-      spike:SetHeight(9)
+      local spike = layer(3, SPIKE, GOLD_R, GOLD_G, GOLD_B, 9)
+
       spike:SetTexCoord(EchoMark.turned(-(index - 1) * 90))
-      set.spikes[index] = spike
+      set[index + 2] = spike
     end
 
     return set
@@ -69,14 +59,16 @@ local function build(mark)
 
   local function makeDrop()
     local size = mark.size * 1.8
-    local set = { layer(3, ARROW, RED_R, RED_G, RED_B), layer(3, ARROW, RED_R, RED_G, RED_B) }
 
-    for index = 1, 2 do
-      set[index]:SetWidth(size)
-      set[index]:SetHeight(size)
+    return { layer(3, ARROW, RED_R, RED_G, RED_B, size), layer(3, ARROW, RED_R, RED_G, RED_B, size) }
+  end
+
+  local function setShown(set, method)
+    if set then
+      for index = 1, #set do
+        set[index][method](set[index])
+      end
     end
-
-    return set
   end
 
   local DIRS = { { 0, 1 }, { 1, 0 }, { 0, -1 }, { -1, 0 } }
@@ -111,12 +103,12 @@ local function build(mark)
       dist = rest + 16 * (1 - backOut(arrive, 2.2)) - 5 * pull
     end
 
-    want.limb:SetAlpha(alpha)
-    want.limb:SetTexCoord(EchoMark.turned(-limbAngle))
-    want.fine:SetAlpha(alpha)
+    want[1]:SetAlpha(alpha)
+    want[1]:SetTexCoord(EchoMark.turned(-limbAngle))
+    want[2]:SetAlpha(alpha)
 
     for index = 1, 4 do
-      local spike = want.spikes[index]
+      local spike = want[index + 2]
       local dir = DIRS[index]
 
       spike:ClearAllPoints()
@@ -150,52 +142,25 @@ local function build(mark)
     end
   end
 
-  local function hideAll()
-    if want then
-      want.limb:Hide()
-      want.fine:Hide()
-
-      for index = 1, 4 do
-        want.spikes[index]:Hide()
-      end
-    end
-
-    if drop then
-      drop[1]:Hide()
-      drop[2]:Hide()
-    end
-  end
-
-  local function showWant()
-    want.limb:Show()
-    want.fine:Show()
-
-    for index = 1, 4 do
-      want.spikes[index]:Show()
-    end
-  end
-
   function engine.set(newRole)
-    hideAll()
+    setShown(want, "Hide")
+    setShown(drop, "Hide")
     role = newRole
     t = 0
 
     if role == "want" then
       want = want or makeWant()
-      showWant()
+      setShown(want, "Show")
       drawWant(false)
     elseif role == "drop" then
       drop = drop or makeDrop()
-      drop[1]:Show()
-      drop[2]:Show()
+      setShown(drop, "Show")
       drawDrop(false)
     end
   end
 
   function engine.step(dt)
-    if not role then
-      return
-    end
+    if not role then return end
 
     local still = not dt or dt <= 0
 

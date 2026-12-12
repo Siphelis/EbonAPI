@@ -153,6 +153,81 @@ if hooksecurefunc and SendAddonMessage and UnitName then
   end)
 end
 
+local Map = {}
+Bridge.Map = Map
+
+function Map.add(map, key, fn)
+  local list = map[key]
+
+  if not list then
+    list = Listeners.new()
+    map[key] = list
+  end
+
+  return list:add(fn)
+end
+
+function Map.remove(map, key, fn)
+  local list = map[key]
+
+  if not list or not list:remove(fn) then
+    return false
+  end
+
+  if list.n == 0 then
+    map[key] = nil
+  end
+
+  return true
+end
+
+function Map.count(map, key)
+  local list = map[key]
+
+  return list and list.n or 0
+end
+
+function Map.own(handle, field, op, fn)
+  local owned = handle[field]
+
+  if not owned then
+    owned = {}
+    handle[field] = owned
+  end
+
+  owned[#owned + 1] = op
+  owned[#owned + 1] = fn
+end
+
+function Map.disown(handle, field, op, fn)
+  local owned = handle[field]
+
+  if owned then
+    for index = #owned - 1, 1, -2 do
+      if owned[index] == op and owned[index + 1] == fn then
+        table.remove(owned, index + 1)
+        table.remove(owned, index)
+
+        return true
+      end
+    end
+  end
+
+  return false
+end
+
+function Map.drain(handle, field, off)
+  local owned = handle[field]
+
+  if owned then
+    for index = #owned - 1, 1, -2 do
+      off(owned[index], owned[index + 1])
+      owned[index + 1] = nil
+      owned[index] = nil
+    end
+  end
+end
+
 local function checkListener(opcode, fn, label)
   if type(opcode) ~= "number" then
     error(label .. " expects a numeric opcode, got " .. type(opcode), 3)
@@ -164,14 +239,7 @@ local function checkListener(opcode, fn, label)
 end
 
 local function add(opcode, fn)
-  local list = listeners[opcode]
-
-  if not list then
-    list = Listeners.new()
-    listeners[opcode] = list
-  end
-
-  return list:add(fn)
+  return Map.add(listeners, opcode, fn)
 end
 
 function Bridge.on(opcode, fn)
@@ -181,23 +249,11 @@ function Bridge.on(opcode, fn)
 end
 
 function Bridge.off(opcode, fn)
-  local list = listeners[opcode]
-
-  if not list or not list:remove(fn) then
-    return false
-  end
-
-  if list.n == 0 then
-    listeners[opcode] = nil
-  end
-
-  return true
+  return Map.remove(listeners, opcode, fn)
 end
 
 function Bridge.listenerCount(opcode)
-  local list = listeners[opcode]
-
-  return list and list.n or 0
+  return Map.count(listeners, opcode)
 end
 
 local function complete(opcode, body, sender, distribution, at)
@@ -552,34 +608,15 @@ end
 function Bridge.onClient(opcode, fn)
   checkListener(opcode, fn, "EbonAPI.Bridge.onClient")
 
-  local list = clientListeners[opcode]
-
-  if not list then
-    list = Listeners.new()
-    clientListeners[opcode] = list
-  end
-
-  return list:add(fn)
+  return Map.add(clientListeners, opcode, fn)
 end
 
 function Bridge.offClient(opcode, fn)
-  local list = clientListeners[opcode]
-
-  if not list or not list:remove(fn) then
-    return false
-  end
-
-  if list.n == 0 then
-    clientListeners[opcode] = nil
-  end
-
-  return true
+  return Map.remove(clientListeners, opcode, fn)
 end
 
 function Bridge.clientListenerCount(opcode)
-  local list = clientListeners[opcode]
-
-  return list and list.n or 0
+  return Map.count(clientListeners, opcode)
 end
 
 local function afterSend(opcode, body, ...)
@@ -704,36 +741,13 @@ function Handle:OnServer(opcode, fn)
     return false
   end
 
-  local owned = self._bridge
-
-  if not owned then
-    owned = {}
-    self._bridge = owned
-  end
-
-  owned[#owned + 1] = opcode
-  owned[#owned + 1] = fn
+  Map.own(self, "_bridge", opcode, fn)
 
   return true
 end
 
 function Handle:OffServer(opcode, fn)
-  local owned = self._bridge
-
-  if not owned then
-    return false
-  end
-
-  for index = #owned - 1, 1, -2 do
-    if owned[index] == opcode and owned[index + 1] == fn then
-      table.remove(owned, index + 1)
-      table.remove(owned, index)
-
-      return Bridge.off(opcode, fn)
-    end
-  end
-
-  return false
+  return Map.disown(self, "_bridge", opcode, fn) and Bridge.off(opcode, fn)
 end
 
 function Handle:SendServer(opcode, body)
@@ -745,17 +759,7 @@ function Handle:RequestServer(opcode, body, minInterval)
 end
 
 EbonAPI:AddTeardown(function(handle)
-  local owned = handle._bridge
-
-  if not owned then
-    return
-  end
-
-  for index = #owned - 1, 1, -2 do
-    Bridge.off(owned[index], owned[index + 1])
-    owned[index + 1] = nil
-    owned[index] = nil
-  end
+  Map.drain(handle, "_bridge", Bridge.off)
 end)
 
 function Handle:OnClient(opcode, fn)
@@ -765,50 +769,17 @@ function Handle:OnClient(opcode, fn)
     return false
   end
 
-  local owned = self._bridgeClient
-
-  if not owned then
-    owned = {}
-    self._bridgeClient = owned
-  end
-
-  owned[#owned + 1] = opcode
-  owned[#owned + 1] = fn
+  Map.own(self, "_bridgeClient", opcode, fn)
 
   return true
 end
 
 function Handle:OffClient(opcode, fn)
-  local owned = self._bridgeClient
-
-  if not owned then
-    return false
-  end
-
-  for index = #owned - 1, 1, -2 do
-    if owned[index] == opcode and owned[index + 1] == fn then
-      table.remove(owned, index + 1)
-      table.remove(owned, index)
-
-      return Bridge.offClient(opcode, fn)
-    end
-  end
-
-  return false
+  return Map.disown(self, "_bridgeClient", opcode, fn) and Bridge.offClient(opcode, fn)
 end
 
 EbonAPI:AddTeardown(function(handle)
-  local owned = handle._bridgeClient
-
-  if not owned then
-    return
-  end
-
-  for index = #owned - 1, 1, -2 do
-    Bridge.offClient(owned[index], owned[index + 1])
-    owned[index + 1] = nil
-    owned[index] = nil
-  end
+  Map.drain(handle, "_bridgeClient", Bridge.offClient)
 end)
 
 local function onPeLoaded(name)

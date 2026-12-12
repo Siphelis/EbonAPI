@@ -49,9 +49,19 @@ for i = 1, NERUPT do
 end
 
 local function backgroundOn()
-  local read = EbonAPI.GetBackgroundAnimations
+  local P = EbonAPI.Parameters
+  local read = P and P.animating
   if type(read) ~= "function" then return true end
-  return read(EbonAPI) ~= false
+  return read() and true or false
+end
+
+local function emberCount()
+  local P = EbonAPI.Parameters
+  local read = P and P.animationDensity
+  local d = type(read) == "function" and read() or 1
+  if d <= 0 then return 0 end
+  local n = math.floor(NEMBER * d + 0.5)
+  return n < 1 and 1 or n
 end
 
 local function ensureHost(st)
@@ -210,10 +220,17 @@ local function hostWant(st, t, calm)
   rings[3]:SetVertexColor(CR, CG, CB)
   rings[3]:SetAlpha(0.45 + 0.45 * breathe)
   for i = 1, NRING do rings[i]:Show() end
-  if st.orbite then st.orbite.pas(t) end
+  if st.orbite then
+    if not calm then
+      st.orbite.pas(t)
+    elseif st.orbite.dernier then
+      st.orbite.cacher()
+    end
+  end
+  local nEmber = emberCount()
   for i = 1, NEMBER do
     local tex = st.embers[i]
-    if calm then
+    if calm or i > nEmber then
       tex:Hide()
     else
       local life = (t * (0.14 + 0.02 * i) + i * 0.37) % 1

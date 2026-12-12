@@ -5,8 +5,8 @@ local Tile = EbonAPI.Tile
 local Bricks = EbonAPI.Bricks
 local Kit = EbonAPI.Kit
 
-local format, max, min, ceil = string.format, math.max, math.min, math.ceil
-local lower = string.lower
+local format, lower = string.format, string.lower
+local max, min, ceil = math.max, math.min, math.ceil
 local ipairs, pairs, type, tostring = ipairs, pairs, type, tostring
 local S = Bricks.value
 local PAD, SPACE = EbonAPI.Tiles.PAD, EbonAPI.Tiles.SPACE
@@ -46,6 +46,13 @@ local function checkItem(owner, item, level)
 end
 
 local lineHeight = EbonAPI.Tiles.lineHeight
+
+local function place(fs, frame, inset, top, width, height)
+  fs:ClearAllPoints()
+  fs:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -top)
+  fs:SetWidth(width)
+  fs:SetHeight(height)
+end
 
 local BOX = {}
 
@@ -93,18 +100,9 @@ function BOX:Layout()
   self.nativeSetWidth(self, width)
   self:SetHeight(height)
 
-  self.label:ClearAllPoints()
-  self.label:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -inset)
-  self.label:SetWidth(inner)
-  self.label:SetHeight(first)
-  self.value:ClearAllPoints()
-  self.value:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -(inset + first + SPACE))
-  self.value:SetWidth(inner)
-  self.value:SetHeight(second)
-  self.sub:ClearAllPoints()
-  self.sub:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -(inset + first + second + SPACE * 2))
-  self.sub:SetWidth(inner)
-  self.sub:SetHeight(third)
+  place(self.label, self, inset, inset, inner, first)
+  place(self.value, self, inset, inset + first + SPACE, inner, second)
+  place(self.sub, self, inset, inset + first + second + SPACE * 2, inner, third)
 
   self.back:ClearAllPoints()
   self.back:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", inset, inset)

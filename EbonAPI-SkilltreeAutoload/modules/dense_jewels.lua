@@ -351,7 +351,7 @@ function Jewels.Hidden()
     return tree and tree.covers(GetCursorPosition()) or false
 end
 
-local function Moving() return EbonAPI.Parameters.backgroundAnimations() end
+local function Moving() return EbonAPI.Parameters.animating() end
 
 local function Aim(self, make)
     local view = self.view
@@ -414,7 +414,7 @@ local function Flow(self, elapsed)
     for _, drop in ipairs(pool) do
         if not drop.link then
             local texture = self.linksShown > 0 and self.linkTex[random(self.linksShown)]
-            if texture and texture.lit and texture.ends and random() < spec.dropChance then
+            if texture and texture.lit and texture.ends and random() < spec.dropChance * EbonAPI.Parameters.animationDensity() then
                 drop.link, drop.at, drop.ends = texture, 0, texture.ends
                 local tone = spec.light[METAL[NS.Dense.Data.ById[texture.child].currency or "ash"] or 0]
                 drop.texture:SetVertexColor(tone[1], tone[2], tone[3])
@@ -506,19 +506,23 @@ function Jewels.Attach(self, make)
     self.fx:SetScript("OnUpdate", function(_, elapsed)
         wait = wait + elapsed
         if wait < Spec().rate then return end
-        local step = min(wait, 0.1)
         wait = 0
         if not Jewels.On() then return end
         if (self.gemsShown or 0) > 0 then Aim(self, make) end
+        if not Moving() then Quiet(self) end
+    end)
+    EbonAPI.LivingPage.kit.clock(self.fx, function(step)
+        if not Jewels.On() then return end
         if not Moving() or (self.gemsShown or 0) > 0 then
             Quiet(self)
             return
         end
+        step = min(step, 0.1)
         self.still = nil
         Breathe(self, GetTime())
         Flow(self, step)
         Burst(self, step)
-    end)
+    end, Spec().rate, "STALTreeEffectsClock")
 end
 
 function Jewels.Hub(self, piece, hub, sx, sy, radius)

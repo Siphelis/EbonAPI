@@ -1,9 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.SavesData = {}
 
--- Pure logic of the "saves" widget, without any frame: model check, text folding, natural order,
--- sort / groups / budget cursor (arrange), neighbour for the keyboard, short texts.
-
 local SavesData = EbonAPI.SavesData
 
 local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
@@ -20,7 +17,6 @@ SavesData.SORTS = SORTS
 SavesData.VIEWS = VIEWS
 SavesData.DETAILS = DETAILS
 
--- Latin accents (two-byte UTF-8 sequences starting with 0xC3) folded to plain letters.
 local FOLD = {}
 
 for letters, base in pairs({
@@ -40,22 +36,16 @@ end
 
 FOLD["\195\134"], FOLD["\195\166"], FOLD["\195\159"] = "ae", "ae", "ss"
 
-local function lowerAscii(letter)
-  return lower(letter)
-end
-
--- Lower case and accents folded, by replacing UTF-8 bytes (no locale dependency).
 function SavesData.fold(text)
   text = gsub(tostring(text or ""), "\195[\128-\191]", FOLD)
   text = gsub(text, "\197[\146\147]", "oe")
-  text = gsub(text, "[A-Z]", lowerAscii)
+  text = gsub(text, "[A-Z]", lower)
 
   return text
 end
 
 local fold = SavesData.fold
 
--- Splits a text into chunks of digits and of non digits.
 local function chunks(text)
   local list = {}
   local position, size = 1, len(text)
@@ -71,16 +61,13 @@ local function chunks(text)
   return list
 end
 
--- Natural order, case and accents ignored: -1, 0 or 1.
 function SavesData.compareNames(a, b)
   local left, right = chunks(fold(a)), chunks(fold(b))
 
   for index = 1, #left do
     local x, y = left[index], right[index]
 
-    if not y then
-      return 1
-    end
+    if not y then return 1 end
 
     if x[1] and y[1] then
       local p, q = x[2]:gsub("^0+(%d)", "%1"), y[2]:gsub("^0+(%d)", "%1")
@@ -91,9 +78,7 @@ function SavesData.compareNames(a, b)
         return p < q and -1 or 1
       end
     elseif x[2] ~= y[2] then
-      if x[1] ~= y[1] then
-        return x[1] and -1 or 1
-      end
+      if x[1] ~= y[1] then return x[1] and -1 or 1 end
 
       return x[2] < y[2] and -1 or 1
     end
@@ -102,7 +87,6 @@ function SavesData.compareNames(a, b)
   return #right > #left and -1 or 0
 end
 
--- "20,3 M", "111 k", "950".
 function SavesData.compact(n)
   n = floor((tonumber(n) or 0) + 0.5)
 
@@ -120,7 +104,6 @@ function SavesData.compact(n)
   return tostring(n)
 end
 
--- Words longer than 7 characters are cut to 6 followed by an ellipsis (UTF-8 safe).
 function SavesData.shortName(name)
   name = tostring(name or "")
 
@@ -131,15 +114,12 @@ function SavesData.shortName(name)
       starts[#starts + 1] = index
     end
 
-    if #starts <= 7 then
-      return word
-    end
+    if #starts <= 7 then return word end
 
     return sub(word, 1, starts[7] - 1) .. "\226\128\166"
   end))
 end
 
--- Returns true, or false and a message.
 function SavesData.check(model)
   if type(model) ~= "table" or type(model.groups) ~= "table" then
     return false, "model.groups must be a table"
@@ -197,7 +177,6 @@ function SavesData.check(model)
   return true
 end
 
--- Sort, groups, fold and budget cursor. See the contract, section 7.
 function SavesData.arrange(model, state)
   state = state or {}
 
@@ -220,22 +199,16 @@ function SavesData.arrange(model, state)
     if mode == "pct" then
       local p, q = x.owned or 0, y.owned or 0
 
-      if p ~= q then
-        return p > q
-      end
+      if p ~= q then return p > q end
     elseif mode == "cost" then
       local p, q = x.need or 0, y.need or 0
 
-      if p ~= q then
-        return p < q
-      end
+      if p ~= q then return p < q end
     end
 
     local order = compare(x.name or "", y.name or "")
 
-    if order ~= 0 then
-      return order < 0
-    end
+    if order ~= 0 then return order < 0 end
 
     return a.rank < b.rank
   end)
@@ -316,13 +289,10 @@ function SavesData.arrange(model, state)
   return { blocks = blocks, ids = ids, cursorBefore = cursorBefore, count = #list, total = total }
 end
 
--- The id next to `selected` in `ids`, bounded (no wrap). Nothing selected: the first (delta >= 0) or the last.
 function SavesData.neighbor(ids, selected, delta)
   local size = #ids
 
-  if size == 0 then
-    return nil
-  end
+  if size == 0 then return nil end
 
   local at
 

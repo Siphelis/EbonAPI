@@ -1,11 +1,7 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Pin = {}
 
-local Pin = EbonAPI.Pin
-local Kit = EbonAPI.Kit
-local Lib = EbonAPI.Lib
-local Skins = EbonAPI.Skins
-local Bricks = EbonAPI.Bricks
+local Pin, Kit, Lib, Skins, Bricks = EbonAPI.Pin, EbonAPI.Kit, EbonAPI.Lib, EbonAPI.Skins, EbonAPI.Bricks
 
 local type, pairs, ipairs, pcall, setmetatable, tostring, error = type, pairs, ipairs, pcall, setmetatable, tostring,
   error
@@ -23,9 +19,7 @@ local function wheel(pin)
   return function(_, delta)
     local ok, err = pcall(pin.adapter.wheel, delta)
 
-    if not ok then
-      Lib.report(err, pin.owner)
-    end
+    if not ok then Lib.report(err, pin.owner) end
   end
 end
 
@@ -108,9 +102,7 @@ function Engine:Slot(index, header, y)
   local slot = self.slots[index]
 
   if not header then
-    if slot then
-      hideSlot(self, slot)
-    end
+    if slot then hideSlot(self, slot) end
 
     return
   end
@@ -130,9 +122,7 @@ function Engine:Slot(index, header, y)
   end
 
   if slot.frame ~= frame or slot.key ~= header.key or slot.dirty then
-    if slot.header then
-      self.adapter.clear(slot.frame, slot.header)
-    end
+    if slot.header then self.adapter.clear(slot.frame, slot.header) end
 
     for other, each in pairs(slot.frames) do
       if other ~= kind then
@@ -154,19 +144,13 @@ function Engine:Slot(index, header, y)
 end
 
 function Engine:Fade(frame)
-  if self.faded == frame then
-    return
-  end
+  if self.faded == frame then return end
 
-  if self.faded then
-    self.faded:SetAlpha(self.fadedAlpha or 1)
-  end
+  if self.faded then self.faded:SetAlpha(self.fadedAlpha or 1) end
 
   self.faded, self.fadedAlpha = frame, frame and frame:GetAlpha() or nil
 
-  if frame then
-    frame:SetAlpha(0)
-  end
+  if frame then frame:SetAlpha(0) end
 end
 
 function Engine:Update()
@@ -244,9 +228,7 @@ end
 function Engine:Touched(frame)
   local sync = self.adapter.sync
 
-  if not sync then
-    return
-  end
+  if not sync then return end
 
   for _, slot in pairs(self.slots) do
     if slot.header and slot.header.frame == frame and slot.frame and slot.frame:IsShown() then
@@ -274,9 +256,7 @@ end
 function Engine:Pinned(index)
   local slot = self.slots[index or 1]
 
-  if slot and slot.frame and slot.frame:IsShown() then
-    return slot.frame, slot.header
-  end
+  if slot and slot.frame and slot.frame:IsShown() then return slot.frame, slot.header end
 
   return nil
 end
@@ -288,9 +268,7 @@ function Engine:TopOf(frame)
 end
 
 function Engine:BottomOf(frame)
-  if frame.pinSlot == 1 and self.state and self.state.index then
-    return self.state.offset + self.state.top
-  end
+  if frame.pinSlot == 1 and self.state and self.state.index then return self.state.offset + self.state.top end
 
   return self:TopOf(frame) + frame:GetHeight()
 end
@@ -311,9 +289,7 @@ local function call(stack, name, ...)
   if type(fn) == "function" then
     local ok, err = pcall(fn, ...)
 
-    if not ok then
-      report(stack, err)
-    end
+    if not ok then report(stack, err) end
   end
 end
 
@@ -349,9 +325,7 @@ function STACK:kitAcquire(kind)
 
   local element = table.remove(pool)
 
-  if not element then
-    element = make(self, kind, self.child)
-  end
+  if not element then element = make(self, kind, self.child) end
 
   element:SetAlpha(1)
 
@@ -374,12 +348,16 @@ local function place(stack, element, y)
   element:SetPoint("TOPLEFT", stack.child, "TOPLEFT", 0, 0 - y)
 end
 
-local function bind(stack, element, item)
-  element.stackItem, element.stackKey, element.stackHeader = item, item.key, item.header and true or false
+local function refill(stack, element, item, isHeader)
+  element.stackItem, element.stackKey, element.stackHeader = item, item.key, isHeader
   call(stack, "fill", element, item)
   element:SetWidth(stack.viewWidth)
   element:Refresh()
   call(stack, "finish", element, item)
+end
+
+local function bind(stack, element, item)
+  refill(stack, element, item, item.header and true or false)
 end
 
 function STACK:kitHeaders()
@@ -402,9 +380,7 @@ function STACK:kitHeaders()
 end
 
 function STACK:kitPin()
-  if self.kitPinning then
-    return
-  end
+  if self.kitPinning then return end
 
   self.kitPinning = true
 
@@ -412,9 +388,7 @@ function STACK:kitPin()
 
   self.kitPinning = false
 
-  if not ok then
-    report(self, err)
-  end
+  if not ok then report(self, err) end
 end
 
 local function setHeight(stack, height)
@@ -423,22 +397,23 @@ local function setHeight(stack, height)
   stack.scroll:SetContentHeight(height)
 end
 
+local function placeAll(stack)
+  for _, element in ipairs(stack.order) do
+    place(stack, element, element.stackTop)
+    element:Show()
+  end
+end
+
 local function settle(stack)
   local anim = stack.kitAnim
 
   stack.kitAnim = nil
   stack:SetScript("OnUpdate", nil)
-
-  for _, element in ipairs(stack.order) do
-    place(stack, element, element.stackTop)
-    element:Show()
-  end
+  placeAll(stack)
 
   setHeight(stack, stack.layoutHeight + (stack.tail or 0))
 
-  if anim and anim.offset1 then
-    stack.scroll:SetOffset(anim.offset1)
-  end
+  if anim and anim.offset1 then stack.scroll:SetOffset(anim.offset1) end
 
   stack.pin:Invalidate()
   stack:kitPin()
@@ -485,16 +460,12 @@ end
 local function sameKeys(stack, items)
   local order = stack.order
 
-  if #order ~= #items then
-    return false
-  end
+  if #order ~= #items then return false end
 
   for index, item in ipairs(items) do
     local element = order[index]
 
-    if element.stackKey ~= item.key or element.stackKind ~= item.kind then
-      return false
-    end
+    if element.stackKey ~= item.key or element.stackKind ~= item.kind then return false end
   end
 
   return true
@@ -507,9 +478,7 @@ local function rebind(stack, items)
 
     bind(stack, element, item)
 
-    if element:GetHeight() ~= height then
-      return false
-    end
+    if element:GetHeight() ~= height then return false end
   end
 
   stack.items = items
@@ -526,9 +495,7 @@ function STACK:kitLayout(items, options)
     return self
   end
 
-  if self.kitAnim then
-    settle(self)
-  end
+  if self.kitAnim then settle(self) end
 
   local from = {}
 
@@ -548,15 +515,9 @@ function STACK:kitLayout(items, options)
   for index, item in ipairs(items) do
     local element = old[item.key]
 
-    if element and element.stackKind ~= item.kind then
-      element = nil
-    end
+    if element and element.stackKind ~= item.kind then element = nil end
 
-    if element then
-      old[item.key] = nil
-    else
-      element = self:kitAcquire(item.kind)
-    end
+    if element then old[item.key] = nil else element = self:kitAcquire(item.kind) end
 
     bind(self, element, item)
     element.stackTop = y
@@ -606,16 +567,10 @@ function STACK:kitLayout(items, options)
     return self
   end
 
-  for _, element in ipairs(order) do
-    place(self, element, element.stackTop)
-    element:Show()
-  end
-
+  placeAll(self)
   setHeight(self, y + self.tail)
 
-  if offset then
-    self.scroll:SetOffset(offset)
-  end
+  if offset then self.scroll:SetOffset(offset) end
 
   self.pin:Invalidate()
   self:kitPin()
@@ -689,17 +644,13 @@ function STACK:Element(key)
 end
 
 function STACK:TopOf(element)
-  if element.pinSlot then
-    return self.pin:TopOf(element)
-  end
+  if element.pinSlot then return self.pin:TopOf(element) end
 
   return element.stackY or 0
 end
 
 function STACK:BottomOf(element)
-  if element.pinSlot then
-    return self.pin:BottomOf(element)
-  end
+  if element.pinSlot then return self.pin:BottomOf(element) end
 
   return (element.stackY or 0) + element:GetHeight()
 end
@@ -737,17 +688,13 @@ function STACK:Animating()
 end
 
 function STACK:Finish()
-  if self.kitAnim then
-    settle(self)
-  end
+  if self.kitAnim then settle(self) end
 
   return self
 end
 
 function STACK:kitRefresh()
-  if self.items then
-    self:kitLayout(self.items, { tail = self.tail })
-  end
+  if self.items then self:kitLayout(self.items, { tail = self.tail }) end
 end
 
 local function newStack(owner, parent, spec)
@@ -778,23 +725,13 @@ local function newStack(owner, parent, spec)
     wheel = function(delta) scroll:Wheel(delta) end,
     kind = function(header) return header.kind end,
     copy = function(band, header) return make(stack, header.kind, band) end,
-    fill = function(frame, header)
-      frame.stackItem, frame.stackKey, frame.stackHeader = header.item, header.key, true
-      call(stack, "fill", frame, header.item)
-      frame:SetWidth(stack.viewWidth)
-      frame:Refresh()
-      call(stack, "finish", frame, header.item)
-    end,
+    fill = function(frame, header) refill(stack, frame, header.item, true) end,
     clear = function() end,
   }, owner)
   stack.pin:Hold(child)
-  scroll.bar:HookScript("OnValueChanged", function()
-    stack:kitPin()
-  end)
+  scroll.bar:HookScript("OnValueChanged", function() stack:kitPin() end)
   stack:SetScript("OnHide", function(self)
-    if self.kitAnim then
-      settle(self)
-    end
+    if self.kitAnim then settle(self) end
   end)
 
   return stack

@@ -14,7 +14,6 @@ local format, concat = string.format, table.concat
 local sort = table.sort
 
 local DEFAULT = "Azeroth"
-local MEDIA = { font = true, texture = true, sound = true }
 local RESERVED = { parent = true, bricks = true }
 local CHAT = {
   PREFIX = "chat.prefix", TEXT = "chat.text", ERROR = "chat.error", WARN = "chat.warn",
@@ -29,35 +28,20 @@ Problems.declare("EbonAPI", "EBONAPI", {
 
 Skins.DEFAULT = DEFAULT
 
-local registered = {}
-local names = {}
-local discovered = nil
-local resolved = nil
-local origins = nil
-local references = nil
-local bricks = nil
+local registered, names = {}, {}
+local discovered, resolved, origins, references, bricks, store, fallen
 local active = DEFAULT
-local store = nil
-local fallen = nil
 
 local function reject(problems, key, reason)
   problems[#problems + 1] = { key = key, reason = reason }
 end
 
 local function account()
-  if not DB.isAttached() then
-    return nil
-  end
+  if not DB.isAttached() then return nil end
 
-  if not store then
-    store = DB.store("EbonAPI", { account = {} })
-  end
+  store = store or DB.store("EbonAPI", { account = {} })
 
   return store.account
-end
-
-local function media(skin, kind, value)
-  return value
 end
 
 local function read(skin, source, prefix, problems)
@@ -88,7 +72,7 @@ local function read(skin, source, prefix, problems)
         elseif skin.values[path] ~= nil then
           reject(problems, path, format('parameter "%s" is given twice, flat and nested', path))
         else
-          skin.values[path] = MEDIA[entry.kind] and media(skin.name, entry.kind, value) or value
+          skin.values[path] = value
         end
       elseif Catalog.isSection(path) then
         if type(value) == "table" then
@@ -321,9 +305,7 @@ function Skins.resolve()
 end
 
 local function applied()
-  if not resolved then
-    error("EbonAPI: the skin of the session is read before EbonAPI applies it", 3)
-  end
+  if not resolved then error("EbonAPI: the skin of the session is read before EbonAPI applies it", 3) end
 end
 
 function Skins.value(key)
@@ -392,18 +374,19 @@ end
 function Skins.list()
   local out, others, seen = { DEFAULT }, {}, { [DEFAULT] = true }
 
-  for _, name in ipairs(names) do
+  local function add(name)
     if not seen[name] then
       seen[name] = true
       others[#others + 1] = name
     end
   end
 
+  for _, name in ipairs(names) do
+    add(name)
+  end
+
   for name in pairs(discover()) do
-    if not seen[name] then
-      seen[name] = true
-      others[#others + 1] = name
-    end
+    add(name)
   end
 
   sort(others)

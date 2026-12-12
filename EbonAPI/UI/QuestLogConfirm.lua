@@ -6,19 +6,12 @@ local L = EbonAPI.L
 
 local format = string.format
 
--- Rows of the quest tree before it scrolls.
 local MAX_ROWS = 12
-
--- Draws the confirmation of a grouped abandon with the Kit only. It never reads the quest log: the model comes
--- from EbonAPI.QuestLog.
---   model = { count = n, categories = { { title, quests = { { title, level, done, failed, progress = { a, b },
---             items } } } } }
 
 local function difficulty(level)
   if type(GetQuestDifficultyColor) == "function" and level then
     return GetQuestDifficultyColor(level)
   end
-
   return nil
 end
 
@@ -32,7 +25,6 @@ local function questItem(quest)
   elseif quest.progress then
     item.suffix, item.suffixColor = format(L.QUESTLOG_PROGRESS, quest.progress[1], quest.progress[2]), "muted"
   end
-
   return item
 end
 
@@ -55,7 +47,6 @@ local function treeItems(model, folded)
       children = children,
     }
   end
-
   return items
 end
 
@@ -64,16 +55,11 @@ local function alertTexts(model)
 
   for _, category in ipairs(model.categories) do
     for _, quest in ipairs(category.quests) do
-      if quest.done then
-        alerts[#alerts + 1] = format(L.QUESTLOG_ALERT_DONE, quest.title)
-      end
+      if quest.done then alerts[#alerts + 1] = format(L.QUESTLOG_ALERT_DONE, quest.title) end
 
-      if quest.items then
-        alerts[#alerts + 1] = format(L.QUESTLOG_ALERT_ITEMS, quest.title, quest.items)
-      end
+      if quest.items then alerts[#alerts + 1] = format(L.QUESTLOG_ALERT_ITEMS, quest.title, quest.items) end
     end
   end
-
   return alerts
 end
 
@@ -81,7 +67,6 @@ function QuestLogConfirm.open(model, onAccept)
   local count = model.count
   local scope = #model.categories >= 2 and format(L.QUESTLOG_CONFIRM_SCOPE, #model.categories) or ""
   local folded = count > EbonAPI.QuestLog.FOLD_AT
-
   return EbonAPI.Kit.openDialog({
     owner = "EbonAPI",
     title = count == 1 and L.QUESTLOG_CONFIRM_ONE or format(L.QUESTLOG_CONFIRM, count),

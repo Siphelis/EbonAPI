@@ -7,14 +7,12 @@ EbonAPI.QueueStrips = EbonAPI.QueueStrips or {}
 
 local QueueStrips = EbonAPI.QueueStrips
 local QueueParts = EbonAPI.QueueParts
-local Skins = EbonAPI.Skins
 local Palette = EbonAPI.Palette
 local Bricks = EbonAPI.Bricks
 
 local format, floor, ceil, max, min = string.format, math.floor, math.ceil, math.max, math.min
 local pcall, tonumber, tostring, type, ipairs, sort = pcall, tonumber, tostring, type, ipairs, table.sort
 
-local THEME = Palette.THEME
 local CELLS = 30
 local SLICE = 10
 local RANGE_SCALE = 120
@@ -42,11 +40,7 @@ QueueStrips.tint = tint
 
 local function opacity(v)
   v = num(v)
-  if v <= 0 then
-    return 0.08
-  end
-
-  return min(1, 0.18 + v / 90 * 0.82)
+  return v <= 0 and 0.08 or min(1, 0.18 + v / 90 * 0.82)
 end
 
 QueueStrips.opacity = opacity
@@ -61,14 +55,10 @@ end
 QueueStrips.sliceTip = sliceTip
 
 local function hasSend(bins)
-  if type(bins) ~= "table" then
-    return false
-  end
+  if type(bins) ~= "table" then return false end
 
   for i = 1, CELLS do
-    if num(bins[i]) > 0 then
-      return true
-    end
+    if num(bins[i]) > 0 then return true end
   end
 
   return false
@@ -174,14 +164,11 @@ local function place(row, self)
     cell:SetHeight(self.cellHeight)
   end
 
-  row.pill:Frame():ClearAllPoints()
-  row.pill:Frame():SetPoint("RIGHT", row, "LEFT", x[3] - inset, 0)
-  row.zero:ClearAllPoints()
-  row.zero:SetPoint("RIGHT", row, "LEFT", x[3] - inset, 0)
-  row.sent:ClearAllPoints()
-  row.sent:SetPoint("RIGHT", row, "LEFT", x[4] - inset, 0)
-  row.span:ClearAllPoints()
-  row.span:SetPoint("TOPLEFT", row, "TOPLEFT", x[4] + inset, -3)
+  for _, a in ipairs({ { row.pill:Frame(), "RIGHT", "LEFT", x[3] - inset, 0 }, { row.zero, "RIGHT", "LEFT", x[3] - inset, 0 }, { row.sent, "RIGHT", "LEFT", x[4] - inset, 0 }, { row.span, "TOPLEFT", "TOPLEFT", x[4] + inset, -3 } }) do
+    a[1]:ClearAllPoints()
+    a[1]:SetPoint(a[2], row, a[3], a[4], a[5])
+  end
+
   row.range:Frame():SetWidth(max(20, self.avgWidth - inset * 2))
   row.range:Frame():ClearAllPoints()
   row.range:Frame():SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", x[4] + inset, 3)

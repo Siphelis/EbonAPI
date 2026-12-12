@@ -33,7 +33,7 @@ local function follow(value, target, elapsed, rate)
   return value + (target - value) * (1 - exp(-elapsed * rate))
 end
 
-local function moving() return EbonAPI.Parameters.prestigeAnimation() end
+local function moving() return EbonAPI.Parameters.animating() end
 
 local SHEET_RATE = 1 / 30
 
@@ -154,7 +154,11 @@ local function flying(pool)
 end
 
 local function lightSpark(pool, holder, x, y, size, tall)
-  for _, spark in ipairs(pool) do
+  local limit = max(1, math.ceil(#pool * EbonAPI.Parameters.animationDensity()))
+
+  for index = 1, min(limit, #pool) do
+    local spark = pool[index]
+
     if spark.age >= spark.life then
       spark.x, spark.y, spark.age = x, y, 0
       spark.phase = random() * 7
@@ -669,10 +673,7 @@ function LivingPage.cast(model, reward, name, view)
   local ax, ay, bx, by = (ax1 - ax2) * wide, (ay1 - ay2) * flat, (bx1 - bx2) * wide, (by1 - by2) * flat
   local area = ax * by - bx * ay
 
-  if abs(area) < 1 then
-    cast:Hide()
-    return
-  end
+  if abs(area) < 1 then return cast:Hide() end
 
   local halfX, halfY = abs(ax) + abs(bx), abs(ay) + abs(by)
   local line = view.y + oy
@@ -687,10 +688,7 @@ function LivingPage.cast(model, reward, name, view)
   local west, east = max(-halfX, -centerX), min(halfX, frame:GetWidth() - centerX)
   local south, north = max(-halfY, -centerY), min(halfY, frame:GetHeight() - centerY)
 
-  if east - west < 1 or north - south < 1 then
-    cast:Hide()
-    return
-  end
+  if east - west < 1 or north - south < 1 then return cast:Hide() end
 
   local ulx, uly = corner(west, north)
   local llx, lly = corner(west, south)
@@ -823,10 +821,12 @@ local function dressList(spec)
     lists[spec.scroll] = list
     frame:SetAllPoints(scroll)
     frame:EnableMouse(false)
-    list.top = draw(frame, spec.top.texture, "ARTWORK", 0)
-    list.top:SetSize(spec.top.width, spec.top.height)
-    list.bottom = draw(frame, spec.bottom.texture, "ARTWORK", 0)
-    list.bottom:SetSize(spec.bottom.width, spec.bottom.height)
+
+    for _, side in ipairs({ "top", "bottom" }) do
+      list[side] = draw(frame, spec[side].texture, "ARTWORK", 0)
+      list[side]:SetSize(spec[side].width, spec[side].height)
+    end
+
     list.sparks = sparks(frame, get("dust").pool, "OVERLAY", 0)
 
     local function roll() rolled(list) end
@@ -1072,6 +1072,18 @@ local TOP_SPLIT = 512 / 576
 
 local clocks = setmetatable({}, { __mode = "v" })
 local clockWrapper
+local clockFloor = 0
+local FLOORS = { low = 1 / 20, normal = 1 / 30 }
+
+local function drive(entry)
+  entry.frame:SetScript("OnUpdate", EbonAPI.Parameters.animating() and entry.step or nil)
+end
+
+local function economyFloor()
+  clockFloor = FLOORS[EbonAPI.Parameters.animationQuality()] or 0
+
+  for entry in pairs(clocks) do drive(entry) end
+end
 
 local function clockFn(entry)
   return clockWrapper and clockWrapper("clock:" .. entry.name, "EbonAPI", entry.raw) or entry.raw
@@ -1080,23 +1092,25 @@ end
 local function clock(parent, tick, rate, name)
   local acc = 0
   local frame = CreateFrame("Frame", nil, parent)
-  local entry = { name = name, raw = tick }
+  local entry = { name = name or string.match(debugstack(2, 1, 0), "AddOns\\([^:]+:%d+)") or "?", raw = tick }
 
   entry.fn = clockFn(entry)
+  entry.frame = frame
   clocks[entry] = entry
   frame.rate = rate
   frame:EnableMouse(false)
-  frame:SetScript("OnUpdate", function(_, elapsed)
+  entry.step = function(_, elapsed)
     acc = acc + elapsed
 
-    if acc < frame.rate then return end
+    if acc < frame.rate or acc < clockFloor then return end
 
     local dt = min(acc, 0.05)
 
     acc = 0
     entry.fn(dt)
-  end)
+  end
   frame.rewind = function() acc = 0 end
+  economyFloor()
 
   return frame
 end
@@ -1154,6 +1168,7 @@ LivingPage.kit = {
   clock = clock, wrapClocks = wrapClocks, groundPair = groundPair,
   draw = draw, pin = pin, media = media, shelf = shelf, level = levelShelves,
   sparks = sparks, quench = quench, smooth = smooth, follow = follow, moving = moving, glowGrid = glowGrid,
+  density = EbonAPI.Parameters.animationDensity, animating = EbonAPI.Parameters.animating,
 }
 
 function LivingPage.add(name, page)
@@ -1182,7 +1197,11 @@ end
 LivingPage.wake = wake
 
 EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-  if name ~= "prestigeAnimation" then return end
+  if name == "animationQuality" then economyFloor() end
+end)
+
+EbonAPI:On("PARAMETER_CHANGED", function(_, name)
+  if name ~= "animationQuality" then return end
 
   wake()
 
@@ -1191,4 +1210,8 @@ EbonAPI:On("PARAMETER_CHANGED", function(_, name)
   if sheets.prestige then rest() end
 
   for _, list in pairs(lists) do quench(list.sparks) end
+
+  for entry in pairs(clocks) do
+    if entry.frame:IsVisible() then entry.fn(0.05) end
+  end
 end)

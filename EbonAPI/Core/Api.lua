@@ -2,8 +2,7 @@ EbonAPI = EbonAPI or {}
 
 local Lib = EbonAPI.Lib
 
-local type, pairs, tostring, tonumber = type, pairs, tostring, tonumber
-local setmetatable, pcall, error = setmetatable, pcall, error
+local type, pairs, tostring, tonumber, setmetatable, pcall, error = type, pairs, tostring, tonumber, setmetatable, pcall, error
 local report = Lib.report
 
 EbonAPI.name = "EbonAPI"
@@ -12,10 +11,7 @@ EbonAPI.url = "https://github.com/Siphelis/EbonAPI/releases/latest"
 local VERSION = GetAddOnMetadata(EbonAPI.name, "Version")
 local MAJOR, MINOR, PATCH = string.match(VERSION, "^(%d+)%.(%d+)%.(%d+)")
 
-EbonAPI.MAJOR = tonumber(MAJOR)
-EbonAPI.MINOR = tonumber(MINOR)
-EbonAPI.PATCH = tonumber(PATCH)
-EbonAPI.version = VERSION
+EbonAPI.MAJOR, EbonAPI.MINOR, EbonAPI.PATCH, EbonAPI.version = tonumber(MAJOR), tonumber(MINOR), tonumber(PATCH), VERSION
 
 local NAME_MAX = 32
 
@@ -31,7 +27,6 @@ local function runner(...)
   while runIndex <= runCount do
     local index = runIndex
     runIndex = index + 1
-
     runFns[index](...)
   end
 end
@@ -40,11 +35,8 @@ local function timedRunner(note, clock, ...)
   while runIndex <= runCount do
     local index = runIndex
     runIndex = index + 1
-
     local t0 = clock()
-
     runFns[index](...)
-
     note(runFns[index], runOwners[index], clock() - t0)
   end
 end
@@ -57,9 +49,7 @@ local function probeRunner(...)
 end
 
 function EbonAPI.fanout(fns, owners, count, ...)
-  if count == 0 then
-    return 0
-  end
+  if count == 0 then return 0 end
 
   local savedFns, savedOwners, savedIndex, savedCount = runFns, runOwners, runIndex, runCount
 
@@ -68,9 +58,7 @@ function EbonAPI.fanout(fns, owners, count, ...)
   while runIndex <= runCount do
     local ok, err = pcall(run, ...)
 
-    if ok then
-      break
-    end
+    if ok then break end
 
     report(err, ownerName(runOwners[runIndex - 1]))
   end
@@ -158,9 +146,7 @@ local function subscribe(owner, event, fn)
     if held then
       local ok, err = pcall(fn, event, held[1], held[2], held[3], held[4], held[5], held[6])
 
-      if not ok then
-        report(err, ownerName(owner))
-      end
+      if not ok then report(err, ownerName(owner)) end
     end
   end
 
@@ -170,9 +156,7 @@ end
 local function unsubscribe(owner, event, fn)
   local list = events[event]
 
-  if not list or list.n == 0 then
-    return false
-  end
+  if not list or list.n == 0 then return false end
 
   local removed = false
 
@@ -198,9 +182,7 @@ local function unsubscribe(owner, event, fn)
 end
 
 function EbonAPI.eachSubscription(fn)
-  if type(fn) ~= "function" then
-    return 0
-  end
+  if type(fn) ~= "function" then return 0 end
 
   local seen = 0
 
@@ -236,15 +218,11 @@ function EbonAPI:Emit(event, a, b, c, d, e, f)
 
   local list = events[event]
 
-  if not list then
-    return 0
-  end
+  if not list then return 0 end
 
   local count = list.n
 
-  if count == 0 then
-    return 0
-  end
+  if count == 0 then return 0 end
 
   list.busy = list.busy + 1
 
@@ -266,9 +244,7 @@ end
 function EbonAPI:LastValue(event)
   local held = stickyValues[event]
 
-  if not held then
-    return nil
-  end
+  if not held then return nil end
 
   return held[1], held[2], held[3], held[4], held[5], held[6]
 end
@@ -290,9 +266,7 @@ local features = {}
 function EbonAPI:RegisterFeature(name, available)
   local value = available and true or false
 
-  if features[name] == value then
-    return
-  end
+  if features[name] == value then return end
 
   features[name] = value
   self:Emit("FEATURE_CHANGED", name, value)
@@ -334,9 +308,7 @@ function Handle:OffAll()
   for index = 1, #teardowns do
     local ok, err = pcall(teardowns[index], self)
 
-    if not ok then
-      report(err, self.addonName)
-    end
+    if not ok then report(err, self.addonName) end
   end
 end
 
@@ -381,23 +353,17 @@ local function connectionProblem(name, info)
     local value = info[key]
     local kind = CONNECTION[key]
 
-    if not kind then
-      return 'unknown connection option "' .. tostring(key) .. '" (known: globals, icon, updates, url, version)'
-    end
+    if not kind then return 'unknown connection option "' .. tostring(key) .. '" (known: globals, icon, updates, url, version)' end
 
     if type(value) ~= kind then
       return 'connection option "' .. key .. '" expects a ' .. (kind == "string" and "non-empty text" or kind)
         .. ", got " .. type(value)
     end
 
-    if value == "" then
-      return 'connection option "' .. key .. '" expects a non-empty text, got an empty text'
-    end
+    if value == "" then return 'connection option "' .. key .. '" expects a non-empty text, got an empty text' end
   end
 
-  if info.version and not info.updates then
-    return 'connection option "version" needs updates = true'
-  end
+  if info.version and not info.updates then return 'connection option "version" needs updates = true' end
 
   if info.updates and not EbonAPI.ModuleLoader.owns(name) then
     local version = info.version or (GetAddOnMetadata and GetAddOnMetadata(name, "Version"))
@@ -411,24 +377,16 @@ local function connectionProblem(name, info)
 end
 
 local function connect(handle, name, info)
-  if info.url then
-    handle.link = info.url
-  end
+  handle.link = info.url or handle.link
+  handle.icon = info.icon or handle.icon
 
-  if info.icon then
-    handle.icon = info.icon
-  end
-
-  -- A module follows EbonAPI's version: nothing to register for it.
   if info.updates and not EbonAPI.ModuleLoader.owns(name) then
     EbonAPI.Version.register(name, info.version or GetAddOnMetadata(name, "Version"))
   end
 end
 
 local function requiredNumber(name, part, value)
-  if value == nil then
-    return nil
-  end
+  if value == nil then return nil end
 
   if type(value) ~= "number" then
     error('EbonAPI:NewAddon: "' .. name .. '": the required ' .. part .. " version must be a number, got "
@@ -478,9 +436,7 @@ function EbonAPI:NewAddon(name, needMajor, needMinor, info)
   end
 
   if fresh then
-    if self._consumerHook then
-      self._consumerHook(name)
-    end
+    if self._consumerHook then self._consumerHook(name) end
 
     self:Emit("ADDON_CONNECTED", name)
   end
@@ -489,9 +445,7 @@ function EbonAPI:NewAddon(name, needMajor, needMinor, info)
 end
 
 function EbonAPI:AddonLink(name)
-  if name == self.name then
-    return self.url
-  end
+  if name == self.name then return self.url end
 
   local handle = self._addons[name]
 

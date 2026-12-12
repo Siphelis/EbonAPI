@@ -2,26 +2,15 @@ if not (EbonAPI and EbonAPI.BuildMark and EbonAPI.BuildMark.register) then retur
 
 local BuildMark = EbonAPI.BuildMark
 
-local cos, sin, ceil, min, max, pi = math.cos, math.sin, math.ceil, math.min, math.max, math.pi
-local deg, floor = math.deg, math.floor
+local cos, sin, ceil, min, max, pi, deg, floor = math.cos, math.sin, math.ceil, math.min, math.max, math.pi, math.deg, math.floor
 
 local TAU = pi * 2
 local BAR = "Interface\\AddOns\\EbonAPI\\Media\\BuildMark\\Barre"
 local RING = "Interface\\AddOns\\EbonAPI\\Media\\Astrolabe\\AnneauFin"
 
-local RING_FILL = 0.914
-local BAR_LENGTH = 0.75
-local TICKS = 24
-local TRAIL = 10
+local RING_FILL, BAR_LENGTH, TICKS, TRAIL = 0.914, 0.75, 24, 10
 local ACTIVE_RADII = { 19.3, 19.9, 20.5 }
-local TRAIL_RADIUS = 19.9
-local TRAIL_SIDE = 9.6
-local SUN_RADIUS = 20.4
-local LONG_RAY = 6
-local SHORT_RAY = 3
-local FLASH_RADIUS = 19.9
-local STILL_TIME = 1.3
-local STILL_SINCE = 9
+local TRAIL_RADIUS, TRAIL_SIDE, SUN_RADIUS, LONG_RAY, SHORT_RAY, FLASH_RADIUS, STILL_TIME, STILL_SINCE = 19.9, 9.6, 20.4, 6, 3, 19.9, 1.3, 9
 
 local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0
 local PALE_R, PALE_G, PALE_B = 1, 0.953, 0.69
@@ -50,10 +39,7 @@ local function build(mark)
   local t, ts = STILL_TIME, STILL_SINCE
   local rings, flash, trail, ticks
 
-  local function radius(r)
-    return BuildMark.radius(size, r)
-  end
-
+  local radius = function(r) return BuildMark.radius(size, r) end
   local states = {}
 
   local function make(layer, path, over, blend)
@@ -73,18 +59,10 @@ local function build(mark)
     over:SetAllPoints(mark.button)
     over:SetFrameLevel(mark.button:GetFrameLevel() + 1)
     over:EnableMouse(false)
-    rings = {}
-    for k = 1, #ACTIVE_RADII do
-      rings[k] = make(1, RING, over, "ADD")
-    end
-    trail = {}
-    for k = 1, TRAIL do
-      trail[k] = make(2, BAR, over, "ADD")
-    end
-    ticks = {}
-    for i = 1, TICKS do
-      ticks[i] = make(3, BAR, over)
-    end
+    rings, trail, ticks = {}, {}, {}
+    for k = 1, #ACTIVE_RADII do rings[k] = make(1, RING, over, "ADD") end
+    for k = 1, TRAIL do trail[k] = make(2, BAR, over, "ADD") end
+    for i = 1, TICKS do ticks[i] = make(3, BAR, over) end
     flash = make(4, RING, over)
   end
 
@@ -102,8 +80,7 @@ local function build(mark)
     end
 
     if state.side ~= side then
-      texture:SetWidth(side)
-      texture:SetHeight(side)
+      texture:SetSize(side, side)
       state.side = side
     end
 

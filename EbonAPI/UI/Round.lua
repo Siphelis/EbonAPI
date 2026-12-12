@@ -6,7 +6,7 @@ local Bricks = EbonAPI.Bricks
 local Kit = EbonAPI.Kit
 
 local format = string.format
-local ipairs, pcall, type, tostring = ipairs, pcall, type, tostring
+local ipairs, type, tostring = ipairs, type, tostring
 local S = Bricks.value
 
 Bricks.CONTRACT.round = { "SetActive", "SetIcon", "SetGlyph", "SetSize" }
@@ -20,12 +20,14 @@ end
 function FUNCTIONS:Layout()
   local size = self.size or key("size")
 
+  local inner = size - 2 * Bricks.insetOf(self) - 2
+
   self:SetWidth(size)
   self:SetHeight(size)
   self.icon:ClearAllPoints()
   self.icon:SetPoint("CENTER", self, "CENTER", 0, 0)
-  self.icon:SetWidth(size - 2 * Bricks.insetOf(self) - 2)
-  self.icon:SetHeight(size - 2 * Bricks.insetOf(self) - 2)
+  self.icon:SetWidth(inner)
+  self.icon:SetHeight(inner)
   self.glyphText:ClearAllPoints()
   self.glyphText:SetPoint("CENTER", self, "CENTER", 0, 0)
 end
@@ -40,7 +42,6 @@ function FUNCTIONS:Paint()
   Bricks.paint(self.glyphText, "SetTextColor", ink)
 
   if self.iconPath then
-    -- portrait: the icon is a square game icon, cut into a disc like the other rounds (SetPortraitToTexture)
     if self.portrait and type(SetPortraitToTexture) == "function" then
       SetPortraitToTexture(self.icon, self.iconPath)
     else
@@ -68,9 +69,7 @@ function FUNCTIONS:SetIcon(path)
   end
 
   self.iconPath = path
-  if path then
-    self.glyph = nil
-  end
+  if path then self.glyph = nil end
 
   self:Paint()
 
@@ -84,9 +83,7 @@ function FUNCTIONS:SetGlyph(glyph)
 
   self.glyph = glyph
 
-  if glyph then
-    self.iconPath = nil
-  end
+  if glyph then self.iconPath = nil end
 
   self:Paint()
 
@@ -107,9 +104,7 @@ end
 function FUNCTIONS:kitRefresh()
   local spec = self.spec or {}
 
-  if spec.size then
-    self.size = spec.size
-  end
+  if spec.size then self.size = spec.size end
 
   self.active = spec.active and true or false
   self.iconPath = spec.icon
@@ -137,9 +132,7 @@ function Round.build(parent)
     self.hovered = true
     self:Paint()
 
-    if self.tipTitle or self.tipBody then
-      Bricks.enterTip(self)
-    end
+    if self.tipTitle or self.tipBody then Bricks.enterTip(self) end
   end)
   button:SetScript("OnLeave", function(self)
     self.hovered = false

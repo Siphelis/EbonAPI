@@ -17,15 +17,11 @@ register(1200, {
 
     t, c, b = string.match(body, "^(%d+);(%d+);([%d%.%-]+)$")
 
-    if t then
-      return { form = "B", totalPrestiges = tonumber(t), committedSoulAshes = tonumber(c), prestigeBonusPct = tonumber(b) }
-    end
+    if t then return { form = "B", totalPrestiges = tonumber(t), committedSoulAshes = tonumber(c), prestigeBonusPct = tonumber(b) } end
 
     t, c = string.match(body, "^(%d+);(%d+)$")
 
-    if t then
-      return { form = "C", totalPrestiges = tonumber(t), committedSoulAshes = tonumber(c) }
-    end
+    if t then return { form = "C", totalPrestiges = tonumber(t), committedSoulAshes = tonumber(c) } end
 
     t = string.match(body, "^(%d+)$")
 

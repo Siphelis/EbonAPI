@@ -5,9 +5,7 @@ local gsub = string.gsub
 
 local integer = Actions.integer
 
-local perks = Actions.perks
-
-local sanitizeName = EbonAPI.Actions.sanitize
+local sanitizeName = Actions.sanitize
 
 local function classToken(class)
   local token = gsub(string.upper(tostring(class or "")), "[^A-Z]", "")
@@ -21,24 +19,12 @@ local function classToken(class)
   return token
 end
 
-local function busy()
-  local p = perks()
-
-  if p.pendingBuildSlotRequest and (GetTime and GetTime() or 0) - (p.pendingBuildSlotRequestAt or 0) <= 3 then
-    return "ProjectEbonhold is busy with another build action (guard of 3 s)"
-  end
-end
-
 local function slotCheck(minimum)
   return function(slot)
     if not integer(slot) or slot < minimum then
       return "the slot must be an integer of " .. minimum .. " or more"
     end
   end
-end
-
-local function slotBody(slot)
-  return tostring(slot)
 end
 
 Actions.define({
@@ -54,28 +40,6 @@ Actions.define({
   end,
 })
 
-local function echoesCheck(echoes)
-  if type(echoes) ~= "table" or #echoes == 0 then
-    return "the list of echoes must not be empty"
-  end
-
-  for index = 1, #echoes do
-    local echo = echoes[index]
-
-    if type(echo) ~= "table" or not integer(echo.spellId) or echo.spellId <= 0 then
-      return "echo " .. index .. " has no valid spellId"
-    end
-
-    if echo.quality ~= nil and (not integer(echo.quality) or echo.quality < 0) then
-      return "echo " .. index .. " has an invalid quality"
-    end
-
-    if echo.stacks ~= nil and (not integer(echo.stacks) or echo.stacks < 1) then
-      return "echo " .. index .. " has an invalid stacks count"
-    end
-  end
-end
-
 Actions.define({
   name = "PublishEchoLoadout", cs = "REQUEST_ECHO_LOADOUT_PUBLISH",
   service = { "PerkService", "PublishEchoLoadout" },
@@ -88,7 +52,7 @@ Actions.define({
       return "the class must be a string or nil"
     end
 
-    return echoesCheck(echoes)
+    return Actions.echoesCheck(echoes, true)
   end,
   callArgs = function(name, class, echoes)
     return { name = name, class = class, echoes = echoes }
@@ -133,9 +97,7 @@ Actions.define({
   check = function(slot, name)
     local bad = slotCheck(1)(slot)
 
-    if bad then
-      return bad
-    end
+    if bad then return bad end
 
     if type(name) ~= "string" or name == "" then
       return "the name must be a non empty string"
@@ -144,25 +106,25 @@ Actions.define({
   body = function(slot, name)
     return tostring(slot) .. "|" .. sanitizeName(name)
   end,
-  why = busy,
+  why = Actions.busy,
 })
 
 Actions.define({
   name = "DeletePerkLoadout", cs = "REQUEST_PERK_LOADOUT_DELETE",
   service = { "PerkService", "DeleteServerBuildSlot" },
-  check = slotCheck(1), body = slotBody, why = busy,
+  check = slotCheck(1), body = Actions.spellBody, why = Actions.busy,
 })
 
 Actions.define({
   name = "ActivatePerkLoadout", cs = "REQUEST_PERK_LOADOUT_ACTIVATE",
   service = { "PerkService", "ActivateServerBuildSlot" },
-  check = slotCheck(0), body = slotBody, why = busy,
+  check = slotCheck(0), body = Actions.spellBody, why = Actions.busy,
 })
 
 Actions.define({
   name = "UnlockPerkLoadoutSlot", cs = "REQUEST_PERK_LOADOUT_UNLOCK",
   service = { "PerkService", "UnlockServerBuildSlot" },
-  why = busy,
+  why = Actions.busy,
 })
 
 Actions.define({
@@ -173,25 +135,8 @@ Actions.define({
     end
   end,
   body = function(echoMode, classMode)
-    local mask = 0
-
-    if echoMode >= 1 then
-      mask = mask + 1
-    end
-
-    if echoMode == 2 then
-      mask = mask + 2
-    end
-
-    if classMode >= 1 then
-      mask = mask + 4
-    end
-
-    if classMode == 2 then
-      mask = mask + 8
-    end
-
-    return tostring(mask)
+    return tostring((echoMode >= 1 and 1 or 0) + (echoMode == 2 and 2 or 0) + (classMode >= 1 and 4 or 0)
+      + (classMode == 2 and 8 or 0))
   end,
 })
 

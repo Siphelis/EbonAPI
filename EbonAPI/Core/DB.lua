@@ -5,28 +5,21 @@ local DB = EbonAPI.DB
 local Lib = EbonAPI.Lib
 local Handle = EbonAPI.Handle
 
-local type, pairs, ipairs, error = type, pairs, ipairs, error
-local setmetatable, pcall = setmetatable, pcall
+local type, pairs, ipairs, error, setmetatable, pcall = type, pairs, ipairs, error, setmetatable, pcall
 
 DB.repaired = 0
 
 local DEFAULT_PARTS = { "account", "character" }
 
-local root = nil
-local characterKey = nil
-local characterName = nil
+local root, characterKey, characterName
 local stores = {}
 
 function DB.ResolveCharacter()
-  if not UnitName then
-    return nil
-  end
+  if not UnitName then return nil end
 
   local name = UnitName("player")
 
-  if not name or name == "" or name == UNKNOWNOBJECT then
-    return nil
-  end
+  if not name or name == "" or name == UNKNOWNOBJECT then return nil end
 
   characterName = name
   characterKey = name .. "-" .. ((GetRealmName and GetRealmName()) or "")
@@ -66,13 +59,8 @@ local function repaired(first, second, key, old, lost)
 
   key = tostring(key)
 
-  if second then
-    key = second .. "." .. key
-  end
-
-  if first then
-    key = first .. "." .. key
-  end
+  if second then key = second .. "." .. key end
+  if first then key = first .. "." .. key end
 
   Problems.repaired("EbonAPI", "DB.REPAIRED", { path = key, found = type(old), lost = lost }, old)
 end
@@ -81,9 +69,7 @@ local function ensureTable(container, key, first, second)
   local found = container[key]
 
   if type(found) ~= "table" then
-    if found ~= nil then
-      repaired(first, second, key, found)
-    end
+    if found ~= nil then repaired(first, second, key, found) end
 
     container[key] = {}
   end
@@ -115,9 +101,7 @@ end
 
 function DB.attach(saved)
   if type(saved) ~= "table" then
-    if saved ~= nil then
-      repaired(nil, nil, "EbonAPIDB", saved, 1)
-    end
+    if saved ~= nil then repaired(nil, nil, "EbonAPIDB", saved, 1) end
 
     saved = {}
   end
@@ -133,9 +117,7 @@ function DB.attach(saved)
 end
 
 function DB.root()
-  if not root then
-    DB.attach(_G.EbonAPIDB)
-  end
+  if not root then DB.attach(_G.EbonAPIDB) end
 
   return root
 end
@@ -145,9 +127,7 @@ function DB.isAttached()
 end
 
 function DB.bindCharacter()
-  if not DB.ResolveCharacter() then
-    return false
-  end
+  if not DB.ResolveCharacter() then return false end
 
   for _, store in pairs(stores) do
     store:Rebind()
@@ -162,9 +142,7 @@ Store.__index = Store
 local function bucketFor(owner)
   local db = DB.root()
 
-  if owner == nil then
-    return db.shared
-  end
+  if owner == nil then return db.shared end
 
   return ensureBucket(db.addons, owner, "addons")
 end
@@ -197,9 +175,7 @@ function Store:CharacterAt(key)
 end
 
 function Store:ResetCharacter()
-  if not characterKey then
-    return false
-  end
+  if not characterKey then return false end
 
   local entry = ensureTable(self.bucket.characters, characterKey, self.owner or "shared", "characters")
 
@@ -231,16 +207,12 @@ local function migrate(store, key, legacy, fn, perCharacter)
     error("EbonAPI: migration '" .. key .. "' expects a function, got " .. type(fn), 3)
   end
 
-  if perCharacter and not characterKey then
-    return false
-  end
+  if perCharacter and not characterKey then return false end
 
   local migrations = DB.root().migrations
   local marker = markerKey(store.owner, key, perCharacter)
 
-  if migrations[marker] then
-    return false
-  end
+  if migrations[marker] then return false end
 
   local ok, result = pcall(fn, store, legacy, characterName, characterKey)
 
@@ -256,9 +228,7 @@ local function migrate(store, key, legacy, fn, perCharacter)
     return false
   end
 
-  if not result then
-    return false
-  end
+  if not result then return false end
 
   migrations[marker] = true
 

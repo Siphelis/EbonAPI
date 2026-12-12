@@ -895,6 +895,13 @@ local function pickSlot(button, mouse)
 end
 
 local PIECE_PAD = 6
+local PIECE_GAP = 2
+local PIECE_BLANK = 6
+local PIECE_PAIR_GAP = 8
+local PIECE_ICONS = 10
+local PIECE_STEP = 0.05
+local PIECE_STEPS = 10
+local PIECE_SHADE = 0.92
 
 local function hideTooltip()
     if view.pieceBox then
@@ -911,72 +918,138 @@ local function pieceBox()
     box:EnableMouse(false)
     box:SetFrameLevel(view.model:GetFrameLevel() + 5)
     EbonAPI.Bricks.frame(box, "small")
-    box.name = label(box, "", nil, "GameFontNormal")
-    box.title = label(box, "", nil, "GameFontNormalSmall")
-    box.effect = label(box, "", nil, "GameFontHighlightSmall")
-    for _, line in ipairs({ box.name, box.title, box.effect }) do
-        line:SetWordWrap(true)
-        line:SetNonSpaceWrap(true)
-    end
-    box.effect:SetTextColor(1, 0.5, 0)
+    local inset = EbonAPI.Bricks.insetOf(box)
+    local shade = box:CreateTexture(nil, "BACKGROUND")
+    shade:SetPoint("TOPLEFT", box, "TOPLEFT", inset, -inset)
+    shade:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -inset, inset)
+    shade:SetTexture(0, 0, 0, PIECE_SHADE)
+    box.body = CreateFrame("Frame", nil, box)
+    box.rows = {}
     box:Hide()
     view.pieceBox = box
     return box
 end
 
+local function pieceRow(box, index)
+    local row = box.rows[index]
+    if not row then
+        local font = index == 1 and "GameTooltipHeaderText" or "GameTooltipText"
+        row = { left = label(box.body, "", nil, font), right = label(box.body, "", nil, font, "RIGHT") }
+        row.left:SetJustifyV("TOP")
+        row.left:SetWordWrap(true)
+        row.left:SetNonSpaceWrap(true)
+        box.rows[index] = row
+    end
+    return row
+end
+
+local function readPiece(slot)
+    GameTooltip:SetOwner(view.panel, "ANCHOR_NONE")
+    GameTooltip:SetInventoryItem("player", slot)
+    local icons = {}
+    for index = 1, PIECE_ICONS do
+        local texture = _G["GameTooltipTexture" .. index]
+        local path = texture and texture:IsShown() and texture:GetTexture()
+        if path then
+            local _, anchor = texture:GetPoint()
+            if anchor then
+                icons[anchor] = "|T" .. path .. ":0|t "
+            end
+        end
+    end
+    local lines = {}
+    for index = 1, GameTooltip:NumLines() do
+        local left = _G["GameTooltipTextLeft" .. index]
+        local right = _G["GameTooltipTextRight" .. index]
+        local text = left:IsShown() and left:GetText() or ""
+        local other = right and right:IsShown() and right:GetText() or ""
+        if text ~= "" or other ~= "" then
+            local line = { text = (icons[left] or "") .. text, other = other, blank = other == "" and not find(text, "%S") }
+            line.r, line.g, line.b = left:GetTextColor()
+            if other ~= "" then
+                line.r2, line.g2, line.b2 = right:GetTextColor()
+            end
+            lines[#lines + 1] = line
+        end
+    end
+    GameTooltip:Hide()
+    return lines
+end
+
+local function fillPiece(box, lines)
+    for index, line in ipairs(lines) do
+        local row = pieceRow(box, index)
+        row.left:SetText(line.text)
+        row.left:SetTextColor(line.r, line.g, line.b)
+        row.left:Show()
+        row.right:SetText(line.other)
+        if line.r2 then
+            row.right:SetTextColor(line.r2, line.g2, line.b2)
+        end
+        row.right:Show()
+    end
+    for index = #lines + 1, #box.rows do
+        box.rows[index].left:Hide()
+        box.rows[index].right:Hide()
+    end
+end
+
+local function stackPiece(box, lines, width)
+    local used = 0
+    for index, line in ipairs(lines) do
+        local row = box.rows[index]
+        local height = PIECE_BLANK
+        if not line.blank then
+            local room = width
+            row.right:ClearAllPoints()
+            if line.other ~= "" then
+                row.right:SetPoint("TOPRIGHT", box.body, "TOPRIGHT", 0, -used)
+                room = max(1, width - row.right:GetStringWidth() - PIECE_PAIR_GAP)
+            end
+            row.left:SetWidth(room)
+            row.left:ClearAllPoints()
+            row.left:SetPoint("TOPLEFT", box.body, "TOPLEFT", 0, -used)
+            height = max(row.left:GetStringHeight(), row.right:GetStringHeight())
+        end
+        used = used + height + PIECE_GAP
+    end
+    return max(1, used - PIECE_GAP)
+end
+
 local function slotTooltip(self)
-    local link = GetInventoryItemLink("player", self.inventorySlot)
-    if not link then
+    if not GetInventoryItemLink("player", self.inventorySlot) then
+        hideTooltip()
+        return
+    end
+    local lines = readPiece(self.inventorySlot)
+    if #lines == 0 then
         hideTooltip()
         return
     end
     local box = pieceBox()
-    local itemName, _, quality = GetItemInfo(link)
-    local qc = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
     local width = max(1, view.model:GetWidth() - 2 * PIECE_PAD)
+    local room = max(1, view.model:GetHeight() - 2 * PIECE_PAD)
 
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", view.model, "TOPLEFT", 0, 0)
     box:SetPoint("TOPRIGHT", view.model, "TOPRIGHT", 0, 0)
+    fillPiece(box, lines)
 
-    box.name:SetWidth(width)
-    box.name:SetText(itemName or link)
-    if qc then
-        box.name:SetTextColor(qc.r, qc.g, qc.b)
-    end
-    box.name:ClearAllPoints()
-    box.name:SetPoint("TOPLEFT", box, "TOPLEFT", PIECE_PAD, -PIECE_PAD)
-    local used = PIECE_PAD + box.name:GetStringHeight()
-
-    box.title:SetText("")
-    box.effect:SetText("")
-    local entry = (EbonAPI.Affixes.GetEquipped() or {})[self.inventorySlot]
-    local families = (view.data and view.data.families) or EbonAPI.Affixes.GetFamilies()
-    local family = entry and entry.familyId and families and families[entry.familyId]
-    if family then
-        local color = CATEGORY_COLORS[family.category] or { 1, 1, 1 }
-        box.title:SetWidth(width)
-        box.title:SetText(format(T("AFF_TIP_TITLE"), EbonAPI.Affixes.GetFamilyName(family) or "", ROMAN[entry.rank] or tostring(entry.rank)))
-        box.title:SetTextColor(color[1], color[2], color[3])
-        box.title:ClearAllPoints()
-        box.title:SetPoint("TOPLEFT", box, "TOPLEFT", PIECE_PAD, -(used + PIECE_PAD))
-        used = used + PIECE_PAD + box.title:GetStringHeight()
-
-        local ranked = family.ranks and family.ranks[entry.rank or 1]
-        local text
-        if ranked then
-            text = EbonAPI.Affixes.RenderText(ranked)
-        end
-        if text then
-            box.effect:SetWidth(width)
-            box.effect:SetText(text)
-            box.effect:ClearAllPoints()
-            box.effect:SetPoint("TOPLEFT", box, "TOPLEFT", PIECE_PAD, -(used + 2))
-            used = used + 2 + box.effect:GetStringHeight()
+    local scale, height
+    for step = 0, PIECE_STEPS do
+        scale = 1 - step * PIECE_STEP
+        box.body:SetScale(scale)
+        box.body:SetWidth(width / scale)
+        height = stackPiece(box, lines, width / scale)
+        if height * scale <= room then
+            break
         end
     end
+    box.body:SetHeight(height)
+    box.body:ClearAllPoints()
+    box.body:SetPoint("TOPLEFT", box, "TOPLEFT", PIECE_PAD / scale, -PIECE_PAD / scale)
 
-    box:SetHeight(min(used + PIECE_PAD, view.model:GetHeight()))
+    box:SetHeight(min(height * scale + 2 * PIECE_PAD, view.model:GetHeight()))
     box:Show()
 end
 

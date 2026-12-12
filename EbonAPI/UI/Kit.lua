@@ -693,7 +693,7 @@ end
 local SCROLLS = { NONE = true, VERTICAL = true, HORIZONTAL = true, BOTH = true }
 local SCROLLING = { group = true, panel = true, window = true }
 local CONTAINERS = { bar = true, grid = true, group = true, panel = true, window = true }
-local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true }
+local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true }
 local MENUS = { list = true, tree = true, table = true }
 local NAMED = { secure = true, icon = true }
 local FRAMES = { flat = true, small = true, large = true }
@@ -1087,6 +1087,27 @@ function validate(owner, kind, spec, level)
     error(format('EbonAPI: %s: element "window" field "matter" must be "wood" or nil', owner), level + 1)
   end
 
+  if kind == "window" and spec.groundAlpha ~= nil then
+    local ground = spec.groundAlpha
+
+    if type(ground) ~= "function" and (type(ground) ~= "number" or ground <= 0 or ground > 1) then
+      error(format('EbonAPI: %s: element "window" field "groundAlpha" must be a number above 0 and up to 1, a function or nil', owner), level + 1)
+    end
+  end
+
+  if kind == "window" and spec.subtitle ~= nil and type(spec.subtitle) ~= "string" and type(spec.subtitle) ~= "function" then
+    error(format('EbonAPI: %s: element "window" field "subtitle" must be a string, a function or nil', owner), level + 1)
+  end
+
+  if kind == "window" and spec.search ~= nil then
+    local search = spec.search
+
+    if type(search) ~= "table" or type(search.onInput) ~= "function" or (search.get ~= nil and type(search.get) ~= "function")
+      or (search.hint ~= nil and type(search.hint) ~= "string" and type(search.hint) ~= "function") then
+      error(format('EbonAPI: %s: element "window" field "search" must be a table with an onInput function, an optional get function and an optional hint string or function, or nil', owner), level + 1)
+    end
+  end
+
   if (kind == "list" or kind == "tree") and type(spec.items) == "table" then
     checkItems(owner, spec.items, level)
   end
@@ -1291,6 +1312,15 @@ local function secureDisabled(button)
   end
 end
 
+local function sizeBody(self, width, height, outer)
+  self.body:SetWidth(max(1, width))
+  self.body:SetHeight(max(1, height))
+
+  if not self.spec.width then
+    self:SetWidth(outer)
+  end
+end
+
 local function rangeStep(low, high, step)
   return step or ((high - low) >= 10 and 1 or 0.01)
 end
@@ -1304,6 +1334,11 @@ local function autoWidth(button)
   end
 
   button:Fit(button.spec.width or max(button.spec.minWidth or 0, button:TextWidth()))
+end
+
+local function labelFit(self)
+  self:SetLabel(textOf(self) or "")
+  autoWidth(self)
 end
 
 do
@@ -1350,10 +1385,7 @@ KINDS.button = function(owner, parent, spec)
     return button
   end
 
-  function button:kitRefresh()
-    self:SetLabel(textOf(self) or "")
-    autoWidth(self)
-  end
+  button.kitRefresh = labelFit
 
   return button
 end
@@ -1386,10 +1418,7 @@ KINDS.secure = function(owner, parent, spec)
     return self
   end
 
-  function button:kitRefresh()
-    self:SetLabel(textOf(self) or "")
-    autoWidth(self)
-  end
+  button.kitRefresh = labelFit
 
   return button
 end
@@ -1844,12 +1873,7 @@ KINDS.group = function(owner, parent, spec)
       inner = max(pad * 2 + 1, (self.spec.height or S("kit.scroll.height")) - self.kitChrome)
     end
 
-    self.body:SetWidth(max(1, width))
-    self.body:SetHeight(max(1, height))
-
-    if not self.spec.width then
-      self:SetWidth(outer)
-    end
+    sizeBody(self, width, height, outer)
 
     fitScroll(self, outer - pad * 2, inner - pad * 2, width, height)
     self:SetInnerHeight(inner)
@@ -1864,13 +1888,18 @@ KINDS.group = function(owner, parent, spec)
 end
 
 do
-local function animateHeight(frame, target, done)
+local function animate(frame, target, done, wide, step)
   local duration = S("kit.animation")
+  local set, get = wide and "SetWidth" or "SetHeight", wide and "GetWidth" or "GetHeight"
 
   frame.kitTarget = target
 
   if duration <= 0 then
-    frame:SetHeight(target)
+    frame[set](frame, target)
+
+    if step then
+      step(1)
+    end
 
     if done then
       done()
@@ -1879,13 +1908,17 @@ local function animateHeight(frame, target, done)
     return
   end
 
-  frame.kitFrom, frame.kitElapsed, frame.kitAnimating = frame:GetHeight(), 0, true
+  frame.kitFrom, frame.kitElapsed, frame.kitAnimating = frame[get](frame), 0, true
   frame:SetScript("OnUpdate", function(self, elapsed)
     self.kitElapsed = self.kitElapsed + (elapsed or 0)
 
     local share = min(1, self.kitElapsed / duration)
 
-    self:SetHeight(self.kitFrom + (self.kitTarget - self.kitFrom) * share)
+    self[set](self, self.kitFrom + (self.kitTarget - self.kitFrom) * share)
+
+    if step then
+      step(share)
+    end
 
     if self.kitHost then
       relayout(self.kitHost, true)
@@ -1901,6 +1934,8 @@ local function animateHeight(frame, target, done)
     end
   end)
 end
+
+Kit.animate = animate
 
 KINDS.panel = function(owner, parent, spec)
   local panel = CreateFrame("Frame", nil, parent)
@@ -1953,12 +1988,7 @@ KINDS.panel = function(owner, parent, spec)
       view = max(1, (self.spec.height or S("kit.scroll.height")) - head:GetHeight() - spacing)
     end
 
-    self.body:SetWidth(max(1, width))
-    self.body:SetHeight(max(1, height))
-
-    if not self.spec.width then
-      self:SetWidth(outer)
-    end
+    sizeBody(self, width, height, outer)
 
     self.kitViewHeight = view
     fitScroll(self, outer, view, width, height)
@@ -1992,7 +2022,7 @@ KINDS.panel = function(owner, parent, spec)
     end
 
     target = self:kitTargetHeight()
-    animateHeight(self, target, function()
+    animate(self, target, function()
       if panel.expanded then
         panel.kitArea:Show()
       end
@@ -2062,7 +2092,9 @@ KINDS.tabs = function(owner, parent, spec)
       local button = self.tabs[id]
       local page = self.pages[id]
       local hidden = evaluate(page, page.spec.hidden) and true or false
-      local wanted = id == self.current and not hidden
+      local tab = page.kitTab
+      local manual = self.spec.manual == true
+      local wanted = id == self.current and not hidden and not manual
 
       if wanted and not page:IsShown() then
         page:Show()
@@ -2100,7 +2132,10 @@ KINDS.tabs = function(owner, parent, spec)
 
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", self.strip, "TOPLEFT", x, -y)
-        button:SetSelected(id == self.current)
+        local marked = evaluate(page, tab.marked) and true or false
+
+        button:SetSelected(marked or (not manual and id == self.current))
+        button:SetDisabledState(evaluate(page, tab.disabled) and true or false)
         x = x + (columns and cell + spacing or button:GetWidth() + S("kit.gap"))
       end
     end
@@ -2123,10 +2158,20 @@ KINDS.tabs = function(owner, parent, spec)
     local page = CreateFrame("Frame", nil, self)
 
     tabSpec = tabSpec or {}
+
+    local pageSpec = {}
+
+    for key, value in pairs(tabSpec) do
+      if key ~= "disabled" and key ~= "tip" and key ~= "tipKey" then
+        pageSpec[key] = value
+      end
+    end
+
     page:SetPoint("TOPLEFT", self.strip, "BOTTOMLEFT", 0, -spacing)
-    makeContainer(page, tabSpec, "VERTICAL")
+    makeContainer(page, pageSpec, "VERTICAL")
     page.kitTabPage = true
-    adopt(page, owner, "page", tabSpec)
+    page.kitTab = tabSpec
+    adopt(page, owner, "page", pageSpec)
     function page:kitResize(width, contentHeight)
       if not self.spec.width then
         self:SetWidth(max(1, width))
@@ -2145,7 +2190,27 @@ KINDS.tabs = function(owner, parent, spec)
     end
 
     button.onClick = function()
-      frame:Select(id)
+      if frame.spec.manual == true then
+        callback(frame, "onClick", id)
+      else
+        frame:Select(id)
+      end
+    end
+
+    if tabSpec.tip ~= nil or tabSpec.tipKey ~= nil then
+      button:HookScript("OnEnter", function()
+        local body = evaluate(page, tabSpec.tip)
+
+        if tabSpec.tipKey then
+          local texts = EbonAPI.Locale.get(owner)
+
+          body = texts and texts[tabSpec.tipKey]
+        end
+
+        if type(body) == "string" and body ~= "" then
+          Bricks.tip(button, textOf(page) or "", body)
+        end
+      end)
     end
     self.tabs[id], self.pages[id] = button, page
     self.order[#self.order + 1] = id
@@ -5356,6 +5421,11 @@ function Kit.window(owner, id, spec)
       side, facing, sign = "LEFT", "RIGHT", 1
     end
 
+    local rim = min(Bricks.insetOf(frame), pad)
+    local edge = max(0, rim - floor(pad / 2))
+    local lift = max(0, min(rim, height - control) - floor((height - control) / 2))
+    local lens = spec.search and control + floor(pad / 2) + edge or 0
+
     head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     head:SetHeight(height)
@@ -5363,10 +5433,28 @@ function Kit.window(owner, id, spec)
     frame.title = Bricks.text(head, "normal", "heading")
     frame.titleCentered = S("header.title.align") == "CENTER"
 
+    frame.kitTitleDrop, frame.kitTitleY = 0, 0
+
     if frame.titleCentered then
-      frame.title:SetPoint("CENTER", head, "CENTER", 0, 0)
+      frame.title:SetPoint("CENTER", head, "CENTER", 0, frame.kitTitleDrop - lift)
     else
-      frame.title:SetPoint(facing, head, facing, -sign * pad, 0)
+      frame.title:SetPoint(facing, head, facing, -sign * (pad + lens), frame.kitTitleDrop - lift)
+    end
+
+    if spec.subtitle ~= nil then
+      frame.subtitle = Bricks.text(head, "small", "heading")
+      frame.subtitle:SetPoint("TOP", frame.title, "BOTTOM", 0, 0)
+      frame.subtitle:Hide()
+    end
+
+    function frame:kitTitleWidth()
+      local width = self.title:GetStringWidth() or 0
+
+      if self.kitTitleDrop > 0 then
+        width = max(width, self.subtitle:GetStringWidth() or 0)
+      end
+
+      return width
     end
 
     if close then
@@ -5374,7 +5462,7 @@ function Kit.window(owner, id, spec)
 
       close:SetWidth(S("header.close.width"))
       close:SetHeight(min(S("header.close.size"), height))
-      close:SetPoint(side, head, side, sign * floor(pad / 2), closeShift)
+      close:SetPoint(side, head, side, sign * (floor(pad / 2) + edge), closeShift - lift)
       close:SetLabel(S("header.close.glyph"))
       close.onClick = function()
         frame:Close()
@@ -5426,17 +5514,26 @@ function Kit.window(owner, id, spec)
         element:ClearAllPoints()
 
         if element:IsShown() then
-          element:SetPoint(side, last, from, sign * floor(pad / 2), 0)
+          if last == head then
+            element:SetPoint(side, last, from, sign * (floor(pad / 2) + edge), -lift)
+          else
+            element:SetPoint(side, last, from, sign * floor(pad / 2), 0)
+          end
+
           last, from = element, facing
         end
       end
 
       self.kitChainEnd, self.kitChainFrom = last, from
       self.kitTitleKey = nil
+
+      if self.kitLoupe then
+        self:kitSearchFit()
+      end
     end
 
-    function frame:kitHeadRoom()
-      local room = (close and close:IsShown() and close:GetWidth() or 0) + pad
+    function frame:kitCommandRoom()
+      local room = (close and close:IsShown() and close:GetWidth() or 0) + pad + edge
 
       for _, element in ipairs(self.headButtons) do
         if element:IsShown() then
@@ -5447,31 +5544,195 @@ function Kit.window(owner, id, spec)
       return room
     end
 
+    function frame:kitHeadRoom()
+      local room = self:kitCommandRoom()
+
+      if lens == 0 then
+        return room
+      end
+
+      return self.titleCentered and max(room, lens + pad) or room + lens
+    end
+
     function frame:kitTitleFit(width)
+      local drop = self.kitTitleDrop
+
       if not self.titleCentered then
+        if self.kitTitleY ~= drop then
+          self.kitTitleY = drop
+          self.title:ClearAllPoints()
+          self.title:SetPoint(facing, head, facing, -sign * (pad + lens), drop - lift)
+        end
+
         return
       end
 
       self:kitChain()
 
-      local tight = width < (self.title:GetStringWidth() or 0) + self:kitHeadRoom() * 2
+      local tight = width < self:kitTitleWidth() + self:kitHeadRoom() * 2
       local key = tight and self.kitChainEnd or false
 
-      if self.kitTitleKey == key then
+      if self.kitTitleKey == key and self.kitTitleY == drop then
         return
       end
 
-      self.kitTitleKey = key
+      self.kitTitleKey, self.kitTitleY = key, drop
       self.title:ClearAllPoints()
 
       if tight then
         if self.title.SetWordWrap then
           self.title:SetWordWrap(false)
         end
-        self.title:SetPoint(facing, head, facing, -sign * pad, 0)
-        self.title:SetPoint(side, self.kitChainEnd, self.kitChainFrom, sign * floor(pad / 2), 0)
+        self.title:SetPoint(facing, head, facing, -sign * (pad + lens), drop - lift)
+        self.title:SetPoint(side, self.kitChainEnd, self.kitChainFrom, sign * floor(pad / 2), drop)
       else
-        self.title:SetPoint("CENTER", head, "CENTER", 0, 0)
+        self.title:SetPoint("CENTER", head, "CENTER", 0, drop - lift)
+      end
+    end
+
+    if spec.search then
+      local gap, config = floor(pad / 2), spec.search
+      local loupe = Kit.create(owner, "icon", head, {
+        icon = S("kit.search.icon"),
+        onClick = function()
+          if frame.kitSearchOpen then
+            frame:kitSearchClose()
+          else
+            frame:kitSearchSlide(true)
+            frame.search.edit:SetFocus()
+          end
+        end,
+      }, 4)
+      local entry = Kit.create(owner, "input", head, {
+        hint = config.hint,
+        onInput = function(_, text)
+          config.onInput(frame, text)
+        end,
+      }, 4)
+      local line = min(S("widgets.input.field"), control)
+
+      loupe:SetHeight(control)
+      loupe:SetWidth(control)
+      loupe:SetPoint(facing, head, facing, -sign * (gap + edge), -lift)
+      loupe.kitTop = false
+      loupe:HookScript("OnEnter", function(self)
+        if self.tipTitle then
+          Bricks.tip(self, self.tipTitle)
+        end
+      end)
+      loupe:HookScript("OnLeave", Bricks.hideTip)
+      entry.kitTop = false
+      entry:SetHeight(line)
+      entry:SetWidth(0)
+      entry.field:ClearAllPoints()
+      entry.field:SetPoint("LEFT", entry, "LEFT", 0, 0)
+      entry.field:SetPoint("RIGHT", entry, "RIGHT", 0, 0)
+      entry.field:SetHeight(line)
+      entry:SetPoint(facing, loupe, side, -sign * gap, 0)
+      entry:Hide()
+      frame.kitLoupe, frame.search, frame.kitSearchOpen = loupe, entry, false
+
+      function frame:kitTitleAlpha(alpha)
+        local sub = self.subtitle and self.kitTitleDrop > 0 and self.subtitle or nil
+
+        if alpha <= 0 then
+          self.title:Hide()
+
+          if sub then
+            sub:Hide()
+          end
+        else
+          self.title:Show()
+          self.title:SetAlpha(alpha)
+
+          if sub then
+            sub:Show()
+            sub:SetAlpha(alpha)
+          end
+        end
+      end
+
+      function frame:kitSearchRoom()
+        local stop = self.kitChainEnd
+        local start = facing == "LEFT" and loupe:GetRight() or loupe:GetLeft()
+        local edge = nil
+
+        if stop then
+          edge = self.kitChainFrom == "LEFT" and stop:GetLeft() or stop:GetRight()
+        end
+
+        if start and edge then
+          return max(0, (edge - start) * (facing == "LEFT" and 1 or -1) - 2 * gap)
+        end
+
+        return max(0, (head:GetWidth() or 0) - control - gap * 2 - edge - self:kitCommandRoom())
+      end
+
+      function frame:kitSearchFit()
+        local box = self.search
+        local width = self.kitSearchOpen and self:kitSearchRoom() or 0
+
+        if box.kitAnimating then
+          box.kitTarget = width
+        else
+          box:SetWidth(width)
+        end
+      end
+
+      function frame:kitSearchSlide(open)
+        if self.kitSearchOpen == open then
+          return
+        end
+
+        self.kitSearchOpen = open
+        self.kitLoupe:SetCheckedState(open)
+
+        if open then
+          self.search:Show()
+        end
+
+        Kit.animate(self.search, open and self:kitSearchRoom() or 0, function()
+          if not open then
+            self.search:Hide()
+          end
+
+          self:kitTitleAlpha(open and 0 or 1)
+        end, true, function(share)
+          self:kitTitleAlpha(open and 1 - share or share)
+        end)
+      end
+
+      function frame:kitSearchClose()
+        local box = self.search
+
+        if (box.edit:GetText() or "") ~= "" then
+          box:SetValue("")
+          config.onInput(self, "")
+        end
+
+        box.edit:ClearFocus()
+        self:kitSearchSlide(false)
+      end
+
+      entry.edit:SetScript("OnEscapePressed", function()
+        frame:kitSearchClose()
+      end)
+      entry.edit:HookScript("OnEditFocusLost", function(edit)
+        if (edit:GetText() or "") == "" and not MouseIsOver(loupe) then
+          frame:kitSearchSlide(false)
+        end
+      end)
+
+      local base = entry.SetValue
+
+      function entry:SetValue(text)
+        base(self, text)
+
+        if (self.edit:GetText() or "") ~= "" then
+          frame:kitSearchSlide(true)
+        elseif not self.edit:HasFocus() then
+          frame:kitSearchSlide(false)
+        end
       end
     end
 
@@ -5530,7 +5791,7 @@ function Kit.window(owner, id, spec)
 
     if self.title then
       local buttons = self:kitHeadRoom()
-      local title = self.title:GetStringWidth() or 0
+      local title = self:kitTitleWidth()
 
       if self.titleCentered then
         minimum = max(minimum, title + buttons * 2)
@@ -5550,6 +5811,10 @@ function Kit.window(owner, id, spec)
 
     if self.title then
       self:kitTitleFit(outerWidth)
+
+      if self.kitLoupe then
+        self:kitSearchFit()
+      end
     end
 
     self.body:SetWidth(max(1, width))
@@ -5578,10 +5843,54 @@ function Kit.window(owner, id, spec)
   end
 
   function frame:kitRefresh()
+    if spec.groundAlpha ~= nil then
+      local ground = evaluate(self, spec.groundAlpha)
+
+      if type(ground) ~= "number" or ground <= 0 or ground > 1 then
+        ground = nil
+      end
+
+      if ground ~= self.kitGround or not self.kitGroundSet then
+        self.kitGround, self.kitGroundSet = ground, true
+        Bricks.ground(self, ground)
+      end
+    end
+
     if self.title then
       self.title:SetText(textOf(self) or "")
+
+      if self.subtitle then
+        local text = evaluate(self, spec.subtitle)
+        local sub = self.subtitle
+
+        text = text ~= nil and tostring(text) or ""
+        sub:SetText(text)
+        self.kitTitleDrop = text ~= "" and floor((sub:GetStringHeight() or 0) / 2) or 0
+
+        if self.kitTitleDrop > 0 and self.title:IsShown() then
+          sub:Show()
+          sub:SetAlpha(self.title:GetAlpha())
+        else
+          sub:Hide()
+        end
+      end
+
       headBadge(self)
       problemViews[self] = "window"
+    end
+
+    if self.kitLoupe then
+      local shown = evaluate(self, spec.search.get)
+      local tip = evaluate(self, spec.search.hint)
+
+      self.search:Refresh()
+      self.kitLoupe.tipTitle = tip ~= nil and tostring(tip) or nil
+
+      if shown ~= nil and not self.search.edit:HasFocus() and tostring(shown) ~= (self.search.edit:GetText() or "") then
+        self.search:SetValue(shown)
+      end
+
+      self:kitSearchFit()
     end
 
     if self.band then

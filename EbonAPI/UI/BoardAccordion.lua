@@ -1,33 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.BoardAccordion = {}
 
--- The one open volet of the Hero's Call Board list (ProjectEbonhold callboard_ui.lua:454-476, 1155-1190).
---
--- ProjectEbonhold folds a group of the list on a click of its header (sectionOpen, local to it) and only
--- builds the rows of the groups it holds for open; its pieces are not reachable. The accordion therefore
--- drives it by its own gesture: after each CALLBOARD_UI_REFRESHED it compares the headers (header.key,
--- header.open) with the volet wanted and clicks the headers that differ (header:Click()), at most
--- (headers open + 1) times, under a reentrance guard. The click of the player is heard by a HookScript
--- after ProjectEbonhold's own OnClick, and decides the active volet of the category of the tab.
---
--- State, per category (the number before the first ":" of header.key), for the session only:
---   nil     ProjectEbonhold's rule, at most one group kept: the one it opened for the zone of the player
---           (an open group with no contract taken), else the first with a contract taken, else the first;
---   false   everything closed;
---   key     that header.key. A key that is no header of ProjectEbonhold and has no category ("acb:off")
---           closes every group of ProjectEbonhold and stays active.
--- Nothing is compared by name: keys and contract states only.
---
--- Changing the volet moves the rows over board.header.fold seconds (the curve of the Kit stack): the
--- rows of a group opened leave its header, the headers below move, the rows of a group closed stay shown
--- until the end when ProjectEbonhold kept their frames (a row frame ProjectEbonhold gives to another
--- contract is not kept, the rows of a volet that closes while another opens leave at once). A refresh of
--- the board during the animation ends it at once; a duration of 0 does not animate.
---
--- For an addon (api:BoardVoletActive(), api:BoardVoletSet(key|false|nil), event CALLBOARD_VOLET_CHANGED
--- with the active key or false): see the end of the file. Active under every skin, Azeroth included;
--- cut for the session when the list is not as known, without a word in the chat.
-
 local Accordion = EbonAPI.BoardAccordion
 local BoardPin = EbonAPI.BoardPin
 local Lib = EbonAPI.Lib
@@ -70,18 +43,12 @@ local function takenState(state)
   return state == known.ACCEPTED or state == known.COMPLETE
 end
 
--- ------------------------------------------------------------ the list as it is ----
-
 local function pieceOf(child, content)
-  if child.spec ~= nil or not child:IsShown() or child:GetNumPoints() ~= 1 then
-    return nil
-  end
+  if child.spec ~= nil or not child:IsShown() or child:GetNumPoints() ~= 1 then return nil end
 
   local point, relative, relativePoint, x, y = child:GetPoint(1)
 
-  if point ~= "TOPLEFT" or relative ~= content or relativePoint ~= "TOPLEFT" then
-    return nil
-  end
+  if point ~= "TOPLEFT" or relative ~= content or relativePoint ~= "TOPLEFT" then return nil end
 
   if isType(child, "Button") and type(child.key) == "string" and type(child.open) == "boolean"
       and isType(child.toggle, "Texture") and isType(child.text, "FontString") then
@@ -97,13 +64,10 @@ local function pieceOf(child, content)
   return nil
 end
 
--- { heads = {sorted}, items = { key -> piece } } of the board list; nil when it is not on view.
 local function scan()
   local frame = Ebonhold.Frame(FRAME)
 
-  if not frame or not isType(frame.content, "Frame") or not frame.content:IsVisible() then
-    return nil
-  end
+  if not frame or not isType(frame.content, "Frame") or not frame.content:IsVisible() then return nil end
 
   local content = frame.content
   local heads, rows, items = {}, {}, {}
@@ -136,34 +100,23 @@ local function scan()
   return { content = content, heads = heads, items = items }
 end
 
--- ------------------------------------------------------------ the volet wanted ----
-
 local function wanted(view, category)
   local heads, value = view.heads, active[category]
 
-  if value == false then
-    return nil
-  end
+  if value == false then return nil end
 
   if type(value) == "string" then
     for _, head in ipairs(heads) do
-      if head.id == value then
-        return value
-      end
+      if head.id == value then return value end
     end
 
-    if not categoryOf(value) then
-      return nil -- an external key: every group of ProjectEbonhold closed
-    end
+    if not categoryOf(value) then return nil end
   end
 
-  -- ProjectEbonhold's rule, one group only
   local first, taken
   for _, head in ipairs(heads) do
     if head.open then
-      if not head.taken then
-        return head.id
-      end
+      if not head.taken then return head.id end
 
       taken = taken or head.id
     end
@@ -173,8 +126,6 @@ local function wanted(view, category)
 
   return taken or first
 end
-
--- ------------------------------------------------------------ animation ----
 
 local function eased(share)
   return 1 - (1 - share) * (1 - share)
@@ -188,8 +139,6 @@ local function put(move, top)
   end
 end
 
--- mode "finish": every piece to its place, ghosts hidden; "drop": ghosts hidden, the rest left to the
--- layout that follows; "keep": nothing touched (ProjectEbonhold just laid the list out again).
 local function endAnimation(mode)
   local running = anim
   local write = mode == "finish"
@@ -200,9 +149,7 @@ local function endAnimation(mode)
     driver:SetScript("OnUpdate", nil)
   end
 
-  if not running then
-    return
-  end
+  if not running then return end
 
   anim = running
 
@@ -224,9 +171,7 @@ local function endAnimation(mode)
 end
 
 local function tick(_, elapsed)
-  if not anim then
-    return
-  end
+  if not anim then return end
 
   anim.elapsed = anim.elapsed + (elapsed or 0)
 
@@ -247,9 +192,7 @@ end
 local function animate(before, after)
   local duration = S("board.header.fold") or 0
 
-  if duration <= 0 or not before or not after.content:IsVisible() then
-    return
-  end
+  if duration <= 0 or not before or not after.content:IsVisible() then return end
 
   local moves = {}
 
@@ -270,8 +213,6 @@ local function animate(before, after)
     end
   end
 
-  -- rows of a group that closes: their frames are kept by ProjectEbonhold (hidden, still bound to the
-  -- contract) unless it gave them to another one
   for key, old in pairs(before.items) do
     if old.kind == "row" and not after.items[key] and old.header then
       local head = after.items[old.header]
@@ -284,9 +225,7 @@ local function animate(before, after)
     end
   end
 
-  if #moves == 0 then
-    return
-  end
+  if #moves == 0 then return end
 
   if not driver then
     driver = CreateFrame("Frame")
@@ -305,8 +244,6 @@ local function animate(before, after)
   driver:SetScript("OnUpdate", tick)
 end
 
--- ------------------------------------------------------------ the work ----
-
 local function cutFor(why)
   cut = true
   endAnimation("drop")
@@ -316,9 +253,7 @@ end
 local hook
 
 local function reconcile(clicked)
-  if cut or busy then
-    return
-  end
+  if cut or busy then return end
 
   local view = scan()
 
@@ -371,18 +306,14 @@ local function reconcile(clicked)
         return
       end
 
-      if not target.frame:GetScript("OnClick") then
-        return
-      end
+      if not target.frame:GetScript("OnClick") then return end
 
       toggled = toggled + 1
       target.frame:Click()
 
       view = scan()
 
-      if not view then
-        return
-      end
+      if not view then return end
     end
   end)
 
@@ -408,25 +339,18 @@ local function reconcile(clicked)
 end
 
 function hook(header)
-  if hooked[header] then
-    return
-  end
+  if hooked[header] then return end
 
   hooked[header] = true
   header:HookScript("OnClick", function(self)
-    if busy or cut then
-      return
-    end
+    if busy or cut then return end
 
     local category = categoryOf(self.key)
 
-    if not category then
-      return
-    end
+    if not category then return end
 
     local was = active[category]
 
-    -- ProjectEbonhold already ran its own OnClick and laid the list out again: self.open is the new state
     if self.open then
       active[category] = self.key
     elseif was == nil or was == false or was == self.key then
@@ -447,21 +371,16 @@ EbonAPI:On("CALLBOARD_UI_REFRESHED", function()
   end
 
   Bus.after("EbonAPI:volet", 0.01, function()
-    -- the click that moved the volet gave its own animation: this refresh was its own
     if not anim then
       reconcile(false)
     end
   end)
 end)
 
--- ------------------------------------------------------------ for an addon ----
-
 function Accordion.active()
   local value = active[lastCategory]
 
-  if value == nil then
-    return nil
-  end
+  if value == nil then return nil end
 
   return value
 end
@@ -497,9 +416,6 @@ local function check(owner, key)
   end
 end
 
--- The key of the volet open in the list of the tab on view: a header.key of the board, an external key an
--- addon gave (api:BoardVoletSet), false when everything is closed by the player, nil while the board's
--- own rule decides. CALLBOARD_VOLET_CHANGED(key) is sent when the player or an addon changes it.
 function EbonAPI:BoardVoletActive()
   return Accordion.active()
 end
@@ -508,8 +424,6 @@ function Handle:BoardVoletActive()
   return Accordion.active()
 end
 
--- Opens the volet of header.key (closing the others), closes everything (false), or gives the choice back
--- to the board's rule (nil). A key that is no header of the board closes all its groups and stays active.
 function EbonAPI:BoardVoletSet(key)
   check("EbonAPI", key)
   Accordion.set(key)

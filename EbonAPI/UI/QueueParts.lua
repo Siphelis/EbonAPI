@@ -1,11 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueParts = {}
 
--- The common pieces of the send queue window: the formats (pure functions) and the small drawn
--- pieces (pill, pips, bar, range, dot, ring, chips). A drawn piece is built once on a parent, then
--- `:Set(...)` redraws it only when its values, the palette or the shape of the skin changed.
--- Shapes: widgets.queue.shape (square, bevel, round), widgets.queue.radius, widgets.queue.gap; each key
--- has a fallback taken from the border style and the corners of the skin, so every skin renders.
 
 local QueueParts = EbonAPI.QueueParts
 local Skins = EbonAPI.Skins
@@ -37,9 +32,7 @@ QueueParts.word = word
 
 local function value(key, fallback)
   local ok, found = pcall(Skins.value, key)
-  if ok and found ~= nil then
-    return found
-  end
+  if ok and found ~= nil then return found end
 
   return fallback
 end
@@ -48,9 +41,7 @@ QueueParts.value = value
 
 local function num(n)
   n = tonumber(n)
-  if not n or n ~= n or n == math.huge or n == -math.huge then
-    return 0
-  end
+  if not n or n ~= n or n == math.huge or n == -math.huge then return 0 end
 
   return n
 end
@@ -92,36 +83,26 @@ end
 
 function QueueParts.duration(s)
   s = max(0, num(s))
-  if round1(s) < 60 then
-    return QueueParts.seconds(s)
-  end
+  if round1(s) < 60 then return QueueParts.seconds(s) end
 
   local minutes = floor(s / 60 + 0.5)
-  if minutes < 60 then
-    return format(word("QUEUEVIEW_MINUTES"), QueueParts.number(minutes))
-  end
+  if minutes < 60 then return format(word("QUEUEVIEW_MINUTES"), QueueParts.number(minutes)) end
 
   local hours, rest = floor(minutes / 60), minutes % 60
-  if rest == 0 then
-    return format(word("QUEUEVIEW_HOURS"), QueueParts.number(hours))
-  end
+  if rest == 0 then return format(word("QUEUEVIEW_HOURS"), QueueParts.number(hours)) end
 
   return format(word("QUEUEVIEW_HOURS_MINUTES"), QueueParts.number(hours), rest)
 end
 
 function QueueParts.ago(s)
-  if num(s) < 0.5 then
-    return word("QUEUEVIEW_NOW")
-  end
+  if num(s) < 0.5 then return word("QUEUEVIEW_NOW") end
 
   return QueueParts.duration(s)
 end
 
 function QueueParts.span(a, b)
   a, b = max(0, num(a)), max(0, num(b))
-  if round1(a) < 60 and round1(b) < 60 then
-    return format(word("QUEUEVIEW_SPAN"), trimmed(a), format(word("QUEUEVIEW_SECONDS"), trimmed(b)))
-  end
+  if round1(a) < 60 and round1(b) < 60 then return format(word("QUEUEVIEW_SPAN"), trimmed(a), format(word("QUEUEVIEW_SECONDS"), trimmed(b))) end
 
   return format(word("QUEUEVIEW_SPAN"), QueueParts.duration(a), QueueParts.duration(b))
 end
@@ -142,7 +123,6 @@ function QueueParts.levelColor(level)
   return LEVEL_COLOR[level] or "text"
 end
 
--- No colour per addon: every lane takes the accent.
 function QueueParts.laneColor(lane)
   return "focus"
 end
@@ -150,9 +130,7 @@ end
 local function pipCount(left, total)
   total = max(0, floor(num(total) + 0.5))
   local n = min(PIPS, total)
-  if n == 0 then
-    return 0, 0
-  end
+  if n == 0 then return 0, 0 end
 
   left = min(total, max(0, num(left)))
 
@@ -161,9 +139,7 @@ end
 
 function QueueParts.heldText(held, secs)
   local name = word("QUEUEVIEW_HELD_WORD_" .. tostring(held))
-  if held == "offline" then
-    return format("%s %s", name, format(word("QUEUEVIEW_SECONDS"), QueueParts.number(secs)))
-  end
+  if held == "offline" then return format("%s %s", name, format(word("QUEUEVIEW_SECONDS"), QueueParts.number(secs))) end
 
   return format("%s %s", name, QueueParts.seconds(secs))
 end
@@ -183,9 +159,7 @@ QueueParts.hue = hue
 QueueParts.tint = tint
 
 local function same(mem, a, b, c, d, e, f)
-  if mem.a == a and mem.b == b and mem.c == c and mem.d == d and mem.e == e and mem.f == f then
-    return true
-  end
+  if mem.a == a and mem.b == b and mem.c == c and mem.d == d and mem.e == e and mem.f == f then return true end
 
   mem.a, mem.b, mem.c, mem.d, mem.e, mem.f = a, b, c, d, e, f
 
@@ -202,14 +176,16 @@ local ART_LINE = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local ART_BACK = "Interface\\Tooltips\\UI-Tooltip-Background"
 local ART_EDGE = "Interface\\Tooltips\\UI-Tooltip-Border"
 
+local function solid()
+  return media("solid", "Interface\\Buttons\\WHITE8X8")
+end
+
 local function artOn()
   return Bricks.gameArt ~= nil and Bricks.gameArt("art.game") and true or false
 end
 
 local function look()
-  if artOn() then
-    return "game", 0, max(0, tonumber(value("widgets.queue.gap")) or 1)
-  end
+  if artOn() then return "game", 0, max(0, tonumber(value("widgets.queue.gap")) or 1) end
 
   local ok, corners = pcall(Parameters.value, nil, "corners")
   local round = ok and tonumber(corners) or 0
@@ -236,7 +212,7 @@ local function backdropOf(shape, radius, edgeOnly)
   local id = shape .. radius .. (edgeOnly and "e" or "f")
   local backdrop = backdrops[id]
   if not backdrop then
-    local solid = media("solid", "Interface\\Buttons\\WHITE8X8")
+    local sol = solid()
     if shape == "game" then
       backdrop = {
         bgFile = (not edgeOnly) and ART_BACK or nil, edgeFile = ART_EDGE, edgeSize = 10,
@@ -246,11 +222,11 @@ local function backdropOf(shape, radius, edgeOnly)
       local edge = max(4, radius)
       local inset = floor(edge * 0.25)
       backdrop = {
-        bgFile = (not edgeOnly) and solid or nil, edgeFile = media("rounded", solid), edgeSize = edge,
+        bgFile = (not edgeOnly) and sol or nil, edgeFile = media("rounded", sol), edgeSize = edge,
         insets = { left = inset, right = inset, top = inset, bottom = inset },
       }
     else
-      backdrop = { bgFile = (not edgeOnly) and solid or nil, edgeFile = solid, edgeSize = 1 }
+      backdrop = { bgFile = (not edgeOnly) and sol or nil, edgeFile = sol, edgeSize = 1 }
     end
 
     backdrops[id] = backdrop
@@ -275,7 +251,7 @@ local function shine(frame, on)
   if on and not frame.shine then
     local texture = frame:CreateTexture(nil, "ARTWORK")
 
-    texture:SetTexture(media("solid", "Interface\\Buttons\\WHITE8X8"))
+    texture:SetTexture(solid())
     texture:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
     texture:SetGradientAlpha("VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.16)
@@ -315,9 +291,7 @@ function QueueParts.pill(parent)
     text = text == nil and "" or tostring(text)
     local key = LEVEL_FILL[level]
     local shape, radius = look()
-    if same(self.mem, text, level, shape, radius, hue(key or "muted"), self.fixed) then
-      return
-    end
+    if same(self.mem, text, level, shape, radius, hue(key or "muted"), self.fixed) then return end
 
     shape_frame(frame, shape, radius)
     tint(frame, "SetBackdropColor", key or "muted", 0.2)
@@ -344,9 +318,7 @@ function QueueParts.dot(parent)
   function dot:Set(lane)
     local key = "muted"
     local shape = look()
-    if same(self.mem, key, shape, hue(key)) then
-      return
-    end
+    if same(self.mem, key, shape, hue(key)) then return end
 
     local texture = self.texture
     texture:ClearAllPoints()
@@ -358,13 +330,13 @@ function QueueParts.dot(parent)
     elseif shape == "bevel" then
       shape_frame(frame, "bevel", 0, true)
       frame:SetBackdropBorderColor(0, 0, 0, 1)
-      texture:SetTexture(media("solid", "Interface\\Buttons\\WHITE8X8"))
+      texture:SetTexture(solid())
       texture:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
       texture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
     else
       frame:SetBackdrop(nil)
       frame.queueShape = "none"
-      texture:SetTexture(media("solid", "Interface\\Buttons\\WHITE8X8"))
+      texture:SetTexture(solid())
       texture:SetAllPoints(frame)
     end
 
@@ -378,14 +350,11 @@ end
 local function pipPiece(parent)
   local frame = CreateFrame("Frame", nil, parent)
   local pips = piece({ frame = frame, mem = {}, steps = {} })
-  local solid = media("solid", "Interface\\Buttons\\WHITE8X8")
-  if artOn() then
-    solid = ART_BAR
-  end
+  local sol = artOn() and ART_BAR or solid()
 
   for i = 1, PIPS do
     local step = frame:CreateTexture(nil, "ARTWORK")
-    step:SetTexture(solid)
+    step:SetTexture(sol)
     step:SetWidth(4)
     step:SetHeight(10)
     step:SetPoint("LEFT", frame, "LEFT", (i - 1) * 5, 0)
@@ -398,11 +367,9 @@ local function pipPiece(parent)
   function pips:Set(left, total, lane)
     local on, n = pipCount(left, total)
     local key = QueueParts.laneColor(lane)
-    if same(self.mem, on, n, key, hue(key), hue("muted"), artOn()) then
-      return
-    end
+    if same(self.mem, on, n, key, hue(key), hue("muted"), artOn()) then return end
 
-    local sheet = artOn() and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8")
+    local sheet = artOn() and ART_BAR or solid()
     for i, step in ipairs(self.steps) do
       step:SetTexture(sheet)
       if i > n then
@@ -424,11 +391,8 @@ local function pipPiece(parent)
   return pips
 end
 
--- One name, two uses: pips(left, total) counts the steps, pips(parent) builds the piece.
 function QueueParts.pips(first, total)
-  if type(first) == "table" then
-    return pipPiece(first)
-  end
+  if type(first) == "table" then return pipPiece(first) end
 
   return pipCount(first, total)
 end
@@ -451,7 +415,7 @@ function QueueParts.bar(parent)
   local bar = piece({ frame = frame, mem = {}, fraction = 0 })
   frame:SetWidth(tonumber(value("widgets.queue.bar.width")) or 60)
   bar.fill = frame:CreateTexture(nil, "ARTWORK")
-  bar.fill:SetTexture(artOn() and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8"))
+  bar.fill:SetTexture(artOn() and ART_BAR or solid())
   frame:SetScript("OnSizeChanged", function()
     fillBar(bar)
   end)
@@ -461,14 +425,12 @@ function QueueParts.bar(parent)
     fraction = min(1, max(0, num(fraction)))
     local shape, radius = look()
     local key = THEME[colorKey] and colorKey or "heading"
-    if same(self.mem, fraction, key, shape, radius, hue(key), frame:GetWidth()) then
-      return
-    end
+    if same(self.mem, fraction, key, shape, radius, hue(key), frame:GetWidth()) then return end
 
     shape_frame(frame, shape, radius)
     tint(frame, "SetBackdropColor", shape == "bevel" and "shadow" or "borderDim", shape == "bevel" and 0.6 or 0.5)
     edgeColor(frame, shape, "borderDim", 0.5)
-    self.fill:SetTexture(shape == "game" and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8"))
+    self.fill:SetTexture(shape == "game" and ART_BAR or solid())
     tint(self.fill, "SetVertexColor", key)
     if self.fill.SetGradientAlpha and shape == "game" then
       self.fill:SetGradientAlpha("VERTICAL", 1, 1, 1, 1, 1, 1, 1, 1)
@@ -492,20 +454,20 @@ end
 function QueueParts.range(parent)
   local frame = CreateFrame("Frame", nil, parent)
   local range = piece({ frame = frame, mem = {} })
-  local solid = media("solid", "Interface\\Buttons\\WHITE8X8")
+  local sol = solid()
   frame:SetWidth(tonumber(value("widgets.queue.range.width")) or 80)
   frame:SetHeight(10)
   range.track = frame:CreateTexture(nil, "BACKGROUND")
-  range.track:SetTexture(solid)
+  range.track:SetTexture(sol)
   range.track:SetPoint("LEFT", frame, "LEFT", 0, 0)
   range.track:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
   range.track:SetHeight(4)
   tint(range.track, "SetVertexColor", "borderDim", 0.6)
   range.fill = frame:CreateTexture(nil, "ARTWORK")
-  range.fill:SetTexture(solid)
+  range.fill:SetTexture(sol)
   range.fill:SetHeight(4)
   range.mark = frame:CreateTexture(nil, "OVERLAY")
-  range.mark:SetTexture(solid)
+  range.mark:SetTexture(sol)
   range.mark:SetWidth(2)
   range.mark:SetHeight(10)
   range.art = false
@@ -521,12 +483,10 @@ function QueueParts.range(parent)
     local key = LEVEL_COLOR[QueueParts.level(maximum, QueueParts.LIMITS.range)]
     local width = frame:GetWidth() or 0
     local art = artOn()
-    if same(self.mem, avg, maximum, scale, hue(key), width, hue("text"), art) then
-      return
-    end
+    if same(self.mem, avg, maximum, scale, hue(key), width, hue("text"), art) then return end
 
     if art ~= self.art then
-      local sheet = art and ART_BAR or media("solid", "Interface\\Buttons\\WHITE8X8")
+      local sheet = art and ART_BAR or solid()
       self.track:SetTexture(sheet)
       self.fill:SetTexture(sheet)
       self.mark:SetTexture(art and ART_THUMB or sheet)
@@ -557,9 +517,7 @@ end
 
 local function ringCoords(step)
   local Views = EbonAPI.SavesViews
-  if Views and Views.ringCoords then
-    return Views.ringCoords(step)
-  end
+  if Views and Views.ringCoords then return Views.ringCoords(step) end
 
   return 0, 1, 0, 1
 end
@@ -587,9 +545,7 @@ function QueueParts.ring(parent)
     text = text == nil and "" or tostring(text)
     local key = THEME[colorKey] and colorKey or tostring(value("widgets.queue.ring.color", "success"))
     local step = floor(fraction * RING_STEPS + 0.5)
-    if same(self.mem, step, text, key, hue(key), hue("muted")) then
-      return
-    end
+    if same(self.mem, step, text, key, hue(key), hue("muted")) then return end
 
     tint(self.track, "SetVertexColor", "muted", 0.3)
     tint(self.arc, "SetVertexColor", key)
@@ -633,9 +589,7 @@ function QueueParts.chips(parent)
     end
 
     local sig = table.concat(signature, ";")
-    if same(self.mem, sig, activeKey, shape, radius, hue("focus"), hue("borderDim")) then
-      return self.width
-    end
+    if same(self.mem, sig, activeKey, shape, radius, hue("focus"), hue("borderDim")) then return self.width end
 
     local x = 0
     for i, item in ipairs(list) do

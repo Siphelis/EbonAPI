@@ -1,10 +1,7 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Listeners = {}
 
-local Listeners = EbonAPI.Listeners
-local fanout = EbonAPI.fanout
-
-local setmetatable = setmetatable
+local Listeners, fanout, setmetatable = EbonAPI.Listeners, EbonAPI.fanout, setmetatable
 
 local List = {}
 List.__index = List
@@ -17,9 +14,7 @@ function List:index(fn, owner)
   local fns, owners = self.fns, self.owners
 
   for i = 1, self.n do
-    if fns[i] == fn and owners[i] == owner then
-      return i
-    end
+    if fns[i] == fn and owners[i] == owner then return i end
   end
 
   return nil
@@ -31,8 +26,7 @@ local function mutable(self)
     local oldFns, oldOwners = self.fns, self.owners
 
     for i = 1, self.n do
-      fns[i] = oldFns[i]
-      owners[i] = oldOwners[i]
+      fns[i], owners[i] = oldFns[i], oldOwners[i]
     end
 
     self.fns, self.owners = fns, owners
@@ -40,17 +34,13 @@ local function mutable(self)
 end
 
 function List:add(fn, owner)
-  if self:index(fn, owner) then
-    return false
-  end
+  if self:index(fn, owner) then return false end
 
   mutable(self)
 
   local n = self.n + 1
 
-  self.n = n
-  self.fns[n] = fn
-  self.owners[n] = owner
+  self.n, self.fns[n], self.owners[n] = n, fn, owner
 
   return true
 end
@@ -58,22 +48,17 @@ end
 function List:remove(fn, owner)
   local found = self:index(fn, owner)
 
-  if not found then
-    return false
-  end
+  if not found then return false end
 
   mutable(self)
 
   local fns, owners, n = self.fns, self.owners, self.n
 
   for i = found, n - 1 do
-    fns[i] = fns[i + 1]
-    owners[i] = owners[i + 1]
+    fns[i], owners[i] = fns[i + 1], owners[i + 1]
   end
 
-  fns[n] = nil
-  owners[n] = nil
-  self.n = n - 1
+  fns[n], owners[n], self.n = nil, nil, n - 1
 
   return true
 end
@@ -81,9 +66,7 @@ end
 function List:fire(...)
   local n = self.n
 
-  if n == 0 then
-    return 0
-  end
+  if n == 0 then return 0 end
 
   self.busy = self.busy + 1
   fanout(self.fns, self.owners, n, ...)

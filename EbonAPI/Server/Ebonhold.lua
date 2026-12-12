@@ -45,11 +45,7 @@ local function consumers(piece)
     end
   end
 
-  if #names == 0 then
-    return "EbonAPI"
-  end
-
-  return concat(names, ", ")
+  return #names == 0 and "EbonAPI" or concat(names, ", ")
 end
 
 local function lack(piece)
@@ -59,6 +55,14 @@ local function lack(piece)
     problem = Problems.new("EbonAPI", "PE.MISSING", { piece = piece, feature = consumers(piece) })
     lacks[piece] = problem
   end
+
+  return problem
+end
+
+local function raise(code, facts)
+  local problem = Problems.new("EbonAPI", code, facts)
+
+  Problems.degrade(problem)
 
   return problem
 end
@@ -78,31 +82,31 @@ local function sync(code, wanted)
     Problems.restore("EbonAPI", code)
 
     for id, old in pairs(store) do
-      local problem = Problems.new("EbonAPI", code, old.facts)
-
-      store[id] = problem
-      Problems.degrade(problem)
+      store[id] = raise(code, old.facts)
     end
   end
 
   for id, facts in pairs(wanted) do
     if not store[id] then
-      local problem = Problems.new("EbonAPI", code, facts)
-
-      store[id] = problem
-      Problems.degrade(problem)
+      store[id] = raise(code, facts)
     end
   end
 end
 
-local function root()
-  local pe = _G.ProjectEbonhold
-
-  if type(pe) == "table" then
-    return pe
+local function tableOr(value, name)
+  if type(value) == "table" then
+    return value
   end
 
-  return nil, lack("ProjectEbonhold")
+  return nil, lack(name)
+end
+
+local function report(code, facts)
+  return Problems.report(Problems.new("EbonAPI", code, facts))
+end
+
+local function root()
+  return tableOr(_G.ProjectEbonhold, "ProjectEbonhold")
 end
 
 local function service(name)
@@ -112,23 +116,11 @@ local function service(name)
     return nil, problem
   end
 
-  local entry = pe[name]
-
-  if type(entry) == "table" then
-    return entry
-  end
-
-  return nil, lack(name)
+  return tableOr(pe[name], name)
 end
 
 local function frame(name)
-  local value = _G[name]
-
-  if type(value) == "table" then
-    return value
-  end
-
-  return nil, lack(name)
+  return tableOr(_G[name], name)
 end
 
 local function call(name, fn, ...)
@@ -138,7 +130,7 @@ local function call(name, fn, ...)
     return true
   end
 
-  return false, Problems.report(Problems.new("EbonAPI", "PE.CALL_FAILED", { fn = name, text = err }))
+  return false, report("PE.CALL_FAILED", { fn = name, text = err })
 end
 
 local function use(piece, present)
@@ -166,47 +158,27 @@ end
 function Ebonhold.Text(english)
   local pe = root()
   local texts = pe and pe.L
-
-  if type(texts) ~= "table" then
-    return english
-  end
-
-  local text = texts[english]
+  local text = type(texts) == "table" and texts[english]
 
   return type(text) == "string" and text or english
 end
 
--- Any service of ProjectEbonhold by its own name (Callboard, ToolbeltService, PerkService...).
 function Ebonhold.Service(name)
   return service(name)
 end
 
 function Ebonhold.ServiceFunction(owner, name)
   local pe = root()
+  local owned = pe and pe[owner]
+  local fn = type(owned) == "table" and owned[name]
 
-  if not pe or type(pe[owner]) ~= "table" then
-    return nil
-  end
-
-  local fn = pe[owner][name]
-
-  if type(fn) == "function" then
-    return fn
-  end
-
-  return nil
+  return type(fn) == "function" and fn or nil
 end
 
--- Any frame of ProjectEbonhold by its global name (skillTreeScroll, PerkChooseButton...), nil until
--- ProjectEbonhold creates it. Silent: a frame built late is absent, not a missing piece (rawget, no lack).
 function Ebonhold.Frame(name)
   local value = rawget(_G, name)
 
-  if type(value) == "table" then
-    return value
-  end
-
-  return nil
+  return type(value) == "table" and value or nil
 end
 
 local services = {
@@ -224,8 +196,6 @@ local services = {
   EchoJournal = "EchoJournal",
   PerkDropSources = "PerkDropSources",
   PerkDropSourceByGroup = "PerkDropSourceByGroup",
-  -- The Hero's Call Board: its service (Request, Accept, Claim, ClaimAll, Abandon, the last board) and
-  -- its window (callboard_service.lua, callboard_ui.lua).
   Callboard = "Callboard",
   CallboardUI = "CallboardUI",
   CallboardStartZone = "CallboardStartZone",
@@ -254,15 +224,11 @@ local function worldFromMap(bounds, nx, ny)
 end
 
 local function clientPosition()
-  if type(EbonholdGetPlayerPosition) ~= "function" then
-    return nil, nil, "absent"
-  end
+  if type(EbonholdGetPlayerPosition) ~= "function" then return nil, nil, "absent" end
 
   local x, y = EbonholdGetPlayerPosition()
 
-  if type(x) ~= "number" or type(y) ~= "number" then
-    return nil, nil, "no-numbers"
-  end
+  if type(x) ~= "number" or type(y) ~= "number" then return nil, nil, "no-numbers" end
 
   return x, y
 end
@@ -304,18 +270,14 @@ local function forceSearch(read)
 end
 
 local function displayedBounds()
-  if not mapPlaced() then
-    return nil, nil, nil, "no-position"
-  end
+  if not mapPlaced() then return nil, nil, nil, "no-position" end
 
   local nx, ny = GetPlayerMapPosition("player")
   local mapName = GetMapInfo()
   local wmb = service("WorldMapBounds")
   local bounds = mapName and wmb and wmb[mapName]
 
-  if not bounds then
-    return nil, nil, nil, "no-bounds"
-  end
+  if not bounds then return nil, nil, nil, "no-bounds" end
 
   return nx, ny, bounds
 end
@@ -323,15 +285,11 @@ end
 local function confirmServerMap(north, west)
   local nx, ny, bounds = displayedBounds()
 
-  if not bounds then
-    return nil
-  end
+  if not bounds then return nil end
 
   local n, w = worldFromMap(bounds, nx, ny)
 
-  if math.abs(n - north) > SERVER_MAP_TOLERANCE or math.abs(w - west) > SERVER_MAP_TOLERANCE then
-    return nil
-  end
+  if math.abs(n - north) > SERVER_MAP_TOLERANCE or math.abs(w - west) > SERVER_MAP_TOLERANCE then return nil end
 
   return bounds[5]
 end
@@ -365,9 +323,7 @@ local function serverMapFor(north, west)
 end
 
 local function mapPosition()
-  if IsInInstance() then
-    return nil, nil, nil, "indoors"
-  end
+  if IsInInstance() then return nil, nil, nil, "indoors" end
 
   local nx, ny, bounds, why = displayedBounds()
 
@@ -379,9 +335,7 @@ local function mapPosition()
     end))
   end
 
-  if not bounds then
-    return nil, nil, nil, why
-  end
+  if not bounds then return nil, nil, nil, why end
 
   local north, west = worldFromMap(bounds, nx, ny)
 
@@ -431,37 +385,29 @@ end
 function Ebonhold.RequestLoadout()
   local pe, problem = root()
 
-  if not pe then
-    return false, problem
-  end
+  if not pe then return false, problem end
 
   local fn = pe.RequestLoadoutFromServer
   local missing = use("RequestLoadout", type(fn) == "function")
 
-  if missing then
-    return false, missing
-  end
+  if missing then return false, missing end
 
   return call("RequestLoadoutFromServer", fn)
 end
 
 local function refuse(code, facts)
-  return false, Problems.report(Problems.new("EbonAPI", code, facts))
+  return false, report(code, facts)
 end
 
 local function entry(owner, name, piece)
   local table_, problem = service(owner)
 
-  if not table_ then
-    return nil, problem
-  end
+  if not table_ then return nil, problem end
 
   local fn = table_[name]
   local missing = use(piece, type(fn) == "function")
 
-  if missing then
-    return nil, missing
-  end
+  if missing then return nil, missing end
 
   return table_, nil, fn
 end
@@ -502,11 +448,7 @@ function Ebonhold.HasMemoryCard()
   local ok, found = pcall(function()
     local choices = _G.ProjectEbonhold.Perks.currentChoice
 
-    if type(choices) ~= "table" then
-      return false
-    end
-
-    for index = 1, #choices do
+    for index = 1, type(choices) == "table" and #choices or 0 do
       local choice = choices[index]
 
       if type(choice) == "table" and choice.isGuaranteed then
@@ -533,13 +475,9 @@ function Ebonhold.SelectPerk(spellId)
 
   local ok, result = pcall(fn, spellId)
 
-  if not ok then
-    return false, Problems.report(Problems.new("EbonAPI", "PE.CALL_FAILED", { fn = "SelectPerk", text = result }))
-  end
+  if not ok then return false, report("PE.CALL_FAILED", { fn = "SelectPerk", text = result }) end
 
-  if result == true then
-    return true
-  end
+  if result == true then return true end
 
   return refuse(selectCause(spellId), { spell = tostring(spellId) })
 end
@@ -642,7 +580,7 @@ function Ebonhold.OnSpendRequest(fn)
       local ok, result = pcall(spendHandlers[index], spellId)
 
       if not ok then
-        Problems.report(Problems.new("EbonAPI", "PE.CALL_FAILED", { fn = "OnSpendRequest", text = result }))
+        report("PE.CALL_FAILED", { fn = "OnSpendRequest", text = result })
       elseif result then
         return nil
       end
@@ -681,9 +619,7 @@ function Ebonhold.IsOfferPending()
 
   local ok, result = pcall(fn)
 
-  if not ok then
-    return nil, Problems.report(Problems.new("EbonAPI", "PE.CALL_FAILED", { fn = "IsOfferPending", text = result }))
-  end
+  if not ok then return nil, report("PE.CALL_FAILED", { fn = "IsOfferPending", text = result }) end
 
   return result == true
 end
@@ -691,15 +627,9 @@ end
 function Ebonhold.CurrentHardmodeTier()
   local pe = root()
 
-  if not pe then
-    return nil
-  end
-
-  return pe.currentHardmodeTier
+  return pe and pe.currentHardmodeTier
 end
 
--- The tier of the content the player stands in: the instance's when it is not their own (a
--- Dungeon Finder run at its leader's tier), else their own.
 function Ebonhold.EffectiveHardmodeTier()
   local hardmode = service("HardmodeService")
   local instance = hardmode and type(hardmode.GetInstanceDifficulty) == "function"
@@ -719,9 +649,7 @@ end
 function Ebonhold.TalentDatabase()
   local db = _G.TalentDatabase
 
-  if type(db) == "table" and type(db[0]) == "table" and type(db[0].nodes) == "table" then
-    return db
-  end
+  if type(db) == "table" and type(db[0]) == "table" and type(db[0].nodes) == "table" then return db end
 
   return nil, lack("TalentDatabase")
 end
@@ -729,9 +657,7 @@ end
 function Ebonhold.Utils()
   local utils = _G.utils
 
-  if type(utils) == "table" and utils.EncodeVarInt and utils.Base64Encode then
-    return utils
-  end
+  if type(utils) == "table" and utils.EncodeVarInt and utils.Base64Encode then return utils end
 
   return nil, lack("utils")
 end
@@ -739,20 +665,13 @@ end
 function Ebonhold.PublishedRunData()
   local published = _G.EbonholdPlayerRunData
 
-  if type(published) == "table" and next(published) ~= nil then
-    return published
-  end
-
-  return nil
+  return type(published) == "table" and next(published) ~= nil and published or nil
 end
 
 function Ebonhold.OpcodeCS(name)
   local pe = root()
 
-  if not pe or type(pe.CS) ~= "table" then
-    return nil
-  end
-
+  if not pe or type(pe.CS) ~= "table" then return nil end
   return pe.CS[name]
 end
 
@@ -774,15 +693,12 @@ function Ebonhold.SendToServer(opcodeName, body)
   local opcode = Ebonhold.OpcodeCS(opcodeName)
 
   if opcode == nil then
-    return false, Problems.report(Problems.new("EbonAPI", "SERVER.NO_SEND",
-      { opcode = opcodeName, reason = "ProjectEbonhold has no opcode of that name" }))
+    return false, report("SERVER.NO_SEND", { opcode = opcodeName, reason = "ProjectEbonhold has no opcode of that name" })
   end
 
   local ok, failed = call("sendToServer", send, opcode, body)
 
-  if not ok then
-    return false, failed
-  end
+  if not ok then return false, failed end
 
   Log.trace("send", "EbonAPI", "PE:" .. tostring(opcodeName))
 
@@ -836,7 +752,6 @@ local function layer(entry, wrapper, inner, owner)
   end
 end
 
--- Wrappers run outermost first: the last one added is the innermost, next to the original function.
 local function relink(entry)
   local call = entry.original
   local wrappers = entry.wrappers
@@ -879,8 +794,6 @@ local function refuse(marker, path, key, reason)
   return false, stores["PE.HOOK_FAILED"][marker]
 end
 
--- Installs the call chain of a stacked entry (extension: owner / Unhook); the 3-argument first hook below is
--- the live code, untouched.
 local function install(entry)
   local target = resolve(entry.path)
 
@@ -895,8 +808,6 @@ local function install(entry)
   end
 end
 
--- `owner` (optional) names who hooks, so Ebonhold.Unhook(owner) takes the wrappers back. Without an owner a
--- second hook of the same function is refused (live behaviour); with one, wrappers stack.
 function Ebonhold.Hook(path, key, wrapper, owner)
   local shown = path == nil and "ProjectEbonhold" or path
   local marker = tostring(shown) .. "." .. tostring(key)
@@ -1008,13 +919,7 @@ end
 function Ebonhold.OpenLink(url)
   local method = Ebonhold.LinkMethod()
 
-  if not method then
-    return nil
-  end
-
-  if not Lib.safeCall(method == "open" and _G.EbonholdOpenURL or _G.CopyToClipboard, url) then
-    return nil
-  end
+  if not method or not Lib.safeCall(method == "open" and _G.EbonholdOpenURL or _G.CopyToClipboard, url) then return nil end
 
   return method
 end
@@ -1031,52 +936,32 @@ function Ebonhold.LinkTip()
   return nil
 end
 
-local function badUrl(url)
-  if url == "" then
-    return "an empty string"
-  end
+local function checkUrl(url, who)
+  local bad = url == "" and "an empty string" or type(url) ~= "string" and type(url) or nil
 
-  if type(url) ~= "string" then
-    return type(url)
+  if bad then
+    error(who .. " expects a URL text, got " .. bad, 3)
   end
-
-  return nil
 end
 
 function EbonAPI:OpenLink(url)
-  local bad = badUrl(url)
-
-  if bad then
-    error("EbonAPI:OpenLink expects a URL text, got " .. bad, 2)
-  end
+  checkUrl(url, "EbonAPI:OpenLink")
 
   return Ebonhold.OpenLink(url)
-end
-
-function EbonAPI:LinkMethod()
-  return Ebonhold.LinkMethod()
-end
-
-function EbonAPI:LinkTip()
-  return Ebonhold.LinkTip()
 end
 
 function Handle:OpenLink(url)
-  local bad = badUrl(url)
-
-  if bad then
-    error("EbonAPI: " .. self.addonName .. ": api:OpenLink expects a URL text, got " .. bad, 2)
-  end
+  checkUrl(url, "EbonAPI: " .. self.addonName .. ": api:OpenLink")
 
   return Ebonhold.OpenLink(url)
 end
 
-function Handle:LinkMethod()
-  return Ebonhold.LinkMethod()
-end
+for _, name in pairs({ "LinkMethod", "LinkTip" }) do
+  EbonAPI[name] = function(_)
+    return Ebonhold[name]()
+  end
 
-function Handle:LinkTip()
-  return Ebonhold.LinkTip()
+  Handle[name] = EbonAPI[name]
 end
 
 local PROBES = {
@@ -1098,9 +983,7 @@ local PROBES = {
 }
 
 function Ebonhold.Check()
-  local wanted = {}
-  local users = {}
-  local needs = {}
+  local wanted, users, needs = {}, {}, {}
   local names = EbonAPI:AddonNames()
 
   for index = 1, #names do
@@ -1113,12 +996,9 @@ function Ebonhold.Check()
         local piece = list[position]
 
         if not EbonAPI:HasFeature(piece) then
-          local who = needs[piece]
+          local who = needs[piece] or {}
 
-          if not who then
-            who = {}
-            needs[piece] = who
-          end
+          needs[piece] = who
 
           who[#who + 1] = names[index]
         end
@@ -1160,8 +1040,6 @@ EbonAPI:On("READY", Ebonhold.Check)
 
 local ready = false
 
--- Runs once every handler of PLAYER_ENTERING_WORLD is done: ProjectEbonhold builds some of its
--- frames in its own, so they exist from EBONHOLD_READY on.
 function Ebonhold.Settle()
   local features = Ebonhold.Detect()
 
@@ -1175,8 +1053,7 @@ EbonAPI:DeclareSticky("EBONHOLD_READY")
 
 function Ebonhold.Summary()
   local features = EbonAPI:Features()
-  local present = {}
-  local missing = {}
+  local present, missing = {}, {}
 
   for _, name in pairs(Lib.sortedKeys(features)) do
     if features[name] then

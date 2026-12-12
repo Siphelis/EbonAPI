@@ -32,9 +32,7 @@ function Queue.slideBins(item, current)
   local count = Queue.BIN_COUNT
   local bins = item.bins
 
-  if gap <= 0 then
-    return bins
-  end
+  if gap <= 0 then return bins end
 
   item.binAt = slice
 
@@ -136,15 +134,11 @@ local function drop(kind, count)
 end
 
 local function baseName(name)
-  if type(name) ~= "string" then
-    return nil
-  end
+  if type(name) ~= "string" then return nil end
 
   name = match(name, "^([^%-]+)") or name
 
-  if name == "" then
-    return nil
-  end
+  if name == "" then return nil end
 
   return name
 end
@@ -158,22 +152,17 @@ local lower, find, gsub, char = string.lower, string.find, string.gsub, string.c
 local ACCENTED = {}
 
 for code = 128, 158 do
-  if code ~= 151 then
-    ACCENTED["\195" .. char(code)] = "\195" .. char(code + 32)
-  end
+  if code ~= 151 then ACCENTED["\195" .. char(code)] = "\195" .. char(code + 32) end
 end
 
 fold = function(name)
   name = lower(name)
 
-  if find(name, "\195", 1, true) then
-    name = gsub(name, "\195[\128-\158]", ACCENTED)
-  end
+  if find(name, "\195", 1, true) then name = gsub(name, "\195[\128-\158]", ACCENTED) end
 
   return name
 end
 end
-
 
 function Queue.register(kind, fn, ready, merge)
   if type(kind) ~= "string" or type(fn) ~= "function" then
@@ -194,9 +183,7 @@ function Queue.mark(on)
 end
 
 local function rawWhisper(prefix, target, text)
-  if not SendAddonMessage then
-    return false, "SendAddonMessage is not available"
-  end
+  if not SendAddonMessage then return false, "SendAddonMessage is not available" end
 
   sending = true
 
@@ -233,9 +220,7 @@ end
 local function heldOffline(key)
   local until_ = offlineUntil[key]
 
-  if not until_ then
-    return false
-  end
+  if not until_ then return false end
 
   if now() >= until_ then
     offlineUntil[key] = nil
@@ -263,27 +248,17 @@ local watching = false
 
 local function sweep(list, current)
   for other, at in pairs(list) do
-    if current - at > ANSWER_WINDOW then
-      list[other] = nil
-    end
+    if current - at > ANSWER_WINDOW then list[other] = nil end
   end
 end
 
--- Whispers EbonAPI did not queue. A chat whisper (SendChatMessage: the player's /w, a reply
--- addon) shows its "not found" line: one line per whisper the game could not deliver, counted.
--- An addon message, which the player never sees, hides it, whoever sends it: the server requests
--- of the Bridge and of ProjectEbonhold, and the whispers of any other addon.
 noteForeign = function(kind, target, visible)
-  if sending or (kind ~= "WHISPER" and (type(kind) ~= "string" or upper(kind) ~= "WHISPER")) then
-    return
-  end
+  if sending or (kind ~= "WHISPER" and (type(kind) ~= "string" or upper(kind) ~= "WHISPER")) then return end
 
   local name = baseName(target)
   local key = name and fold(name)
 
-  if not key then
-    return
-  end
+  if not key then return end
 
   local current = now()
 
@@ -293,9 +268,7 @@ noteForeign = function(kind, target, visible)
     sweep(addonWhisper, current)
 
     for other in pairs(foreignLeft) do
-      if not foreignWhisper[other] then
-        foreignLeft[other] = nil
-      end
+      if not foreignWhisper[other] then foreignLeft[other] = nil end
     end
   end
 
@@ -304,24 +277,18 @@ noteForeign = function(kind, target, visible)
     return
   end
 
-  if not foreignWhisper[key] or current - foreignWhisper[key] > ANSWER_WINDOW then
-    foreignLeft[key] = 0
-  end
+  if not foreignWhisper[key] or current - foreignWhisper[key] > ANSWER_WINDOW then foreignLeft[key] = 0 end
 
   foreignWhisper[key] = current
   foreignLeft[key] = foreignLeft[key] + 1
 end
 
--- A chat whisper the game delivered comes back as CHAT_MSG_WHISPER_INFORM: no "not found" line is
--- due for it any more.
 local function onInform(_, target)
   local name = baseName(target)
   local key = name and fold(name)
   local left = key and foreignLeft[key]
 
-  if left and left > 0 then
-    foreignLeft[key] = left - 1
-  end
+  if left and left > 0 then foreignLeft[key] = left - 1 end
 end
 
 Bus.onCore("CHAT_MSG_WHISPER_INFORM", onInform)
@@ -369,9 +336,7 @@ local function strip(heads, tails, cell, dones)
     local after = mNext[slot]
     local _, _, _, done = release(slot, cell)
 
-    if done then
-      dones[#dones + 1] = done
-    end
+    if done then dones[#dones + 1] = done end
 
     removed = removed + 1
     slot = after
@@ -385,9 +350,7 @@ end
 local function purgeWhispers(target, lanes)
   local dest = playerDest[target]
 
-  if not dest or dLive[dest] == 0 then
-    return 0
-  end
+  if not dest or dLive[dest] == 0 then return 0 end
 
   local dones = {}
   local removed = 0
@@ -399,9 +362,7 @@ local function purgeWhispers(target, lanes)
 
     removed = removed + own
 
-    if own > 0 and lanes then
-      lanes[#lanes + 1] = laneName[cLane[cell]]
-    end
+    if own > 0 and lanes then lanes[#lanes + 1] = laneName[cLane[cell]] end
   end
 
   if dBig[dest] > 0 then
@@ -412,9 +373,7 @@ local function purgeWhispers(target, lanes)
   dSmall[dest], dBig[dest] = 0, 0
   dProbe[dest] = nil
 
-  if cur ~= 0 and cDest[cur] == dest then
-    cur, curLeft = 0, 0
-  end
+  if cur ~= 0 and cDest[cur] == dest then cur, curLeft = 0, 0 end
 
   settle(dones, #dones)
 
@@ -441,9 +400,7 @@ onSystem = function(message)
   local name = offlinePlayer(message)
   local key = name and fold(name)
 
-  if not key or not recentWhisper[key] or heldOffline(key) then
-    return
-  end
+  if not key or not recentWhisper[key] or heldOffline(key) then return end
 
   offlineUntil[key] = current + OFFLINE_HOLD
 
@@ -463,9 +420,6 @@ onSystem = function(message)
   EbonAPI:Emit("PEER_OFFLINE", name, removed)
 end
 
--- Whether the line stays out of the chat, and why: "own" EbonAPI whispered the player,
--- "addon" another addon did, "unknown" nobody here did. Only a chat whisper the player (or a
--- reply addon) sent keeps its line, once per whisper.
 local function masked(key, current)
   local at = foreignWhisper[key]
 
@@ -476,33 +430,23 @@ local function masked(key, current)
 
   at = recentWhisper[key]
 
-  if at and current - at <= MASK_WINDOW then
-    return true, "own"
-  end
+  if at and current - at <= MASK_WINDOW then return true, "own" end
 
   at = offlineUntil[key]
 
-  if at and current < at then
-    return true, "own"
-  end
+  if at and current < at then return true, "own" end
 
   at = addonWhisper[key]
 
-  if at and current - at <= ANSWER_WINDOW then
-    return true, "addon"
-  end
+  if at and current - at <= ANSWER_WINDOW then return true, "addon" end
 
   return true, "unknown"
 end
 
--- Every chat frame that shows system lines runs the filter on the same line: the line is judged
--- once, and the other frames get the same answer. A frame that asks again holds a new line.
 function Queue.ownOffline(message, frame)
   local name = offlinePlayer(message)
 
-  if not name then
-    return false
-  end
+  if not name then return false end
 
   local current = now()
 
@@ -515,9 +459,7 @@ function Queue.ownOffline(message, frame)
     judged[other] = nil
   end
 
-  if frame then
-    judged[frame] = true
-  end
+  if frame then judged[frame] = true end
 
   local hide, cause = masked(fold(name), current)
 
@@ -588,9 +530,7 @@ local function popServer()
   sPayload[sFirst], sAt[sFirst] = nil, nil
   sFirst = sFirst + 1
 
-  if sFirst > sLast then
-    sFirst, sLast = 1, 0
-  end
+  if sFirst > sLast then sFirst, sLast = 1, 0 end
 
   return payload, at
 end
@@ -631,13 +571,10 @@ local function open(kind)
   return ready(kind) and not paused(kind)
 end
 
--- A player who wrote to us lately is online. Called for every line that comes from a player.
 function Queue.heard(name)
   local base = baseName(name)
 
-  if not base then
-    return
-  end
+  if not base then return end
 
   local current = now()
 
@@ -645,32 +582,23 @@ function Queue.heard(name)
     aliveSwept = current
 
     for other, at in pairs(aliveAt) do
-      if current - at > ALIVE_TTL then
-        aliveAt[other] = nil
-      end
+      if current - at > ALIVE_TTL then aliveAt[other] = nil end
     end
   end
 
   aliveAt[fold(base)] = current
 end
 
--- Whether the player is known to be online: heard from, or a first whisper that was not answered
--- "not found", in the last ALIVE_TTL seconds.
 function Queue.alive(target)
   local base = baseName(target)
 
   return base ~= nil and aliveNow(fold(base))
 end
 
--- A player we have not heard from gets one message first. The rest of what waits for them is held
--- for PROBE_WAIT seconds, long enough for the game to answer "not found"; if it does, the whole
--- wait is purged, a handful of messages at most instead of a pile. If it does not, they are online.
 local function probing(dest)
   local at = dProbe[dest]
 
-  if not at then
-    return false
-  end
+  if not at then return false end
 
   local current = now()
 
@@ -692,9 +620,7 @@ end
 local function popSmall(dest, take)
   local cell = dSmallAt[dest]
 
-  if cell == 0 then
-    cell = dLast[dest]
-  end
+  if cell == 0 then cell = dLast[dest] end
 
   for _ = 1, dCells[dest] do
     cell = cNext[cell]
@@ -707,9 +633,7 @@ local function popSmall(dest, take)
 
         cSmallHead[cell] = after
 
-        if after == 0 then
-          cSmallTail[cell] = 0
-        end
+        if after == 0 then cSmallTail[cell] = 0 end
 
         dSmall[dest] = dSmall[dest] - 1
         dSmallAt[dest] = cell
@@ -754,9 +678,7 @@ local function takePart()
 
   cBigHead[cell] = after
 
-  if after == 0 then
-    cBigTail[cell] = 0
-  end
+  if after == 0 then cBigTail[cell] = 0 end
 
   dBig[dest] = dBig[dest] - 1
   bigLive = bigLive - 1
@@ -779,9 +701,7 @@ local function takeBig()
     if dBig[dest] > 0 and openDest(dest) then
       local cell = dBigAt[dest]
 
-      if cell == 0 then
-        cell = dLast[dest]
-      end
+      if cell == 0 then cell = dLast[dest] end
 
       for _ = 1, dCells[dest] do
         cell = cNext[cell]
@@ -817,16 +737,12 @@ local function cut()
 
     local a, b, c, last = release(slot, cell)
 
-    if index == 1 then
-      headA, headB, headC = a, b, c
-    end
+    if index == 1 then headA, headB, headC = a, b, c end
 
     done = last or done
   end
 
-  if cBigHead[cell] == 0 then
-    cBigTail[cell] = 0
-  end
+  if cBigHead[cell] == 0 then cBigTail[cell] = 0 end
 
   dBig[dest] = dBig[dest] - removed
   bigLive = bigLive - removed
@@ -846,16 +762,12 @@ local function cut()
 
   EbonAPI:Emit("SEND_FAILED", kind, headA, headB)
 
-  if done then
-    Lib.safeCall(done, false)
-  end
+  if done then Lib.safeCall(done, false) end
 end
 
 local function bigReady()
   for dest = 1, dTop do
-    if dBig[dest] > 0 and openDest(dest) then
-      return true
-    end
+    if dBig[dest] > 0 and openDest(dest) then return true end
   end
 
   return false
@@ -909,21 +821,15 @@ takePeer = function()
 
   local slot, cell = takeSmall()
 
-  if slot or not held then
-    return slot, cell
-  end
+  if slot or not held then return slot, cell end
 
   slot, cell = takeBig()
 
-  if slot then
-    return slot, cell
-  end
+  if slot then return slot, cell end
 
   held = false
 
-  if limit == seq then
-    return nil
-  end
+  if limit == seq then return nil end
 
   limit = seq
 
@@ -960,9 +866,7 @@ gather = function(kind, dest, first, firstCell)
   local merge = merges[kind]
   local count = 0
 
-  if not merge then
-    return 0
-  end
+  if not merge then return 0 end
 
   texts[1] = first
   usedLane[cLane[firstCell]] = true
@@ -972,9 +876,7 @@ gather = function(kind, dest, first, firstCell)
   while true do
     local slot = popSmall(dest, false)
 
-    if not slot or mB[slot] ~= nil or mC[slot] ~= nil or mA[slot] == nil then
-      break
-    end
+    if not slot or mB[slot] ~= nil or mC[slot] ~= nil or mA[slot] == nil then break end
 
     texts[count + 2] = mA[slot]
 
@@ -1029,17 +931,13 @@ function Queue.sendOne()
       local a, b, c, done = release(slot, cell)
       local extra, line = 0
 
-      if tookSmall and b == nil and c == nil then
-        extra, line = gather(kind, dest, a, cell)
-      end
+      if tookSmall and b == nil and c == nil then extra, line = gather(kind, dest, a, cell) end
 
       if kind == "whisper" then
         recentWhisper[dKey[dest]] = now()
         watch()
 
-        if dLive[dest] > 0 and not dProbe[dest] and not aliveNow(dKey[dest]) then
-          dProbe[dest] = now() + PROBE_WAIT
-        end
+        if dLive[dest] > 0 and not dProbe[dest] and not aliveNow(dKey[dest]) then dProbe[dest] = now() + PROBE_WAIT end
       end
 
       local ok = dispatch(kind, line or a, b, c, lane)
@@ -1062,28 +960,20 @@ function Queue.sendOne()
         end
       end
 
-      if done then
-        Lib.safeCall(done, ok and true or false)
-      end
+      if done then Lib.safeCall(done, ok and true or false) end
 
       for index = 1, extra do
-        if dones[index] then
-          Lib.safeCall(dones[index], ok and true or false)
-        end
+        if dones[index] then Lib.safeCall(dones[index], ok and true or false) end
       end
     elseif pLive > 0 then
-      if not pauseSeen then
-        Bus.untick("EbonAPI:queue")
-      end
+      if not pauseSeen then Bus.untick("EbonAPI:queue") end
 
       return false
     end
   end
 
   if pLive == 0 then
-    if dTop > 0 then
-      forget()
-    end
+    if dTop > 0 then forget() end
 
     if sFirst > sLast then
       Queue.awake = false
@@ -1105,18 +995,13 @@ local rAt, rWho, rKind, rLane, rOp, rDetail, rWait, rOk = {}, {}, {}, {}, {}, {}
 local rNext, rCount = 1, 0
 local statsSince
 
--- The history keeps one cell per second: what came in, what went out, how long the sent messages
--- waited and how long the queue was at the end of the second. A second nobody touched is closed
--- the next time something asks, with the length it had.
 secondOf = function(current)
   local sec = floor(current)
 
   if sec ~= lastSec then
     local from = lastSec and lastSec + 1 or sec
 
-    if sec - from >= HISTORY then
-      from = sec - HISTORY + 1
-    end
+    if sec - from >= HISTORY then from = sec - HISTORY + 1 end
 
     for at = from, sec do
       local i = at % HISTORY + 1
@@ -1151,9 +1036,7 @@ destEntry = function(key, name, kind)
       local oldest, oldestAt
 
       for other, entry in pairs(destStat) do
-        if not oldestAt or entry.last < oldestAt then
-          oldest, oldestAt = other, entry.last
-        end
+        if not oldestAt or entry.last < oldestAt then oldest, oldestAt = other, entry.last end
       end
 
       if oldest then
@@ -1175,21 +1058,16 @@ destEntry = function(key, name, kind)
   return item
 end
 
--- What a message is, for the eye: its operation and a short detail.
 describe = function(kind, a, b, c)
   if kind == "whisper" then
     local text = c or ""
     local op, id, k, n = match(text, "^EAS:(%w+):([^:]+):(%d+)/(%d+):")
 
-    if op then
-      return op, id, tonumber(k), tonumber(n)
-    end
+    if op then return op, id, tonumber(k), tonumber(n) end
 
     local head, rest = match(text, "^(%a):(.*)")
 
-    if head then
-      return head, sub(rest, 1, 40)
-    end
+    if head then return head, sub(rest, 1, 40) end
 
     return "?", sub(text, 1, 40)
   elseif kind == "channel" then
@@ -1228,15 +1106,11 @@ recordSend = function(kind, lane, key, who, op, detail, queuedAt, ok, ring, part
   hWaitSum[i] = hWaitSum[i] + wait
   hLen[i] = total()
 
-  if wait > hWaitMax[i] then
-    hWaitMax[i] = wait
-  end
+  if wait > hWaitMax[i] then hWaitMax[i] = wait end
 
   local peaks = part and Queue.hParts or Queue.hSmall
 
-  if wait > peaks[i] then
-    peaks[i] = wait
-  end
+  if wait > peaks[i] then peaks[i] = wait end
 
   while step <= #STEPS and wait > STEPS[step] do
     step = step + 1
@@ -1246,13 +1120,9 @@ recordSend = function(kind, lane, key, who, op, detail, queuedAt, ok, ring, part
   item.wait, dest.wait = item.wait + wait, dest.wait + wait
   item.buckets[step] = item.buckets[step] + 1
 
-  if wait > item.max then
-    item.max = wait
-  end
+  if wait > item.max then item.max = wait end
 
-  if wait > dest.max then
-    dest.max = wait
-  end
+  if wait > dest.max then dest.max = wait end
 
   if ok then
     item.sent, dest.sent = item.sent + 1, dest.sent + 1
@@ -1267,25 +1137,17 @@ recordSend = function(kind, lane, key, who, op, detail, queuedAt, ok, ring, part
       current, who, kind, lane, op, detail, wait, ok and true or false
     rNext = n % RECENT + 1
 
-    if rCount < RECENT then
-      rCount = rCount + 1
-    end
+    if rCount < RECENT then rCount = rCount + 1 end
   end
 end
 
 local sort = table.sort
 local mTop = 0
 
--- Up to 20 messages per second the ticker of the bus gives one message per tick. Above that, one frame
--- of the game lasts longer than the interval: the time elapsed since the last tick says how many
--- messages are due, and at most BURST_MAX leave in one frame.
 local function drain()
   local ctl = _G.ChatThrottleLib
 
-  -- CTL users (WIM, Ace addons) stall while our traffic keeps its budget negative.
-  if ctl and ctl.bQueueing then
-    return
-  end
+  if ctl and ctl.bQueueing then return end
 
   local count = 1
 
@@ -1304,28 +1166,20 @@ local function drain()
 
     count = floor(credit + 0.001)
 
-    if count > Queue.BURST_MAX then
-      count = Queue.BURST_MAX
-    end
+    if count > Queue.BURST_MAX then count = Queue.BURST_MAX end
 
     Queue.credit = credit - count > 1 and 1 or credit - count
 
-    if count < 1 then
-      return
-    end
+    if count < 1 then return end
   end
 
   local done = 0
   local ring = Queue.guarded and Queue.ring
 
   for _ = 1, count do
-    if ring and ring[Queue.ringAt] and now() - ring[Queue.ringAt] < 1 then
-      break
-    end
+    if ring and ring[Queue.ringAt] and now() - ring[Queue.ringAt] < 1 then break end
 
-    if Queue.sendOne() == false then
-      break
-    end
+    if Queue.sendOne() == false then break end
 
     done = done + 1
 
@@ -1334,9 +1188,7 @@ local function drain()
       Queue.ringAt = Queue.ringAt % Queue.AUTO_MAX_RATE + 1
     end
 
-    if pLive == 0 and sFirst > sLast then
-      break
-    end
+    if pLive == 0 and sFirst > sLast then break end
   end
 
   if count > done and SEND_INTERVAL < Queue.BURST_BELOW then
@@ -1350,27 +1202,18 @@ local function arm()
   if not Queue.awake then
     Queue.awake = true
 
-    if Queue.onWake then
-      Lib.safeCall(Queue.onWake)
-    end
+    if Queue.onWake then Lib.safeCall(Queue.onWake) end
   end
 
   Bus.tick("EbonAPI:queue", SEND_INTERVAL, drain)
 end
 
 function Queue.wake()
-  if sFirst <= sLast or pLive > 0 then
-    arm()
-  end
+  if sFirst <= sLast or pLive > 0 then arm() end
 end
 
--- The pacing sets the rate with the source "auto": up to AUTO_MAX_RATE per second, and never more than
--- that many sends in any second. Without a source the rate is free from 1 to 100 per second, with no
--- guard. A reload brings back the normal pace.
 function Queue.setInterval(interval)
-  if interval == SEND_INTERVAL then
-    return
-  end
+  if interval == SEND_INTERVAL then return end
 
   SEND_INTERVAL = interval
   Queue.SEND_INTERVAL = interval
@@ -1383,9 +1226,7 @@ function Queue.rate()
 end
 
 function Queue.setRate(perSecond, source)
-  if type(perSecond) ~= "number" or perSecond ~= perSecond then
-    return false
-  end
+  if type(perSecond) ~= "number" or perSecond ~= perSecond then return false end
 
   local auto = source == "auto"
   local top = auto and Queue.AUTO_MAX_RATE or Queue.MAX_RATE
@@ -1398,9 +1239,7 @@ function Queue.setRate(perSecond, source)
 
   Queue.guarded = auto
 
-  if auto and not Queue.ring then
-    Queue.ring, Queue.ringAt = {}, 1
-  end
+  if auto and not Queue.ring then Queue.ring, Queue.ringAt = {}, 1 end
 
   Queue.setInterval(1 / perSecond)
 
@@ -1408,9 +1247,7 @@ function Queue.setRate(perSecond, source)
 end
 
 local function refuse(done)
-  if done then
-    Lib.safeCall(done, false)
-  end
+  if done then Lib.safeCall(done, false) end
 
   return false
 end
@@ -1428,37 +1265,26 @@ end
 function Queue.room(lane)
   local free = PEER_CAP - pLive
 
-  if free < 0 then
-    free = 0
-  end
+  if free < 0 then free = 0 end
 
-  if lane == nil then
-    return free
-  end
+  if lane == nil then return free end
 
   local index = laneOf[lane]
   local own = LANE_CAP - (index and laneLive[index] or 0)
 
-  if own < 0 then
-    own = 0
-  end
+  if own < 0 then own = 0 end
 
   return own < free and own or free
 end
 
 local add, waiting, submit
 do
--- Which cap a batch of count messages for a lane would break ("peers" or "lane"), nil when it fits,
--- then the messages the lane has waiting. The one test behind both the refusal of a submit and
--- Queue.fits.
 local function overflow(lane, count)
   local index = laneOf[lane]
   local live = index and laneLive[index] or 0
 
   if count == 1 then
-    if pLive >= PEER_CAP + RESERVE then
-      return "peers", live
-    end
+    if pLive >= PEER_CAP + RESERVE then return "peers", live end
   elseif count > 1 then
     if count > PEER_CAP - pLive then
       return "peers", live
@@ -1470,8 +1296,6 @@ local function overflow(lane, count)
   return nil, live
 end
 
--- Whether count more messages for a lane would be accepted: a sender asks before it builds a big
--- batch (a service reply, a request), and declines or defers when it would only be refused.
 function Queue.fits(lane, count)
   return overflow(lane, count) == nil
 end
@@ -1514,9 +1338,7 @@ local function cellFor(dest, lane)
   for _ = 1, dCells[dest] do
     cell = cNext[cell]
 
-    if cLane[cell] == lane then
-      return cell
-    end
+    if cLane[cell] == lane then return cell end
   end
 
   cell = cTop + 1
@@ -1573,9 +1395,7 @@ local function listed(slot, a, key, body, single)
   while slot ~= 0 do
     local own = mBody[slot]
 
-    if own ~= nil and mKey[slot] == key and mA[slot] == a and (single or own == body) then
-      return true
-    end
+    if own ~= nil and mKey[slot] == key and mA[slot] == a and (single or own == body) then return true end
 
     slot = mNext[slot]
   end
@@ -1589,9 +1409,7 @@ waiting = function(dest, a, key, body, single)
   for _ = 1, dCells[dest] do
     cell = cNext[cell]
 
-    if listed(cSmallHead[cell], a, key, body, single) or listed(cBigHead[cell], a, key, body, single) then
-      return true
-    end
+    if listed(cSmallHead[cell], a, key, body, single) or listed(cBigHead[cell], a, key, body, single) then return true end
   end
 
   return false
@@ -1600,22 +1418,16 @@ end
 submit = function(kind, a, b, c, parts, count, lane, done, key, body, single)
   local plain = kind == "whisper"
 
-  if lane == nil then
-    lane = plain and a or kind
-  end
+  if lane == nil then lane = plain and a or kind end
 
   local map, name = kindDest, kind
 
-  if plain then
-    map, name = playerDest, fold(b)
-  end
+  if plain then map, name = playerDest, fold(b) end
 
   local dest = map[name]
   local own = plain and not done and body ~= nil
 
-  if own and dest and waiting(dest, a, key, body, single) then
-    return true, "waiting"
-  end
+  if own and dest and waiting(dest, a, key, body, single) then return true, "waiting" end
 
   local index = laneOf[lane]
   local full, live = overflow(lane, count)
@@ -1631,22 +1443,16 @@ submit = function(kind, a, b, c, parts, count, lane, done, key, body, single)
     return false, "full"
   end
 
-  if plain and heldOffline(name) then
-    return false, "offline"
-  end
+  if plain and heldOffline(name) then return false, "offline" end
 
-  if count < 1 then
-    return true
-  end
+  if count < 1 then return true end
 
   dest = dest or destFor(map, name, kind)
 
   local cell = cellFor(dest, index or laneFor(lane))
   local heads, tails = cSmallHead, cSmallTail
 
-  if count > 1 then
-    heads, tails = cBigHead, cBigTail
-  end
+  if count > 1 then heads, tails = cBigHead, cBigTail end
 
   local first
 
@@ -1668,9 +1474,7 @@ submit = function(kind, a, b, c, parts, count, lane, done, key, body, single)
 
   recordArrival(lane, kind, name, plain and b or kind, count)
 
-  if own then
-    mKey[first], mBody[first] = key, body
-  end
+  if own then mKey[first], mBody[first] = key, body end
 
   if count > 1 then
     mCount[first] = count
@@ -1690,27 +1494,19 @@ end
 end
 
 function Queue.push(kind, a, b, c, done, lane)
-  if type(kind) ~= "string" or not senders[kind] then
-    error("EbonAPI.Queue.push: unknown kind " .. tostring(kind), 2)
-  end
+  if type(kind) ~= "string" or not senders[kind] then error("EbonAPI.Queue.push: unknown kind " .. tostring(kind), 2) end
 
   local ok, why = submit(kind, a, b, c, nil, 1, lane, done, false, c)
 
-  if ok then
-    return true, why
-  end
+  if ok then return true, why end
 
-  if why == "offline" then
-    drop("offline", 1)
-  end
+  if why == "offline" then drop("offline", 1) end
 
   return refuse(done)
 end
 
 function Queue.pushAll(kind, a, b, parts, count, lane, done, key, body, single)
-  if type(kind) ~= "string" or not senders[kind] then
-    error("EbonAPI.Queue.pushAll: unknown kind " .. tostring(kind), 2)
-  end
+  if type(kind) ~= "string" or not senders[kind] then error("EbonAPI.Queue.pushAll: unknown kind " .. tostring(kind), 2) end
 
   return submit(kind, a, b, nil, parts, count, lane, done, key or false, body, single)
 end
@@ -1727,29 +1523,21 @@ function Queue.length()
   return Queue.serverLength() + pLive
 end
 
--- Views for the diagnostic window. They only read: nothing here moves a message.
-
 local function holdOf(dest)
   local current = now()
   local probe = dProbe[dest]
 
-  if probe and probe > current then
-    return "probe", probe - current
-  end
+  if probe and probe > current then return "probe", probe - current end
 
   if dKind[dest] == "whisper" then
     local until_ = offlineUntil[dKey[dest]]
 
-    if until_ and until_ > current then
-      return "offline", until_ - current
-    end
+    if until_ and until_ > current then return "offline", until_ - current end
   end
 
   local pause = holdUntil[dKind[dest]]
 
-  if pause and pause > current then
-    return "pause", pause - current
-  end
+  if pause and pause > current then return "pause", pause - current end
 
   return nil
 end
@@ -1767,9 +1555,6 @@ local function itemOf(dest, cell, slot, current)
   }
 end
 
--- Every message waiting, one row per small message and one per stream, in the order the queue will
--- most likely send them: the small messages go round by destination, a stream waits until they are
--- done and then shares the pace with them. The order and the "eta" are an estimate, the ages are not.
 function Queue.content()
   local current = now()
   local rows, count = {}, 0
@@ -1780,9 +1565,7 @@ function Queue.content()
       local cells, cellCount = {}, 0
       local cell = dSmallAt[dest]
 
-      if cell == 0 then
-        cell = dLast[dest]
-      end
+      if cell == 0 then cell = dLast[dest] end
 
       for _ = 1, dCells[dest] do
         cell = cNext[cell]
@@ -1804,9 +1587,7 @@ function Queue.content()
             list[n] = { slot = item.slot, cell = item.cell }
             item.slot = mNext[item.slot]
 
-            if item.slot ~= 0 then
-              more = true
-            end
+            if item.slot ~= 0 then more = true end
           end
         end
       end
@@ -1872,9 +1653,7 @@ function Queue.content()
     if dBig[turn2] > 0 then
       local cell = dBigAt[turn2]
 
-      if cell == 0 then
-        cell = dLast[turn2]
-      end
+      if cell == 0 then cell = dLast[turn2] end
 
       local place = 0
 
@@ -1893,9 +1672,7 @@ function Queue.content()
           rows[count] = row
 
           for _ = 1, curLeft do
-            if slot ~= 0 then
-              slot = mNext[slot]
-            end
+            if slot ~= 0 then slot = mNext[slot] end
           end
         end
 
@@ -1911,9 +1688,7 @@ function Queue.content()
           ahead = ahead + parts * 2
 
           for _ = 1, parts do
-            if slot ~= 0 then
-              slot = mNext[slot]
-            end
+            if slot ~= 0 then slot = mNext[slot] end
           end
         end
       end
@@ -1921,9 +1696,7 @@ function Queue.content()
   end
 
   sort(rows, function(x, y)
-    if x.eta ~= y.eta then
-      return x.eta < y.eta
-    end
+    if x.eta ~= y.eta then return x.eta < y.eta end
 
     return x.age > y.age
   end)
@@ -1947,16 +1720,13 @@ local function window(seconds)
     if hSec[i] == at then
       ins, outs, waits = ins + hIn[i], outs + hOut[i], waits + hWaitSum[i]
 
-      if hWaitMax[i] > peak then
-        peak = hWaitMax[i]
-      end
+      if hWaitMax[i] > peak then peak = hWaitMax[i] end
     end
   end
 
   return ins / seconds, outs / seconds, outs > 0 and waits / outs or 0, peak
 end
 
--- The whole picture in one pass: the totals, what waits, and the counters by addon and by recipient.
 local viewSnap = { dropped = {}, sent = {}, rate = {} }
 
 function Queue.view()
@@ -1980,9 +1750,7 @@ function Queue.view()
   end
 
   for index = 1, #rows do
-    if rows[index].age > snap.oldest then
-      snap.oldest = rows[index].age
-    end
+    if rows[index].age > snap.oldest then snap.oldest = rows[index].age end
   end
 
   snap.drain = snap.total * SEND_INTERVAL
@@ -2006,9 +1774,7 @@ function Queue.view()
   end
 
   sort(lanes, function(x, y)
-    if x.waiting ~= y.waiting then
-      return x.waiting > y.waiting
-    end
+    if x.waiting ~= y.waiting then return x.waiting > y.waiting end
 
     return x.sent > y.sent
   end)
@@ -2019,9 +1785,7 @@ function Queue.view()
     local dest = item.kind == "whisper" and playerDest[key] or kindDest[key]
     local held, heldFor
 
-    if dest then
-      held, heldFor = holdOf(dest)
-    end
+    if dest then held, heldFor = holdOf(dest) end
 
     local done = item.sent + item.failed
 
@@ -2035,9 +1799,7 @@ function Queue.view()
   end
 
   sort(dests, function(x, y)
-    if x.waiting ~= y.waiting then
-      return x.waiting > y.waiting
-    end
+    if x.waiting ~= y.waiting then return x.waiting > y.waiting end
 
     return x.sent > y.sent
   end)
@@ -2045,18 +1807,13 @@ function Queue.view()
   return snap, rows, lanes, dests
 end
 
--- A short read of the queue for a status display: a list of { id, value, level, ... } and the worst
--- level. The values are raw numbers; the level is "ok", "warn" or "bad", decided here with LIMITS.
--- "tab" names the tab of the queue window that shows the detail.
 local LIMITS = {
   fill = { 0.4, 0.8 }, oldest = { 10, 30 }, flow = { 1, 3 }, wait = { 5, 20 }, drops = 60,
 }
 local RANK = { ok = 1, warn = 2, bad = 3 }
 
 local function grade(value, limit)
-  if value >= limit[2] then
-    return "bad"
-  end
+  if value >= limit[2] then return "bad" end
 
   return value >= limit[1] and "warn" or "ok"
 end
@@ -2073,21 +1830,15 @@ local function oldestAge(current)
       local small, big = cSmallHead[cell], cBigHead[cell]
       local at = small ~= 0 and mAt[small]
 
-      if at and current - at > oldest then
-        oldest = current - at
-      end
+      if at and current - at > oldest then oldest = current - at end
 
       at = big ~= 0 and mAt[big]
 
-      if at and current - at > oldest then
-        oldest = current - at
-      end
+      if at and current - at > oldest then oldest = current - at end
     end
   end
 
-  if sLast >= sFirst and sAt[sFirst] and current - sAt[sFirst] > oldest then
-    oldest = current - sAt[sFirst]
-  end
+  if sLast >= sFirst and sAt[sFirst] and current - sAt[sFirst] > oldest then oldest = current - sAt[sFirst] end
 
   return oldest
 end
@@ -2100,9 +1851,7 @@ local function recentDrops(seconds)
   for at = lastSec - seconds + 1, lastSec do
     local i = at % HISTORY + 1
 
-    if hSec[i] == at then
-      sum = sum + hDrop[i]
-    end
+    if hSec[i] == at then sum = sum + hDrop[i] end
   end
 
   return sum
@@ -2115,9 +1864,7 @@ function Queue.summary()
   local function add(item)
     items[#items + 1] = item
 
-    if RANK[item.level] > RANK[worst] then
-      worst = item.level
-    end
+    if RANK[item.level] > RANK[worst] then worst = item.level end
   end
 
   local inRate, outRate, wait, peak = window(10)
@@ -2142,9 +1889,7 @@ function Queue.summary()
   local discarded = 0
 
   for _, module in ipairs({ EbonAPI.Channel, EbonAPI.Whisper }) do
-    if module and module.droppedTotal then
-      discarded = discarded + module.droppedTotal()
-    end
+    if module and module.droppedTotal then discarded = discarded + module.droppedTotal() end
   end
 
   add({ id = "length", value = length, max = PEER_CAP, level = grade(length / PEER_CAP, LIMITS.fill), tab = "content" })
@@ -2164,7 +1909,6 @@ function Queue.summary()
   return items, worst
 end
 
--- The last messages that left, newest first.
 function Queue.recent(limit)
   local current = now()
   local rows = {}
@@ -2182,8 +1926,6 @@ function Queue.recent(limit)
   return rows
 end
 
--- One value per second, oldest first: the length at the end of the second, what came in, what
--- went out, the mean wait of what went out, and the longest wait.
 local historyBuffers = {}
 
 function Queue.history(seconds)
@@ -2215,8 +1957,6 @@ function Queue.history(seconds)
   return out
 end
 
--- Four numbers for the pacing, without building a list: the length now, the longest wait of the small
--- messages that left in the last 60 seconds, the rate in use, and the longest wait of the parts of streams.
 function Queue.gauge()
   secondOf(now())
 
@@ -2226,13 +1966,9 @@ function Queue.gauge()
     local i = at % HISTORY + 1
 
     if hSec[i] == at then
-      if Queue.hSmall[i] > small then
-        small = Queue.hSmall[i]
-      end
+      if Queue.hSmall[i] > small then small = Queue.hSmall[i] end
 
-      if Queue.hParts[i] > parts then
-        parts = Queue.hParts[i]
-      end
+      if Queue.hParts[i] > parts then parts = Queue.hParts[i] end
     end
   end
 
@@ -2260,9 +1996,7 @@ function Queue.resetStats()
 
   local kept = Queue.keepStore and Queue.keepStore()
 
-  if kept then
-    kept.data = nil
-  end
+  if kept then kept.data = nil end
 end
 
 function Queue.clear()
@@ -2296,8 +2030,6 @@ end
 
 Queue.register("whisper", rawWhisper)
 
--- Keeping the follow-up data across a disconnection (option stored in the account data).
--- No file-level local is added here: the file is at the limit of Lua 5.1.
 Queue.wall = function()
   return (time and time()) or 0
 end
@@ -2305,9 +2037,7 @@ end
 function Queue.keepStore()
   local DB = EbonAPI.DB
 
-  if not (DB and DB.isAttached and DB.isAttached()) then
-    return nil
-  end
+  if not (DB and DB.isAttached and DB.isAttached()) then return nil end
 
   local store = DB.store("EbonAPI", { account = { queueKeep = { on = false } } })
   local kept = store.account.queueKeep
@@ -2329,20 +2059,15 @@ end
 function Queue.setKeep(on)
   local kept = Queue.keepStore()
 
-  if not kept then
-    return false
-  end
+  if not kept then return false end
 
   kept.on = on and true or false
 
-  if not kept.on then
-    kept.data = nil
-  end
+  if not kept.on then kept.data = nil end
 
   return kept.on
 end
 
--- A flat copy of what is worth keeping; every instant is a GetTime() value.
 function Queue.keepBuild()
   local current = now()
   local snap = {
@@ -2372,9 +2097,7 @@ function Queue.keepBuild()
   for k = 1, rCount do
     local n = (rNext - 1 + k - 1) % RECENT + 1
 
-    if rCount < RECENT then
-      n = k
-    end
+    if rCount < RECENT then n = k end
 
     snap.ring[k] = {
       at = rAt[n], who = rWho[n], kind = rKind[n], lane = rLane[n], op = rOp[n],
@@ -2401,9 +2124,7 @@ end
 function Queue.keepSave()
   local kept = Queue.keepStore()
 
-  if not (kept and kept.on == true) then
-    return false
-  end
+  if not (kept and kept.on == true) then return false end
 
   local ok, snap = pcall(Queue.keepBuild)
 
@@ -2416,47 +2137,36 @@ function Queue.keepSave()
   return false
 end
 
--- Checks a stored snapshot field by field and returns a clean copy; raises on anything wrong.
 function Queue.keepParse(data)
   local function bad()
     error("bad snapshot", 0)
   end
 
   local function num(v)
-    if type(v) ~= "number" or v ~= v or v < 0 or v > 1e12 then
-      bad()
-    end
+    if type(v) ~= "number" or v ~= v or v < 0 or v > 1e12 then bad() end
 
     return v
   end
 
   local function str(v)
-    if type(v) ~= "string" then
-      bad()
-    end
+    if type(v) ~= "string" then bad() end
 
     return sub(v, 1, 200)
   end
 
   local function tbl(v, cap)
-    if type(v) ~= "table" or (cap and #v > cap) then
-      bad()
-    end
+    if type(v) ~= "table" or (cap and #v > cap) then bad() end
 
     return v
   end
 
   tbl(data)
 
-  if data.v ~= 1 then
-    bad()
-  end
+  if data.v ~= 1 then bad() end
 
   local clean = { saved = num(data.saved), clock = num(data.clock) }
 
-  if data.since ~= nil then
-    clean.since = num(data.since)
-  end
+  if data.since ~= nil then clean.since = num(data.since) end
 
   for group, fields in pairs({
     sent = { "server", "channel", "whisper" },
@@ -2494,9 +2204,7 @@ function Queue.keepParse(data)
   for index, e in ipairs(tbl(data.ring, RECENT)) do
     tbl(e)
 
-    if type(e.ok) ~= "boolean" then
-      bad()
-    end
+    if type(e.ok) ~= "boolean" then bad() end
 
     clean.ring[index] = {
       at = num(e.at), who = str(e.who), kind = str(e.kind), lane = str(e.lane), op = str(e.op),
@@ -2516,14 +2224,11 @@ function Queue.keepParse(data)
   return clean
 end
 
--- Merges a clean snapshot into the live state; returns the number of history cells restored.
 function Queue.keepMerge(clean)
   local current = now()
   local gap = Queue.wall() - clean.saved
 
-  if gap < 0 then
-    gap = 0
-  end
+  if gap < 0 then gap = 0 end
 
   local delta = current - clean.clock - gap
 
@@ -2542,9 +2247,7 @@ function Queue.keepMerge(clean)
   if clean.since then
     local since = clean.since + delta
 
-    if not statsSince or since < statsSince then
-      statsSince = since
-    end
+    if not statsSince or since < statsSince then statsSince = since end
   end
 
   for _, e in ipairs(clean.lanes) do
@@ -2564,9 +2267,7 @@ function Queue.keepMerge(clean)
     item.max = e.max > item.max and e.max or item.max
     item.last = e.last + delta > item.last and e.last + delta or item.last
 
-    if item.lane == "" then
-      item.lane = e.lane
-    end
+    if item.lane == "" then item.lane = e.lane end
   end
 
   if rCount == 0 and #clean.ring > 0 then
@@ -2602,21 +2303,15 @@ end
 function Queue.keepRestore()
   local kept = Queue.keepStore()
 
-  if not (kept and kept.on == true and type(kept.data) == "table") then
-    return false
-  end
+  if not (kept and kept.on == true and type(kept.data) == "table") then return false end
 
   local ok, clean = pcall(Queue.keepParse, kept.data)
 
-  if not ok then
-    return false
-  end
+  if not ok then return false end
 
   local merged, count = pcall(Queue.keepMerge, clean)
 
-  if not merged then
-    return false
-  end
+  if not merged then return false end
 
   return count
 end
@@ -2636,9 +2331,7 @@ end
 if hooksecurefunc then
   if SendChatMessage then
     hooksecurefunc("SendChatMessage", function(_, kind, _, target)
-      if not sending then
-        Queue.hold("channel", CHAT_PAUSE)
-      end
+      if not sending then Queue.hold("channel", CHAT_PAUSE) end
 
       noteForeign(kind, target, true)
     end)

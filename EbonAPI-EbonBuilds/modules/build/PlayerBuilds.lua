@@ -447,4 +447,13 @@ function PlayerBuilds.Lists()
     return mineList, shared.favorites, shared.received
 end
 
+local api = EbonBuilds.api
+if api then
+    api:TimeFunction("PlayerBuilds.Lists", PlayerBuilds, "Lists")
+    api:TimeFunction("PlayerBuilds.Score", PlayerBuilds, "Score")
+    api:TimeFunction("PlayerBuilds.ClassCounts", PlayerBuilds, "ClassCounts")
+    api:TimeFunction("PlayerBuilds.Filter", PlayerBuilds, "Filter")
+    api:TimeFunction("PlayerBuilds.Stars", PlayerBuilds, "Stars")
+end
+
 return PlayerBuilds

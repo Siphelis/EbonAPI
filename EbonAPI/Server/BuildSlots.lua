@@ -2,19 +2,14 @@ EbonAPI = EbonAPI or {}
 EbonAPI.BuildSlots = {}
 
 local BuildSlots = EbonAPI.BuildSlots
-local Lib = EbonAPI.Lib
-local Ebonhold = EbonAPI.Ebonhold
+local Lib, Ebonhold = EbonAPI.Lib, EbonAPI.Ebonhold
 
 local type, pairs = type, pairs
 
 local function perkService()
   local service = Ebonhold.Service("PerkService")
 
-  if type(service) ~= "table" then
-    return nil
-  end
-
-  return service
+  if type(service) == "table" then return service end
 end
 
 function BuildSlots.GetServerSlots()

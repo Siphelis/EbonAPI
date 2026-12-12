@@ -14,7 +14,7 @@ local cut = 0
 local waves = {}
 local clock, nextWave, nextLeaf, wait, stirred = 0, 0, 0, 0, 0
 
-local function moving() return EbonAPI.Parameters.backgroundAnimations() end
+local function moving() return EbonAPI.Parameters.animating() end
 
 local function pieces(name)
   local data = EbonAPI.LivingTreeData
@@ -55,11 +55,7 @@ local function paint(piece, red, green, blue)
 end
 
 local function shape(distance, edge, fall)
-  if distance < 0 then
-    return exp(-distance * distance / edge)
-  end
-
-  return exp(-distance / fall)
+  return exp(distance < 0 and -distance * distance / edge or -distance / fall)
 end
 
 local function flow(list, curve, gain)
@@ -400,5 +396,5 @@ end
 EbonAPI.LivingPage.add("ashTree", { build = build, open = open, update = update, close = close })
 
 EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-  if name == "backgroundAnimations" then EbonAPI.LivingPage.wake() end
+  if name == "animationQuality" then EbonAPI.LivingPage.wake() end
 end)

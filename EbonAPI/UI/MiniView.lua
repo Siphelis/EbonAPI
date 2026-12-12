@@ -8,6 +8,8 @@ local Kit = EbonAPI.Kit
 local format, min, max = string.format, math.min, math.max
 local pcall, type, tostring, pairs = pcall, type, tostring, pairs
 local S = Bricks.value
+local unpack = unpack
+local EDGES = { { "TOPLEFT", "TOPRIGHT", "SetHeight" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight" }, { "TOPLEFT", "BOTTOMLEFT", "SetWidth" }, { "TOPRIGHT", "BOTTOMRIGHT", "SetWidth" } }
 
 Bricks.CONTRACT.miniview = { "SetViewport", "GetViewport", "Canvas", "Refresh", "PixelToUnit" }
 
@@ -60,31 +62,19 @@ function FUNCTIONS:layoutView()
   box:SetPoint("TOPLEFT", self, "TOPLEFT", left, -top)
   box:SetWidth(rw)
   box:SetHeight(rh)
-  edges[1]:ClearAllPoints()
-  edges[1]:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
-  edges[1]:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
-  edges[1]:SetHeight(edge)
-  edges[2]:ClearAllPoints()
-  edges[2]:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
-  edges[2]:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-  edges[2]:SetHeight(edge)
-  edges[3]:ClearAllPoints()
-  edges[3]:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
-  edges[3]:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
-  edges[3]:SetWidth(edge)
-  edges[4]:ClearAllPoints()
-  edges[4]:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
-  edges[4]:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-  edges[4]:SetWidth(edge)
+  for index = 1, 4 do
+    local e, p1, p2, size = edges[index], unpack(EDGES[index])
+
+    e:ClearAllPoints()
+    e:SetPoint(p1, box, p1, 0, 0)
+    e:SetPoint(p2, box, p2, 0, 0)
+    e[size](e, edge)
+  end
   self.dot:SetWidth(2 * edge)
   self.dot:SetHeight(2 * edge)
   self.dot:ClearAllPoints()
   self.dot:SetPoint("CENTER", box, "CENTER", 0, 0)
-  if self.showDot == false then
-    self.dot:Hide()
-  else
-    self.dot:Show()
-  end
+  self.dot[self.showDot == false and "Hide" or "Show"](self.dot)
   box:Show()
 end
 
@@ -137,12 +127,7 @@ function FUNCTIONS:panFromCursor()
 
   self.lastPx, self.lastPy = px, py
 
-  local xn, yn = self:PixelToUnit(px, py)
-  local spec = self.spec or {}
-
-  if type(spec.onPan) == "function" then
-    pcall(spec.onPan, xn, yn)
-  end
+  self:panTo(px, py)
 end
 
 function FUNCTIONS:panTo(px, py)
@@ -185,7 +170,6 @@ function MiniView.build(parent)
   box.view:SetTexture(Bricks.media("solid"))
   box.view:SetAllPoints(box.viewer)
   Bricks.paint(box.view, "SetVertexColor", viewKey("view"))
-  -- Fill alpha of the view rectangle (mockup: 0.2); absent key = opaque as before.
   local viewAlpha = viewKey("viewAlpha")
   if type(viewAlpha) == "number" then
     EbonAPI.Palette.alpha(box.view, viewAlpha)

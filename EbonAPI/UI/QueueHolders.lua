@@ -1,11 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueTable = EbonAPI.QueueTable or {}
 
--- The holders table of the Fetch tab: one line per holder (name, requests in flight as pips, keys held,
--- state as a pill, last heard). The lines are a pool sized for the visible part of the table, scrolled
--- by the mouse wheel; a line is repainted only when its values, the skin or the width changed.
--- Line shape by skin: widgets.queue.table.style (line, flat, pill), else derived from the shape of the skin.
-
 local QueueTable = EbonAPI.QueueTable
 
 local format, floor, max, min = string.format, math.floor, math.max, math.min
@@ -15,9 +10,7 @@ local MARK = "\194\183"
 local HEAD_GAP = 6
 local PER = 3
 
-local word = EbonAPI.QueueParts.word
-
-local S = EbonAPI.QueueParts.value
+local word, S = EbonAPI.QueueParts.word, EbonAPI.QueueParts.value
 
 local function shapeOf()
   local shape = S("widgets.queue.shape")
@@ -44,7 +37,6 @@ local function styleOf()
   return shape == "round" and "pill" or (shape == "bevel" and "line" or "flat")
 end
 
--- Whole seconds without a decimal ("12 s"), one decimal only when it is not zero ("7,5 s").
 local function secs(n)
   n = floor((tonumber(n) or 0) * 10 + 0.5) / 10
   if n >= 60 then
@@ -70,7 +62,6 @@ local function ago(n)
 end
 
 local function stateOf(row)
-  local QueueParts = EbonAPI.QueueParts
   local muted, slow = tonumber(row.muted), tonumber(row.slow)
 
   if muted and muted > 0 then
@@ -143,22 +134,19 @@ function QueueTable.holders(parent, opts)
 
   local function dressHead()
     local on = gameOn()
-    if gameMode == on then
-      return
-    end
+    if gameMode == on then return end
 
     gameMode = on
+    rule:SetTexture(solid)
     if on then
       for index = 1, #head do
         head[index]:SetTextColor(1, 0.82, 0)
       end
-      rule:SetTexture(solid)
       rule:SetVertexColor(0.5, 0.5, 0.5, 0.8)
     else
       for index = 1, #head do
         Palette.paint(head[index], "SetTextColor", "muted")
       end
-      rule:SetTexture(solid)
       Palette.paint(rule, "SetVertexColor", "borderDim")
     end
   end
@@ -297,11 +285,13 @@ function QueueTable.holders(parent, opts)
       end
     else
       local radius = max(3, min(8, tonumber(S("widgets.queue.radius")) or 6))
+      local quarter = floor(radius / 4)
       row:SetBackdrop({ bgFile = solid, edgeFile = S("media.rounded", solid), edgeSize = radius,
-        insets = { left = floor(radius / 4), right = floor(radius / 4), top = floor(radius / 4), bottom = floor(radius / 4) } })
-      local color = EbonAPI.Palette.THEME.card or EbonAPI.Palette.THEME.bgSoft
+        insets = { left = quarter, right = quarter, top = quarter, bottom = quarter } })
+      local THEME = Palette.THEME
+      local color = THEME.card or THEME.bgSoft
       row:SetBackdropColor(color[1], color[2], color[3], 0.6)
-      local edge = EbonAPI.Palette.THEME.borderDim or color
+      local edge = THEME.borderDim or color
       row:SetBackdropBorderColor(edge[1], edge[2], edge[3], 0.6)
     end
   end
@@ -377,8 +367,9 @@ function QueueTable.holders(parent, opts)
     for slot = 1, min(shown, total) do
       local row = holders.rows[slot] or newRow(slot)
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -rowHeight - 1 - (slot - 1) * rowHeight)
-      row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -rowHeight - 1 - (slot - 1) * rowHeight)
+      local y = -rowHeight - 1 - (slot - 1) * rowHeight
+      row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
+      row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, y)
       row:Show()
       paint(row, holders.list[holders.offset + slot], holders.offset + slot, style, list)
     end
@@ -387,11 +378,7 @@ function QueueTable.holders(parent, opts)
       holders.rows[slot]:Hide()
     end
 
-    if total == 0 then
-      empty:Show()
-    else
-      empty:Hide()
-    end
+    empty[total == 0 and "Show" or "Hide"](empty)
   end
 
   function holders:Scroll(step)

@@ -3,8 +3,7 @@ local Treemap = {}
 EbonAPI.Treemap = Treemap
 
 local floor, min, max = math.floor, math.min, math.max
-local HUGE = math.huge
-local QUANTUM = 1000000
+local HUGE, QUANTUM = math.huge, 1000000
 
 local function valid(v)
   return type(v) == "number" and v == v and v > 0 and v < HUGE
@@ -76,8 +75,7 @@ local function inset(cells, gap)
   if not (type(gap) == "number" and gap > 0) then return cells end
   for i = 1, #cells do
     local c = cells[i]
-    local dx = min(gap / 2, c.w / 2)
-    local dy = min(gap / 2, c.h / 2)
+    local dx, dy = min(gap / 2, c.w / 2), min(gap / 2, c.h / 2)
     c.x, c.y = c.x + dx, c.y + dy
     c.w, c.h = c.w - 2 * dx, c.h - 2 * dy
   end
@@ -93,9 +91,7 @@ function Treemap.layout(items, w, h, gap)
   for i = 1, #list do total = total + list[i].value end
   local scale = w * h / total
   for i = 1, #list do list[i].area = list[i].value * scale end
-  local rect = { x = 0, y = 0, w = w, h = h }
-  local row = {}
-  local i = 1
+  local rect, row, i = { x = 0, y = 0, w = w, h = h }, {}, 1
   while i <= #list do
     local item = list[i]
     local side = min(rect.w, rect.h)
@@ -119,12 +115,8 @@ function Treemap.layout(items, w, h, gap)
   return inset(out, gap)
 end
 
-local function quantum(v)
-  return floor(v * QUANTUM + 0.5) / QUANTUM
-end
-
 local function round(v)
-  return floor(quantum(v) + 0.5)
+  return floor(floor(v * QUANTUM + 0.5) / QUANTUM + 0.5)
 end
 
 function Treemap.snap(cells)

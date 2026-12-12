@@ -14,17 +14,13 @@ local index, indexData = nil, nil
 local function portalData()
   local pe = _G.ProjectEbonhold
 
-  if type(pe) == "table" and type(pe.PortalData) == "table" then
-    return pe.PortalData
-  end
+  if type(pe) == "table" and type(pe.PortalData) == "table" then return pe.PortalData end
 
   return nil
 end
 
 local function indexOf(data)
-  if index and indexData == data then
-    return index
-  end
+  if index and indexData == data then return index end
 
   index, indexData = {}, data
 
@@ -69,9 +65,7 @@ local function build()
 
         if entry.map == mapId then
           if deadline and now < deadline then
-            if not nextExpiry or deadline < nextExpiry then
-              nextExpiry = deadline
-            end
+            if not nextExpiry or deadline < nextExpiry then nextExpiry = deadline end
           else
             list[#list + 1] = entry
           end
@@ -86,9 +80,7 @@ local function build()
 end
 
 function Portals.Open()
-  if mapId == nil then
-    return nil
-  end
+  if mapId == nil then return nil end
 
   if not cache or cacheData ~= portalData() or (cacheUntil and GetTime() >= cacheUntil) then
     build()
@@ -119,9 +111,7 @@ end
 local function decodeList(body)
   local map, list = match(body or "", "^(%d+)|(.*)$")
 
-  if not map then
-    return nil, "bad_list"
-  end
+  if not map then return nil, "bad_list" end
 
   local ids = match(list, "^open|(.*)$")
 
@@ -141,9 +131,7 @@ end
 local function decodeState(body)
   local map, list = match(body or "", "^(%d+)|(.*)$")
 
-  if not map then
-    return nil, "bad_state"
-  end
+  if not map then return nil, "bad_state" end
 
   return { map = tonumber(map), entries = parseEntries(list) }
 end
@@ -151,9 +139,7 @@ end
 local function decodeId(body)
   local map, id = match(body or "", "^(%d+)|(%d+)$")
 
-  if not id then
-    return nil, "bad_id"
-  end
+  if not id then return nil, "bad_id" end
 
   return { map = tonumber(map), id = tonumber(id) }
 end
@@ -167,9 +153,7 @@ local function applyList(value)
     local now = GetTime()
 
     for _, pair in ipairs(value.closed) do
-      if pair[2] > 0 then
-        closedUntil[pair[1]] = now + pair[2]
-      end
+      if pair[2] > 0 then closedUntil[pair[1]] = now + pair[2] end
     end
   end
 
@@ -177,9 +161,7 @@ local function applyList(value)
 end
 
 local function applyState(value)
-  if mapId == nil or value.map ~= mapId then
-    return
-  end
+  if mapId == nil or value.map ~= mapId then return end
 
   local now = GetTime()
 
@@ -189,24 +171,18 @@ local function applyState(value)
 
     closedUntil[id] = shut and (now + secs) or nil
 
-    if openSet then
-      openSet[id] = (not shut) or nil
-    end
+    if openSet then openSet[id] = (not shut) or nil end
   end
 
   touch()
 end
 
 local function applySeen(value)
-  if mapId == nil then
-    return
-  end
+  if mapId == nil then return end
 
   closedUntil[value.id] = nil
 
-  if openSet then
-    openSet[value.id] = true
-  end
+  if openSet then openSet[value.id] = true end
 
   touch()
 end

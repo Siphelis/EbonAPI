@@ -10,11 +10,6 @@ local L = EbonAPI.L
 local ipairs, type = ipairs, type
 local S = EbonAPI.Skins.value
 
--- Multi-select for the quest log of the game. An interrupt switch beside the quest counter turns on a check
--- box on each quest (left, in the empty margin) and on each category (right), and replaces the Abandon
--- button by "Abandon (n)". Nothing is moved: the title, the +/- sign and the text anchor stay where the
--- game puts them. A quest is its questID and a category its rank; a title is never used to find anything.
-
 local CHECK_ON = "Interface\\Buttons\\UI-CheckBox-Check"
 local CHECK_PARTIAL = "Interface\\Buttons\\UI-CheckBox-Check-Disabled"
 local GAP = 6
@@ -45,7 +40,6 @@ local function refreshToggle()
 
   if not frame or not frame:IsShown() or (quests or 0) == 0 then
     toggle:Hide()
-
     return
   end
 
@@ -65,17 +59,13 @@ local function rankMap()
       map[index] = rank
     end
   end
-
   return map
 end
 
 local function categoryOf(rank)
   for _, category in ipairs(QuestLog.last or {}) do
-    if category.rank == rank then
-      return category
-    end
+    if category.rank == rank then return category end
   end
-
   return nil
 end
 
@@ -85,9 +75,7 @@ local function onCheckClick(self)
   local _, _, _, _, isHeader, isCollapsed, _, _, questID = GetQuestLogTitle(index)
 
   if isHeader then
-    if isCollapsed or not QuestLog.last then
-      QuestLog.read()
-    end
+    if isCollapsed or not QuestLog.last then QuestLog.read() end
 
     local category = categoryOf(rankMap()[index])
     local ids, all = {}, true
@@ -113,7 +101,6 @@ local function buildCheck(row)
   check:SetScript("OnClick", onCheckClick)
   check.partial = false
   row.ebonapiCheck = check
-
   return check
 end
 
@@ -123,7 +110,6 @@ local function decorateRow(row, ranks)
 
   if not row:IsShown() or index > (GetNumQuestLogEntries()) then
     check:Hide()
-
     return
   end
 
@@ -138,9 +124,7 @@ local function decorateRow(row, ranks)
     for _, quest in ipairs(category and category.quests or {}) do
       total = total + 1
 
-      if QuestLog.isChecked(quest.questID) then
-        marked = marked + 1
-      end
+      if QuestLog.isChecked(quest.questID) then marked = marked + 1 end
     end
 
     check:SetPoint("RIGHT", row, "RIGHT", -2, 0)
@@ -153,9 +137,7 @@ local function decorateRow(row, ranks)
     check:SetCheckedTexture(CHECK_ON)
     check:SetChecked(questID and QuestLog.isChecked(questID) or false)
 
-    if row.groupMates then
-      row.groupMates:Hide()
-    end
+    if row.groupMates then row.groupMates:Hide() end
   end
 
   lockWhenBusy(check)
@@ -166,32 +148,25 @@ local function hideChecks()
   local scroll = api("QuestLogScrollFrame")
 
   for _, row in ipairs(scroll and scroll.buttons or {}) do
-    if row.ebonapiCheck then
-      row.ebonapiCheck:Hide()
-    end
+    if row.ebonapiCheck then row.ebonapiCheck:Hide() end
   end
 end
 
 local function decorate()
-  if not installed or QuestLog.reading then
-    return
-  end
+  if not installed or QuestLog.reading then return end
 
   refreshToggle()
   refreshAbandon()
 
   if not enabled then
     hideChecks()
-
     return
   end
 
   if not EbonAPI.QuestLogSelection.busy() then
     local _, quests = GetNumQuestLogEntries()
 
-    if quests ~= QuestLog.count then
-      QuestLog.read()
-    end
+    if quests ~= QuestLog.count then QuestLog.read() end
   end
 
   local ranks = rankMap()
@@ -233,13 +208,9 @@ local function buildToggle(frame)
 
   local map = api("QuestLogFrameShowMapButton")
 
-  if map then
-    toggle.label:SetPoint("RIGHT", map, "LEFT", -GAP, 1)
-  end
+  if map then toggle.label:SetPoint("RIGHT", map, "LEFT", -GAP, 1) end
 
-  if toggle.label.SetWordWrap then
-    toggle.label:SetWordWrap(false)
-  end
+  if toggle.label.SetWordWrap then toggle.label:SetWordWrap(false) end
 
   Locale.bind("EbonAPI", toggle.label, "QUESTLOG_MULTI")
 

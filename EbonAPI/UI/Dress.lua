@@ -1,7 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Dress = {}
 
-
 local Dress = EbonAPI.Dress
 local Lib = EbonAPI.Lib
 local Log = EbonAPI.Log
@@ -65,7 +64,6 @@ local bandBar = nil
 local applyPages
 local tilesApply, tilesRelease
 
-
 local function list(...)
   return { n = select("#", ...), ... }
 end
@@ -73,27 +71,27 @@ Dress.list = list
 
 local GET, SET = {}, {}
 
-function GET.alpha(region) return region:GetAlpha() end
-Dress.getAlpha = GET.alpha
-function SET.alpha(region, value) region:SetAlpha(value) end
-Dress.setAlpha = SET.alpha
+local function simple(prop, g, s)
+  GET[prop] = function(region) return region[g](region) end
+  SET[prop] = function(region, value) region[s](region, value) end
+end
+
+local function color(prop, g, s)
+  GET[prop] = function(region) return list(region[g](region)) end
+  SET[prop] = function(region, value) region[s](region, value[1], value[2], value[3], value[4]) end
+end
+
+simple("alpha", "GetAlpha", "SetAlpha")
+Dress.getAlpha, Dress.setAlpha = GET.alpha, SET.alpha
 
 function GET.shown(region) return region:IsShown() and true or false end
 
-function SET.shown(region, value)
-  if value then
-    region:Show()
-  else
-    region:Hide()
-  end
-end
+SET.shown = Lib.setShown
 
 function GET.font(region) return list(region:GetFont()) end
 
 function SET.font(region, value)
-  if value[1] then
-    region:SetFont(value[1], value[2], value[3])
-  end
+  if value[1] then region:SetFont(value[1], value[2], value[3]) end
 end
 
 function GET.shadow(region)
@@ -108,13 +106,9 @@ function SET.shadow(region, value)
   region:SetShadowColor(value[3] or 0, value[4] or 0, value[5] or 0, value[6] or 0)
 end
 
-function GET.textColor(region) return list(region:GetTextColor()) end
-function SET.textColor(region, value) region:SetTextColor(value[1], value[2], value[3], value[4]) end
-function GET.text(region) return region:GetText() end
-function SET.text(region, value) region:SetText(value) end
-
-function GET.justify(region) return region:GetJustifyH() end
-function SET.justify(region, value) region:SetJustifyH(value) end
+color("textColor", "GetTextColor", "SetTextColor")
+simple("text", "GetText", "SetText")
+simple("justify", "GetJustifyH", "SetJustifyH")
 
 function GET.points(region)
   local out = { n = region:GetNumPoints() }
@@ -138,16 +132,12 @@ function SET.points(region, value)
 end
 Dress.setPoints = SET.points
 
-function GET.width(region) return region:GetWidth() end
-function SET.width(region, value) region:SetWidth(value) end
-function GET.height(region) return region:GetHeight() end
-function SET.height(region, value) region:SetHeight(value) end
-function GET.texture(region) return region:GetTexture() end
-function SET.texture(region, value) region:SetTexture(value) end
+simple("width", "GetWidth", "SetWidth")
+simple("height", "GetHeight", "SetHeight")
+simple("texture", "GetTexture", "SetTexture")
 function GET.coords(region) return list(region:GetTexCoord()) end
 function SET.coords(region, value) region:SetTexCoord(unpack(value, 1, value.n)) end
-function GET.vertex(region) return list(region:GetVertexColor()) end
-function SET.vertex(region, value) region:SetVertexColor(value[1], value[2], value[3], value[4]) end
+color("vertex", "GetVertexColor", "SetVertexColor")
 function GET.mouse(region) return region:IsMouseEnabled() and true or false end
 function SET.mouse(region, value) region:EnableMouse(value) end
 
@@ -158,17 +148,12 @@ function GET.bar(region)
 end
 
 function SET.bar(region, value) region:SetStatusBarTexture(value) end
-function GET.barColor(region) return list(region:GetStatusBarColor()) end
-function SET.barColor(region, value) region:SetStatusBarColor(value[1], value[2], value[3], value[4]) end
+color("barColor", "GetStatusBarColor", "SetStatusBarColor")
 
 local function same(a, b)
-  if a == b then
-    return true
-  end
+  if a == b then return true end
 
-  if type(a) == "number" and type(b) == "number" then
-    return abs(a - b) < 0.0005
-  end
+  if type(a) == "number" and type(b) == "number" then return abs(a - b) < 0.0005 end
 
   if type(a) ~= "table" or type(b) ~= "table" or a.n == nil or b.n == nil or getmetatable(a) or getmetatable(b)
       or a.n ~= b.n then
@@ -176,9 +161,7 @@ local function same(a, b)
   end
 
   for index = 1, a.n do
-    if not same(a[index], b[index]) then
-      return false
-    end
+    if not same(a[index], b[index]) then return false end
   end
 
   return true
@@ -232,9 +215,7 @@ local function peValue(region, prop)
   local entry = kept and kept[prop]
   local value = GET[prop](region)
 
-  if entry and entry.done and same(value, entry.mine) then
-    return entry.orig
-  end
+  if entry and entry.done and same(value, entry.mine) then return entry.orig end
 
   return value
 end
@@ -244,16 +225,13 @@ local function restore()
     local region = order[index]
 
     for prop, entry in pairs(memory[region]) do
-      if entry.done and same(GET[prop](region), entry.mine) then
-        SET[prop](region, entry.orig)
-      end
+      if entry.done and same(GET[prop](region), entry.mine) then SET[prop](region, entry.orig) end
     end
 
     memory[region] = nil
     order[index] = nil
   end
 end
-
 
 local seen = setmetatable({}, WEAK)
 
@@ -286,11 +264,8 @@ local function drawn(region, pattern)
 end
 
 local function want(ok, piece)
-  if not ok then
-    error({ piece = piece }, 0)
-  end
+  if not ok then error({ piece = piece }, 0) end
 end
-
 
 local function bare(frame, piece)
   want(framed[frame] or worn[frame] or not frame:GetBackdrop(), piece)
@@ -300,9 +275,7 @@ function texturesOf(frame, layer, pattern)
   local out = {}
 
   for _, region in ipairs(original(frame).regions) do
-    if isType(region, "Texture") and region:GetDrawLayer() == layer and (not pattern or drawn(region, pattern)) then
-      out[#out + 1] = region
-    end
+    if isType(region, "Texture") and region:GetDrawLayer() == layer and (not pattern or drawn(region, pattern)) then out[#out + 1] = region end
   end
 
   return out
@@ -312,9 +285,7 @@ local function textsOf(frame)
   local out = {}
 
   for _, region in ipairs(original(frame).regions) do
-    if isType(region, "FontString") then
-      out[#out + 1] = region
-    end
+    if isType(region, "FontString") then out[#out + 1] = region end
   end
 
   return out
@@ -355,9 +326,7 @@ local function scanFrame(frame, P)
   end
 
   for _, text in ipairs(textsOf(frame)) do
-    if text ~= frame.cacheInfo and text ~= frame.resets then
-      titles[#titles + 1] = text
-    end
+    if text ~= frame.cacheInfo and text ~= frame.resets then titles[#titles + 1] = text end
   end
 
   want(#chrome == 12, "chrome")
@@ -389,9 +358,7 @@ local function scanFrame(frame, P)
   for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
     local texture = cross[getter](cross)
 
-    if texture then
-      parts[#parts + 1] = texture
-    end
+    if texture then parts[#parts + 1] = texture end
   end
 
   P.cross = { button = cross, parts = parts }
@@ -409,15 +376,11 @@ local function scanBand(frame, P)
   local tracks, borders = {}, texturesOf(bar, "OVERLAY", ART.barBorder)
 
   for _, region in ipairs(texturesOf(bar, "BACKGROUND")) do
-    if region ~= fill then
-      tracks[#tracks + 1] = region
-    end
+    if region ~= fill then tracks[#tracks + 1] = region end
   end
 
   want(fill ~= nil and #tracks == 1 and #borders == 1, "cacheBar")
-  if not bar.kitNative then
-    bare(bar, "cacheBar")
-  end
+  if not bar.kitNative then bare(bar, "cacheBar") end
   P.bar = { bar = bar, track = tracks[1], border = borders[1], text = bar.text }
 end
 
@@ -445,33 +408,23 @@ local function scanItem(child)
 
   want(isType(child.text, "FontString") and #lines == 1, "header")
 
-  if isType(child, "Button") then
-    want(isType(child.toggle, "Texture"), "header")
-  end
+  if isType(child, "Button") then want(isType(child.toggle, "Texture"), "header") end
 
   return { header = child, line = lines[1] }
 end
 
 function markOf(child)
-  if child.spec and child.owner then
-    return nil
-  end
+  if child.spec and child.owner then return nil end
 
   if isType(child, "Button") then
-    if child.bg ~= nil or child.glow ~= nil or child.edge ~= nil or child.badge ~= nil then
-      return "row"
-    end
+    if child.bg ~= nil or child.glow ~= nil or child.edge ~= nil or child.badge ~= nil then return "row" end
 
-    if isType(child.text, "FontString") and isType(child.toggle, "Texture") and #texturesOf(child, "ARTWORK") == 1 then
-      return "header"
-    end
+    if isType(child.text, "FontString") and isType(child.toggle, "Texture") and #texturesOf(child, "ARTWORK") == 1 then return "header" end
 
     return nil
   end
 
-  if isType(child, "Frame") and isType(child.text, "FontString") and #texturesOf(child, "ARTWORK") > 0 then
-    return "header"
-  end
+  if isType(child, "Frame") and isType(child.text, "FontString") and #texturesOf(child, "ARTWORK") > 0 then return "header" end
 
   return nil
 end
@@ -482,9 +435,7 @@ end
 
 local function anyShown(pieces, key)
   for _, piece in ipairs(pieces) do
-    if piece[key]:IsShown() then
-      return true
-    end
+    if piece[key]:IsShown() then return true end
   end
 
   return false
@@ -527,16 +478,12 @@ local function scanList(frame, P)
     local opened = false
 
     for _, piece in ipairs(P.headers) do
-      if piece.header:IsShown() and piece.header.open ~= false then
-        opened = true
-      end
+      if piece.header:IsShown() and piece.header.open ~= false then opened = true end
     end
 
     want(anyShown(P.headers, "header"), "header")
 
-    if opened then
-      want(anyShown(P.rows, "row"), "row")
-    end
+    if opened then want(anyShown(P.rows, "row"), "row") end
   end
 end
 
@@ -559,9 +506,7 @@ local function scanPanel(frame, P)
   want(isType(strip, "Frame"), "panel.strip")
 
   for _, child in ipairs(original(panel).children) do
-    if child ~= strip and isType(child, "Frame") then
-      boxes[#boxes + 1] = child
-    end
+    if child ~= strip and isType(child, "Frame") then boxes[#boxes + 1] = child end
   end
 
   want(#boxes == 1 and #texturesOf(boxes[1], "OVERLAY", ART.frame) == 8, "panel.frame")
@@ -577,9 +522,7 @@ local function scanPanel(frame, P)
   end
 
   for _, text in ipairs(textsOf(strip)) do
-    if not known[text] then
-      heads[#heads + 1] = text
-    end
+    if not known[text] then heads[#heads + 1] = text end
   end
 
   local shades, rules = texturesOf(strip, "BACKGROUND"), texturesOf(strip, "BORDER")
@@ -603,6 +546,21 @@ local function scanPanel(frame, P)
   }
 end
 
+local function tabParts(name, strict)
+  local parts, whole = {}, true
+
+  for _, part in ipairs(TAB_PARTS) do
+    local texture = frameOf(name .. part)
+    local ok = isType(texture, "Texture") and drawn(texture, ART.tab)
+
+    if strict then want(ok, "tabs") end
+
+    whole, parts[part] = whole and ok, texture
+  end
+
+  return parts, whole
+end
+
 local function scanTabs(P)
   P.tabs = {}
 
@@ -610,20 +568,11 @@ local function scanTabs(P)
     local name = FRAME .. "Tab" .. index
     local tab = frameOf(name)
 
-    if not tab then
-      break
-    end
-
-    local parts = {}
+    if not tab then break end
 
     want(isType(tab, "Button") and isType(frameOf(name .. "Text"), "FontString"), "tabs")
 
-    for _, part in ipairs(TAB_PARTS) do
-      local texture = frameOf(name .. part)
-
-      want(isType(texture, "Texture") and drawn(texture, ART.tab), "tabs")
-      parts[part] = texture
-    end
+    local parts = tabParts(name, true)
 
     P.tabs[index] = { button = tab, parts = parts, text = frameOf(name .. "Text"), glow = tab:GetHighlightTexture() }
   end
@@ -634,19 +583,9 @@ local function scanTabs(P)
   local zone = frameOf(zoneName)
 
   if zone and isType(zone, "Button") and isType(frameOf(zoneName .. "Text"), "FontString") then
-    local zoneParts = {}
-    local whole = true
+    local zoneParts, whole = tabParts(zoneName)
 
-    for _, part in ipairs(TAB_PARTS) do
-      local texture = frameOf(zoneName .. part)
-
-      whole = whole and isType(texture, "Texture") and drawn(texture, ART.tab)
-      zoneParts[part] = texture
-    end
-
-    if whole then
-      P.tabs[#P.tabs + 1] = { button = zone, parts = zoneParts, text = frameOf(zoneName .. "Text"), glow = zone:GetHighlightTexture() }
-    end
+    if whole then P.tabs[#P.tabs + 1] = { button = zone, parts = zoneParts, text = frameOf(zoneName .. "Text"), glow = zone:GetHighlightTexture() } end
   end
 end
 
@@ -663,7 +602,6 @@ function scan(frame)
 end
 end
 
-
 local plate = nil
 local overlays = {}
 local looks = {}
@@ -676,9 +614,7 @@ local function recode(text)
   return (gsub(text, "|c[fF][fF](%x%x%x%x%x%x)", function(hex)
     local key = CODES[lower(hex)]
 
-    if key then
-      return Palette.code(key)
-    end
+    if key then return Palette.code(key) end
   end))
 end
 
@@ -687,27 +623,23 @@ local function recodeText(text)
   local kept = memory[text]
   local entry = kept and kept.text
 
-  if not value then
-    return
-  end
+  if not value then return end
 
   local source = value
 
-  if entry and entry.done and value == entry.mine and type(entry.orig) == "string" then
-    source = entry.orig
-  end
+  if entry and entry.done and value == entry.mine and type(entry.orig) == "string" then source = entry.orig end
 
   local coded = recode(source)
 
-  if coded ~= value then
-    set(text, "text", coded)
-  end
+  if coded ~= value then set(text, "text", coded) end
 end
 
 local function hide(region)
-  if region and region:GetAlpha() ~= 0 then
-    set(region, "alpha", 0)
-  end
+  if region and region:GetAlpha() ~= 0 then set(region, "alpha", 0) end
+end
+
+local function hideAll(regions)
+  for _, region in ipairs(regions) do hide(region) end
 end
 
 local function restyle(text, roleKey, key)
@@ -722,9 +654,7 @@ end
 function Dress.guard(owner, fn, ...)
   local ok, result = pcall(fn, ...)
 
-  if not ok then
-    Lib.report(result, owner)
-  end
+  if not ok then Lib.report(result, owner) end
 
   return ok, result
 end
@@ -742,22 +672,16 @@ local function hook(object, script, name, fn)
     hooked[object] = done
   end
 
-  if done[key] then
-    return
-  end
+  if done[key] then return end
 
   done[key] = true
   object:HookScript(script, function(...)
-    if dressed then
-      attempt(fn, ...)
-    end
+    if dressed then attempt(fn, ...) end
   end)
 end
 
 local function skinTip()
-  if not S("widgets.tooltip.skinned") or not GameTooltip or not GameTooltip.SetBackdropColor then
-    return
-  end
+  if not S("widgets.tooltip.skinned") or not GameTooltip or not GameTooltip.SetBackdropColor then return end
 
   local bg, border = THEME.bg, THEME.border
 
@@ -774,31 +698,23 @@ local function mute(frame)
 end
 Dress.mute = mute
 
+local FOLLOW = {
+  { "OnEnter", true }, { "OnLeave", false, false }, { "OnMouseDown", nil, true }, { "OnMouseUp", nil, false },
+}
+
 local function follow(button)
-  hook(button, "OnEnter", "overlay", function(self)
-    local widget = overlays[self]
+  for _, item in ipairs(FOLLOW) do
+    local over, down = item[2], item[3]
 
-    widget.hovered = true
-    widget:Visual()
-  end)
-  hook(button, "OnLeave", "overlay", function(self)
-    local widget = overlays[self]
+    hook(button, item[1], "overlay", function(self)
+      local widget = overlays[self]
 
-    widget.hovered, widget.pressed = false, false
-    widget:Visual()
-  end)
-  hook(button, "OnMouseDown", "overlay", function(self)
-    local widget = overlays[self]
+      if over ~= nil then widget.hovered = over end
+      if down ~= nil then widget.pressed = down end
 
-    widget.pressed = true
-    widget:Visual()
-  end)
-  hook(button, "OnMouseUp", "overlay", function(self)
-    local widget = overlays[self]
-
-    widget.pressed = false
-    widget:Visual()
-  end)
+      widget:Visual()
+    end)
+  end
 end
 
 local function overlay(button, slot)
@@ -841,9 +757,7 @@ local function wear(host, slot, guards, finish, dynamic)
 
   worn[host] = true
 
-  if finish then
-    finish(look)
-  end
+  if finish then finish(look) end
 
   for region, props in pairs(watched) do
     commit(region, unpack(props))
@@ -906,15 +820,11 @@ local function seat(button, widget, key, left, top, right, bottom, borderKey)
   under:ClearAllPoints()
   under:SetAllPoints(widget)
 
-  if gap ~= 0 then
-    lift(widget, gap)
-  end
+  if gap ~= 0 then lift(widget, gap) end
 end
 
 local function dressButton(piece)
-  for _, part in ipairs(piece.parts) do
-    hide(part)
-  end
+  hideAll(piece.parts)
 
   conceal(piece.text)
 
@@ -974,7 +884,6 @@ function Dress.replaceAll(on)
   EbonAPI.Common.set("dress.replaceAll", on and true or false)
 end
 
-
 local portraitPaths = setmetatable({}, { __mode = "k" })
 local portraitListeners = {}
 
@@ -988,9 +897,7 @@ end
 
 if type(hooksecurefunc) == "function" and type(SetPortraitToTexture) == "function" then
   hooksecurefunc("SetPortraitToTexture", function(texture, path)
-    if type(path) ~= "string" or not texture then
-      return
-    end
+    if type(path) ~= "string" or not texture then return end
 
     portraitPaths[texture] = path
 
@@ -1023,9 +930,7 @@ local function dressPortrait(P)
   frameIt(box, "flat", "card", "border")
   box:SetFrameLevel(frame:GetFrameLevel() + EbonAPI.Common.get("board.levelBox"))
 
-  if path then
-    box:SetIcon(path)
-  end
+  if path then box:SetIcon(path) end
 
   hide(native)
 end
@@ -1033,9 +938,7 @@ end
 function Dress.middleOffset(object, frame)
   local top, bottom, base = object:GetTop(), object:GetBottom(), frame:GetTop()
 
-  if top and bottom and base then
-    return (top + bottom) / 2 - base
-  end
+  if top and bottom and base then return (top + bottom) / 2 - base end
 
   return 0
 end
@@ -1065,9 +968,7 @@ local function dressTitle(P, keep)
 
   if P.anchor then return end
 
-  if S("header.title.align") == "CENTER" then
-    return
-  end
+  if S("header.title.align") == "CENTER" then return end
 
   set(title, "justify", "LEFT")
 
@@ -1075,22 +976,16 @@ local function dressTitle(P, keep)
     local y = Dress.middleOffset(title, P.frame)
     local x = Dress.controlsEdge()
 
-    if S("header.controls") == "LEFT" then
-      x = x + S("header.close.width") + S("header.spacing")
-    end
+    if S("header.controls") == "LEFT" then x = x + S("header.close.width") + S("header.spacing") end
 
-    if P.clear then
-      x = max(x, P.clear + EbonAPI.Common.get("journal.title.gap") + S("journal.title.gapAdd"))
-    end
+    if P.clear then x = max(x, P.clear + EbonAPI.Common.get("journal.title.gap") + S("journal.title.gapAdd")) end
 
     set(title, "points", { n = 1, { "LEFT", P.frame, "TOPLEFT", x, y } })
   end
 end
 
 local function dressCross(P)
-  for _, part in ipairs(P.cross.parts) do
-    hide(part)
-  end
+  hideAll(P.cross.parts)
 
   local button, frame = P.cross.button, P.frame
   local cross = overlay(button, "close")
@@ -1128,9 +1023,7 @@ local function dressFrame(P)
 
   plate:Show()
 
-  for _, region in ipairs(P.chrome) do
-    hide(region)
-  end
+  hideAll(P.chrome)
 
   dressPortrait(P)
 
@@ -1155,9 +1048,7 @@ local function dressBand(P)
     local mine = bandBar
 
     if mine and mine.bar == band.bar then
-      if band.bar.text == mine.before then
-        band.bar.text = mine.kitText
-      end
+      if band.bar.text == mine.before then band.bar.text = mine.kitText end
     else
       mine = { bar = band.bar, before = band.bar.text }
       bandBar = mine
@@ -1201,19 +1092,16 @@ local function dressScroll(P)
   commit(piece.bar, "width")
 end
 
+local BADGES = {
+  { "criteria%-check", "ready" }, { "dailyactivequesticon", "dailyActive" }, { "activequesticon", "active" },
+  { "dailyquesticon", "daily" }, { "availablequesticon", "take" },
+}
+
 local function badgeOf(texture)
   local path = lower(texture:GetTexture() or "")
 
-  if find(path, "criteria%-check") then
-    return "ready"
-  elseif find(path, "dailyactivequesticon") then
-    return "dailyActive"
-  elseif find(path, "activequesticon") then
-    return "active"
-  elseif find(path, "dailyquesticon") then
-    return "daily"
-  elseif find(path, "availablequesticon") then
-    return "take"
+  for _, badge in ipairs(BADGES) do
+    if find(path, badge[1]) then return badge[2] end
   end
 
   return nil
@@ -1230,20 +1118,17 @@ local function hover(row, state)
   commit(row.title, "textColor")
 end
 
+local function costTip()
+  EbonAPI.Replace.tooltipCost(GameTooltip)
+end
+
 local function dressRow(piece)
   local row = piece.row
 
-  for _, part in ipairs(row.bg) do
-    hide(part)
-  end
+  hideAll(row.bg)
+  hideAll(row.edge)
 
-  for _, line in ipairs(row.edge) do
-    hide(line)
-  end
-
-  if select(4, row.glow:GetVertexColor()) ~= 0 then
-    set(row.glow, "vertex", list(0, 0, 0, 0))
-  end
+  if select(4, row.glow:GetVertexColor()) ~= 0 then set(row.glow, "vertex", list(0, 0, 0, 0)) end
 
   hide(piece.ring)
   hide(row.badge)
@@ -1262,9 +1147,7 @@ local function dressRow(piece)
       for _, prop in ipairs(props) do
         local entry = memory[region] and memory[region][prop]
 
-        if entry then
-          SET[prop](region, entry.orig)
-        end
+        if entry then SET[prop](region, entry.orig) end
       end
     end
   end, { [row.title] = { "textColor" } })
@@ -1272,14 +1155,8 @@ local function dressRow(piece)
   hook(row, "OnEnter", "hover", function(self)
     hover(self, true)
   end)
-  hook(row, "OnEnter", "cost", function()
-    EbonAPI.Replace.tooltipCost(GameTooltip)
-  end)
-  if row.unlockBtn then
-    hook(row.unlockBtn, "OnEnter", "cost", function()
-      EbonAPI.Replace.tooltipCost(GameTooltip)
-    end)
-  end
+  hook(row, "OnEnter", "cost", costTip)
+  if row.unlockBtn then hook(row.unlockBtn, "OnEnter", "cost", costTip) end
   hook(row, "OnLeave", "hover", function(self)
     hover(self, false)
   end)
@@ -1332,9 +1209,7 @@ end
 local function offset(region)
   local point = peValue(region, "points")[1]
 
-  if not point then
-    return 0, 0
-  end
+  if not point then return 0, 0 end
 
   return -(point[5] or 0), point[4] or 0
 end
@@ -1343,30 +1218,22 @@ local function relayout(P)
   local rowHeight, gap, headHeight = S("board.pe.row"), S("board.pe.gap"), S("board.pe.head")
   local items = {}
 
-  for _, piece in ipairs(P.headers) do
-    if piece.header:IsShown() then
-      local y, x = offset(piece.header)
+  for _, group in ipairs({ { P.headers, "header", true }, { P.rows, "row" } }) do
+    for _, piece in ipairs(group[1]) do
+      local region = piece[group[2]]
 
-      items[#items + 1] = { region = piece.header, y = y, x = x, header = true }
+      if region:IsShown() then
+        local y, x = offset(region)
+
+        items[#items + 1] = { region = region, y = y, x = x, header = group[3] }
+      end
     end
   end
 
-  for _, piece in ipairs(P.rows) do
-    if piece.row:IsShown() then
-      local y, x = offset(piece.row)
-
-      items[#items + 1] = { region = piece.row, y = y, x = x }
-    end
-  end
-
-  if #items == 0 then
-    return
-  end
+  if #items == 0 then return end
 
   table.sort(items, function(a, b)
-    if a.y ~= b.y then
-      return a.y < b.y
-    end
+    if a.y ~= b.y then return a.y < b.y end
 
     return a.header and not b.header
   end)
@@ -1380,9 +1247,7 @@ local function relayout(P)
     if item.header then
       peHead = peHead or own
 
-      if peGap == nil and following and not following.header then
-        peGap = following.y - item.y - own
-      end
+      if peGap == nil and following and not following.header then peGap = following.y - item.y - own end
     else
       peRow = peRow or own
     end
@@ -1397,9 +1262,7 @@ local function relayout(P)
 
   for index, item in ipairs(items) do
     if item.header then
-      if index > 1 then
-        y = y + 4
-      end
+      if index > 1 then y = y + 4 end
 
       set(item.region, "points", { n = 1, list("TOPLEFT", P.content, "TOPLEFT", item.x, -y) })
       set(item.region, "height", headHeight)
@@ -1411,9 +1274,7 @@ local function relayout(P)
     end
   end
 
-  if #items > 0 then
-    y = y + 4
-  end
+  if #items > 0 then y = y + 4 end
 
   set(P.content, "height", max(1, y))
 end
@@ -1449,21 +1310,14 @@ local function dressPanel(P)
   local piece = P.panel
   local panel, strip = piece.panel, piece.strip
 
-  for _, region in ipairs(piece.papers) do
-    hide(region)
-  end
-
-  for _, region in ipairs(piece.outlines) do
-    hide(region)
-  end
+  hideAll(piece.papers)
+  hideAll(piece.outlines)
 
   frameIt(panel, "small", S("board.panel.color"), S("board.panel.border"))
   hide(piece.frame)
 
   for _, region in ipairs({ piece.frame:GetRegions() }) do
-    if isType(region, "Texture") then
-      hide(region)
-    end
+    if isType(region, "Texture") then hide(region) end
   end
 
   do
@@ -1477,9 +1331,7 @@ local function dressPanel(P)
       return box
     end)
 
-    if panel.map and panel.map.GetFrameLevel then
-      picture:SetFrameLevel(panel.map:GetFrameLevel() + EbonAPI.Common.get("board.levelMap"))
-    end
+    if panel.map and panel.map.GetFrameLevel then picture:SetFrameLevel(panel.map:GetFrameLevel() + EbonAPI.Common.get("board.levelMap")) end
 
     wear(picture, "picture", {})
   end
@@ -1533,13 +1385,9 @@ local function followTab(button, widget)
     hooksecurefunc(widget, "SetSelected", function(_, selected)
       local under = extras[button]
 
-      if not dressed or not under or not under.SetBackdropColor then
-        return
-      end
+      if not dressed or not under or not under.SetBackdropColor then return end
 
-      if not EbonAPI.Window.detached("nav") then
-        return
-      end
+      if not EbonAPI.Window.detached("nav") then return end
 
       attempt(Dress.paintUnder, under, selected)
     end)
@@ -1575,9 +1423,7 @@ function tabSeat.fit(button, widget)
   local need = widget:TextWidth() + left - right + 2 * tabSeat.pad()
   local height = math.ceil(widget.label:GetStringHeight() or 0) + 2 * tabSeat.margin() - top + bottom
 
-  if button:GetWidth() < need then
-    button:SetWidth(need)
-  end
+  if button:GetWidth() < need then button:SetWidth(need) end
 
   button:SetHeight(height)
 end
@@ -1604,9 +1450,7 @@ end
 
 local function dressTabs(P)
   for index, tab in ipairs(P.tabs) do
-    if index > 1 then
-      set(tab.button, "points", { n = 1, { "LEFT", P.tabs[index - 1].button, "RIGHT", tabSeat.step(), 0 } })
-    end
+    if index > 1 then set(tab.button, "points", { n = 1, { "LEFT", P.tabs[index - 1].button, "RIGHT", tabSeat.step(), 0 } }) end
 
     dressTab(tab, tab.button, recode(tab.button:GetText() or ""), tab.parts.LeftDisabled:IsShown())
   end
@@ -1625,16 +1469,12 @@ end
 local function undressBand()
   local mine = bandBar
 
-  if not mine or not mine.bar then
-    return
-  end
+  if not mine or not mine.bar then return end
 
   local bar = mine.bar
 
   if type(bar.Undress) == "function" then
-    if mine.kitText then
-      bar.text = mine.kitText
-    end
+    if mine.kitText then bar.text = mine.kitText end
 
     local text = mine.before
     local shown = text and text.IsShown and text:IsShown()
@@ -1642,9 +1482,7 @@ local function undressBand()
     pcall(bar.Undress, bar)
     bar.text = text
 
-    if shown and text.Show then
-      text:Show()
-    end
+    if shown and text.Show then text:Show() end
   end
 end
 
@@ -1652,9 +1490,7 @@ local function undress()
   dressed = false
   undressBand()
 
-  if plate then
-    plate:Hide()
-  end
+  if plate then plate:Hide() end
 
   for _, widget in pairs(overlays) do
     widget:Hide()
@@ -1701,9 +1537,7 @@ local function dressAll(P)
 end
 
 local function settle()
-  if not dressed then
-    return
-  end
+  if not dressed then return end
 
   local again = 0
 
@@ -1714,17 +1548,13 @@ local function settle()
     end
   end
 
-  if again > 0 then
-    Log.trace("dress", OWNER, "native texts of the board shown again after the dress, hidden again: " .. again)
-  end
+  if again > 0 then Log.trace("dress", OWNER, "native texts of the board shown again after the dress, hidden again: " .. again) end
 end
 
 local function pass()
   local frame = frameOf(FRAME)
 
-  if not frame or state == "cut" then
-    return
-  end
+  if not frame or state == "cut" then return end
 
   if held then
     state = "held"
@@ -1759,7 +1589,6 @@ local function pass()
   Bus.after("EbonAPI:dress.natives", 0.1, settle)
 end
 
-
 local function pack(...)
   return { n = select("#", ...), ... }
 end
@@ -1782,9 +1611,7 @@ local function record(frame)
 end
 
 local function birth(frame)
-  if born[frame] then
-    return
-  end
+  if born[frame] then return end
 
   born[frame] = true
   record(frame)
@@ -1794,9 +1621,7 @@ end
 local function afterShow()
   local frame = frameOf(FRAME)
 
-  if frame then
-    birth(frame)
-  end
+  if frame then birth(frame) end
 end
 
 local function passAndTell(frame)
@@ -1808,15 +1633,11 @@ end
 local function afterRefresh()
   local frame = frameOf(FRAME)
 
-  if not frame then
-    return
-  end
+  if not frame then return end
 
   birth(frame)
 
-  if not frame:IsShown() then
-    return
-  end
+  if not frame:IsShown() then return end
 
   passAndTell(frame)
 end
@@ -1824,25 +1645,19 @@ end
 local function afterTimers()
   local frame = frameOf(FRAME)
 
-  if dressed and frame and frame:IsShown() and isType(frame.resets, "FontString") then
-    recodeText(frame.resets)
-  end
+  if dressed and frame and frame:IsShown() and isType(frame.resets, "FontString") then recodeText(frame.resets) end
 end
 
 local function redress()
   local frame = frameOf(FRAME)
 
-  if dressed and frame and frame:IsShown() then
-    passAndTell(frame)
-  end
+  if dressed and frame and frame:IsShown() then passAndTell(frame) end
 end
 
 local function install()
   Bus.offCore("PLAYER_LOGIN", install)
 
-  if installed then
-    return
-  end
+  if installed then return end
 
   installed = true
 
@@ -1865,23 +1680,14 @@ end)
 
 EbonAPI:DeclareSticky("CALLBOARD_UI_CREATED")
 
-
 function Dress.state()
-  if state == "cut" or state == "absent" then
-    return state, reason
-  end
+  if state == "cut" or state == "absent" then return state, reason end
 
-  if held then
-    return "held", nil
-  end
+  if held then return "held", nil end
 
-  if not dresses() then
-    return "skin", nil
-  end
+  if not dresses() then return "skin", nil end
 
-  if state ~= "dressed" or not frameOf(FRAME) then
-    return "waiting", nil
-  end
+  if state ~= "dressed" or not frameOf(FRAME) then return "waiting", nil end
 
   return "dressed", nil
 end
@@ -1892,35 +1698,26 @@ function Dress.hold()
   held = true
   undress()
 
-  if state ~= "cut" and state ~= "absent" then
-    state = "held"
-  end
+  if state ~= "cut" and state ~= "absent" then state = "held" end
 
   local frame = frameOf(FRAME)
 
-  if was and frame and frame:IsShown() then
-    EbonAPI:Emit("CALLBOARD_UI_REFRESHED", frame)
-  end
+  if was and frame and frame:IsShown() then EbonAPI:Emit("CALLBOARD_UI_REFRESHED", frame) end
 end
 
 function Dress.release()
   held = false
 
-  if state == "held" then
-    state = "waiting"
-  end
+  if state == "held" then state = "waiting" end
 
   local frame = frameOf(FRAME)
 
-  if frame and frame:IsShown() then
-    passAndTell(frame)
-  end
+  if frame and frame:IsShown() then passAndTell(frame) end
 end
 
 function Dress.touched()
   return #order
 end
-
 
 local TAB_FIELDS = {
   text = { string = true, ["function"] = true },
@@ -1983,9 +1780,7 @@ function Dress.headerInset(header, inset)
 
   local lines = texturesOf(header, "ARTWORK")
 
-  if #lines ~= 1 then
-    return false
-  end
+  if #lines ~= 1 then return false end
 
   local look = worn[header] and looks[header]
 
@@ -2000,7 +1795,6 @@ function Dress.headerInset(header, inset)
   return true
 end
 
-
 local TAB_TEXT_MAX = EbonAPI.Common.get("board.tabTextMax")
 local LIST_BAR = EbonAPI.Common.get("board.listBar")
 
@@ -2014,22 +1808,17 @@ local function boardTabs()
   for index = 1, 20 do
     local tab = frameOf(FRAME .. "Tab" .. index)
 
-    if not tab then
-      break
-    end
+    if not tab then break end
 
     out[index] = tab
   end
 
   local startZone = frameOf(FRAME .. "TabStartZone")
 
-  if startZone then
-    out[#out + 1] = startZone
-  end
+  if startZone then out[#out + 1] = startZone end
 
   return out
 end
-
 
 local GROUP = "callboard"
 local IDS = {
@@ -2050,16 +1839,12 @@ end
 local function rehome(kind, region, frame, tile)
   local map = rehomed[kind]
 
-  if not map[region] then
-    map[region] = GET.points(region)
-  end
+  if not map[region] then map[region] = GET.points(region) end
 
   local points = GET.points(region)
 
   for index = 1, points.n do
-    if points[index][2] == frame or points[index][2] == nil then
-      points[index][2] = tile
-    end
+    if points[index][2] == frame or points[index][2] == nil then points[index][2] = tile end
   end
 
   SET.points(region, points)
@@ -2072,8 +1857,6 @@ local function giveBack(map)
   end
 end
 
--- Strate et niveau de l'hote derives de sa fenetre (racine) : a la creation et a chaque passage devant de la racine
--- (Windows.follow), pour que l'hote suive la fenetre ouverte ou cliquee en dernier.
 local function host(kind, frame)
   local tile = hosts[kind]
 
@@ -2125,21 +1908,15 @@ EbonAPI.DressPieces = {
   dressPages = dressPages,
 }
 
-local rectOf
-
-rectOf = function(frame, region)
+local function rectOf(frame, region)
   local fl, ft, rl, rt = frame:GetLeft(), frame:GetTop(), region:GetLeft(), region:GetTop()
   local w, h = region:GetWidth() or 0, region:GetHeight() or 0
 
-  if fl and ft and rl and rt then
-    return { x = rl - fl, y = rt - ft, w = w, h = h }
-  end
+  if fl and ft and rl and rt then return { x = rl - fl, y = rt - ft, w = w, h = h } end
 
   local point, relativeTo, relativePoint, x, y = region:GetPoint(1)
 
-  if not point then
-    return { x = 0, y = 0, w = w, h = h }
-  end
+  if not point then return { x = 0, y = 0, w = w, h = h } end
 
   relativePoint = relativePoint or point
 
@@ -2174,9 +1951,7 @@ local function measure(P)
   for _, part in ipairs({ P.scroll.scroll, P.panel.panel }) do
     local _, _, _, _, y = part:GetPoint(1)
 
-    if y and (band == nil or -y < band) then
-      band = -y
-    end
+    if y and (band == nil or -y < band) then band = -y end
   end
 
   local out = {
@@ -2188,16 +1963,12 @@ local function measure(P)
     local x1, y1, x2, y2 = nil, nil, nil, nil
     local more = { unpack(parts) }
 
-    if kind == "list" and P.scroll.bar then
-      more[#more + 1] = P.scroll.bar
-    end
+    if kind == "list" and P.scroll.bar then more[#more + 1] = P.scroll.bar end
 
     for _, part in ipairs(more) do
       local r = rectOf(frame, part)
 
-      if part ~= P.scroll.bar then
-        out.rect[part] = r
-      end
+      if part ~= P.scroll.bar then out.rect[part] = r end
 
       x1 = x1 and math.min(x1, r.x) or r.x
       y1 = y1 and math.max(y1, r.y) or r.y
@@ -2223,13 +1994,9 @@ local function firstPlace(kind)
   local top = geo.top - (geo.band + gap)
   local rows = 0
 
-  if engaged.list then
-    rows = select(2, size("list"))
-  end
+  if engaged.list then rows = select(2, size("list")) end
 
-  if engaged.detail then
-    rows = max(rows, select(2, size("detail")))
-  end
+  if engaged.detail then rows = max(rows, select(2, size("detail"))) end
 
   local x, y = geo.left, top
 
@@ -2240,9 +2007,7 @@ local function firstPlace(kind)
   elseif kind == "nav" then
     y = top - (rows > 0 and (rows + gap) or 0)
 
-    if engaged.actions then
-      y = y - select(2, size("actions")) - gap
-    end
+    if engaged.actions then y = y - select(2, size("actions")) - gap end
   end
 
   return x, y
@@ -2255,19 +2020,13 @@ local function followTitle(P, tile)
   local home = not (left and top and wanted and wantedTop) or (abs(left - wanted) < 1 and abs(top - wantedTop) < 1)
 
   if home then
-    if rehomed.header[title] then
-      SET.points(title, rehomed.header[title])
-    end
+    if rehomed.header[title] then SET.points(title, rehomed.header[title]) end
 
-    if plaque and rehomed.header[plaque] then
-      SET.points(plaque, rehomed.header[plaque])
-    end
+    if plaque and rehomed.header[plaque] then SET.points(plaque, rehomed.header[plaque]) end
   else
     rehome("header", title, frame, tile)
 
-    if plaque and seat then
-      rehome("header", plaque, seat, tile)
-    end
+    if plaque and seat then rehome("header", plaque, seat, tile) end
   end
 end
 
@@ -2289,9 +2048,7 @@ local function engageHeader(P)
     rehome("header", part, frame, tile)
   end
 
-  if extras[P.title] and P.title:GetParent() then
-    rehome("header", extras[P.title], P.title:GetParent(), tile)
-  end
+  if extras[P.title] and P.title:GetParent() then rehome("header", extras[P.title], P.title:GetParent(), tile) end
 
   if first then
     EbonAPI.Windows.apply(IDS.header, tile, GROUP, true, function(self)
@@ -2329,9 +2086,7 @@ local function engagePart(kind, P)
   end
 
   for _, part in ipairs(partsOf(P)[kind]) do
-    if not rehomed[kind][part] then
-      rehomed[kind][part] = GET.points(part)
-    end
+    if not rehomed[kind][part] then rehomed[kind][part] = GET.points(part) end
 
     SET.points(part, { n = 1, { "TOPLEFT", tile, "TOPLEFT", geo.rect[part].x - ox, geo.rect[part].y - oy } })
   end
@@ -2382,9 +2137,7 @@ local function engageNav(P)
   tile:SetWidth(width + 2 * pad)
   tile:SetHeight(height + 2 * pad)
 
-  if not rehomed.nav[tabs[1]] then
-    rehomed.nav[tabs[1]] = geo.tab
-  end
+  if not rehomed.nav[tabs[1]] then rehomed.nav[tabs[1]] = geo.tab end
 
   SET.points(tabs[1], { n = 1, { "TOPLEFT", tile, "TOPLEFT", pad, -pad } })
 
@@ -2413,9 +2166,7 @@ end
 
 local function anyEngaged()
   for _, kind in ipairs(KINDS) do
-    if engaged[kind] then
-      return true
-    end
+    if engaged[kind] then return true end
   end
 
   return false
@@ -2432,16 +2183,12 @@ local function shell(frame, on)
 end
 
 local function watch()
-  if waiter then
-    return
-  end
+  if waiter then return end
 
   waiter = CreateFrame("Frame")
   waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
   waiter:SetScript("OnEvent", function()
-    if not owed then
-      return
-    end
+    if not owed then return end
 
     local frame = frameOf(FRAME)
     attempt(function()
@@ -2455,37 +2202,24 @@ local function watch()
 end
 
 local function link(frame)
-  if linked then
-    return
-  end
+  if linked then return end
 
   linked = true
-  frame:HookScript("OnShow", function()
-    for _, kind in ipairs(KINDS) do
-      local tile = hosts[kind]
+  for _, item in ipairs({ { "OnShow", true }, { "OnHide", false } }) do
+    frame:HookScript(item[1], function()
+      for _, kind in ipairs(KINDS) do
+        local tile = hosts[kind]
 
-      if tile and engaged[kind] then
-        tile:Show()
+        if tile and engaged[kind] then Lib.setShown(tile, item[2]) end
       end
-    end
-  end)
-  frame:HookScript("OnHide", function()
-    for _, kind in ipairs(KINDS) do
-      local tile = hosts[kind]
-
-      if tile and engaged[kind] then
-        tile:Hide()
-      end
-    end
-  end)
+    end)
+  end
 end
 
 tilesApply = function(P)
   local wanted = EbonAPI.Window.detachedAll()
 
-  if not (wanted.header or wanted.nav or wanted.page or geo) then
-    return
-  end
+  if not (wanted.header or wanted.nav or wanted.page or geo) then return end
 
   if inCombat() then
     owed = true
@@ -2495,9 +2229,7 @@ tilesApply = function(P)
 
   owed = false
 
-  if not geo then
-    geo = measure(P)
-  end
+  if not geo then geo = measure(P) end
 
   link(P.frame)
 
@@ -2518,9 +2250,7 @@ tilesApply = function(P)
   if wanted.page then
     shell(P.frame, true)
 
-    if plate then
-      plate:Hide()
-    end
+    if plate then plate:Hide() end
   else
     shell(P.frame, false)
   end
@@ -2531,15 +2261,11 @@ tilesApply = function(P)
     leaveKind("nav")
   end
 
-  if not anyEngaged() then
-    geo = nil
-  end
+  if not anyEngaged() then geo = nil end
 end
 
 tilesRelease = function()
-  if not geo then
-    return
-  end
+  if not geo then return end
 
   if inCombat() then
     owed = true
@@ -2552,14 +2278,10 @@ tilesRelease = function()
   local frame = frameOf(FRAME)
 
   for _, kind in ipairs(KINDS) do
-    if engaged[kind] then
-      leaveKind(kind)
-    end
+    if engaged[kind] then leaveKind(kind) end
   end
 
-  if frame then
-    shell(frame, false)
-  end
+  if frame then shell(frame, false) end
 
   geo = nil
 end
@@ -2593,13 +2315,8 @@ local function tabLook(tab, selected)
     local idle, chosen = frameOf(name .. part), frameOf(name .. part .. "Disabled")
 
     if idle and chosen then
-      if selected then
-        idle:Hide()
-        chosen:Show()
-      else
-        idle:Show()
-        chosen:Hide()
-      end
+      Lib.setShown(idle, not selected)
+      Lib.setShown(chosen, selected)
     end
   end
 
@@ -2618,34 +2335,26 @@ local function sizeTab(tab)
   tab.parts.MiddleDisabled:SetWidth(middle)
   tab:SetWidth(middle + EbonAPI.Common.get("board.tabOuterPad"))
 
-  if overlays[tab] then
-    tabSeat.fit(tab, overlays[tab])
-  end
+  if overlays[tab] then tabSeat.fit(tab, overlays[tab]) end
 end
 
 local function call(page, name)
   local fn = page.fields[name]
 
-  if fn then
-    Dress.guard(page.owner, fn, page)
-  end
+  if fn then Dress.guard(page.owner, fn, page) end
 end
 
 local function textOf(page, field, keyField)
   local fields = page.fields
 
-  if fields[keyField] then
-    return EbonAPI.Kit.localized(page.owner, fields[keyField])
-  end
+  if fields[keyField] then return EbonAPI.Kit.localized(page.owner, fields[keyField]) end
 
   local value = fields[field]
 
   if type(value) == "function" then
     local ok, result = Dress.guard(page.owner, value, page)
 
-    if not ok then
-      return nil
-    end
+    if not ok then return nil end
 
     value = result
   end
@@ -2656,33 +2365,23 @@ end
 applyPages = function()
   local frame = frameOf(FRAME)
 
-  if not frame or #pages == 0 then
-    return
-  end
+  if not frame or #pages == 0 then return end
 
   local page = shownPage
 
   if page then
-    for _, tab in ipairs(boardTabs()) do
-      tabLook(tab, false)
-    end
+    for _, tab in ipairs(boardTabs()) do tabLook(tab, false) end
   end
 
   for _, each in ipairs(pages) do
     local label = textOf(each, "text", "key") or ""
 
-    if each.tab:GetText() ~= label then
-      each.tab:SetText(label)
-    end
+    if each.tab:GetText() ~= label then each.tab:SetText(label) end
 
     sizeTab(each.tab)
     tabLook(each.tab, each == page)
 
-    if each == page then
-      each:Show()
-    else
-      each:Hide()
-    end
+    Lib.setShown(each, each == page)
   end
 
   if page then
@@ -2692,9 +2391,7 @@ applyPages = function()
 
     local picker = Ebonhold.CallboardStartZone()
 
-    if type(picker) == "table" and type(picker.Hide) == "function" then
-      picker.Hide()
-    end
+    if type(picker) == "table" and type(picker.Hide) == "function" then picker.Hide() end
   elseif covered then
     frame.scroll:Show()
     frame.panel:Show()
@@ -2722,9 +2419,7 @@ end
 local function leave()
   local page = shownPage
 
-  if not page then
-    return
-  end
+  if not page then return end
 
   shownPage = nil
   applyPages()
@@ -2732,9 +2427,7 @@ local function leave()
 
   local ui = Ebonhold.CallboardUI()
 
-  if type(ui) == "table" and type(ui.Refresh) == "function" then
-    ui.Refresh()
-  end
+  if type(ui) == "table" and type(ui.Refresh) == "function" then ui.Refresh() end
 end
 
 local function watchBoardTabs()
@@ -2774,10 +2467,10 @@ Kit.addKind("boardpaper", function(owner, detail)
   for _, line in ipairs({ { 0, dark[1], dark[2], dark[3] }, { 1, dark[1], dark[2], dark[3] }, { 2, light[1], light[2], light[3] } }) do
     local inset = line[1]
     local sides = {
-      { "TOPLEFT", inset, -inset, "TOPRIGHT", -inset, -inset, "height" },
-      { "BOTTOMLEFT", inset, inset, "BOTTOMRIGHT", -inset, inset, "height" },
-      { "TOPLEFT", inset, -inset, "BOTTOMLEFT", inset, inset, "width" },
-      { "TOPRIGHT", -inset, -inset, "BOTTOMRIGHT", -inset, inset, "width" },
+      { "TOPLEFT", inset, -inset, "TOPRIGHT", -inset, -inset, "SetHeight" },
+      { "BOTTOMLEFT", inset, inset, "BOTTOMRIGHT", -inset, inset, "SetHeight" },
+      { "TOPLEFT", inset, -inset, "BOTTOMLEFT", inset, inset, "SetWidth" },
+      { "TOPRIGHT", -inset, -inset, "BOTTOMRIGHT", -inset, inset, "SetWidth" },
     }
 
     for _, side in ipairs(sides) do
@@ -2787,11 +2480,7 @@ Kit.addKind("boardpaper", function(owner, detail)
       texture:SetPoint(side[1], holder, side[1], side[2], side[3])
       texture:SetPoint(side[4], holder, side[4], side[5], side[6])
 
-      if side[7] == "height" then
-        texture:SetHeight(EbonAPI.Common.get("board.paperLineThickness"))
-      else
-        texture:SetWidth(EbonAPI.Common.get("board.paperLineThickness"))
-      end
+      texture[side[7]](texture, EbonAPI.Common.get("board.paperLineThickness"))
     end
   end
 
@@ -2815,9 +2504,7 @@ function Page:IsSelected()
 end
 
 function Page:Release()
-  if shownPage == self then
-    leave()
-  end
+  if shownPage == self then leave() end
 
   for index, page in ipairs(pages) do
     if page == self then
@@ -2827,9 +2514,7 @@ function Page:Release()
   end
 
   for _, region in ipairs({ overlays[self.tab] or false, extras[self.tab] or false, self.tab, self }) do
-    if region then
-      region:Hide()
-    end
+    if region then region:Hide() end
   end
 
   placeTabs()
@@ -2886,9 +2571,7 @@ local function newPage(owner, fields)
   tab:SetScript("OnEnter", function(self)
     local body = textOf(page, "tip", "tipKey")
 
-    if body then
-      Bricks.tip(self, textOf(page, "text", "key"), body)
-    end
+    if body then Bricks.tip(self, textOf(page, "text", "key"), body) end
   end)
   tab:SetScript("OnLeave", Bricks.hideTip)
 
@@ -2898,9 +2581,7 @@ local function newPage(owner, fields)
   applyPages()
 
   Bus.after("EbonAPI:dress.tab", 0.01, function()
-    if dressed then
-      redressShown()
-    end
+    if dressed then redressShown() end
   end)
 
   return page
@@ -2914,45 +2595,21 @@ end
 function Handle:BoardTab(fields)
   local owner = self.addonName
 
-  if type(fields) ~= "table" then
-    error(format("EbonAPI: %s: api:BoardTab expects a table, got %s", owner, type(fields)), 2)
-  end
+  if type(fields) ~= "table" then error(format("EbonAPI: %s: api:BoardTab expects a table, got %s", owner, type(fields)), 2) end
 
   for field, value in pairs(fields) do
     local kinds = TAB_FIELDS[field]
 
-    if not kinds then
-      error(format('EbonAPI: %s: api:BoardTab does not know the field "%s"', owner, tostring(field)), 2)
-    end
+    if not kinds then error(format('EbonAPI: %s: api:BoardTab does not know the field "%s"', owner, tostring(field)), 2) end
 
-    if not kinds[type(value)] then
-      error(format('EbonAPI: %s: api:BoardTab field "%s" does not take %s', owner, tostring(field), type(value)), 2)
-    end
+    if not kinds[type(value)] then error(format('EbonAPI: %s: api:BoardTab field "%s" does not take %s', owner, tostring(field), type(value)), 2) end
   end
 
   return Dress.tab(owner, fields)
 end
 
-function EbonAPI:BoardDress()
-  return Dress.state()
-end
-
-function Handle:BoardDress()
-  return Dress.state()
-end
-
-function EbonAPI:BoardRowInset(row, inset)
-  return Dress.inset(row, inset)
-end
-
-function Handle:BoardRowInset(row, inset)
-  return Dress.inset(row, inset)
-end
-
-function EbonAPI:BoardHeaderInset(header, inset)
-  return Dress.headerInset(header, inset)
-end
-
-function Handle:BoardHeaderInset(header, inset)
-  return Dress.headerInset(header, inset)
+for _, target in ipairs({ EbonAPI, Handle }) do
+  function target:BoardDress() return Dress.state() end
+  function target:BoardRowInset(row, inset) return Dress.inset(row, inset) end
+  function target:BoardHeaderInset(header, inset) return Dress.headerInset(header, inset) end
 end

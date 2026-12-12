@@ -35,24 +35,18 @@ local function now()
 end
 
 function Version.parse(text)
-  if type(text) ~= "string" or len(text) > TEXT_MAX then
-    return nil
-  end
+  if type(text) ~= "string" or len(text) > TEXT_MAX then return nil end
 
   local major, minor, patch, build = match(text, "^(%d+)%.(%d+)%.(%d+)(.*)$")
 
-  if not major or (build ~= "" and not match(build, "^%-%d+$")) then
-    return nil
-  end
+  if not major or (build ~= "" and not match(build, "^%-%d+$")) then return nil end
 
   return { tonumber(major), tonumber(minor), tonumber(patch) }, build == ""
 end
 
 function Version.compare(a, b)
   for i = 1, 3 do
-    if a[i] ~= b[i] then
-      return (a[i] < b[i]) and -1 or 1
-    end
+    if a[i] ~= b[i] then return (a[i] < b[i]) and -1 or 1 end
   end
 
   return 0
@@ -61,9 +55,7 @@ end
 function Version.isNewer(candidate, reference)
   local parsed, release = Version.parse(candidate)
 
-  if not parsed or not release then
-    return false
-  end
+  if not parsed or not release then return false end
 
   local mine = Version.parse(reference)
 
@@ -71,9 +63,7 @@ function Version.isNewer(candidate, reference)
 end
 
 local function versions()
-  if not store then
-    return nil
-  end
+  if not store then return nil end
 
   local held = store.account.versions
 
@@ -89,15 +79,11 @@ function Version.available(name)
   local entry = entries[name]
   local held = versions()
 
-  if not entry or not held then
-    return nil
-  end
+  if not entry or not held then return nil end
 
   local latest = held[name]
 
-  if type(latest) == "string" and Version.isNewer(latest, entry.text) then
-    return latest, entry.text
-  end
+  if type(latest) == "string" and Version.isNewer(latest, entry.text) then return latest, entry.text end
 
   return nil
 end
@@ -135,9 +121,7 @@ local loginHandled = false
 local function forgetAnswersOnLogin()
   local char = store and store.char
 
-  if loginHandled or not char then
-    return
-  end
+  if loginHandled or not char then return end
 
   loginHandled = true
 
@@ -150,9 +134,7 @@ local function forgetAnswersOnLogin()
 end
 
 local function answered()
-  if not store or not store.char then
-    return nil
-  end
+  if not store or not store.char then return nil end
 
   local held = store.char.answered
 
@@ -167,9 +149,7 @@ end
 function Version.acknowledge(name, version)
   local held = answered()
 
-  if not held or type(name) ~= "string" or type(version) ~= "string" then
-    return false
-  end
+  if not held or type(name) ~= "string" or type(version) ~= "string" then return false end
 
   held[name] = version
 
@@ -180,9 +160,7 @@ local function notify(entry)
   local latest, own = Version.available(entry.name)
   local done = answered()
 
-  if not latest or not done or done[entry.name] == latest or proposed[entry.name] == latest then
-    return false
-  end
+  if not latest or not done or done[entry.name] == latest or proposed[entry.name] == latest then return false end
 
   proposed[entry.name] = latest
 
@@ -202,9 +180,7 @@ end
 local function settle(entry)
   local held = versions()
 
-  if not held then
-    return
-  end
+  if not held then return end
 
   local latest = held[entry.name]
 
@@ -222,9 +198,7 @@ function Version.register(name, text)
 
   local parsed, release = Version.parse(text)
 
-  if not parsed or (EbonAPI.ModuleLoader and EbonAPI.ModuleLoader.owns(name)) then
-    return false
-  end
+  if not parsed or (EbonAPI.ModuleLoader and EbonAPI.ModuleLoader.owns(name)) then return false end
 
   local entry = entries[name]
 
@@ -257,17 +231,13 @@ function Version.line()
     end
   end
 
-  if #parts == 0 then
-    return nil
-  end
+  if #parts == 0 then return nil end
 
   return concat(parts, ",")
 end
 
 local function say()
-  if not Version.line() or not EbonAPI.Share.beacon() then
-    return false
-  end
+  if not Version.line() or not EbonAPI.Share.beacon() then return false end
 
   Version.said = Version.said + 1
 
@@ -282,9 +252,7 @@ local function tickReply()
 
   local current = now()
 
-  if current < replyAt then
-    return
-  end
+  if current < replyAt then return end
 
   replyAt = nil
   lastReplyAt = current
@@ -295,9 +263,7 @@ end
 local function learn(entry, text)
   local held = versions()
 
-  if not held then
-    return
-  end
+  if not held then return end
 
   local known = held[entry.name]
 
@@ -384,9 +350,7 @@ function Version.summary()
 end
 
 function Version.enable()
-  if enabled then
-    return false
-  end
+  if enabled then return false end
 
   replyAt, lastReplyAt = nil, nil
 
@@ -406,9 +370,7 @@ function Version.enable()
 end
 
 function Version.disable()
-  if not enabled then
-    return false
-  end
+  if not enabled then return false end
 
   enabled = false
 

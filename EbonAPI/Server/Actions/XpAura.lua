@@ -1,7 +1,5 @@
 local Actions = EbonAPI.Actions
 
-local type = type
-
 Actions.define({ name = "RequestXpAuraState", cs = "REQUEST_XP_AURA_BONUS_STATE" })
 
 Actions.define({

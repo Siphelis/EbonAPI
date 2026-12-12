@@ -38,9 +38,7 @@ local DEFAULT_SOLID = "Interface\\Buttons\\WHITE8X8"
 local function value(name, fallback)
   local found = Bricks.value("widgets.echoTile." .. name)
 
-  if found == nil then
-    return fallback
-  end
+  if found == nil then return fallback end
 
   return found
 end
@@ -52,11 +50,20 @@ local general = Bricks.number
 local function media(key, fallback)
   local found = Bricks.media(key)
 
-  if found == nil then
-    return fallback
-  end
+  if found == nil then return fallback end
 
   return found
+end
+
+local function put(tex, point, rel, relPoint, x, y, w, h)
+  tex:ClearAllPoints()
+  tex:SetPoint(point, rel, relPoint, x, y)
+  tex:SetWidth(w)
+  tex:SetHeight(h)
+end
+
+local function toggle(tex, shown)
+  if shown then tex:Show() else tex:Hide() end
 end
 
 local function rgb(hex)
@@ -99,10 +106,7 @@ local function paintRound(self, data, size, dim, alpha)
   local discPath = skinTexture("disc", data.quality)
   local ringPath = skinTexture("ring", data.quality)
 
-  self.disc:ClearAllPoints()
-  self.disc:SetPoint("CENTER", self.icon, "CENTER", 0, 0)
-  self.disc:SetWidth(disc)
-  self.disc:SetHeight(disc)
+  put(self.disc, "CENTER", self.icon, "CENTER", 0, 0, disc, disc)
 
   if discPath then
     self.disc:SetTexture(discPath)
@@ -112,10 +116,7 @@ local function paintRound(self, data, size, dim, alpha)
     self.disc:Hide()
   end
 
-  self.icon:ClearAllPoints()
-  self.icon:SetPoint("TOP", self, "TOP", 0, -top)
-  self.icon:SetWidth(icon)
-  self.icon:SetHeight(icon)
+  put(self.icon, "TOP", self, "TOP", 0, -top, icon, icon)
 
   if SetPortraitToTexture then
     SetPortraitToTexture(self.icon, data.icon or DEFAULT_ICON)
@@ -124,10 +125,7 @@ local function paintRound(self, data, size, dim, alpha)
     self.icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
   end
 
-  self.ring:ClearAllPoints()
-  self.ring:SetPoint("CENTER", self.icon, "CENTER", 0, value("ringShift", 0))
-  self.ring:SetWidth(ring)
-  self.ring:SetHeight(ring)
+  put(self.ring, "CENTER", self.icon, "CENTER", 0, value("ringShift", 0), ring, ring)
   self.ring:SetTexCoord(0, 1, 0, 1)
   self.ring:SetVertexColor(1, 1, 1)
 
@@ -140,10 +138,6 @@ local function paintRound(self, data, size, dim, alpha)
   end
 
   return disc, top
-end
-
-local function glyph(texture, name)
-  Bricks.glyph(texture, name)
 end
 
 local BOX = {}
@@ -187,10 +181,7 @@ function BOX:Layout()
     paintRound(self, data, size, dim, alpha)
   else
     self.disc:Hide()
-    self.icon:ClearAllPoints()
-    self.icon:SetPoint("TOP", self, "TOP", 0, -ICON_TOP)
-    self.icon:SetWidth(size)
-    self.icon:SetHeight(size)
+    put(self.icon, "TOP", self, "TOP", 0, -ICON_TOP, size, size)
     self.icon:SetTexture(data.icon or DEFAULT_ICON)
     self.icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
   end
@@ -203,10 +194,7 @@ function BOX:Layout()
 
   if self.badge then
     if type(data.badge) == "string" then
-      self.badge:ClearAllPoints()
-      self.badge:SetPoint("TOPLEFT", self.icon, "TOPLEFT", 0, 0)
-      self.badge:SetWidth(mark)
-      self.badge:SetHeight(mark)
+      put(self.badge, "TOPLEFT", self.icon, "TOPLEFT", 0, 0, mark, mark)
       self.badge:SetTexture(data.badge)
       self.badge:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
 
@@ -224,10 +212,7 @@ function BOX:Layout()
   if round then
     self.ring:SetAlpha(alpha)
   elseif data.ring == true then
-    self.ring:ClearAllPoints()
-    self.ring:SetPoint("CENTER", self.icon, "CENTER", 0, 0)
-    self.ring:SetWidth(size + 4)
-    self.ring:SetHeight(size + 4)
+    put(self.ring, "CENTER", self.icon, "CENTER", 0, 0, size + 4, size + 4)
     self.ring:SetTexture(media("ring", DEFAULT_RING))
     self.ring:SetTexCoord(Bricks.caseCoords(RING_FULL))
     tint(self.ring, "SetVertexColor", ringColor(data.quality))
@@ -237,10 +222,7 @@ function BOX:Layout()
     self.ring:Hide()
   end
 
-  self.name:ClearAllPoints()
-  self.name:SetPoint("TOP", self, "TOP", 0, -nameTop)
-  self.name:SetWidth(nameWidth)
-  self.name:SetHeight(nameHeight)
+  put(self.name, "TOP", self, "TOP", 0, -nameTop, nameWidth, nameHeight)
   Bricks.font(self.name, "small")
 
   if round and not dim and value("nameQualityColor", false) == true then
@@ -251,29 +233,16 @@ function BOX:Layout()
 
   self.name:SetText(data.name or "")
 
-  self.lock:ClearAllPoints()
-  self.lock:SetPoint("TOPRIGHT", self.icon, "TOPRIGHT", 2, 2)
-  self.lock:SetWidth(mark)
-  self.lock:SetHeight(mark)
-  glyph(self.lock, "lock")
+  put(self.lock, "TOPRIGHT", self.icon, "TOPRIGHT", 2, 2, mark, mark)
+  Bricks.glyph(self.lock, "lock")
   tint(self.lock, "SetVertexColor", general("palette.title", COLORS.lock))
-  if data.locked == true then
-    self.lock:Show()
-  else
-    self.lock:Hide()
-  end
+  toggle(self.lock, data.locked == true)
 
-  self.mark:ClearAllPoints()
-  self.mark:SetPoint("BOTTOMRIGHT", self.icon, "BOTTOMRIGHT", 2, -2)
-  self.mark:SetWidth(mark)
-  self.mark:SetHeight(mark)
+  put(self.mark, "BOTTOMRIGHT", self.icon, "BOTTOMRIGHT", 2, -2, mark, mark)
   local book = value("book")
 
   if round and data.markKind ~= "bag" then
-    self.mark:ClearAllPoints()
-    self.mark:SetPoint("BOTTOMRIGHT", self.icon, "BOTTOMRIGHT", value("bookCorner", 0), -value("bookCorner", 0))
-    self.mark:SetWidth(size * value("bookScale", 0))
-    self.mark:SetHeight(size * value("bookScale", 0))
+    put(self.mark, "BOTTOMRIGHT", self.icon, "BOTTOMRIGHT", value("bookCorner", 0), -value("bookCorner", 0), size * value("bookScale", 0), size * value("bookScale", 0))
     if type(book) == "string" and book ~= "" then
       self.mark:SetTexture(book)
       self.mark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -282,16 +251,12 @@ function BOX:Layout()
       book = nil
     end
   else
-    glyph(self.mark, data.markKind == "bag" and "bag" or "book")
+    Bricks.glyph(self.mark, data.markKind == "bag" and "bag" or "book")
     tint(self.mark, "SetVertexColor", value("markColor", COLORS.mark))
   end
 
   self.mark:SetAlpha(round and alpha or 1)
-  if data.marked == true and (not round or data.markKind == "bag" or book) then
-    self.mark:Show()
-  else
-    self.mark:Hide()
-  end
+  toggle(self.mark, data.marked == true and (not round or data.markKind == "bag" or book))
 
   local stacks = data.stacks
 

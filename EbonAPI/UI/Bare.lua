@@ -6,12 +6,12 @@ local Bricks = EbonAPI.Bricks
 local Kit = EbonAPI.Kit
 
 local format, lower = string.format, string.lower
-local ipairs, pcall, type, tostring = ipairs, pcall, type, tostring
+local ipairs, type, tostring = ipairs, type, tostring
 local S = Bricks.value
 
 Bricks.CONTRACT.bare = { "SetFrameStyle", "Surface" }
 
-local STYLES = EbonAPI.Kit.FRAMES
+local STYLES = Kit.FRAMES
 
 local function styleOf(self)
   local spec = self.spec or {}
@@ -54,13 +54,8 @@ function FUNCTIONS:kitRefresh()
     Bricks.paint(self, "SetBackdropBorderColor", border)
   end
 
-  if spec.width then
-    self:SetWidth(spec.width)
-  end
-
-  if spec.height then
-    self:SetHeight(spec.height)
-  end
+  if spec.width then self:SetWidth(spec.width) end
+  if spec.height then self:SetHeight(spec.height) end
 end
 
 function Bare.build(parent)

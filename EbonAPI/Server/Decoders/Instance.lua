@@ -13,9 +13,7 @@ Decoders.register(9, {
   decode = function(body)
     local id = type(body) == "string" and tonumber(body) or nil
 
-    if not id then
-      return nil, "not a number"
-    end
+    if not id then return nil, "not a number" end
 
     return { dungeonId = id }
   end,
@@ -26,9 +24,7 @@ Decoders.register(10, {
   family = "Instance",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     local encounters = {}
 
@@ -58,15 +54,11 @@ Decoders.register(950, {
   family = "Instance",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     local clear = sub(body, 1, 1) == "*"
 
-    if clear then
-      body = sub(body, 2)
-    end
+    if clear then body = sub(body, 2) end
 
     local entries = {}
 
@@ -83,9 +75,7 @@ Decoders.register(1293, {
   family = "Instance",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     if body == "" then
       return { hidden = true }

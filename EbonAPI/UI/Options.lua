@@ -44,19 +44,13 @@ end
 local function check(option, path, seen, has)
   local where = path == "" and "the options table" or format('option "%s"', path)
 
-  if type(option) ~= "table" then
-    return where .. " must be a table, got " .. type(option)
-  end
+  if type(option) ~= "table" then return where .. " must be a table, got " .. type(option) end
 
-  if seen[option] then
-    return where .. " contains itself"
-  end
+  if seen[option] then return where .. " contains itself" end
 
   local kind = option.type
 
-  if not TYPES[kind] then
-    return format('%s has an unknown type "%s" (known: %s)', where, tostring(kind), TYPE_LIST)
-  end
+  if not TYPES[kind] then return format('%s has an unknown type "%s" (known: %s)', where, tostring(kind), TYPE_LIST) end
 
   local name = option.name
 
@@ -77,9 +71,7 @@ local function check(option, path, seen, has)
   end
 
   if option.labelLeft ~= nil then
-    if type(option.labelLeft) ~= "boolean" then
-      return mistyped(where, "labelLeft", option.labelLeft, "a boolean")
-    end
+    if type(option.labelLeft) ~= "boolean" then return mistyped(where, "labelLeft", option.labelLeft, "a boolean") end
 
     if kind ~= "range" and kind ~= "select" and kind ~= "execute" then
       return format("%s (%s) labelLeft is only for range, select and execute", where, kind)
@@ -87,13 +79,9 @@ local function check(option, path, seen, has)
   end
 
   if option.buttonText ~= nil then
-    if type(option.buttonText) ~= "string" then
-      return mistyped(where, "buttonText", option.buttonText, "a string")
-    end
+    if type(option.buttonText) ~= "string" then return mistyped(where, "buttonText", option.buttonText, "a string") end
 
-    if kind ~= "execute" then
-      return format("%s (%s) buttonText is only for execute", where, kind)
-    end
+    if kind ~= "execute" then return format("%s (%s) buttonText is only for execute", where, kind) end
   end
 
   if option.row ~= nil then
@@ -101,19 +89,13 @@ local function check(option, path, seen, has)
       return mistyped(where, "row", option.row, "a string or a number")
     end
 
-    if kind == "group" then
-      return where .. " (group) cannot have a row"
-    end
+    if kind == "group" then return where .. " (group) cannot have a row" end
   end
 
   if option.dock ~= nil then
-    if option.dock ~= "bottom" then
-      return mistyped(where, "dock", option.dock, '"bottom"')
-    end
+    if option.dock ~= "bottom" then return mistyped(where, "dock", option.dock, '"bottom"') end
 
-    if kind == "group" then
-      return where .. " (group) cannot have a dock"
-    end
+    if kind == "group" then return where .. " (group) cannot have a dock" end
   end
 
   if option.indent ~= nil and (type(option.indent) ~= "number" or option.indent < 1 or option.indent % 1 ~= 0) then
@@ -129,14 +111,10 @@ local function check(option, path, seen, has)
       return where .. " columns must be a positive integer, got " .. tostring(option.columns)
     end
 
-    if kind ~= "group" then
-      return format("%s (%s) columns is only for a group or a page", where, kind)
-    end
+    if kind ~= "group" then return format("%s (%s) columns is only for a group or a page", where, kind) end
   end
 
-  if option.handler ~= nil and type(option.handler) ~= "table" then
-    return mistyped(where, "handler", option.handler, "a table")
-  end
+  if option.handler ~= nil and type(option.handler) ~= "table" then return mistyped(where, "handler", option.handler, "a table") end
 
   for field in pairs(METHODS) do
     local value = option[field]
@@ -145,9 +123,7 @@ local function check(option, path, seen, has)
       local boolean = (field == "disabled" or field == "hidden") and type(value) == "boolean"
       local list = field == "values" and type(value) == "table"
 
-      if not boolean and not list then
-        return mistyped(where, field, value, "a function or a method name")
-      end
+      if not boolean and not list then return mistyped(where, field, value, "a function or a method name") end
     end
   end
 
@@ -162,22 +138,16 @@ local function check(option, path, seen, has)
   end
 
   if kind == "group" then
-    if type(option.args) ~= "table" then
-      return where .. " (group) needs an args table"
-    end
+    if type(option.args) ~= "table" then return where .. " (group) needs an args table" end
 
     seen[option] = true
 
     for key, child in pairs(option.args) do
-      if type(key) ~= "string" then
-        return where .. " has a key of type " .. type(key) .. " in args, keys must be strings"
-      end
+      if type(key) ~= "string" then return where .. " has a key of type " .. type(key) .. " in args, keys must be strings" end
 
       local problem = check(child, path == "" and key or (path .. "." .. key), seen, inherited)
 
-      if problem then
-        return problem
-      end
+      if problem then return problem end
     end
 
     seen[option] = nil
@@ -191,26 +161,18 @@ local function check(option, path, seen, has)
     end
 
     for _, field in ipairs({ "softMin", "softMax" }) do
-      if option[field] ~= nil and type(option[field]) ~= "number" then
-        return format("%s (range) %s must be a number", where, field)
-      end
+      if option[field] ~= nil and type(option[field]) ~= "number" then return format("%s (range) %s must be a number", where, field) end
     end
   elseif kind == "select" then
-    if option.values == nil then
-      return where .. " (select) needs values (table, function or method name)"
-    end
+    if option.values == nil then return where .. " (select) needs values (table, function or method name)" end
 
     if option.sorting ~= nil and type(option.sorting) ~= "table" and type(option.sorting) ~= "function" then
       return format("%s (select) sorting must be a table or a function, got %s", where, type(option.sorting))
     end
   elseif kind == "execute" then
-    if not inherited.func then
-      return where .. " (execute) needs a func, on itself or on a parent group"
-    end
+    if not inherited.func then return where .. " (execute) needs a func, on itself or on a parent group" end
   elseif kind == "frame" then
-    if type(option.build) ~= "function" then
-      return format("%s (frame) build must be a function, got %s", where, type(option.build))
-    end
+    if type(option.build) ~= "function" then return format("%s (frame) build must be a function, got %s", where, type(option.build)) end
 
     if type(option.height) ~= "number" and type(option.height) ~= "function" then
       return format("%s (frame) height must be a number or a function, got %s", where, type(option.height))
@@ -221,9 +183,7 @@ local function check(option, path, seen, has)
 end
 
 function Options.check(root)
-  if type(root) ~= "table" or root.type ~= "group" then
-    return 'the options table must be a group (type = "group")'
-  end
+  if type(root) ~= "table" or root.type ~= "group" then return 'the options table must be a group (type = "group")' end
 
   return check(root, "", {}, {})
 end
@@ -231,9 +191,7 @@ end
 function Options.register(owner, root)
   local problem = Options.check(root)
 
-  if problem then
-    return problem
-  end
+  if problem then return problem end
 
   trees[owner] = root
   EbonAPI:Emit("OPTIONS_CHANGED", owner)
@@ -297,18 +255,14 @@ function Options.child(node, key)
 end
 
 local function lookup(node, field)
-  if not INHERITED[field] then
-    return node.option[field]
-  end
+  if not INHERITED[field] then return node.option[field] end
 
   local at = node
 
   while at do
     local value = at.option[field]
 
-    if value ~= nil then
-      return value
-    end
+    if value ~= nil then return value end
 
     at = at.parent
   end
@@ -338,9 +292,7 @@ end
 function Options.call(node, field, ...)
   local value = lookup(node, field)
 
-  if type(value) == "function" then
-    return value(Options.info(node), ...)
-  end
+  if type(value) == "function" then return value(Options.info(node), ...) end
 
   if type(value) == "string" and METHODS[field] then
     local handler = lookup(node, "handler")
@@ -358,9 +310,7 @@ function Options.call(node, field, ...)
 end
 
 local function settle(node, field, ok, ...)
-  if ok then
-    return ...
-  end
+  if ok then return ... end
 
   local path = concat(node.path, ".")
 
@@ -388,9 +338,7 @@ local function covered(node, field)
   local at = node
 
   while at do
-    if at.option[field] ~= nil and guarded(at, field) then
-      return true
-    end
+    if at.option[field] ~= nil and guarded(at, field) then return true end
 
     at = at.parent
   end
@@ -416,9 +364,7 @@ function Options.children(node)
   local list = {}
   local args = node.option.args
 
-  if not args then
-    return list
-  end
+  if not args then return list end
 
   for key, option in pairs(args) do
     local child = Options.node(node.owner, option, node, key)
@@ -431,13 +377,9 @@ function Options.children(node)
   end
 
   sort(list, function(a, b)
-    if a.sortOrder ~= b.sortOrder then
-      return a.sortOrder < b.sortOrder
-    end
+    if a.sortOrder ~= b.sortOrder then return a.sortOrder < b.sortOrder end
 
-    if a.sortName ~= b.sortName then
-      return a.sortName < b.sortName
-    end
+    if a.sortName ~= b.sortName then return a.sortName < b.sortName end
 
     return a.key < b.key
   end)
@@ -449,9 +391,7 @@ function Options.values(node)
   local values = Options.call(node, "values")
   local list = {}
 
-  if type(values) ~= "table" then
-    return list
-  end
+  if type(values) ~= "table" then return list end
 
   local sorting = node.option.sorting
 
@@ -481,9 +421,7 @@ function Options.values(node)
   sort(rest, function(a, b)
     local first, second = lower(a.text), lower(b.text)
 
-    if first ~= second then
-      return first < second
-    end
+    if first ~= second then return first < second end
 
     return tostring(a.key) < tostring(b.key)
   end)
@@ -525,9 +463,7 @@ function Options.search(text)
   local found = {}
   local needle = lower(Lib.trim(text or ""))
 
-  if needle == "" then
-    return found
-  end
+  if needle == "" then return found end
 
   for _, owner in ipairs(Options.owners()) do
     local ok, err = pcall(walk, Options.root(owner), needle, found)

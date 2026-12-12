@@ -57,9 +57,7 @@ local function carrier()
 end
 
 local function stack()
-  if not holder then
-    return
-  end
+  if not holder then return end
 
   local y = 0
 
@@ -88,9 +86,7 @@ end
 local function copy(alert)
   local problem = alert.problem
 
-  if not problem then
-    return
-  end
+  if not problem then return end
 
   local text = Problems.copyText(Problems.entry(problem))
 
@@ -158,9 +154,7 @@ end
 
 local function frame()
   for _, alert in ipairs(pool) do
-    if not alert:IsShown() then
-      return alert
-    end
+    if not alert:IsShown() then return alert end
   end
 
   return build()
@@ -173,9 +167,7 @@ local function fit(alert, text, width, unlimited)
   field:SetWidth(width)
   field:SetText(text)
 
-  if line <= 0 or unlimited then
-    return
-  end
+  if line <= 0 or unlimited then return end
 
   local guard = 0
 
@@ -314,9 +306,7 @@ local function block(problem)
 
   for _, alert in ipairs(pool) do
     if alert:IsShown() and alert.kind == "block" then
-      if alert.ekey == ekey then
-        return again(alert, problem)
-      end
+      if alert.ekey == ekey then return again(alert, problem) end
 
       count = count + 1
 
@@ -385,9 +375,7 @@ local function soft(problem)
 
   local last = memory[ekey]
 
-  if last and now - last < window then
-    return
-  end
+  if last and now - last < window then return end
 
   if last == nil then
     if memoryCount >= MAX_QUIET_MEMORY then
@@ -402,13 +390,9 @@ local function soft(problem)
 end
 
 local function deliver(problem, kind)
-  if kind == "notice" then
-    return showNotice(problem)
-  end
+  if kind == "notice" then return showNotice(problem) end
 
-  if not Lib.errorsShown() then
-    return
-  end
+  if not Lib.errorsShown() then return end
 
   if kind == "block" then
     block(problem)
@@ -427,9 +411,7 @@ local function wait()
 end
 
 flush = function()
-  if InCombatLockdown and InCombatLockdown() then
-    return
-  end
+  if InCombatLockdown and InCombatLockdown() then return end
 
   waiting = false
   Bus.off("PLAYER_REGEN_ENABLED", flush, Alerts)

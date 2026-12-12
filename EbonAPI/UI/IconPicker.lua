@@ -108,18 +108,13 @@ end
 local function setClassIcon(tex, token)
   local card = token and EbonAPI.ClientData.Class(token)
 
-  if card and card.texture then
-    tex:SetTexture(card.texture)
+  local coords = card and card.texture and (card.coords or (CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[token]))
 
-    local coords = card.coords or (CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[token])
+  tex:SetTexture(card and card.texture or ICON_DIR .. QUESTION)
 
-    if coords then
-      tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
-    else
-      tex:SetTexCoord(0, 1, 0, 1)
-    end
+  if coords then
+    tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
   else
-    tex:SetTexture(ICON_DIR .. QUESTION)
     tex:SetTexCoord(0, 1, 0, 1)
   end
 end
@@ -313,9 +308,7 @@ local function scrollHeight(height)
 
   height = math.max(1, height)
 
-  if content.spec.height == height then
-    return
-  end
+  if content.spec.height == height then return end
 
   content.spec.height = height
   content:SetHeight(height)
@@ -409,9 +402,7 @@ local function placeHeader(entry, row)
 end
 
 function paintVisible()
-  if not model then
-    return
-  end
+  if not model then return end
 
   local offset = scrollOffset()
   local bottom = offset + scrollView()
@@ -495,9 +486,7 @@ local function refreshColumns()
 end
 
 function paintPreview()
-  if not previewCell then
-    return
-  end
+  if not previewCell then return end
 
   local def = state.default
 
@@ -583,9 +572,7 @@ local function newColumnButton(parent, left, top, entryOf, onClick)
 end
 
 local function accept()
-  if not state.named then
-    return
-  end
+  if not state.named then return end
 
   local text = nameBox.edit:GetText() or ""
   local name = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -784,21 +771,10 @@ local function arrange()
   body:ClearAllPoints()
   body:SetPoint("TOPLEFT", root, "TOPLEFT", margin, -bodyTop)
 
-  if named then
-    nameBox:SetValue(state.name)
-    previewCell:Show()
-    nameBox:Show()
-    ruleHead:Show()
-    ruleFoot:Show()
-    okButton:Show()
-    cancelButton:Show()
-  else
-    previewCell:Hide()
-    nameBox:Hide()
-    ruleHead:Hide()
-    ruleFoot:Hide()
-    okButton:Hide()
-    cancelButton:Hide()
+  if named then nameBox:SetValue(state.name) end
+
+  for _, frame in ipairs({ previewCell, nameBox, ruleHead, ruleFoot, okButton, cancelButton }) do
+    frame[named and "Show" or "Hide"](frame)
   end
 end
 

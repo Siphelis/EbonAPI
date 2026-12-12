@@ -1,33 +1,46 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueGroups = EbonAPI.QueueGroups or {}
 
--- The "Contenu" tab of the send queue window: the flows of the queue grouped by destination, one
--- collapsible block per destination, in a virtual list (only the visible lines own a frame).
--- Identity of a destination = kind + who; the identity of a flow = row.id, else row.pos.
-
 local QueueGroups = EbonAPI.QueueGroups
-local Skins = EbonAPI.Skins
 local Palette = EbonAPI.Palette
 local Parameters = EbonAPI.Parameters
 local Bricks = EbonAPI.Bricks
 
 local format, floor, ceil, max, min, lower, byte = string.format, math.floor, math.ceil, math.max, math.min, string.lower, string.byte
-local pcall, tostring, tonumber, type, ipairs, pairs, sort, concat, setmetatable = pcall, tostring, tonumber, type, ipairs, pairs, table.sort, table.concat, setmetatable
+local pcall, tostring, tonumber, ipairs, pairs, sort, concat = pcall, tostring, tonumber, ipairs, pairs, table.sort, table.concat
 
-local THEME = Palette.THEME
 local TOOL_H = 26
 local FORGET = 60
 local OVERSCAN = 1
 local SORTS = { "depart", "az", "wait" }
 local SORT_KEY = { depart = "QUEUEVIEW_GROUPS_SORT_DEPART", az = "QUEUEVIEW_GROUPS_SORT_AZ", wait = "QUEUEVIEW_GROUPS_SORT_WAIT" }
 
-local S = EbonAPI.QueueParts.value
+local S, word, num, hue, tint = EbonAPI.QueueParts.value, EbonAPI.QueueParts.word, EbonAPI.QueueParts.num, EbonAPI.QueueParts.hue, EbonAPI.QueueParts.tint
 
-local word = EbonAPI.QueueParts.word
+local function put(obj, point, rel, x, y, w, relPoint)
+  obj:ClearAllPoints()
+  obj:SetPoint(point, rel, relPoint or point, x, y)
+  if w then
+    obj:SetWidth(w)
+  end
+end
 
-local num = EbonAPI.QueueParts.num
+local HEAD_PARTS = { "chevron", "rank", "name", "bar", "sum", "old", "pill", "win" }
+local FLOW_ALL = { "rank", "kind", "key", "pips", "cnt", "state", "wait", "eta" }
+local FLOW_ON = { "rank", "key", "pips", "cnt", "wait", "eta" }
 
-local hue, tint = EbonAPI.QueueParts.hue, EbonAPI.QueueParts.tint
+local function setParts(owner, names, on)
+  if not owner then return end
+  for _, name in ipairs(names) do
+    local part = owner[name]
+    part = part.Frame and part:Frame() or part
+    if on then
+      part:Show()
+    else
+      part:Hide()
+    end
+  end
+end
 
 QueueGroups.word, QueueGroups.hue, QueueGroups.tint = word, hue, tint
 
@@ -56,7 +69,6 @@ local function utf8cut(text, chars)
   return text:sub(1, at - 1), count
 end
 
--- Text that never leaves its box: cut by characters (UTF-8 aware) until it fits, then an ellipsis.
 local function fit(fs, text, width)
   fs:SetWidth(width)
   fs:SetText(text)
@@ -146,7 +158,6 @@ local function labelOf(g)
   return word("QUEUEVIEW_KIND_" .. tostring(g.kind))
 end
 
--- Shares of the queue in whole percents whose sum is exactly 100 (largest remainder).
 local function shares(groups, total)
   local sum, base = 0, {}
   for index, g in ipairs(groups) do
@@ -332,15 +343,16 @@ function QueueGroups.build(parent, opts)
     local line = CreateFrame("Frame", nil, scroll.child)
     line:EnableMouse(true)
     line.mem = {}
+    local solid = S("media.solid", "Interface\\Buttons\\WHITE8X8")
     line.hover = line:CreateTexture(nil, "BACKGROUND")
     line.hover:SetAllPoints(line)
-    line.hover:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+    line.hover:SetTexture(solid)
     line.hover:Hide()
     line.bg = line:CreateTexture(nil, "BACKGROUND")
     line.bg:SetAllPoints(line)
-    line.bg:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+    line.bg:SetTexture(solid)
     line.guide = line:CreateTexture(nil, "ARTWORK")
-    line.guide:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+    line.guide:SetTexture(solid)
     line.guide:SetWidth(1)
     line.guide:SetPoint("TOP", line, "TOPLEFT", 14, 0)
     line.guide:SetPoint("BOTTOM", line, "BOTTOMLEFT", 14, 0)
@@ -441,11 +453,7 @@ function QueueGroups.build(parent, opts)
       tint(line.bg, "SetVertexColor", st.bodyBg, 1)
       tint(line.guide, "SetVertexColor", "borderDim", 0.6)
       line.bg:Show()
-      if st.guide then
-        line.guide:Show()
-      else
-        line.guide:Hide()
-      end
+      line.guide[st.guide and "Show" or "Hide"](line.guide)
     end
 
     tint(line.hover, "SetVertexColor", "rowHover", 0.5)
@@ -485,54 +493,39 @@ function QueueGroups.build(parent, opts)
     local nd = #gr.lanes
     local nameW = clamp(floor(width * 0.17), 110, 200)
     local nameX = 54 + nd * 11 + 2
-    h.chevron:ClearAllPoints()
-    h.chevron:SetPoint("LEFT", line, "LEFT", 6, 0)
+    put(h.chevron, "LEFT", line, 6, 0)
     Bricks.turn(h.chevron, open)
-    h.rank:ClearAllPoints()
-    h.rank:SetPoint("LEFT", line, "LEFT", 22, 0)
-    h.rank:SetWidth(26)
+    put(h.rank, "LEFT", line, 22, 0, 26)
     h.rank:SetText(tostring(item.rank))
     for index, dot in ipairs(h.dots) do
       local frame = dot:Frame()
       if index <= nd then
         dot:Set(gr.lanes[index])
-        frame:ClearAllPoints()
-        frame:SetPoint("LEFT", line, "LEFT", 54 + (index - 1) * 11, 0)
+        put(frame, "LEFT", line, 54 + (index - 1) * 11, 0)
         frame:Show()
       else
         frame:Hide()
       end
     end
 
-    h.name:ClearAllPoints()
-    h.name:SetPoint("LEFT", line, "LEFT", nameX, 0)
+    put(h.name, "LEFT", line, nameX, 0)
     fit(h.name, name, nameW)
     local barFrame = h.bar:Frame()
-    barFrame:ClearAllPoints()
-    barFrame:SetPoint("LEFT", line, "LEFT", nameX + nameW + 8, 0)
+    put(barFrame, "LEFT", line, nameX + nameW + 8, 0)
     h.bar:Set(max(0.02, gr.left / max(1, self.total)), QP.laneColor(gr.lanes[1]))
     local sumX = nameX + nameW + 8 + (barFrame:GetWidth() or 60) + 8
     local rightBlock = 10 + 120 + 8 + 54 + 6 + 62 + 8
-    h.sum:ClearAllPoints()
-    h.sum:SetPoint("LEFT", line, "LEFT", sumX, 0)
+    put(h.sum, "LEFT", line, sumX, 0)
     fit(h.sum, summary, max(40, width - sumX - rightBlock))
-    h.win:ClearAllPoints()
-    h.win:SetPoint("RIGHT", line, "RIGHT", -10, 0)
+    put(h.win, "RIGHT", line, -10, 0)
     fit(h.win, window, 120)
     h.win:SetJustifyH("RIGHT")
     local pillFrame = h.pill:Frame()
-    pillFrame:ClearAllPoints()
-    pillFrame:SetPoint("RIGHT", line, "RIGHT", -(10 + 120 + 8), 0)
+    put(pillFrame, "RIGHT", line, -(10 + 120 + 8), 0)
     h.pill:Set(QP.seconds(gr.oldest), oldLevel)
-    h.old:ClearAllPoints()
-    h.old:SetPoint("RIGHT", pillFrame, "LEFT", -6, 0)
-    h.old:SetWidth(62)
+    put(h.old, "RIGHT", pillFrame, -6, 0, 62, "LEFT")
     h.old:SetText(word("QUEUEVIEW_GROUP_OLDEST"))
-    if isHot then
-      line.hover:Show()
-    else
-      line.hover:Hide()
-    end
+    line.hover[isHot and "Show" or "Hide"](line.hover)
   end
 
   local function paintFlow(self, line, item, st, width)
@@ -566,53 +559,39 @@ function QueueGroups.build(parent, opts)
     self.paints = self.paints + 1
     local keyW = clamp(floor(width * 0.25), 110, 260)
     local pipsX = 126 + keyW + 8
-    f.rank:ClearAllPoints()
-    f.rank:SetPoint("LEFT", line, "LEFT", 22, 0)
-    f.rank:SetWidth(30)
+    put(f.rank, "LEFT", line, 22, 0, 30)
     f.rank:SetText(row.pos ~= nil and tostring(row.pos) or "")
     local kindFrame = f.kind:Frame()
     if kindText ~= "" then
-      kindFrame:ClearAllPoints()
-      kindFrame:SetPoint("LEFT", line, "LEFT", 58, 0)
+      put(kindFrame, "LEFT", line, 58, 0)
       f.kind:Set(kindText, nil)
       kindFrame:Show()
     else
       kindFrame:Hide()
     end
 
-    f.key:ClearAllPoints()
-    f.key:SetPoint("LEFT", line, "LEFT", 126, 0)
+    put(f.key, "LEFT", line, 126, 0)
     fit(f.key, key, keyW)
     local pipsFrame = f.pips:Frame()
-    pipsFrame:ClearAllPoints()
-    pipsFrame:SetPoint("LEFT", line, "LEFT", pipsX, 0)
+    put(pipsFrame, "LEFT", line, pipsX, 0)
     f.pips:Set(fl.left, fl.parts, row.lane)
-    f.cnt:ClearAllPoints()
-    f.cnt:SetPoint("LEFT", line, "LEFT", pipsX + 79 + 8, 0)
-    f.cnt:SetWidth(54)
+    put(f.cnt, "LEFT", line, pipsX + 79 + 8, 0, 54)
     f.cnt:SetText(format("%s/%s", QP.number(fl.left), QP.number(fl.parts)))
     local stateFrame = f.state:Frame()
     if held ~= "" then
-      stateFrame:ClearAllPoints()
-      stateFrame:SetPoint("LEFT", line, "LEFT", pipsX + 79 + 8 + 58, 0)
+      put(stateFrame, "LEFT", line, pipsX + 79 + 8 + 58, 0)
       f.state:Set(held, "warn")
       stateFrame:Show()
     else
       stateFrame:Hide()
     end
 
-    f.eta:ClearAllPoints()
-    f.eta:SetPoint("RIGHT", line, "RIGHT", -10, 0)
+    put(f.eta, "RIGHT", line, -10, 0)
     fit(f.eta, depart, 100)
     local waitFrame = f.wait:Frame()
-    waitFrame:ClearAllPoints()
-    waitFrame:SetPoint("RIGHT", line, "RIGHT", -(10 + 100 + 8), 0)
+    put(waitFrame, "RIGHT", line, -(10 + 100 + 8), 0)
     f.wait:Set(QP.seconds(fl.age), waitLevel)
-    if isHot then
-      line.hover:Show()
-    else
-      line.hover:Hide()
-    end
+    line.hover[isHot and "Show" or "Hide"](line.hover)
   end
 
   local function showMode(line, mode)
@@ -623,56 +602,22 @@ function QueueGroups.build(parent, opts)
     line.mode = mode
     local head, flow = line.head, line.flow
     if mode == "head" then
-      if head then
-        head.chevron:Show()
-        head.rank:Show()
-        head.name:Show()
-        head.bar:Frame():Show()
-        head.sum:Show()
-        head.old:Show()
-        head.pill:Frame():Show()
-        head.win:Show()
-      end
-
-      if flow then
-        flow.rank:Hide()
-        flow.kind:Frame():Hide()
-        flow.key:Hide()
-        flow.pips:Frame():Hide()
-        flow.cnt:Hide()
-        flow.state:Frame():Hide()
-        flow.wait:Frame():Hide()
-        flow.eta:Hide()
-      end
+      setParts(head, HEAD_PARTS, true)
+      setParts(flow, FLOW_ALL, false)
     else
+      setParts(head, HEAD_PARTS, false)
       if head then
-        head.chevron:Hide()
-        head.rank:Hide()
-        head.name:Hide()
-        head.bar:Frame():Hide()
-        head.sum:Hide()
-        head.old:Hide()
-        head.pill:Frame():Hide()
-        head.win:Hide()
         for _, dot in ipairs(head.dots) do
           dot:Frame():Hide()
         end
       end
 
-      if flow then
-        flow.rank:Show()
-        flow.key:Show()
-        flow.pips:Frame():Show()
-        flow.cnt:Show()
-        flow.wait:Frame():Show()
-        flow.eta:Show()
-      end
+      setParts(flow, FLOW_ON, true)
     end
 
     line.mem.sig = nil
   end
 
-  -- Paint the lines of the visible range; a line whose values did not change repaints nothing.
   function g:paint()
     local st, width, height = self.st, self.width, self.height
     if not st then

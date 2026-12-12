@@ -215,7 +215,6 @@ local function panelButton(parent, B, template, name)
     B.setPanelTexture(self.parts, PANEL .. state)
 
     for _, part in ipairs(self.parts) do
-      -- A toned button (the accept of a dangerous dialog) tints the game's art with its tone.
       if self.toneBg then
         B.paint(part, "SetVertexColor", self.toneBg)
       else
@@ -259,7 +258,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     bgSoft = { 0x0C0C1A, 1 },
     well = { 0x0C0C1A, 0.9 },
     card = { 0x191919, 1 },
-    border = 0x000000, -- S4 (A99.T9): black contour (Azeroth only; the other skins set their own border)
+    border = 0x000000,
     borderDim = 0x666666,
     button = 0x2A1A0A,
     buttonBorder = 0x8C6E3C,
@@ -375,9 +374,8 @@ EbonAPI:RegisterSkin("Azeroth", {
   },
 
   windows = {
-    detach = { header = false, nav = false, page = false, pages = false, list = {}, footer = false }, -- T14: footer
-    tile = { content = false }, -- R7f
-    -- R7h
+    detach = { header = false, nav = false, page = false, pages = false, list = {}, footer = false },
+    tile = { content = false },
     tilePages = {
       "skillTreeInset",
       "ProjectEbonholdEchoJournalMyRunInset+ProjectEbonholdEchoJournalCatalogInset",
@@ -386,7 +384,6 @@ EbonAPI:RegisterSkin("Azeroth", {
       "PetJournal",
       "EbonholdPrestigeFrame",
     },
-    -- R7h end
     gap = 8,
     snap = 12,
     cascade = 24,
@@ -478,10 +475,8 @@ EbonAPI:RegisterSkin("Azeroth", {
     crumbs = { show = false, height = 20, separator = ">", color = "muted", font = "small" },
   },
 
-  -- T16: px added to the common Saves hover margin (Common saves.hoverMargin)
   saves = { hoverMarginAdd = 0 },
 
-  -- R7a
   journal = { tab = { seat = { leftAdd = 0, topAdd = 0, rightAdd = 0, bottomAdd = 0 } }, title = { gapAdd = 0 } },
 
   widgets = {
@@ -563,7 +558,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     saves = {
       brick = "default", view = "grid", detail = "dock", denseTipAnchor = "ANCHOR_LEFT", denseTipGap = 0, width = 240, fold = 0.3,
       font = "normal", small = { font = "small" },
-      tiled = false, -- read by the STAL module: true = saves laid out as tiles
+      tiled = false,
       row = {
         height = 28, gap = 2, frame = "FLAT", fill = "well", border = "borderDim",
         hover = "rowHover", selected = "selected",
@@ -573,10 +568,8 @@ EbonAPI:RegisterSkin("Azeroth", {
       drawer = { frame = "SMALL", fill = "well", border = "borderDim" },
       owned = "heading", now = "success", later = "caution",
       ring = { size = 18, big = 38 },
-      -- coin.line (true = own line in the sheet) is optional: absent = false.
       dot = { size = 8, border = "borderDim" },
       coin = { size = 6, border = "borderDim", line = false },
-      -- metric: sizes, offsets and texts of the saves views (SavesViews.lua); a skin may override any of them.
       metric = { pad = 4, inset = 1, gap = 4, iconSize = 12, chevronSize = 10, dotsWidth = 16, stateTrim = 4, stateShift = 2, pctWidth = 32, pctGap = 2, menuReserve = 18, checkReserve = 12, slotInset = 3, markLeft = 18, dotTop = 5, coinTop = 6, nameTop = 10, nameLines = 3, miniBar = 3, stripWidth = 3, coinGap = 6, doneWidth = 60, toggleMin = 20, cursorHeight = 16, levelStep = 2, listMargin = 8, doubleClick = 0.4, minBar = 0.01, nodesShare = 0.55, restShare = 0.42, percentSuffix = "%", countSeparator = " · ", unknown = "?" },
     },
     choice = {
@@ -607,13 +600,12 @@ EbonAPI:RegisterSkin("Azeroth", {
     tipcard = { brick = "default", frame = "SMALL", fill = "card", border = "borderDim", title = "heading", text = "text", muted = "muted", width = 220, padding = 8 },
     map = {
       brick = "default", gap = 1, frame = "FLAT", border = "borderDim", label = { font = "small", min = 36 },
-      accent = { fill = "focus" }, gray = { low = "bgSoft", high = "buttonBorder" }, -- S4 (A99.T9): high end keeps the former gold (border is black now); the 6 other skins set gray.high themselves
+      accent = { fill = "focus" }, gray = { low = "bgSoft", high = "buttonBorder" },
     },
     group = {
       brick = "card", padding = 12, title = 18, titleX = 2,
       upper = false, color = "heading", font = "normal", frame = "SMALL",
     },
-    -- S2 (A99.T6): rowBrick = brick of the rows that replace the native list rows
     list = { selected = "selected", selectedAlpha = 0.5, rowBrick = "list" },
     scroll = { brick = "native", width = 16, thumb = 40, step = 40, trackAlpha = 1, arrowUp = "^", arrowDown = "v", arrowPad = 0 },
     cells = { shape = "bevel" },
@@ -634,15 +626,14 @@ EbonAPI:RegisterSkin("Azeroth", {
   },
 
   tree = {
-    -- R7g: compact = frame levels of waste between the lowest and the highest window before the order is packed again
     stack = { levelStep = 1, compact = 500 },
-    frames = { enabled = false }, -- T10 (A99.T10): no skin turns the frames of the Journal on
+    frames = { enabled = false },
     title = { top = -10, margin = 60, drop = -5 },
     tab = { trim = 18 },
     prestige = { animation = "rosace", circleFrame = "FLAT", fill = "bg", border = "buttonBorder", barFill = "buttonBorder", barDesaturate = true, text = "" },
     bottom = { frame = "FLAT", height = 40, edge = 0, fill = "bgSoft", border = "borderDim" },
     search = { hide = false },
-    piece = { frame = "LARGE", panel = "FLAT", bar = "FLAT", scroll = "FLAT", slot = "SMALL", fill = "bg", barBorder = "bg" }, -- S4 (A99.T9): barBorder = same key as the bar back: no frame
+    piece = { frame = "LARGE", panel = "FLAT", bar = "FLAT", scroll = "FLAT", slot = "SMALL", fill = "bg", barBorder = "bg" },
     button = { frame = "SMALL", fill = "button", border = "buttonBorder" },
     banner = { frame = "FLAT", fill = "bg", border = "danger" },
     paper = { frame = "FLAT", fill = "bg", border = "border", bare = false },
@@ -650,7 +641,6 @@ EbonAPI:RegisterSkin("Azeroth", {
       portraitSize = 78, portraitLeft = -14, portraitTop = 11, iconLeft = -6,
       portraitMargin = 2,
       ringColor = "", ringInset = 2, fadeAlpha = 0,
-      -- T14: barre du bas posee dans la tuile journal.footer, par onglet
       height = 608, footerHeight = 36,
       footer = {
         SkillTree = { "skillTreeBottomBar" }, Transmog = { "WardrobeTransmogFrame.ApplyButton" },
@@ -697,6 +687,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     bar = { color = "card", border = "borderDim" },
     header = 30,
     control = 22,
+    search = { icon = "Interface\\Common\\UI-Searchbox-Icon" },
     icon = {
       size = 32, inset = 2, trim = 0.08,
       color = "checkbox", border = "buttonBorder", hover = "buttonHover", checked = "checked",
@@ -711,6 +702,9 @@ EbonAPI:RegisterSkin("Azeroth", {
       medium = { height = 24, font = "normal" }, large = { height = 30, font = "large" },
     },
     slot = 24,
+    ["slot.zone.tint"] = 0.3,
+    ["slot.zone.edge"] = 1,
+    ["swatch.size"] = 10,
     indent = 12,
     list = 200,
     collection = { color = "bgSoft", border = "borderDim", padding = 4 },
@@ -800,8 +794,6 @@ EbonAPI:RegisterSkin("Azeroth", {
   bricks = {
     button = { native = panelButton },
 
-    -- The minimap button of the game, as LibDBIcon-1.0 lays it out for a 31 px button: the tracking
-    -- border in gold, its dark background and the icon, scaled to the size of the skin.
     minimap = {
       native = function(button, B)
         local size = B.value("kit.minimap.size")
@@ -943,8 +935,6 @@ EbonAPI:RegisterSkin("Azeroth", {
       end,
     },
 
-    -- The summary tiles as bag slots: a 40 px square (marker in the centre, counter at the bottom right)
-    -- with the label under it; the full value and the sub-text are in the tooltip.
     synthesis = {
       slots = function(parent, B)
         local Tiles = EbonAPI.Tiles
@@ -961,13 +951,8 @@ EbonAPI:RegisterSkin("Azeroth", {
         local function paintCounter(tile)
           local token = counterOf(tile.item)
 
-          if token then
-            tile.count:SetText(token)
-            tile.count:Show()
-          else
-            tile.count:SetText("")
-            tile.count:Hide()
-          end
+          tile.count:SetText(token or "")
+          Lib.setShown(tile.count, token)
         end
 
         local function paintMarker(tile)
@@ -1002,7 +987,6 @@ EbonAPI:RegisterSkin("Azeroth", {
           tile.label = B.text(frame, labelRole(), "muted")
           tile.label:SetJustifyH("CENTER")
           tile.label:SetJustifyV("TOP")
-          -- Kept for the readers of tile.value / tile.sub, never shown: the tooltip carries them.
           tile.value = B.text(frame, labelRole(), "text")
           tile.sub = B.text(frame, labelRole(), "muted")
           tile.value:Hide()
@@ -1056,7 +1040,6 @@ EbonAPI:RegisterSkin("Azeroth", {
           end
         end
 
-        -- Cells of a fixed width, laid out from the left under the group label.
         function look.layout(box)
           local width = math.max(1, box.boxWidth)
           local gap = B.value("widgets.synthesis.gap")
@@ -1205,9 +1188,7 @@ EbonAPI:RegisterSkin("Azeroth", {
             thumb:SetHeight(16)
           end
 
-          if not vertical then
-            return
-          end
+          if not vertical then return end
 
           local function arrow(name, anchor, other, direction)
             local button = CreateFrame("Button", nil, bar)
@@ -1215,10 +1196,11 @@ EbonAPI:RegisterSkin("Azeroth", {
             button:SetWidth(18)
             button:SetHeight(18)
             button:SetPoint(anchor, bar, other, 0, 0)
-            button:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Up")
-            button:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Down")
-            button:SetDisabledTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Disabled")
-            button:SetHighlightTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-Highlight")
+            local base = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. name .. "Button-"
+            button:SetNormalTexture(base .. "Up")
+            button:SetPushedTexture(base .. "Down")
+            button:SetDisabledTexture(base .. "Disabled")
+            button:SetHighlightTexture(base .. "Highlight")
             button:GetHighlightTexture():SetBlendMode("ADD")
             button:SetScript("OnClick", function()
               bar:SetValue(bar:GetValue() + direction * step)
@@ -1234,17 +1216,8 @@ EbonAPI:RegisterSkin("Azeroth", {
             local low, high = bar:GetMinMaxValues()
             local value = bar:GetValue()
 
-            if value <= low then
-              up:Disable()
-            else
-              up:Enable()
-            end
-
-            if value >= high then
-              down:Disable()
-            else
-              down:Enable()
-            end
+            up[value <= low and "Disable" or "Enable"](up)
+            down[value >= high and "Disable" or "Enable"](down)
           end
 
           bar:HookScript("OnValueChanged", refresh)

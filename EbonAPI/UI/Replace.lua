@@ -27,15 +27,11 @@ function Replace.look(token)
 end
 
 local function call(obj, method, ...)
-  if obj and type(obj[method]) == "function" then
-    return obj[method](obj, ...)
-  end
+  if obj and type(obj[method]) == "function" then return obj[method](obj, ...) end
 end
 
 local function hookOnce(obj, method, fn)
-  if type(hooksecurefunc) == "function" and type(obj[method]) == "function" then
-    pcall(hooksecurefunc, obj, method, fn)
-  end
+  if type(hooksecurefunc) == "function" and type(obj[method]) == "function" then pcall(hooksecurefunc, obj, method, fn) end
 end
 
 local function enforce(obj)
@@ -48,20 +44,19 @@ local function enforce(obj)
   end
 end
 
+local function enforceHook(self) enforce(self) end
+
 function Replace.hide(obj)
-  if not obj then
-    return obj
-  end
+  if not obj then return obj end
 
   if not hidden[obj] then
     hidden[obj] = { alpha = call(obj, "GetAlpha") or 1, owner = context }
 
     if not hooked[obj] then
       hooked[obj] = true
-      hookOnce(obj, "Show", function(self) enforce(self) end)
-      hookOnce(obj, "SetAlpha", function(self) enforce(self) end)
-      hookOnce(obj, "SetTexture", function(self) enforce(self) end)
-      hookOnce(obj, "SetVertexColor", function(self) enforce(self) end)
+      for _, method in ipairs({ "Show", "SetAlpha", "SetTexture", "SetVertexColor" }) do
+        hookOnce(obj, method, enforceHook)
+      end
     end
   end
 
@@ -71,23 +66,17 @@ function Replace.hide(obj)
 end
 
 function Replace.hideButtonArt(button)
-  if type(button) ~= "table" then
-    return
-  end
+  if type(button) ~= "table" then return end
 
   for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
     local texture = call(button, getter)
 
-    if texture then
-      Replace.hide(texture)
-    end
+    if texture then Replace.hide(texture) end
   end
 end
 
 function Replace.hideChrome(frame, keys, extra, skipThumb)
-  if not frame or type(frame.GetRegions) ~= "function" then
-    return
-  end
+  if not frame or type(frame.GetRegions) ~= "function" then return end
 
   local thumb = skipThumb and type(frame.GetThumbTexture) == "function" and frame:GetThumbTexture() or nil
 
@@ -108,9 +97,7 @@ function Replace.hideChrome(frame, keys, extra, skipThumb)
 end
 
 function Replace.ground(native, kind, hideNative, keep, opts)
-  if not native then
-    return
-  end
+  if not native then return end
 
   if Bricks.gameArt("art.game") then
     hideNative(native, keep)
@@ -139,9 +126,7 @@ function Replace.hidden(obj)
 end
 
 local function resync(native, piece)
-  if syncing or piece.released then
-    return
-  end
+  if syncing or piece.released then return end
 
   syncing = true
   piece:ClearAllPoints()
@@ -150,9 +135,7 @@ local function resync(native, piece)
     local point, relative, relPoint, x, y = native:GetPoint(index)
 
     if point then
-      if relative == native then
-        relative = native:GetParent()
-      end
+      if relative == native then relative = native:GetParent() end
 
       piece:SetPoint(point, relative, relPoint, x, y)
     end
@@ -160,13 +143,8 @@ local function resync(native, piece)
 
   local width, height = native:GetWidth(), native:GetHeight()
 
-  if width and width > 0 then
-    piece:SetWidth(width)
-  end
-
-  if height and height > 0 then
-    piece:SetHeight(height)
-  end
+  if width and width > 0 then piece:SetWidth(width) end
+  if height and height > 0 then piece:SetHeight(height) end
 
   syncing = false
 end
@@ -198,9 +176,7 @@ local function follow(native, piece)
           if self:IsShown() then
             local level = call(self, "GetFrameLevel")
 
-            if level then
-              call(each, "SetFrameLevel", max(0, level - 1))
-            end
+            if level then call(each, "SetFrameLevel", max(0, level - 1)) end
 
             call(each, "Show")
           else
@@ -218,9 +194,7 @@ local function follow(native, piece)
 end
 
 local function ink(target, key)
-  if not target or type(target.SetTextColor) ~= "function" or type(target.GetTextColor) ~= "function" then
-    return
-  end
+  if not target or type(target.SetTextColor) ~= "function" or type(target.GetTextColor) ~= "function" then return end
 
   if not inks[target] then
     inks[target] = { color = { target:GetTextColor() }, owner = context }
@@ -241,8 +215,7 @@ function Replace.piece(native, kind, opts)
   kind = kind or "frame"
 
   local parent = native:GetParent() or UIParent
-  local piece
-  local slot = SLOTS[kind]
+  local piece, slot = nil, SLOTS[kind]
 
   if slot and Bricks.create then
     local ok, widget
@@ -270,9 +243,7 @@ function Replace.piece(native, kind, opts)
     piece = CreateFrame("Frame", nil, parent)
     local fill = opts.bg
 
-    if fill == nil and kind == "panel" then
-      fill = Skins.value("tree.piece.fill")
-    end
+    if fill == nil and kind == "panel" then fill = Skins.value("tree.piece.fill") end
 
     Bricks.frame(piece, opts.style or Replace.look(STYLES[kind] or STYLES.frame), fill, Bricks.edge(opts.border, fill))
   end
@@ -282,11 +253,7 @@ function Replace.piece(native, kind, opts)
   piece.replaceOwner = context
   call(piece, "EnableMouse", false)
 
-  local level = call(native, "GetFrameLevel")
-
-  if not level then
-    level = call(parent, "GetFrameLevel") or 1
-  end
+  local level = call(native, "GetFrameLevel") or call(parent, "GetFrameLevel") or 1
 
   call(piece, "SetFrameLevel", max(0, level - 1))
   call(piece, "SetFrameStrata", call(native, "GetFrameStrata") or call(parent, "GetFrameStrata") or "MEDIUM")
@@ -295,9 +262,7 @@ function Replace.piece(native, kind, opts)
 
   if type(piece.HookScript) == "function" then
     pcall(piece.HookScript, piece, "OnShow", function(self)
-      if type(native.IsShown) == "function" and not native:IsShown() then
-        self:Hide()
-      end
+      if type(native.IsShown) == "function" and not native:IsShown() then self:Hide() end
     end)
   end
 
@@ -319,38 +284,26 @@ function Replace.piece(native, kind, opts)
 
   call(piece, "Show")
 
-  if type(native.IsShown) == "function" and not native:IsShown() then
-    call(piece, "Hide")
-  end
+  if type(native.IsShown) == "function" and not native:IsShown() then call(piece, "Hide") end
 
   list[#list + 1] = piece
 
-  if opts.cover then
-    Replace.hide(native)
-  end
+  if opts.cover then Replace.hide(native) end
 
   return piece
 end
 
 function Replace.mirror(native, piece)
-  if type(native.IsShown) ~= "function" then
-    return piece
-  end
+  if type(native.IsShown) ~= "function" then return piece end
 
-  if not native:IsShown() then
-    piece:Hide()
-  end
+  if not native:IsShown() then piece:Hide() end
 
   if type(native.HookScript) == "function" then
     pcall(native.HookScript, native, "OnShow", function()
-      if not piece.released then
-        piece:Show()
-      end
+      if not piece.released then piece:Show() end
     end)
     pcall(native.HookScript, native, "OnHide", function()
-      if not piece.released then
-        piece:Hide()
-      end
+      if not piece.released then piece:Hide() end
     end)
   end
 
@@ -358,9 +311,7 @@ function Replace.mirror(native, piece)
 end
 
 function Replace.wrap(native, kind, opts)
-  if not native then
-    return nil
-  end
+  if not native then return nil end
 
   return Replace.mirror(native, Replace.piece(native, kind, opts))
 end
@@ -384,19 +335,13 @@ local function releaseOwned(owner)
   local kept = {}
 
   for _, piece in ipairs(list) do
-    if piece.replaceOwner == owner then
-      release(piece)
-    else
-      kept[#kept + 1] = piece
-    end
+    if piece.replaceOwner == owner then release(piece) else kept[#kept + 1] = piece end
   end
 
   list = kept
 
   for obj, state in pairs(hidden) do
-    if state.owner == owner then
-      Replace.restore(obj)
-    end
+    if state.owner == owner then Replace.restore(obj) end
   end
 
   for target, state in pairs(inks) do
@@ -415,9 +360,7 @@ function Replace.tab(name, handler)
 end
 
 function Replace.active()
-  if Skins and Skins.value and Skins.value("board.dress") then
-    return true
-  end
+  if Skins and Skins.value and Skins.value("board.dress") then return true end
 
   return DressTree ~= nil and DressTree.state ~= nil and DressTree.state() == "dressed"
 end
@@ -427,23 +370,17 @@ local dressed = {}
 local function undressTab(name)
   local handler = handlers[name]
 
-  if handler and handler.undress then
-    pcall(handler.undress)
-  end
+  if handler and handler.undress then pcall(handler.undress) end
 
   releaseOwned(name)
 end
 
 function Replace.dressTab(name)
-  if not Replace.active() then
-    return false
-  end
+  if not Replace.active() then return false end
 
   local handler = handlers[name]
 
-  if not handler then
-    return false
-  end
+  if not handler then return false end
 
   local key = Skins and Skins.active and Skins.active() or false
 
@@ -477,9 +414,7 @@ end
 function Replace.resetCross(filter)
   local reset = filter and filter.ResetButton
 
-  if not reset or type(reset.GetObjectType) ~= "function" then
-    return
-  end
+  if not reset or type(reset.GetObjectType) ~= "function" then return end
 
   Replace.hideChrome(reset)
   Replace.hideButtonArt(reset)
@@ -488,9 +423,7 @@ end
 
 function Replace.arrowLabel(piece, left)
   if piece and piece.SetLabel then
-    if piece.SetPadding then
-      piece:SetPadding(0)
-    end
+    if piece.SetPadding then piece:SetPadding(0) end
 
     piece:SetLabel(Skins.value(left and "header.history.back" or "header.history.forward") or "")
   end
@@ -501,9 +434,7 @@ function Replace.placer()
   local set = {}
 
   function set.place(frame, points)
-    if not frame or type(frame.SetPoint) ~= "function" then
-      return
-    end
+    if not frame or type(frame.SetPoint) ~= "function" then return end
 
     if not moved[frame] then
       local saved = {}
@@ -540,9 +471,7 @@ end
 local hookedSelected = setmetatable({}, { __mode = "k" })
 
 function Replace.followSelected(row, piece, selected)
-  if not (piece and piece.SetMarked and selected and selected.IsShown) then
-    return
-  end
+  if not (piece and piece.SetMarked and selected and selected.IsShown) then return end
 
   Replace.hide(selected)
 
@@ -554,23 +483,17 @@ function Replace.followSelected(row, piece, selected)
     entry = { piece = piece }
     hookedSelected[selected] = entry
 
-    local function sync()
+    function entry.sync()
       local marked = entry.piece
 
-      if marked and not marked.released then
-        marked:SetMarked(selected:IsShown() and true or false)
-      end
+      if marked and not marked.released then marked:SetMarked(selected:IsShown() and true or false) end
     end
 
-    hookOnce(selected, "Show", sync)
-    hookOnce(selected, "Hide", sync)
+    hookOnce(selected, "Show", entry.sync)
+    hookOnce(selected, "Hide", entry.sync)
   end
 
-  local marked = entry.piece
-
-  if marked and not marked.released then
-    marked:SetMarked(selected:IsShown() and true or false)
-  end
+  entry.sync()
 end
 
 function Replace.scrollLooks()
@@ -597,9 +520,7 @@ function Replace.scrollLooks()
     for i = #self, 1, -1 do
       local look = self[i]
 
-      if look and look.Undress then
-        pcall(look.Undress, look)
-      end
+      if look and look.Undress then pcall(look.Undress, look) end
 
       self[i] = nil
     end
@@ -620,9 +541,7 @@ local dropHooked = {}
 local function dropWanted()
   local open = rawget(_G, "UIDROPDOWNMENU_OPEN_MENU")
 
-  if type(open) == "string" then
-    open = rawget(_G, open)
-  end
+  if type(open) == "string" then open = rawget(_G, open) end
 
   local name = type(open) == "table" and call(open, "GetName") or nil
 
@@ -695,24 +614,18 @@ local function groupDigits(text)
 end
 
 function Replace.numberText(fontString)
-  if not fontString or type(fontString.GetText) ~= "function" then
-    return
-  end
+  if not fontString or type(fontString.GetText) ~= "function" then return end
 
   local fresh = numbered[fontString] == nil
 
   numbered[fontString] = true
 
   local function apply()
-    if numbering or not numbered[fontString] then
-      return
-    end
+    if numbering or not numbered[fontString] then return end
 
     local value = fontString:GetText()
 
-    if type(value) ~= "string" then
-      return
-    end
+    if type(value) ~= "string" then return end
 
     local grouped = groupDigits(value)
 
@@ -723,23 +636,17 @@ function Replace.numberText(fontString)
     end
   end
 
-  if fresh then
-    hookOnce(fontString, "SetText", apply)
-  end
+  if fresh then hookOnce(fontString, "SetText", apply) end
 
   apply()
 end
 
 function Replace.tooltipCost(tooltip)
-  if not tooltip or type(tooltip.NumLines) ~= "function" or type(tooltip.GetName) ~= "function" then
-    return
-  end
+  if not tooltip or type(tooltip.NumLines) ~= "function" or type(tooltip.GetName) ~= "function" then return end
 
   local name = tooltip:GetName()
 
-  if not name then
-    return
-  end
+  if not name then return end
 
   for i = 1, tooltip:NumLines() do
     local line = _G[name .. "TextLeft" .. i]

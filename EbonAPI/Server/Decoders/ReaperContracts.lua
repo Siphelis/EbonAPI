@@ -18,9 +18,7 @@ Decoders.register(1235, {
   family = "ReaperContracts",
   mode = "state",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
     local f = split(body, ";")
 
@@ -44,9 +42,7 @@ Decoders.register(1237, {
   family = "ReaperContracts",
   mode = "state",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_a_string"
-    end
+    if type(body) ~= "string" then return nil, "not_a_string" end
 
     local parts = split(body, "|")
     local h = split(parts[1], ";")
@@ -92,9 +88,7 @@ Decoders.register(1237, {
             started = flag(c[16], 0),
           }
 
-          if contract.started then
-            contract.remaining = num(c[17], 0)
-          end
+          if contract.started then contract.remaining = num(c[17], 0) end
 
           out.list[#out.list + 1] = contract
         end

@@ -69,9 +69,7 @@ local function onAddonMessage(prefix, text, distribution, sender)
 
   sender = baseName(sender)
 
-  if not sender then
-    return
-  end
+  if not sender then return end
 
   Queue.heard(sender)
 
@@ -87,10 +85,7 @@ local function onAddonMessage(prefix, text, distribution, sender)
   if op then
     local entry = streamed[keyFor(prefix, op)]
 
-    if not entry then
-      reject("unknown", sender, text)
-      return
-    end
+    if not entry then return reject("unknown", sender, text) end
 
     local body, state = streams:add(sender .. "\1" .. prefix, op .. ":" .. id, tonumber(k), tonumber(n), slice, now())
 
@@ -150,15 +145,9 @@ end
 local function unregister(prefix)
   local count = prefixes[prefix]
 
-  if not count then
-    return
-  end
+  if not count then return end
 
-  if count <= 1 then
-    prefixes[prefix] = nil
-  else
-    prefixes[prefix] = count - 1
-  end
+  prefixes[prefix] = count > 1 and count - 1 or nil
 end
 
 function Whisper.on(prefix, fn, handle)
@@ -175,9 +164,7 @@ function Whisper.on(prefix, fn, handle)
     plain[prefix] = list
   end
 
-  if not list:add(fn) then
-    return false
-  end
+  if not list:add(fn) then return false end
 
   register(prefix)
 
@@ -199,9 +186,7 @@ end
 function Whisper.off(prefix, fn)
   local list = plain[prefix]
 
-  if not list or not list:remove(fn) then
-    return false
-  end
+  if not list or not list:remove(fn) then return false end
 
   if list.n == 0 then
     plain[prefix] = nil
@@ -228,9 +213,7 @@ function Whisper.onStream(prefix, op, fn, onPart, handle)
     streamed[key] = entry
   end
 
-  if not entry.list:add(fn) then
-    return false
-  end
+  if not entry.list:add(fn) then return false end
 
   if type(onPart) == "function" then
     entry.parts:add(onPart)
@@ -257,9 +240,7 @@ function Whisper.offStream(prefix, op, fn)
   local key = keyFor(prefix, op)
   local entry = streamed[key]
 
-  if not entry or not entry.list:remove(fn) then
-    return false
-  end
+  if not entry or not entry.list:remove(fn) then return false end
 
   local onPart = entry.partOf[fn]
 
@@ -326,9 +307,7 @@ function Whisper.stream(prefix, target, op, id, body, lane, single, done)
 
   target = baseName(target)
 
-  if not target then
-    return false
-  end
+  if not target then return false end
 
   for part = 1, total do
     parts[part] = head .. part .. "/" .. total .. ":" .. parts[part]

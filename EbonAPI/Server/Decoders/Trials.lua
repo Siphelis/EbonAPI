@@ -6,19 +6,13 @@ local split = EbonAPI.Decoders.split
 EbonAPI.Decoders.register(1260, {
   name = "SEND_TRIAL_STATE", family = "Trials", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not_string"
-    end
+    if type(body) ~= "string" then return nil, "not_string" end
 
-    if body == "" then
-      return { enabled = false }
-    end
+    if body == "" then return { enabled = false } end
 
     local f = split(body, "|")
 
-    if not tonumber(f[1]) then
-      return nil, "bad_trial"
-    end
+    if not tonumber(f[1]) then return nil, "bad_trial" end
 
     return {
       enabled = true,
@@ -43,15 +37,11 @@ EbonAPI.Decoders.register(1260, {
 EbonAPI.Decoders.register(1261, {
   name = "SEND_TRIAL_RESULT", family = "Trials", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" or body == "" then
-      return nil, "empty"
-    end
+    if type(body) ~= "string" or body == "" then return nil, "empty" end
 
     local f = split(body, "|")
 
-    if not tonumber(f[1]) then
-      return nil, "bad_trial"
-    end
+    if not tonumber(f[1]) then return nil, "bad_trial" end
 
     local score = tonumber(f[2]) or 0
 
@@ -76,9 +66,7 @@ EbonAPI.Decoders.register(1261, {
 EbonAPI.Decoders.register(1262, {
   name = "SEND_TRIAL_LEADERBOARD", family = "Trials", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" or body == "" then
-      return nil, "bad_trial"
-    end
+    if type(body) ~= "string" or body == "" then return nil, "bad_trial" end
 
     local sections = split(body, ";")
     local h = split(sections[1], "|")
@@ -96,9 +84,7 @@ EbonAPI.Decoders.register(1262, {
       }
     end
 
-    if not board.trial then
-      return nil, "bad_trial"
-    end
+    if not board.trial then return nil, "bad_trial" end
 
     board.rows = {}
 

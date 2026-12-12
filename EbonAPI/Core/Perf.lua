@@ -7,8 +7,8 @@ local DB = EbonAPI.DB
 local Handle = EbonAPI.Handle
 local L = EbonAPI.L
 
-local type, tostring, ipairs, pcall = type, tostring, ipairs, pcall
-local sort = table.sort
+local type, tostring, ipairs, pcall, tonumber, setmetatable = type, tostring, ipairs, pcall, tonumber, setmetatable
+local sort, concat = table.sort, table.concat
 
 
 local function now()
@@ -56,17 +56,13 @@ local function register(registry, owner, name, field, target)
 end
 
 function Perf.track(owner, name, frame)
-  if type(frame) ~= "table" then
-    return false
-  end
+  if type(frame) ~= "table" then return false end
 
   return register(tracked, owner, name, "frame", frame)
 end
 
 function Perf.trackFunction(owner, name, fn)
-  if type(fn) ~= "function" then
-    return false
-  end
+  if type(fn) ~= "function" then return false end
 
   return register(functions, owner, name, "fn", fn)
 end
@@ -75,79 +71,197 @@ local function profiling()
   return GetCVar ~= nil and GetCVar("scriptProfile") == "1" and GetAddOnCPUUsage ~= nil
 end
 
--- Session meter: while the session instrument runs (metered = true), each refresh of the profiler or memory counters made
--- from this file is timed with debugprofilestop (one test of a local variable otherwise). The time is summed, never kept
--- per call.
 local clock = nil
 local metered = false
-local refreshCpuMs, refreshCpuCalls, refreshMemMs, refreshMemCalls, refreshAll = 0, 0, 0, 0, 0
+local refreshCpuMs, refreshCpuCalls, refreshMemMs, refreshMemCalls, excludedAll = 0, 0, 0, 0, 0
+local modEnd, modDt, modN = {}, {}, 0
 
-local CPU_REUSE = 0.5
+local function exclude(at, dt)
+  local began = at - dt
+  local own = dt
+  local n = modN
+
+  while n > 0 and modEnd[n] >= began do
+    own = own - modDt[n]
+    n = n - 1
+  end
+
+  n = n + 1
+  modEnd[n], modDt[n], modN = at, dt, n
+  own = own > 0 and own or 0
+  excludedAll = excludedAll + own
+
+  return own
+end
+
+local timed = {}
+local timedN = 0
+local timing = false
+
+local function timedDone(entry, t0, ...)
+  entry.ms = entry.ms + (clock() - t0)
+  entry.calls = entry.calls + 1
+
+  return ...
+end
+
+local function timedWrapper(entry)
+  return function(...)
+    local t0 = clock()
+
+    return timedDone(entry, t0, entry.orig(...))
+  end
+end
+
+local function disarmTimed(entry)
+  if not entry.on then return end
+
+  entry.on = false
+
+  if entry.tbl[entry.key] == entry.wrap then
+    entry.tbl[entry.key] = entry.orig
+  else
+    entry.replaced, entry.lost = true, true
+  end
+end
+
+local function armTimed(entry)
+  disarmTimed(entry)
+
+  entry.ms, entry.calls = 0, 0
+
+  if entry.lost then
+    entry.live, entry.replaced = true, true
+
+    return
+  end
+
+  local current = entry.tbl[entry.key]
+
+  entry.replaced, entry.live, entry.on = false, false, false
+
+  if type(current) ~= "function" then return end
+
+  entry.orig = current
+  entry.wrap = entry.wrap or timedWrapper(entry)
+  entry.tbl[entry.key] = entry.wrap
+  entry.live, entry.on = true, true
+end
+
+local function armAllTimed()
+  timing = true
+
+  for i = 1, timedN do
+    armTimed(timed[i])
+  end
+end
+
+local function disarmAllTimed()
+  timing = false
+
+  for i = 1, timedN do
+    disarmTimed(timed[i])
+  end
+end
+
+local function timedList()
+  local list = {}
+
+  for i = 1, timedN do
+    local entry = timed[i]
+
+    if entry.live then
+      list[#list + 1] = { owner = entry.owner, name = entry.name, ms = entry.ms, calls = entry.calls, replaced = entry.replaced }
+    end
+  end
+
+  return list
+end
+
+function Perf.timeFunction(owner, name, tbl, key)
+  if type(tbl) ~= "table" or type(tbl[key]) ~= "function" then return false end
+
+  local entry = nil
+
+  for i = 1, timedN do
+    if timed[i].tbl == tbl and timed[i].key == key then
+      entry = timed[i]
+    end
+  end
+
+  if entry then
+    entry.owner, entry.name = owner, tostring(name)
+  else
+    entry = { owner = owner, name = tostring(name), tbl = tbl, key = key, orig = tbl[key], ms = 0, calls = 0, replaced = false,
+      live = false, on = false }
+    timedN = timedN + 1
+    timed[timedN] = entry
+  end
+
+  register(functions, owner, name, "fn", entry.on and entry.orig or tbl[key])
+
+  if timing and not entry.on then
+    armTimed(entry)
+  end
+
+  return true
+end
+
+local CPU_REUSE = 1
 local lastCpuRefreshAt = nil
 
 local function refreshCpu(force)
   local at = now()
 
-  if not force and lastCpuRefreshAt and at >= lastCpuRefreshAt and at - lastCpuRefreshAt < CPU_REUSE then
-    return 0
-  end
+  if not force and lastCpuRefreshAt and at >= lastCpuRefreshAt and at - lastCpuRefreshAt < CPU_REUSE then return 0 end
 
   lastCpuRefreshAt = at
 
-  if not metered then
-    return UpdateAddOnCPUUsage()
-  end
+  if not metered then return UpdateAddOnCPUUsage() end
 
   local t0 = clock()
 
   UpdateAddOnCPUUsage()
 
-  local spent = clock() - t0
+  local at = clock()
+  local spent = at - t0
 
-  refreshCpuMs, refreshCpuCalls, refreshAll = refreshCpuMs + spent, refreshCpuCalls + 1, refreshAll + spent
+  refreshCpuMs, refreshCpuCalls = refreshCpuMs + spent, refreshCpuCalls + 1
+  exclude(at, spent)
 
   return spent
 end
 
--- Last real UpdateAddOnMemoryUsage call (seconds, now()); nil until the first one.
 local lastMemoryRefreshAt = nil
 
--- Skip the costly global sweep unless LIMITS.memoryEvery seconds elapsed since the last real one (the first call
--- always refreshes). No caller bypasses this.
 local function refreshMemory()
   if UpdateAddOnMemoryUsage and GetAddOnMemoryUsage then
     local at = now()
 
-    if lastMemoryRefreshAt and at >= lastMemoryRefreshAt and at - lastMemoryRefreshAt < Perf.LIMITS.memoryEvery then
-      return
-    end
+    if lastMemoryRefreshAt and at >= lastMemoryRefreshAt and at - lastMemoryRefreshAt < Perf.LIMITS.memoryEvery then return end
 
     lastMemoryRefreshAt = at
 
-    if not metered then
-      return UpdateAddOnMemoryUsage()
-    end
+    if not metered then return UpdateAddOnMemoryUsage() end
 
     local t0 = clock()
 
     UpdateAddOnMemoryUsage()
 
-    local spent = clock() - t0
+    local done = clock()
+    local spent = done - t0
 
-    refreshMemMs, refreshMemCalls, refreshAll = refreshMemMs + spent, refreshMemCalls + 1, refreshAll + spent
+    refreshMemMs, refreshMemCalls = refreshMemMs + spent, refreshMemCalls + 1
+    exclude(done, spent)
   end
 end
 
--- The client wants the FOLDER of an addon, not the name it gave to NewAddon: a module's folder differs from its
--- logical name. Resolved at call time from the module list; any other owner is already a folder.
 function Perf.addonFolder(owner)
   local loader = EbonAPI.ModuleLoader
 
   if loader and loader.list then
     for _, module in ipairs(loader.list()) do
-      if module.key == owner then
-        return module.name
-      end
+      if module.key == owner then return module.name end
     end
   end
 
@@ -159,11 +273,8 @@ function Perf.owners()
 
   names[#names + 1] = "EbonAPI"
 
-  if not IsAddOnLoaded or not GetNumAddOns or not GetAddOnInfo then
-    return names
-  end
+  if not IsAddOnLoaded or not GetNumAddOns or not GetAddOnInfo then return names end
 
-  -- Every other loaded addon of the client, by folder; a module is already there under its logical name.
   local known = {}
   local others = {}
 
@@ -201,6 +312,10 @@ function Handle:TrackFunction(name, fn)
   return Perf.trackFunction(self.addonName, name, fn)
 end
 
+function Handle:TimeFunction(name, tbl, key)
+  return Perf.timeFunction(self.addonName, name, tbl, key)
+end
+
 local PerfData = EbonAPI.PerfData
 local clear = PerfData.clear
 
@@ -209,7 +324,6 @@ local TOTAL_KEY = "@total"
 
 local memRef = {}
 local memRefAt = nil
--- Last real memory reading per folder and its time: growth is the delta between two real refreshes, not a fixed origin.
 local prevMem = {}
 local prevMemAt = nil
 
@@ -225,7 +339,6 @@ local scratchCpu = {}
 local scratchDeps = {}
 local scratchAttach = {}
 local depsPool = {}
--- Rows of the live snapshot, reused tick after tick (PerfData.group copies them; nothing keeps a reference).
 local rowPool = {}
 local depsKnown = {}
 local function plain(text)
@@ -251,15 +364,11 @@ local function fillAttach()
 end
 
 local function dependenciesOf(index, folder)
-  if not GetAddOnDependencies then
-    return nil
-  end
+  if not GetAddOnDependencies then return nil end
 
   local list = depsPool[folder]
 
-  if list and depsKnown[folder] then
-    return list
-  end
+  if list and depsKnown[folder] then return list end
 
   if not list then
     list = {}
@@ -276,8 +385,6 @@ local function dependenciesOf(index, folder)
     end
   end
 
-  -- The dependencies of a folder never change during the game: kept by FOLDER. The only caller got `folder` from
-  -- GetAddOnInfo(index) in the same pass, so no second read of the addon list is needed.
   if folder then
     depsKnown[folder] = true
   end
@@ -390,7 +497,6 @@ function Perf.snapshot(opts)
     refreshMemory()
   end
 
-  -- A real refresh happened (or no reference yet): only then is growth recomputed; otherwise the last value stays.
   local seeding = prevMemAt == nil
   local realRefresh = GetAddOnMemoryUsage ~= nil and (seeding or lastMemoryRefreshAt ~= memBefore)
   local memDelta = (not seeding and realRefresh) and t - prevMemAt or 0
@@ -542,7 +648,6 @@ end
 
 Perf.LIMITS = {
   sampleEvery = 5,
-  -- Pace (seconds) of the data tick while the Performances page is shown (live values); nothing ticks when it is closed.
   liveEvery = 1,
   historySlices = 26,
   piecesKept = 25,
@@ -550,11 +655,7 @@ Perf.LIMITS = {
   instrumentSub = 32,
   instrumentUnitLoops = 2000,
   instrumentCalibrationLoops = 20000,
-  -- Pace (seconds) of the recording of a "Measure" session: at each tick the CPU counter of every addon and the Lua heap
-  -- are read. The addon list is fixed at the start of the session; the buffers are allocated once, sized from the duration.
-  recordEvery = 0.5,
-  -- Pace (seconds) of the memory read per addon (UpdateAddOnMemoryUsage costs about 29 ms per call): read at the start,
-  -- at the end and every memoryEvery seconds in between.
+  recordEvery = 1,
   memoryEvery = 30,
   freezeMs = 100,
   freezesKept = 30,
@@ -565,6 +666,7 @@ Perf.LIMITS = {
   freezeHooks = 64,
   freezePassBudgetMs = 0.05,
   pieceWraps = 72,
+  moduleSlots = 64,
 }
 
 local LIMITS = Perf.LIMITS
@@ -572,9 +674,7 @@ local LIMITS = Perf.LIMITS
 local function pieceCall(name, arg)
   local pieces = EbonAPI.PerfPieces
 
-  if pieces then
-    return pieces[name](arg)
-  end
+  if pieces then return pieces[name](arg) end
 end
 
 local SAMPLE_TICKER = "perf.sample"
@@ -631,9 +731,7 @@ local function say(text)
 end
 
 local function writeProfiler(value)
-  if inCombat() then
-    return false
-  end
+  if inCombat() then return false end
 
   local ok = pcall(SetCVar, CVAR, value)
 
@@ -652,19 +750,13 @@ end
 local Instr = { active = false }
 local Frz = { selfMs = 0 }
 
--- Recorder of a "Measure" session (read through Perf.recording()). Flat preallocated buffers, nothing created per tick:
---   n, index[a], folder[a]   addon list fixed at the start (a = 1..n)
---   count, at[s], heap[s]    sample s: time (GetTime) and Lua heap in KB; cpu[(s - 1) * n + a] = cumulative ms of addon a
---   memCount, memAt[m]       memory sample m: time; mem[(m - 1) * n + a] = KB of addon a
---   cap, memCap              buffer sizes in samples; dropped = ticks lost beyond cap; startAt = time of sample 1
---   calibrated               true when the calibration of the instrument was done before the first sample
 local Rec = { active = false, n = 0, count = 0, memCount = 0, cap = 0, memCap = 0, dropped = 0, index = {}, folder = {},
   at = {}, heap = {}, cpu = {}, memAt = {}, mem = {} }
 
 local function stopSampling()
   Rec.active = false
+  disarmAllTimed()
   Instr.stop()
-  -- Every exit of a session (end, interruption, failure, clear) passes here: share timing is only on during a session.
   if EbonAPI.Share and EbonAPI.Share.setTiming then
     EbonAPI.Share.setTiming(false)
   end
@@ -728,15 +820,12 @@ function Perf.last()
   return type(runs) == "table" and runs[1] or nil
 end
 
--- The recorded sessions of this game session, most recent first (no bound: they are erased at the next load, see PURGED_KEYS).
 function Perf.runs()
   local runs = account().perfRuns
 
   return type(runs) == "table" and runs or {}
 end
 
--- Size in bytes of a value as the game writes it in SavedVariables (one line per field, tabs, "-- [i]" after each
--- element of a sequence). Counted, not built (measuring helper, nothing in the addon bounds the sessions with it).
 function Perf.weight(value, depth)
   local kind = type(value)
 
@@ -769,8 +858,6 @@ function Perf.weight(value, depth)
   return bytes
 end
 
--- Puts a finished session first. No bound on the number or the weight: every "Measure" is added and written with the
--- SavedVariables at the reload or logout; the next load erases them all (Perf.PURGED_KEYS, Perf.purgeLegacy).
 function Perf.keepRun(entry)
   local acc = account()
 
@@ -783,22 +870,16 @@ function Perf.keepRun(entry)
   return entry
 end
 
--- Seconds left in the running session (nil outside a running session).
 function Perf.remaining()
   local data = account().perfRun
 
-  if not runStart or type(data) ~= "table" or data.phase ~= PHASE_RUNNING then
-    return nil
-  end
+  if not runStart or type(data) ~= "table" or data.phase ~= PHASE_RUNNING then return nil end
 
   local left = (data.duration or 0) - (now() - runStart)
 
   return left > 0 and left or 0
 end
 
--- Rolling history of the session, built on demand from the slices kept while sampling (one per sample, at most
--- LIMITS.historySlices). Per addon FOLDER, oldest first, missing slices read 0: cpu = ms/s, mem = KB at the end of
--- the slice, rate = KB/s net memory change. kbs = KB/s net change of ALL addons (garbage collection included).
 local function buildHistory(slices)
   local out = { step = LIMITS.sampleEvery, count = #slices, kbs = {}, cpu = {}, mem = {}, rate = {} }
 
@@ -832,16 +913,13 @@ local function buildHistory(slices)
 end
 
 function Perf.history()
-  if runStart then
-    return buildHistory(hist.slices)
-  end
+  if runStart then return buildHistory(hist.slices) end
 
   local last = Perf.last()
 
   return PerfData.entryHistory(last, LIMITS.sampleEvery, LIMITS.historySlices)
 end
 
--- One history slice per sample, from the cumulative CPU just read into scratchRun and the memory just refreshed.
 local function recordSlice(t)
   local dt = hist.prevAt and t - hist.prevAt or 0
 
@@ -884,9 +962,7 @@ local function recordSlice(t)
 end
 
 local function sampleRun()
-  if not profiling() then
-    return
-  end
+  if not profiling() then return end
 
   local t = now()
 
@@ -930,20 +1006,11 @@ local function sampleRun()
 end
 
 
--- Session instrument: while a session runs, the OnEvent and OnUpdate scripts of the Bus frame are swapped for a wrapper
--- that times each call with debugprofilestop (inclusive time: the internal events and the module subscribers are inside
--- the piece of the triggering event). Outside a session nothing is installed, nothing is allocated. The Bus
--- subscription tables are never touched.
--- Nesting: a reentrancy counter, no stack. A wrapper entered while another one is running (depth > 0) times nothing: the
--- time stays with the outer call and the session counts it in "nested". The Bus frame never gets OnUpdate during an
--- OnEvent and the wrapper has no pcall: a depth above 0 at the ENTRY of the OnUpdate wrapper is a leak (a call raised);
--- it is set back to 0 and counted in "leaks"; the error itself goes up as usual.
--- Time spent in the refreshes of the profiler counters made by this file (refreshCpu / refreshMemory) is taken out of
--- the piece of the call that contains them and reported in a piece of its own.
 local OVERFLOW_KEY = "?"
+local NO_NUMBER_KEY, OPS_CAP_KEY, SAMPLE_LENGTH = "~nonumber", "~cap", 24
 local EVENT_ADDON, EVENT_CHANNEL = "CHAT_MSG_ADDON", "CHAT_MSG_CHANNEL"
 local PIECE_BUS_EVENT, PIECE_BUS_TICK, PIECE_COST, PIECE_REFRESH = "bus_event", "bus_tick", "instrument", "refresh"
-local strbyte, select = string.byte, select
+local strbyte, select, strmatch, strsub = string.byte, select, string.match, string.sub
 
 local depth, nested, leaks = 0, 0, 0
 local wraps = 0
@@ -954,19 +1021,22 @@ local channelSlot = { ms = 0, calls = 0 }
 local otherChannelSlot = { ms = 0, calls = 0 }
 local channelNumber = nil
 local flowPrefix = nil
+local bridgePrefix = false
 local samplesOpen, samplesTotal = 0, 0
 local queueAtStart = { server = 0, channel = 0, whisper = 0 }
 local lastInstr = nil
 local refusedReason = nil
 
 local PIECE_FRAME, PIECE_HANDLER, PIECE_HOOK = "frame", "handler", "hook"
+local WEAK_KEYS = { __mode = "k" }
 local S = { stamp = 1, touchedN = 0, overflow = false, touched = {}, handTouched = {}, handTouchedN = 0, handSlots = {},
   handPool = {}, handUsed = 0, tickSlots = {}, tickN = 0, curTop = nil, probes = 0, frzActive = false, frzPrimed = false,
   frzCarry = 0, frzStartAt = 0, frzLastHeap = 0, keptList = {}, rootFrame = {}, rootName = {}, rootDelta = {}, rootBase = {},
   rootSeen = {}, rootN = 0, rootMode = "off", rootPassMs = 0, cpuPrev = {}, frzN = 0, frzSum = 0,
   hookIndex = {}, hookList = {}, hookN = 0, hookNest = {}, hookNestN = 0, orph = {}, orphN = 0, clockMark = nil,
   evFrame = {}, evNames = {}, evN = 0, evCost = 0, evSess = { {}, {} }, evSecs = { 0, 0 }, evOut = {}, evPick = {}, evBest = {},
-  evScratch = {}, frzFps = nil }
+  evScratch = {}, frzFps = nil, modSlots = setmetatable({}, WEAK_KEYS), modList = {}, modIndex = {}, modOther = nil,
+  scanFn = nil, scanOwner = nil, scanEvents = {}, scanN = 0 }
 
 local function accumulate(slot, own)
   if slot.stamp ~= S.stamp then
@@ -998,19 +1068,126 @@ local function releaseHandlers()
   S.handUsed, S.handTouchedN = 0, 0
 end
 
+local function ownerLabel(owner)
+  if type(owner) == "string" then return owner end
+
+  if type(owner) == "table" then return tostring(owner.addonName or owner.name or "?") end
+
+  return "?"
+end
+
+local function scanLook(event, candidate, owner)
+  if candidate ~= S.scanFn or owner ~= S.scanOwner then return end
+
+  local list, n = S.scanEvents, S.scanN
+
+  for i = 1, n do
+    if list[i] == event then return end
+  end
+
+  n = n + 1
+  list[n], S.scanN = event, n
+end
+
+local function eventOf(fn, owner)
+  S.scanFn, S.scanOwner, S.scanN = fn, owner, 0
+
+  local bus = EbonAPI.Bus
+
+  if bus and bus.eachHandler then bus.eachHandler(scanLook) end
+
+  if EbonAPI.eachSubscription then EbonAPI.eachSubscription(scanLook) end
+
+  local list, n = S.scanEvents, S.scanN
+
+  S.scanFn, S.scanOwner, S.scanN = nil, nil, 0
+
+  if n == 0 then return "~callback" end
+
+  for i = 1, n do
+    list[i] = tostring(list[i])
+  end
+
+  sort(list)
+
+  local label = concat(list, "+")
+
+  clear(list)
+
+  return label
+end
+
+local function moduleSlotFor(fn, owner)
+  local byOwner = S.modSlots[owner]
+
+  if not byOwner then
+    byOwner = setmetatable({}, WEAK_KEYS)
+    S.modSlots[owner] = byOwner
+  end
+
+  local who = ownerLabel(owner)
+
+  if who == EbonAPI.name then
+    byOwner[fn] = false
+
+    return false
+  end
+
+  local label = tostring(eventOf(fn, owner)) .. " \226\134\146 " .. who
+  local slot = S.modIndex[label]
+
+  if not slot then
+    if #S.modList >= LIMITS.moduleSlots then
+      slot = S.modOther
+
+      if not slot then
+        slot = { label = "~callback \226\134\146 ~other", ms = 0, calls = 0 }
+        S.modOther = slot
+        S.modList[#S.modList + 1] = slot
+      end
+    else
+      slot = { label = label, ms = 0, calls = 0 }
+      S.modIndex[label] = slot
+      S.modList[#S.modList + 1] = slot
+    end
+  end
+
+  byOwner[fn] = slot
+
+  return slot
+end
+
+local function noteModule(slot, dt)
+  local own = exclude(clock(), dt)
+
+  slot.ms, slot.calls = slot.ms + own, slot.calls + 1
+end
+
+local function resetModules()
+  clear(S.modSlots)
+  clear(S.modList)
+  clear(S.modIndex)
+  S.modOther, modN = nil, 0
+end
+
 local function noteHandler(fn, owner, dt)
+  if owner ~= nil then
+    local byOwner = S.modSlots[owner]
+    local module = byOwner and byOwner[fn]
+
+    if module == nil then module = moduleSlotFor(fn, owner) end
+
+    if module then noteModule(module, dt) end
+  end
+
   local slot = S.handSlots[fn]
 
   if not slot then
-    if S.handUsed >= LIMITS.freezeHandlers then
-      return
-    end
+    if S.handUsed >= LIMITS.freezeHandlers then return end
 
     slot = S.handPool[S.handUsed + 1]
 
-    if not slot then
-      return
-    end
+    if not slot then return end
 
     S.handUsed = S.handUsed + 1
     slot.fn, slot.owner, slot.stamp = fn, owner, nil
@@ -1047,13 +1224,9 @@ local function hookSlot(path, key, owner)
   local byKey = byPath and byPath[key]
   local slot = byKey and byKey[owner]
 
-  if slot then
-    return slot
-  end
+  if slot then return slot end
 
-  if S.hookN >= LIMITS.freezeHooks then
-    return nil
-  end
+  if S.hookN >= LIMITS.freezeHooks then return nil end
 
   if not byPath then
     byPath = {}
@@ -1139,7 +1312,7 @@ local function noteHook(path, key, owner, dt)
 end
 
 local function closeTick(slot, t0, refreshed, ...)
-  local own = clock() - t0 - (refreshAll - refreshed)
+  local own = clock() - t0 - (excludedAll - refreshed)
 
   own = own > 0 and own or 0
   slot.ms = slot.ms + own
@@ -1147,6 +1320,7 @@ local function closeTick(slot, t0, refreshed, ...)
   S.probes = S.probes + 1
   S.curTop = nil
   S.orphN = 0
+  modN = 0
   accumulate(slot, own)
 
   return ...
@@ -1172,36 +1346,55 @@ local function makeTicker(id, owner, raw)
   return function(...)
     S.curTop = slot
 
-    return closeTick(slot, clock(), refreshAll, raw(...))
+    return closeTick(slot, clock(), excludedAll, raw(...))
   end
 end
 
--- CHAT_MSG_ADDON of the EbonAPI prefix (the flow whispers): sub-key = first byte of the text (a number, no string made).
-local function flowSlot(row, byte)
-  local flow = row.flow
+local function groupSlot(row, field, countField, key, capKey)
+  local group = row[field]
 
-  if not flow then
-    flow = {}
-    row.flow = flow
-    row.flowN = 0
+  if not group then
+    group = {}
+    row[field] = group
+    row[countField] = 0
   end
 
-  local key = byte or OVERFLOW_KEY
-  local slot = flow[key]
+  key = key or OVERFLOW_KEY
+  capKey = capKey or OVERFLOW_KEY
 
-  if slot then
-    return slot
-  end
+  local slot = group[key]
 
-  if row.flowN >= LIMITS.instrumentSub then
-    key = OVERFLOW_KEY
-    slot = flow[key]
+  if slot then return slot end
+
+  if row[countField] >= LIMITS.instrumentSub then
+    key = capKey
+    slot = group[key]
   end
 
   if not slot then
-    slot = { ms = 0, calls = 0, event = row.event, key = key, flow = true }
-    flow[key] = slot
-    row.flowN = row.flowN + 1
+    slot = { ms = 0, calls = 0, event = row.event, key = key, group = field }
+    group[key] = slot
+    row[countField] = row[countField] + 1
+  end
+
+  return slot
+end
+
+local function noNumberSlot(row, text)
+  local group = row.ops
+
+  if not group then
+    group = {}
+    row.ops = group
+    row.opsN = 0
+  end
+
+  local slot = group[NO_NUMBER_KEY]
+
+  if not slot then
+    slot = { ms = 0, calls = 0, event = row.event, key = NO_NUMBER_KEY, group = "ops",
+      sample = type(text) == "string" and strsub(text, 1, SAMPLE_LENGTH) or nil }
+    group[NO_NUMBER_KEY] = slot
   end
 
   return slot
@@ -1209,12 +1402,9 @@ end
 
 local function slotFor(event, ...)
   if event == EVENT_CHANNEL then
-    -- the channel number is compared to the one of EbonAPI read when the session began: nothing is made, no text is read
     local number = select(8, ...)
 
-    if channelNumber ~= nil and number == channelNumber then
-      return channelSlot
-    end
+    if channelNumber ~= nil and number == channelNumber then return channelSlot end
 
     return otherChannelSlot
   end
@@ -1226,14 +1416,18 @@ local function slotFor(event, ...)
     instrEvents[event] = row
   end
 
-  if event ~= EVENT_ADDON then
-    return row
-  end
+  if event ~= EVENT_ADDON then return row end
 
   local key, text = ...
 
-  if key == flowPrefix then
-    return flowSlot(row, type(text) == "string" and strbyte(text, 1) or nil)
+  if key == flowPrefix then return groupSlot(row, "flow", "flowN", type(text) == "string" and strbyte(text, 1) or nil) end
+
+  if key == bridgePrefix then
+    local number = type(text) == "string" and tonumber(strmatch(text, "^%d+")) or nil
+
+    if number == nil then return noNumberSlot(row, text) end
+
+    return groupSlot(row, "ops", "opsN", number, OPS_CAP_KEY)
   end
 
   local sub = row.sub
@@ -1245,9 +1439,7 @@ local function slotFor(event, ...)
 
   local slot = sub[key]
 
-  if slot then
-    return slot
-  end
+  if slot then return slot end
 
   local kind = type(key)
 
@@ -1266,7 +1458,7 @@ local function slotFor(event, ...)
 end
 
 local function finish(slot, t0, refreshed, ...)
-  local own = clock() - t0 - (refreshAll - refreshed)
+  local own = clock() - t0 - (excludedAll - refreshed)
 
   own = own > 0 and own or 0
   slot.ms = slot.ms + own
@@ -1275,6 +1467,7 @@ local function finish(slot, t0, refreshed, ...)
   depth = 0
   S.curTop = nil
   S.orphN = 0
+  modN = 0
   accumulate(slot, own)
 
   return ...
@@ -1293,7 +1486,7 @@ local function wrapEvent(self, event, ...)
 
   S.curTop = slot
 
-  return finish(slot, clock(), refreshAll, origEvent(self, event, ...))
+  return finish(slot, clock(), excludedAll, origEvent(self, event, ...))
 end
 
 local function wrapUpdate(self, elapsed)
@@ -1305,12 +1498,13 @@ local function wrapUpdate(self, elapsed)
   depth = 1
   S.curTop = nil
 
-  return finish(tickSlot, clock(), refreshAll, origUpdate(self, elapsed))
+  return finish(tickSlot, clock(), excludedAll, origUpdate(self, elapsed))
 end
 
 local function noop() end
 
--- Cost of one wrapped call, measured by running the real wrapper on an empty function.
+local PROBE_OWNER = { name = "PERF_PROBE" }
+
 local function measureUnit()
   local keep = origEvent
   local n = LIMITS.instrumentUnitLoops
@@ -1335,26 +1529,20 @@ local function measureUnit()
   for _ = 1, n do
     local began = clock()
 
-    noteHandler(noop, nil, clock() - began)
+    noteHandler(noop, PROBE_OWNER, clock() - began)
   end
 
   local probeSpent = clock() - t0
 
   releaseHandlers()
-  wraps, depth, nested, leaks, S.probes, S.curTop = 0, 0, 0, 0, 0, nil
+  resetModules()
+  wraps, depth, nested, leaks, S.probes, S.curTop, excludedAll = 0, 0, 0, 0, 0, nil, 0
 
   return spent / n, n, probeSpent / n
 end
 
--- A loop of clock reads against the rise of the profiler counter of EbonAPI: tells how the profiler reads our own time.
--- The first refresh is timed alone: if the loop that follows shows a rise of the counter beyond the loop itself that is
--- at least half of that refresh, the game bills the refreshes to EbonAPI (true); a rise that does not even show a
--- tenth of it says false; a refresh too short to be told apart from the noise of the loop, or anything in between,
--- says nil (undecidable, never a zero).
 local function calibrate()
-  if not (profiling() and UpdateAddOnCPUUsage and GetAddOnCPUUsage) then
-    return { possible = false }
-  end
+  if not (profiling() and UpdateAddOnCPUUsage and GetAddOnCPUUsage) then return { possible = false } end
 
   local n = LIMITS.instrumentCalibrationLoops
 
@@ -1394,8 +1582,6 @@ local function queueSent(into)
     sent and sent.whisper or 0
 end
 
--- Cumulative counters of the share channel, read once at the start and once at the end of a session (never per sample).
--- A missing function leaves its fields nil. Only counts: the ignored player names are never read.
 local shareAtStart = {}
 
 local function shareRead(into)
@@ -1417,9 +1603,7 @@ local function shareRead(into)
 end
 
 local function shareDelta(from, to)
-  if type(from) == "number" and type(to) == "number" then
-    return to - from
-  end
+  if type(from) == "number" and type(to) == "number" then return to - from end
 
   return nil
 end
@@ -1433,7 +1617,6 @@ function Instr.start()
 
   clock = debugprofilestop
 
-  -- Every refusal leaves a raw code in totals.instrument.instrumentRefused (never translated text).
   if type(clock) ~= "function" then
     refusedReason = "noClock"
   elseif type(frame) ~= "table" then
@@ -1444,9 +1627,7 @@ function Instr.start()
     refusedReason = "noProfiler"
   end
 
-  if refusedReason then
-    return false
-  end
+  if refusedReason then return false end
 
   origEvent, origUpdate = frame:GetScript("OnEvent"), frame:GetScript("OnUpdate")
 
@@ -1458,11 +1639,12 @@ function Instr.start()
   end
 
   clear(instrEvents)
+  resetModules()
   tickSlot.ms, tickSlot.calls, tickSlot.hookMs = 0, 0, 0
   channelSlot.ms, channelSlot.calls = 0, 0
   otherChannelSlot.ms, otherChannelSlot.calls = 0, 0
   wraps, depth, nested, leaks = 0, 0, 0, 0
-  refreshCpuMs, refreshCpuCalls, refreshMemMs, refreshMemCalls, refreshAll = 0, 0, 0, 0, 0
+  refreshCpuMs, refreshCpuCalls, refreshMemMs, refreshMemCalls, excludedAll = 0, 0, 0, 0, 0
   samplesOpen, samplesTotal = 0, 0
   Frz.reset()
 
@@ -1473,6 +1655,7 @@ function Instr.start()
   channelSlot.event, channelSlot.key = EVENT_CHANNEL, "~channel " .. tostring(channelNumber)
   otherChannelSlot.event, otherChannelSlot.key = EVENT_CHANNEL, "~channelOther"
   flowPrefix = EbonAPI.Share and EbonAPI.Share.PREFIX or "EbonAPI"
+  bridgePrefix = EbonAPI.Bridge and EbonAPI.Bridge.PREFIX or false
   queueSent(queueAtStart)
   shareRead(shareAtStart)
   metered = true
@@ -1497,7 +1680,6 @@ function Instr.start()
   return true
 end
 
--- One look at the main window of EbonAPI per sample (Window.frame is the existing read accessor of the window).
 local function noteWindow()
   local window = EbonAPI.Window
   local main = window and window.frame and window.frame()
@@ -1512,53 +1694,45 @@ local function noteWindow()
 end
 
 local function flowLabel(byte)
-  if type(byte) == "number" and byte >= 33 and byte <= 126 then
-    return EVENT_ADDON .. " [" .. flowPrefix .. " " .. string.char(byte) .. "]"
-  end
+  if type(byte) == "number" and byte >= 33 and byte <= 126 then return EVENT_ADDON .. " [" .. flowPrefix .. " " .. string.char(byte) .. "]" end
 
   return EVENT_ADDON .. " [" .. flowPrefix .. " " .. tostring(byte) .. "]"
 end
 
+local function opLabel(opcode, slot)
+  local opcodes = EbonAPI.Opcodes
+
+  if opcode == NO_NUMBER_KEY then
+    local label = EVENT_ADDON .. " [" .. L.PERFPAGE_AAM0x9_NONUMBER .. "]"
+
+    return slot and slot.sample and (label .. ' "' .. slot.sample .. '"') or label
+  end
+
+  if opcode == OPS_CAP_KEY then return EVENT_ADDON .. " [" .. L.PERFPAGE_AAM0x9_CAP .. "]" end
+
+  if opcode == OVERFLOW_KEY or not opcodes then return EVENT_ADDON .. " [" .. bridgePrefix .. " " .. tostring(opcode) .. "]" end
+
+  return EVENT_ADDON .. " [" .. bridgePrefix .. " " .. opcodes.describe(opcode) .. "]"
+end
+
 local function slotLabel(slot)
-  if slot.hookLabel then
-    return slot.hookLabel
-  end
+  if slot.hookLabel then return slot.hookLabel end
 
-  if slot.id ~= nil then
-    return tostring(slot.id)
-  end
+  if slot.id ~= nil then return tostring(slot.id) end
 
-  if slot == tickSlot then
-    return "~tickLoop"
-  end
+  if slot == tickSlot then return "~tickLoop" end
 
   local event = slot.event
 
-  if event == nil then
-    return "~unknown"
-  end
+  if event == nil then return "~unknown" end
 
-  if slot.flow then
-    return slot.key == OVERFLOW_KEY and (event .. " [" .. flowPrefix .. " " .. OVERFLOW_KEY .. "]") or flowLabel(slot.key)
-  end
+  if slot.group == "ops" then return opLabel(slot.key, slot) end
 
-  if slot.key ~= nil then
-    return event .. " [" .. tostring(slot.key) .. "]"
-  end
+  if slot.group == "flow" then return slot.key == OVERFLOW_KEY and (event .. " [" .. flowPrefix .. " " .. OVERFLOW_KEY .. "]") or flowLabel(slot.key) end
+
+  if slot.key ~= nil then return event .. " [" .. tostring(slot.key) .. "]" end
 
   return event
-end
-
-local function ownerLabel(owner)
-  if type(owner) == "string" then
-    return owner
-  end
-
-  if type(owner) == "table" then
-    return tostring(owner.addonName or owner.name or "?")
-  end
-
-  return "?"
 end
 
 local function resolveName(slot)
@@ -1566,9 +1740,7 @@ local function resolveName(slot)
 
   for _, list in pairs(functions) do
     for i = 1, #list do
-      if list[i].fn == fn then
-        return list[i].name
-      end
+      if list[i].fn == fn then return list[i].name end
     end
   end
 
@@ -1611,13 +1783,9 @@ local function readRoots()
 end
 
 local function addRoot(frame, name, onlyShown)
-  if type(frame) ~= "table" or S.rootSeen[frame] then
-    return
-  end
+  if type(frame) ~= "table" or S.rootSeen[frame] then return end
 
-  if onlyShown and not (frame.IsShown and frame:IsShown()) then
-    return
-  end
+  if onlyShown and not (frame.IsShown and frame:IsShown()) then return end
 
   S.rootSeen[frame] = true
   S.rootN = S.rootN + 1
@@ -1694,7 +1862,7 @@ local function windowContext(g)
     end
   end
 
-  g.wins = #shown > 0 and table.concat(shown, "+") or nil
+  g.wins = #shown > 0 and concat(shown, "+") or nil
 
   local window = EbonAPI.Window
 
@@ -1712,9 +1880,7 @@ local FREEZE_LOAD_GUARD = 2
 local function addonDeltas(g)
   local n = Rec.n
 
-  if n <= 0 or not profiling() then
-    return
-  end
+  if n <= 0 or not profiling() then return end
 
   refreshCpu()
 
@@ -1797,9 +1963,7 @@ function Frz.topEvents(counts, names, n, limit)
       end
     end
 
-    if not pickKey then
-      break
-    end
+    if not pickKey then break end
 
     pick[pickKey] = true
     m = m + 1
@@ -1811,7 +1975,7 @@ function Frz.topEvents(counts, names, n, limit)
     pick[best[i]] = nil
   end
 
-  return table.concat(out, ",", 1, m)
+  return concat(out, ",", 1, m)
 end
 
 function Frz.context(g)
@@ -1932,7 +2096,7 @@ function Frz.record(d, sc, hd)
     parts[i] = string.format("%s:%d:%.2f", (string.gsub(top[i].label, ",", " ")), top[i].calls, top[i].net)
   end
 
-  g.pcs = table.concat(parts, ",")
+  g.pcs = concat(parts, ",")
   windowContext(g)
   addonDeltas(g)
   Frz.context(g)
@@ -1972,7 +2136,7 @@ function Frz.record(d, sc, hd)
 end
 
 local function frzTick(_, elapsed)
-  local t0, r0 = clock(), refreshAll
+  local t0, r0 = clock(), excludedAll
   local heap = collectgarbage("count")
   local sc = GetScriptCPUUsage and GetScriptCPUUsage() or nil
 
@@ -2021,7 +2185,7 @@ local function frzTick(_, elapsed)
   S.hookNestN, S.orphN = 0, 0
   pieceCall("frame", elapsed)
 
-  local refreshed = refreshAll - r0
+  local refreshed = excludedAll - r0
   local own = clock() - t0 - refreshed
 
   own = own > 0 and own or 0
@@ -2128,9 +2292,7 @@ function Frz.stop()
     Frz.evFrame:UnregisterAllEvents()
   end
 
-  if not S.frzActive then
-    return
-  end
+  if not S.frzActive then return end
 
   S.frzActive = false
 
@@ -2146,9 +2308,7 @@ function Frz.stop()
 end
 
 function Frz.entry()
-  if not S.runFz then
-    return nil
-  end
+  if not S.runFz then return nil end
 
   return { fmt = 1, th = LIMITS.freezeMs, n = S.frzN, sum = S.frzSum, kept = #S.keptList, pass = math.floor(S.rootPassMs * 1000 + 0.5),
     roots = S.rootMode, self = Frz.selfMs, list = PerfData.encodeFreezes(S.keptList),
@@ -2180,14 +2340,14 @@ local function collect()
     if slot.calls > 0 then
       pieces[#pieces + 1] = { label = label, kind = kind, ms = slot.ms, calls = slot.calls, count = 1 }
 
-      if key == OVERFLOW_KEY then
+      if key == OVERFLOW_KEY or key == NO_NUMBER_KEY or key == OPS_CAP_KEY then
         generic[#generic + 1] = { label = label, calls = slot.calls }
       end
     end
   end
 
   for event, row in pairs(instrEvents) do
-    if row.sub or row.flow then
+    if row.sub or row.flow or row.ops then
       for key, slot in pairs(row.sub or {}) do
         add(event .. " [" .. tostring(key) .. "]", PIECE_BUS_EVENT, slot, key)
       end
@@ -2195,6 +2355,10 @@ local function collect()
       for key, slot in pairs(row.flow or {}) do
         add(key == OVERFLOW_KEY and (event .. " [" .. flowPrefix .. " " .. OVERFLOW_KEY .. "]") or flowLabel(key),
           PIECE_BUS_EVENT, slot, key)
+      end
+
+      for key, slot in pairs(row.ops or {}) do
+        add(opLabel(key, slot), PIECE_BUS_EVENT, slot, key)
       end
     else
       add(event, PIECE_BUS_EVENT, row)
@@ -2225,13 +2389,15 @@ local function collect()
     add(S.hookList[i].hookLabel, PIECE_HOOK, S.hookList[i])
   end
 
+  for i = 1, #S.modList do
+    add(S.modList[i].label, PIECE_BUS_EVENT, S.modList[i])
+  end
+
   return pieces, generic
 end
 
 function Instr.stop()
-  if not Instr.active then
-    return
-  end
+  if not Instr.active then return end
 
   Instr.active = false
   metered = false
@@ -2281,9 +2447,9 @@ function Instr.stop()
       memoryCalls = refreshMemCalls } }
   Instr.frame, origEvent, origUpdate = nil, nil, nil
   clear(instrEvents)
+  resetModules()
 end
 
--- Own CPU of EbonAPI and CPU of its whole family (EbonAPI + the EbonAPI-* modules) in the snapshot rows.
 local function familyCpu(rows, out)
   out = out or { own = 0, family = 0 }
 
@@ -2307,7 +2473,6 @@ local function familyCpu(rows, out)
   return out
 end
 
--- The pieces for the EbonAPI row (never more than the CPU of EbonAPI) and the record kept with the session.
 local function instrumentExtra(rows)
   local data = lastInstr
 
@@ -2358,8 +2523,6 @@ local function instrumentExtra(rows)
       shareIgnoredPlayers = data.shareIgnoredPlayers }
 end
 
--- Recorder of the session (see Rec above). One tick = one profiler refresh, one read of the counter per addon of the
--- fixed list, one read of the heap: numbers written into preallocated arrays, no table, no closure, no string.
 local function recordFill(t, size)
   for i = 1, size do
     t[i] = 0
@@ -2411,11 +2574,8 @@ function Rec.release()
   clear(Rec.mem)
 end
 
--- withMemory: also read the memory of every addon (start, end, and each LIMITS.memoryEvery seconds).
 function Rec.sample(withMemory)
-  if not profiling() then
-    return
-  end
+  if not profiling() then return end
 
   local t = now()
   local n = Rec.n
@@ -2456,9 +2616,7 @@ function Rec.sample(withMemory)
 end
 
 local function recordTick()
-  if not Rec.active then
-    return
-  end
+  if not Rec.active then return end
 
   local elapsed = now() - Rec.startAt
   local due = elapsed >= Rec.nextMem
@@ -2472,7 +2630,6 @@ local function recordTick()
   Rec.sample(due)
 end
 
--- The buffers of the running (or just finished, before clearRun) session. Read-only for the callers.
 function Perf.recording()
   return Rec
 end
@@ -2509,6 +2666,7 @@ local function startRun()
   end
 
   Instr.start()
+  armAllTimed()
   Perf.snapshot(Perf.MEMORY_OPTS)
   Rec.start(account().perfRun and account().perfRun.duration)
   Rec.sample(true)
@@ -2516,15 +2674,11 @@ local function startRun()
 end
 
 function Perf.begin(seconds, opts)
-  if not profiling() then
-    return false
-  end
+  if not profiling() then return false end
 
   local data = account().perfRun
 
-  if type(data) == "table" and (data.phase == PHASE_RUNNING or data.phase == PHASE_SCANNING) then
-    return false
-  end
+  if type(data) == "table" and (data.phase == PHASE_RUNNING or data.phase == PHASE_SCANNING) then return false end
 
   account().perfRun = { phase = PHASE_RUNNING, duration = seconds, profilerByAddon = account().profilerTrace and true or false,
     startedAt = time and time() or 0, scan = type(opts) == "table" and opts.scan and true or nil }
@@ -2534,9 +2688,7 @@ function Perf.begin(seconds, opts)
 end
 
 function Perf.enableProfiler(seconds, opts)
-  if profiling() then
-    return Perf.begin(seconds, opts)
-  end
+  if profiling() then return Perf.begin(seconds, opts) end
 
   if inCombat() or not pcall(SetCVar, CVAR, ON) then
     blocked = true
@@ -2576,10 +2728,6 @@ function Perf.disableProfiler()
   return true
 end
 
--- Purge granted by the owner: perfLast and perfReports (replaced by perfRuns) are removed from the account at login, and
--- so is perfRuns itself (the owner: "Lors du prochain demarrage celles-ci effacees"). The SavedVariables are written at the
--- reload or logout BEFORE the next load runs this purge, so the sessions stay readable in the file until then.
--- Nothing else is written. A key that is absent is not touched.
 Perf.PURGED_KEYS = { "perfLast", "perfReports", "perfRuns" }
 
 function Perf.purgeLegacy()
@@ -2605,15 +2753,11 @@ end
 function Perf.settle()
   local acc = account()
 
-  if not acc.profilerTrace then
-    return
-  end
+  if not acc.profilerTrace then return end
 
   local data = acc.perfRun
 
-  if type(data) == "table" and (data.phase == PHASE_ARMED or data.phase == PHASE_RUNNING or data.phase == PHASE_SCANNING) then
-    return
-  end
+  if type(data) == "table" and (data.phase == PHASE_ARMED or data.phase == PHASE_RUNNING or data.phase == PHASE_SCANNING) then return end
 
   if not profiling() then
     acc.profilerTrace = nil
@@ -2644,9 +2788,7 @@ function Perf.resumeRun()
 
   local data = account().perfRun
 
-  if type(data) ~= "table" or not data.phase then
-    return STATE_IDLE
-  end
+  if type(data) ~= "table" or not data.phase then return STATE_IDLE end
 
   if data.phase == PHASE_ARMED then
     if profiling() then
@@ -2679,9 +2821,7 @@ do
 local function scanResult()
   local scan = EbonAPI.PerfScan
 
-  if scan and scan.result then
-    return scan.result() or {}
-  end
+  if scan and scan.result then return scan.result() or {} end
 
   return {}
 end
@@ -2780,9 +2920,6 @@ local function decorate(row, result, analysis, window, extra)
   end
 end
 
--- The EbonAPI line always shows the CPU of EbonAPI minus the cost of the instrument and of the refreshes. That cost is
--- kept apart in the record (instrumentMs) and in the pieces of the line (never hidden). The calibration verdict
--- (updateBilled) is only recorded, with correctionReason.
 local function correctRows(rows, ms, window)
   local found = false
 
@@ -2820,9 +2957,7 @@ local function reshare(rows, totalMs)
 end
 
 local function correctForInstrument(snap, extra, record)
-  if not record or not extra then
-    return
-  end
+  if not record or not extra then return end
 
   local calibration = record.calibration
   local billed = calibration and calibration.updateBilled
@@ -2838,15 +2973,11 @@ local function correctForInstrument(snap, extra, record)
   record.correctionReason = (not calibration or not calibration.possible) and "noCalibration"
     or billed == nil and "undecided" or billed == false and "notBilled" or "billed"
 
-  if not snap.totals.ms then
-    return
-  end
+  if not snap.totals.ms then return end
 
   local totals = snap.totals
 
-  if not correctRows(snap.rows, instrumentMs, snap.window) then
-    return
-  end
+  if not correctRows(snap.rows, instrumentMs, snap.window) then return end
 
   totals.msRaw, totals.ownMsRaw = totals.ms, totals.ownMs
   totals.ms = math.max(0, totals.ms - instrumentMs)
@@ -2903,12 +3034,12 @@ local function complete(startedMs, startedWall, scanned)
     profilerByAddon = data.profilerByAddon and true or false,
     totals = totals,
     fz = Frz.entry(),
-    -- Text only (see PerfData.encodeRows): no table per row / piece; the page decodes the session it shows.
     win = math.floor(window * 1000 + 0.5),
     rc = PerfData.encodeRows(snap.rows),
     rec = PerfData.encodeRecording(Rec),
     ua = PerfData.encodePieces(trimPieces(result.unattributed or {}, LIMITS.unattributedKept, window)),
     pp = PerfData.encodePieceStats(pieceCall("stats")),
+    ft = PerfData.encodeFunctionTimes(timedList()),
     cards = pieceCall("cards"),
     stats = { frames = stats.frames, tables = stats.tables, functions = stats.functions, ms = stats.ms },
   })
@@ -2926,9 +3057,7 @@ end
 function Perf.finish()
   local data = account().perfRun
 
-  if type(data) ~= "table" or data.phase ~= PHASE_RUNNING then
-    return false
-  end
+  if type(data) ~= "table" or data.phase ~= PHASE_RUNNING then return false end
 
   Rec.sample(true)
   stopSampling()
@@ -2955,9 +3084,7 @@ function Perf.finish()
     data.phase = PHASE_SCANNING
 
     local started = scan.start(function(_, cancelled)
-      if data.phase ~= PHASE_SCANNING then
-        return
-      end
+      if data.phase ~= PHASE_SCANNING then return end
 
       if cancelled or not pcall(complete, startedMs, startedWall, true) then
         abort()

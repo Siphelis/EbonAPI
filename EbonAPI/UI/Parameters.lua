@@ -1,47 +1,33 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.Parameters = {}
 
-local Parameters = EbonAPI.Parameters
-local Catalog = EbonAPI.Catalog
-local Skins = EbonAPI.Skins
-local DB = EbonAPI.DB
-local Handle = EbonAPI.Handle
+local Parameters, Catalog, Skins, DB, Handle = EbonAPI.Parameters, EbonAPI.Catalog, EbonAPI.Skins, EbonAPI.DB, EbonAPI.Handle
 
 local pairs, ipairs, tostring, error, type = pairs, ipairs, tostring, error, type
 local format, concat = string.format, table.concat
-
 local Problems = EbonAPI.Problems
 
 Problems.declare("EbonAPI", "EBONAPI", {
   ["PARAMETER.DROPPED"] = { class = "reparation", key = "parameter" },
 })
 
-local LIST = Catalog.PLAYER
+local BY_NAME, NAMES = {}, {}
 
-local BY_NAME = {}
-local NAMES = {}
-
-for index, entry in ipairs(LIST) do
+for index, entry in ipairs(Catalog.PLAYER) do
   BY_NAME[entry.key] = entry
   NAMES[index] = entry.key
 end
 
 Parameters.NAMES = NAMES
 
-local own = {}
-local store = nil
-local checked = nil
+local own, store, checked = {}
 
 local function problem(name, value)
   local entry = BY_NAME[name]
 
-  if not entry then
-    return format('unknown parameter "%s" (known: %s)', tostring(name), concat(NAMES, ", "))
-  end
+  if not entry then return format('unknown parameter "%s" (known: %s)', tostring(name), concat(NAMES, ", ")) end
 
-  if value == nil then
-    return nil, entry
-  end
+  if value == nil then return nil, entry end
 
   return Catalog.problem(entry, value), entry
 end
@@ -49,13 +35,9 @@ end
 Parameters.problem = problem
 
 local function held()
-  if not DB.isAttached() then
-    return nil
-  end
+  if not DB.isAttached() then return nil end
 
-  if not store then
-    store = DB.store("EbonAPI", { account = { parameters = {}, statusLine = { showSpeed = false, showFps = false } } })
-  end
+  store = store or DB.store("EbonAPI", { account = { parameters = {}, statusLine = { showSpeed = false, showFps = false } } })
 
   local values = store.account.parameters
 
@@ -97,16 +79,12 @@ end
 function Parameters.value(addon, name)
   local chosen = Parameters.player(name)
 
-  if chosen ~= nil then
-    return chosen
-  end
+  if chosen ~= nil then return chosen end
 
   if addon then
     local mine = own[addon]
 
-    if mine and mine[name] ~= nil then
-      return mine[name]
-    end
+    if mine and mine[name] ~= nil then return mine[name] end
   end
 
   return Parameters.default(name)
@@ -125,19 +103,11 @@ end
 function Parameters.setPlayer(name, value)
   local reason = problem(name, value)
 
-  if reason then
-    error("EbonAPI: " .. reason, 2)
-  end
+  if reason then error("EbonAPI: " .. reason, 2) end
 
   local values = held()
 
-  if not values then
-    return false
-  end
-
-  if values[name] == value then
-    return false
-  end
+  if not values or values[name] == value then return false end
 
   values[name] = value
   EbonAPI:Emit("PARAMETER_CHANGED", name, Parameters.value(nil, name))
@@ -149,9 +119,7 @@ function Parameters.resetPlayer()
   local values = held()
   local changed = 0
 
-  if not values then
-    return changed
-  end
+  if not values then return changed end
 
   for _, name in ipairs(NAMES) do
     if values[name] ~= nil then
@@ -167,9 +135,7 @@ end
 local STATUS_NAMES = { showSpeed = true, showFps = true }
 
 local function statusLine()
-  if not held() then
-    return nil
-  end
+  if not held() then return nil end
 
   local line = store.account.statusLine
 
@@ -190,9 +156,7 @@ function Parameters.setStatusShown(name, value)
   local line = statusLine()
   local shown = value and true or false
 
-  if not line or line[name] == shown then
-    return false
-  end
+  if not line or line[name] == shown then return false end
 
   line[name] = shown
   EbonAPI:Emit("PARAMETER_CHANGED", name, shown)
@@ -200,27 +164,23 @@ function Parameters.setStatusShown(name, value)
   return true
 end
 
-local function toggle(key, title)
+local function toggle(key, title, off)
   local setter, getter = "set" .. title, "Get" .. title
 
   Parameters[key] = function()
-    if not held() then
-      return true
-    end
+    if not held() then return not off end
+
+    if off then return store.account[key] == true end
 
     return store.account[key] ~= false
   end
 
   Parameters[setter] = function(value)
-    if not held() then
-      return false
-    end
+    if not held() then return false end
 
     local shown = value and true or false
 
-    if Parameters[key]() == shown then
-      return false
-    end
+    if Parameters[key]() == shown then return false end
 
     store.account[key] = shown
     EbonAPI:Emit("PARAMETER_CHANGED", key, shown)
@@ -228,28 +188,47 @@ local function toggle(key, title)
     return true
   end
 
-  EbonAPI[getter] = function(_)
-    return Parameters[key]()
-  end
+  local function get(_) return Parameters[key]() end
 
-  Handle[getter] = function(_)
-    return Parameters[key]()
-  end
+  EbonAPI[getter], Handle[getter] = get, get
 end
 
-toggle("backgroundAnimations", "BackgroundAnimations")
-toggle("huntAnimation", "HuntAnimation")
-toggle("prestigeAnimation", "PrestigeAnimation")
+local QUALITIES = { off = 0, low = 0.5, normal = 1, high = 1 }
+
+function Parameters.animationQuality()
+  if not held() then return "normal" end
+
+  local value = store.account.animationQuality
+
+  return QUALITIES[value] and value or "normal"
+end
+
+function Parameters.setAnimationQuality(value)
+  if not held() or not QUALITIES[value] then return false end
+
+  if Parameters.animationQuality() == value then return false end
+
+  store.account.animationQuality = value
+  EbonAPI:Emit("PARAMETER_CHANGED", "animationQuality", value)
+
+  return true
+end
+
+function Parameters.animating()
+  return Parameters.animationQuality() ~= "off"
+end
+
+function Parameters.animationDensity()
+  return QUALITIES[Parameters.animationQuality()]
+end
+
+local function getQuality(_) return Parameters.animationQuality() end
+
+EbonAPI.GetAnimationQuality, Handle.GetAnimationQuality = getQuality, getQuality
 
 function Parameters.setOwn(addon, name, value)
-  local mine = own[addon]
-
-  if not mine then
-    mine = {}
-    own[addon] = mine
-  end
-
-  mine[name] = value
+  own[addon] = own[addon] or {}
+  own[addon][name] = value
 end
 
 function EbonAPI:GetParameter(name)

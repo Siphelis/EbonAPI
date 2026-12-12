@@ -3,15 +3,11 @@ local type, tonumber = type, tonumber
 local match = string.match
 
 local function decodeResult(body)
-  if type(body) ~= "string" then
-    return nil, "not_a_string"
-  end
+  if type(body) ~= "string" then return nil, "not_a_string" end
 
   local status, detail = match(body, "^([^,]+),?(.*)$")
 
-  if not status then
-    return nil, "bad_format"
-  end
+  if not status then return nil, "bad_format" end
 
   local value = { ok = status == "OK", status = status }
 

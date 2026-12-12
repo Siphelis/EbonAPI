@@ -6,14 +6,14 @@ local Lib = EbonAPI.Lib
 local Log = EbonAPI.Log
 local Bus = EbonAPI.Bus
 local Queue = EbonAPI.Queue
-local Listeners = EbonAPI.Listeners
 local Assembler = EbonAPI.Assembler
 local Handle = EbonAPI.Handle
+local Map = EbonAPI.Bridge.Map
 
 local type, tonumber, tostring, error, pcall = type, tonumber, tostring, error, pcall
 local match, find, lower, len, sub = string.match, string.find, string.lower, string.len, string.sub
 local ceil = math.ceil
-local remove, concat = table.remove, table.concat
+local concat = table.concat
 
 local NAME = "ebonapi"
 local TAG = "EA1"
@@ -114,53 +114,24 @@ function Channel.on(addon, op, fn, handle)
   end
 
   local key = keyFor(addon, op)
-  local list = listeners[key]
-
-  if not list then
-    list = Listeners.new()
-    listeners[key] = list
-  end
-
-  if not list:add(fn) then
+  if not Map.add(listeners, key, fn) then
     return false
   end
 
   if handle then
     Channel.require()
-
-    local owned = handle._channel
-
-    if not owned then
-      owned = {}
-      handle._channel = owned
-    end
-
-    owned[#owned + 1] = op
-    owned[#owned + 1] = fn
+    Map.own(handle, "_channel", op, fn)
   end
 
   return true
 end
 
 function Channel.off(addon, op, fn)
-  local key = keyFor(addon, op)
-  local list = listeners[key]
-
-  if not list or not list:remove(fn) then
-    return false
-  end
-
-  if list.n == 0 then
-    listeners[key] = nil
-  end
-
-  return true
+  return Map.remove(listeners, keyFor(addon, op), fn)
 end
 
 function Channel.listenerCount(addon, op)
-  local list = listeners[keyFor(addon, op)]
-
-  return list and list.n or 0
+  return Map.count(listeners, keyFor(addon, op))
 end
 
 local function hide(name)
@@ -722,16 +693,7 @@ function Handle:OnChannel(op, fn)
 end
 
 function Handle:OffChannel(op, fn)
-  local owned = self._channel
-
-  if owned then
-    for i = #owned - 1, 1, -2 do
-      if owned[i] == op and owned[i + 1] == fn then
-        remove(owned, i + 1)
-        remove(owned, i)
-      end
-    end
-  end
+  Map.disown(self, "_channel", op, fn)
 
   return Channel.off(self.addonName, op, fn)
 end
@@ -753,16 +715,9 @@ function Handle:IsChannelJoined()
 end
 
 EbonAPI:AddTeardown(function(handle)
-  local owned = handle._channel
-
-  if not owned then
-    return
-  end
-
-  for i = #owned - 1, 1, -2 do
-    Channel.off(handle.addonName, owned[i], owned[i + 1])
-    owned[i + 1], owned[i] = nil, nil
-  end
+  Map.drain(handle, "_channel", function(op, fn)
+    Channel.off(handle.addonName, op, fn)
+  end)
 end)
 
 Queue.register("channel", rawChannel, channelReady, GROUPING and mergeLines or nil)

@@ -35,9 +35,7 @@ local function hideEdges(frame)
 end
 
 local function scrollBar(scroll)
-  if not scroll then
-    return nil
-  end
+  if not scroll then return nil end
 
   local name = scroll.GetName and scroll:GetName()
 
@@ -47,9 +45,7 @@ end
 local scrollLooks = Replace.scrollLooks()
 
 local function hideBarArt(bar, look)
-  if type(bar.GetRegions) ~= "function" then
-    return
-  end
+  if type(bar.GetRegions) ~= "function" then return end
 
   local thumb = type(bar.GetThumbTexture) == "function" and bar:GetThumbTexture() or nil
 
@@ -104,9 +100,7 @@ end
 local function dressLoadout()
   local dd = rawget(_G, NAMES.loadout)
 
-  if not dd then
-    return
-  end
+  if not dd then return end
 
   Replace.piece(dd, "button", { menu = true })
   hideEdges(dd)

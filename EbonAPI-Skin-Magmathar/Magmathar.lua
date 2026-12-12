@@ -363,16 +363,7 @@ local function railDress(slider)
     paint()
   end)
 
-  slider:HookScript("OnShow", function(self)
-    self:SetScript("OnUpdate", step)
-  end)
-  slider:HookScript("OnHide", function(self)
-    self:SetScript("OnUpdate", nil)
-  end)
-
-  if slider:IsVisible() then
-    slider:SetScript("OnUpdate", step)
-  end
+  EbonAPI.LivingPage.kit.clock(slider, function(dt) step(slider, dt) end, 0, "MagmatharLave")
 
   return {
     track = track,

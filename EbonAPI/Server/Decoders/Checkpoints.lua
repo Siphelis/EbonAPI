@@ -3,9 +3,7 @@ local type, tonumber = type, tonumber
 local gmatch, gsub, sub = string.gmatch, string.gsub, string.sub
 
 local function decodeCheckpoints(body)
-  if type(body) ~= "string" then
-    return nil, "not_a_string"
-  end
+  if type(body) ~= "string" then return nil, "not_a_string" end
 
   local discovered, dungeon = {}, {}
 

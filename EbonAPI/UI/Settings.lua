@@ -72,6 +72,32 @@ local function range(order, key, name, desc)
   }
 end
 
+local function toggle(order, key, desc, owner, getName, setName, arg)
+  local function target()
+    return type(owner) == "string" and EbonAPI[owner] or owner
+  end
+
+  return {
+    type = "toggle", order = order, name = T(key), desc = desc and T(desc) or nil,
+    get = function()
+      return target()[getName](arg)
+    end,
+    set = function(_, value)
+      local object = target()
+
+      if arg ~= nil then
+        object[setName](arg, value)
+      else
+        object[setName](value)
+      end
+    end,
+  }
+end
+
+local function skinIdle()
+  return not Skins.pending()
+end
+
 local function notPending()
   return not Modules.pending()
 end
@@ -131,12 +157,7 @@ local function modulesPage()
     pending = {
       type = "description", order = 1, fontSize = "medium", name = T("UI_MODULES_PENDING"), hidden = notPending,
     },
-    reload = {
-      type = "execute", order = 2, name = T("UI_RELOAD"), hidden = notPending,
-      func = function()
-        ReloadUI()
-      end,
-    },
+    reload = { type = "execute", order = 2, name = T("UI_RELOAD"), hidden = notPending, func = function() ReloadUI() end },
   }
   local modules = Modules.list()
 
@@ -165,24 +186,8 @@ Settings.tree = {
         minimap = {
           type = "group", inline = true, order = 2, name = T("UI_MINIMAP"),
           args = {
-            always = {
-              type = "toggle", order = 1, name = T("UI_MINIMAP_ALWAYS"), desc = T("UI_MINIMAP_ALWAYS_DESC"),
-              get = function()
-                return Buttons.alwaysShown()
-              end,
-              set = function(_, value)
-                Buttons.setAlwaysShown(value)
-              end,
-            },
-            lock = {
-              type = "toggle", order = 2, name = T("UI_MINIMAP_LOCK"),
-              get = function()
-                return Buttons.isLocked(NAME)
-              end,
-              set = function(_, value)
-                Buttons.setLocked(NAME, value)
-              end,
-            },
+            always = toggle(1, "UI_MINIMAP_ALWAYS", "UI_MINIMAP_ALWAYS_DESC", Buttons, "alwaysShown", "setAlwaysShown"),
+            lock = toggle(2, "UI_MINIMAP_LOCK", nil, Buttons, "isLocked", "setLocked", NAME),
             reset = {
               type = "execute", order = 3, name = T("UI_MINIMAP_RESET"),
               func = function()
@@ -194,56 +199,16 @@ Settings.tree = {
         journal = {
           type = "group", inline = true, order = 3, name = T("UI_JOURNAL"),
           args = {
-            prestigeAlert = {
-              type = "toggle", order = 1, name = T("UI_PRESTIGE_ALERT"), desc = T("UI_PRESTIGE_ALERT_DESC"),
-              get = function()
-                return EbonAPI.PrestigeAlert.isHidden()
-              end,
-              set = function(_, value)
-                EbonAPI.PrestigeAlert.setHidden(value)
-              end,
-            },
-            tormentSlider = {
-              type = "toggle", order = 2, name = T("UI_TORMENT_RANGE"), desc = T("UI_TORMENT_RANGE_DESC"),
-              get = function()
-                return EbonAPI.TormentSlider.isOn()
-              end,
-              set = function(_, value)
-                EbonAPI.TormentSlider.setOn(value)
-              end,
-            },
-            tormentArabic = {
-              type = "toggle", order = 3, name = T("UI_TORMENT_ARABIC"), desc = T("UI_TORMENT_ARABIC_DESC"),
-              get = function()
-                return EbonAPI.Numerals.isArabic()
-              end,
-              set = function(_, value)
-                EbonAPI.Numerals.setArabic(value)
-              end,
-            },
+            prestigeAlert = toggle(1, "UI_PRESTIGE_ALERT", "UI_PRESTIGE_ALERT_DESC", "PrestigeAlert", "isHidden", "setHidden"),
+            tormentSlider = toggle(2, "UI_TORMENT_RANGE", "UI_TORMENT_RANGE_DESC", "TormentSlider", "isOn", "setOn"),
+            tormentArabic = toggle(3, "UI_TORMENT_ARABIC", "UI_TORMENT_ARABIC_DESC", "Numerals", "isArabic", "setArabic"),
           },
         },
         statusLine = {
           type = "group", inline = true, order = 4, name = T("UI_STATUS_LINE"),
           args = {
-            showSpeed = {
-              type = "toggle", order = 1, name = T("UI_SHOW_SPEED"), desc = T("UI_SHOW_SPEED_DESC"),
-              get = function()
-                return Parameters.statusShown("showSpeed")
-              end,
-              set = function(_, value)
-                Parameters.setStatusShown("showSpeed", value)
-              end,
-            },
-            showFps = {
-              type = "toggle", order = 2, name = T("UI_SHOW_FPS"), desc = T("UI_SHOW_FPS_DESC"),
-              get = function()
-                return Parameters.statusShown("showFps")
-              end,
-              set = function(_, value)
-                Parameters.setStatusShown("showFps", value)
-              end,
-            },
+            showSpeed = toggle(1, "UI_SHOW_SPEED", "UI_SHOW_SPEED_DESC", Parameters, "statusShown", "setStatusShown", "showSpeed"),
+            showFps = toggle(2, "UI_SHOW_FPS", "UI_SHOW_FPS_DESC", Parameters, "statusShown", "setStatusShown", "showFps"),
           },
         },
       },
@@ -281,51 +246,26 @@ Settings.tree = {
                 Skins.choose(name)
               end,
             },
-            huntAnimation = {
-              type = "toggle", order = 2, name = T("UI_SKIN_HUNT_ANIMATION"), desc = T("UI_SKIN_HUNT_ANIMATION_DESC"),
-              get = function()
-                return Parameters.huntAnimation()
+            animationQuality = {
+              type = "select", order = 2, name = T("UI_SKIN_ANIMATIONS"), desc = T("UI_SKIN_ANIMATIONS_DESC"),
+              values = function()
+                return {
+                  off = L.UI_SKIN_ANIMATIONS_OFF, low = L.UI_SKIN_ANIMATIONS_LOW,
+                  normal = L.UI_SKIN_ANIMATIONS_NORMAL, high = L.UI_SKIN_ANIMATIONS_HIGH,
+                }
               end,
-              set = function(_, value)
-                Parameters.setHuntAnimation(value)
-              end,
-            },
-            prestigeAnimation = {
-              type = "toggle", order = 3, name = T("UI_SKIN_PRESTIGE_ANIMATION"), desc = T("UI_SKIN_PRESTIGE_ANIMATION_DESC"),
-              get = function()
-                return Parameters.prestigeAnimation()
-              end,
-              set = function(_, value)
-                Parameters.setPrestigeAnimation(value)
-              end,
-            },
-            backgroundAnimations = {
-              type = "toggle", order = 4, name = T("UI_SKIN_ANIMATIONS"), desc = T("UI_SKIN_ANIMATIONS_DESC"),
-              get = function()
-                return Parameters.backgroundAnimations()
-              end,
-              set = function(_, value)
-                Parameters.setBackgroundAnimations(value)
-              end,
+              sorting = { "off", "low", "normal", "high" },
+              get = function() return Parameters.animationQuality() end,
+              set = function(_, value) Parameters.setAnimationQuality(value) end,
             },
             pending = {
-              type = "description", order = 5, fontSize = "medium",
+              type = "description", order = 6, fontSize = "medium",
               name = function()
                 return format(L.UI_SKIN_PENDING, Skins.chosen())
               end,
-              hidden = function()
-                return not Skins.pending()
-              end,
+              hidden = skinIdle,
             },
-            reload = {
-              type = "execute", order = 6, name = T("UI_RELOAD"),
-              hidden = function()
-                return not Skins.pending()
-              end,
-              func = function()
-                ReloadUI()
-              end,
-            },
+            reload = { type = "execute", order = 6, name = T("UI_RELOAD"), hidden = skinIdle, func = function() ReloadUI() end },
           },
         },
         colors = {
@@ -480,13 +420,15 @@ local function cardTitle(name)
 end
 
 local function minimapControls(args, name, order)
+  local hidden, off = noMinimap(name), notOnMinimap(name)
+
   args.minimap = {
     type = "select", order = order, name = T("UI_MINIMAP"), desc = T("UI_MINIMAP_DESC"),
     values = function()
       return { BUTTON = L.UI_MINIMAP_BUTTON, GROUP = L.UI_MINIMAP_GROUP, HIDDEN = L.UI_MINIMAP_HIDDEN }
     end,
     sorting = { "BUTTON", "GROUP", "HIDDEN" },
-    hidden = noMinimap(name),
+    hidden = hidden,
     get = function()
       return Buttons.display(name)
     end,
@@ -494,21 +436,10 @@ local function minimapControls(args, name, order)
       Buttons.setDisplay(name, value)
     end,
   }
-  args.minimapLock = {
-    type = "toggle", order = order + 1, name = T("UI_MINIMAP_LOCK"),
-    hidden = noMinimap(name),
-    disabled = notOnMinimap(name),
-    get = function()
-      return Buttons.isLocked(name)
-    end,
-    set = function(_, value)
-      Buttons.setLocked(name, value)
-    end,
-  }
+  args.minimapLock = toggle(order + 1, "UI_MINIMAP_LOCK", nil, Buttons, "isLocked", "setLocked", name)
+  args.minimapLock.hidden, args.minimapLock.disabled = hidden, off
   args.minimapReset = {
-    type = "execute", order = order + 2, name = T("UI_MINIMAP_RESET"),
-    hidden = noMinimap(name),
-    disabled = notOnMinimap(name),
+    type = "execute", order = order + 2, name = T("UI_MINIMAP_RESET"), hidden = hidden, disabled = off,
     func = function()
       Buttons.reset(name)
     end,

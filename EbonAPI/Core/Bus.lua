@@ -11,20 +11,15 @@ local remove = table.remove
 local report = Lib.report
 
 local frame = CreateFrame("Frame", "EbonAPIBusFrame")
-local handlers = {}
-local core = {}
-local tickers = {}
-local tickerCount = 0
-local running = false
+local handlers, core, tickers = {}, {}, {}
+local tickerCount, running = 0, false
 
 Bus.frame = frame
 
 local function listening(event)
   local own = core[event]
 
-  if own and own.n > 0 then
-    return true
-  end
+  if own and own.n > 0 then return true end
 
   local list = handlers[event]
 
@@ -34,15 +29,11 @@ end
 local function dispatch(_, event, ...)
   local own = core[event]
 
-  if own then
-    own:fire(...)
-  end
+  if own then own:fire(...) end
 
   local list = handlers[event]
 
-  if list then
-    list:fire(...)
-  end
+  if list then list:fire(...) end
 end
 
 frame:SetScript("OnEvent", dispatch)
@@ -65,13 +56,9 @@ local function subscribe(registry, event, fn, who, owner)
 
   local wasListening = listening(event)
 
-  if not list:add(fn, owner) then
-    return false
-  end
+  if not list:add(fn, owner) then return false end
 
-  if not wasListening then
-    frame:RegisterEvent(event)
-  end
+  if not wasListening then frame:RegisterEvent(event) end
 
   return true
 end
@@ -79,17 +66,11 @@ end
 local function unsubscribe(registry, event, fn, owner)
   local list = registry[event]
 
-  if not list or not list:remove(fn, owner) then
-    return false
-  end
+  if not list or not list:remove(fn, owner) then return false end
 
-  if list.n == 0 then
-    registry[event] = nil
-  end
+  if list.n == 0 then registry[event] = nil end
 
-  if not listening(event) then
-    frame:UnregisterEvent(event)
-  end
+  if not listening(event) then frame:UnregisterEvent(event) end
 
   return true
 end
@@ -117,20 +98,14 @@ end
 function Bus.events()
   local seen = {}
 
-  for event in pairs(handlers) do
-    seen[event] = true
-  end
+  for event in pairs(handlers) do seen[event] = true end
 
-  for event in pairs(core) do
-    seen[event] = true
-  end
+  for event in pairs(core) do seen[event] = true end
 
   return Lib.sortedKeys(seen)
 end
 
-local dispatching = false
-local dirty = false
-local onUpdate
+local dispatching, dirty, onUpdate = false, false
 
 local function refreshTicker()
   if tickerCount > 0 then
@@ -179,17 +154,13 @@ onUpdate = function(_, elapsed)
 
           left = left + every
 
-          if left <= 0 then
-            left = every
-          end
+          if left <= 0 then left = every end
 
           ticker.left = left
           ok, err = pcall(ticker.fn, every)
         end
 
-        if not ok then
-          report(err, owner)
-        end
+        if not ok then report(err, owner) end
       else
         ticker.left = left
       end
@@ -198,9 +169,7 @@ onUpdate = function(_, elapsed)
 
   dispatching = false
 
-  if dirty then
-    compact()
-  end
+  if dirty then compact() end
 end
 
 local function checkTicker(who, id, every, fn)
@@ -296,15 +265,8 @@ function Bus.wrapTickers(make)
     local ticker = tickers[index]
 
     if not ticker.dead then
-      if not ticker.raw then
-        ticker.raw = ticker.fn
-      end
-
-      if make then
-        ticker.fn = make(ticker.id, ticker.owner, ticker.raw)
-      else
-        ticker.fn = ticker.raw
-      end
+      ticker.raw = ticker.raw or ticker.fn
+      if make then ticker.fn = make(ticker.id, ticker.owner, ticker.raw) else ticker.fn = ticker.raw end
     end
   end
 end
@@ -313,18 +275,14 @@ function Bus.tickerCount()
   local live = 0
 
   for index = 1, tickerCount do
-    if not tickers[index].dead then
-      live = live + 1
-    end
+    if not tickers[index].dead then live = live + 1 end
   end
 
   return live
 end
 
 function Bus.eachTicker(fn)
-  if type(fn) ~= "function" then
-    return 0
-  end
+  if type(fn) ~= "function" then return 0 end
 
   local seen = 0
 
@@ -356,17 +314,13 @@ local function eachListed(registry, isCore, fn)
 end
 
 function Bus.eachHandler(fn)
-  if type(fn) ~= "function" then
-    return 0
-  end
+  if type(fn) ~= "function" then return 0 end
 
   return eachListed(core, true, fn) + eachListed(handlers, false, fn)
 end
 
 function Handle:OnEvent(event, fn)
-  if not Bus.on(event, fn, self) then
-    return false
-  end
+  if not Bus.on(event, fn, self) then return false end
 
   local owned = self._busEvents
 
@@ -404,9 +358,7 @@ local function own(handle, scoped)
     handle._busTickers = owned
   end
 
-  if not Lib.indexOf(owned, scoped) then
-    owned[#owned + 1] = scoped
-  end
+  if not Lib.indexOf(owned, scoped) then owned[#owned + 1] = scoped end
 end
 
 function Handle:Tick(id, every, fn)

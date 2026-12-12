@@ -1,13 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueCells = EbonAPI.QueueCells or {}
 
--- The block of the send queue: one 3 px cell per remaining part of a stream, in departure order, 20 columns
--- by 25 lines (500 cells), with the counter at its right inside the same card-shaped frame. One mouse zone
--- finds the cell under the cursor (or the counter); every cell keeps a signature and is repainted only when it
--- changed. No colour per addon: accent (focus), caution after 10 s, danger after 30 s, white = leaves within
--- the second, held stream = half opacity. Skin keys: widgets.cells.shape (square, bevel, round),
--- widgets.queue.counter.size, widgets.synthesis.fill / border (the card form of the frame).
-
 local QueueCells = EbonAPI.QueueCells
 local Palette = EbonAPI.Palette
 local Parameters = EbonAPI.Parameters
@@ -81,13 +74,7 @@ function QueueCells.build(parent, opts)
   opts = opts or {}
 
   local frame = CreateFrame("Frame", nil, parent)
-  frame.repaints = 0
-  frame.cells = {}
-  frame.cols = COLUMNS
-  frame.lines = 0
-  frame.size = SIZE
-  frame.pitch = PITCH
-  frame.gap = PITCH - SIZE
+  frame.repaints, frame.cells, frame.cols, frame.lines, frame.size, frame.pitch, frame.gap = 0, {}, COLUMNS, 0, SIZE, PITCH, PITCH - SIZE
 
   local sig, rowOf, partOf, alpha = {}, {}, {}, {}
   local mem = {}
@@ -143,13 +130,15 @@ function QueueCells.build(parent, opts)
 
     numberText:ClearAllPoints()
     numberText:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -top)
-    numberText:SetWidth(room)
     numberText:SetHeight(size + 2)
-    ofText:ClearAllPoints()
-    ofText:SetPoint("TOPLEFT", numberText, "BOTTOMLEFT", 0, -1)
+    for text, anchor in pairs({ [numberText] = false, [ofText] = numberText, [pctText] = ofText }) do
+      if anchor then
+        text:ClearAllPoints()
+        text:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -1)
+      end
+    end
+    numberText:SetWidth(room)
     ofText:SetWidth(room)
-    pctText:ClearAllPoints()
-    pctText:SetPoint("TOPLEFT", ofText, "BOTTOMLEFT", 0, -1)
     pctText:SetWidth(room)
     frame.counterX, frame.counterSize = x, size
   end
@@ -193,13 +182,11 @@ function QueueCells.build(parent, opts)
   end
 
   local function paintCell(i, code, key)
-    local fill = frame.cells[i].fill
-
     frame.repaints = frame.repaints + 1
     if code == 0 then
-      tint(fill, "borderDim", 0.5)
+      tint(frame.cells[i].fill, "borderDim", 0.5)
     else
-      tint(fill, key, 1)
+      tint(frame.cells[i].fill, key, 1)
     end
 
     alpha[i] = nil
@@ -283,8 +270,7 @@ function QueueCells.build(parent, opts)
     mem.fill, mem.border, mem.csize = fillKey, borderKey, counterSize
 
     for i = #frame.cells + 1, capacity do
-      local cell = { fill = frame:CreateTexture(nil, "ARTWORK") }
-      frame.cells[i] = cell
+      frame.cells[i] = { fill = frame:CreateTexture(nil, "ARTWORK") }
     end
 
     frame.lines, frame.shape = lines, shape
@@ -417,35 +403,31 @@ function QueueCells.build(parent, opts)
     return self
   end
 
+  local function refocus(self)
+    if state.rows then
+      applyFocus()
+    end
+
+    return self
+  end
+
   function frame:GetFocus()
     return state.focus
   end
 
   function frame:SetFocus(who)
     state.focus = who
-    if state.rows then
-      applyFocus()
-    end
-
-    return self
+    return refocus(self)
   end
 
   function frame:SetHover(fid, who)
     state.hoverFid, state.hoverWho = fid, who
-    if state.rows then
-      applyFocus()
-    end
-
-    return self
+    return refocus(self)
   end
 
   function frame:SetLane(lane)
     state.lane = lane
-    if state.rows then
-      applyFocus()
-    end
-
-    return self
+    return refocus(self)
   end
 
   function frame:CellAt(x, y)
@@ -626,7 +608,6 @@ function QueueCells.build(parent, opts)
   return frame
 end
 
--- The legend: three marks on one line, a 7 px square then its text.
 function QueueCells.legend(parent, opts)
   opts = opts or {}
 

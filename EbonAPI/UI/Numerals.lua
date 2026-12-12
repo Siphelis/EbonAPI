@@ -18,9 +18,7 @@ local function held()
     return nil
   end
 
-  if not store then
-    store = DB.store("EbonAPI", { account = { numerals = { arabic = false } } })
-  end
+  store = store or DB.store("EbonAPI", { account = { numerals = { arabic = false } } })
 
   return store.account.numerals
 end
@@ -53,11 +51,7 @@ function Numerals.roman(n)
 end
 
 function Numerals.tier(n)
-  if Numerals.isArabic() then
-    return tostring(n)
-  end
-
-  return Numerals.roman(n)
+  return Numerals.isArabic() and tostring(n) or Numerals.roman(n)
 end
 
 local function parse(token)
@@ -108,11 +102,21 @@ local busy = false
 local function PE()
   local root = _G.ProjectEbonhold
 
-  if type(root) ~= "table" then
-    return nil
+  if type(root) == "table" then
+    return root
   end
+end
 
-  return root
+local function arabized(fn)
+  return function(tier)
+    local name = fn(tier)
+
+    if Numerals.isArabic() then
+      return localize(name)
+    end
+
+    return name
+  end
 end
 
 local function wrapConfig(cfg)
@@ -130,15 +134,7 @@ local function wrapConfig(cfg)
   local onEnter = cfg.OnRungEnter
 
   if type(getName) == "function" then
-    copy.GetName = function(tier)
-      local name = getName(tier)
-
-      if Numerals.isArabic() then
-        return localize(name)
-      end
-
-      return name
-    end
+    copy.GetName = arabized(getName)
   end
 
   if type(onEnter) == "function" then
@@ -293,15 +289,7 @@ local function install()
 
     original.TierName = tierName
 
-    mine.TierName = function(tier)
-      local name = tierName(tier)
-
-      if Numerals.isArabic() then
-        return localize(name)
-      end
-
-      return name
-    end
+    mine.TierName = arabized(tierName)
 
     DF.TierName = mine.TierName
   end

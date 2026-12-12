@@ -63,7 +63,6 @@ local function group(name)
     groups[name] = entry
     order[orderCount] = entry
   end
-
   return entry
 end
 
@@ -103,7 +102,6 @@ local function anyRoute()
   if upCount > 0 and (leftCount == 0 or random() < UP_CHANCE) then return upList[random(upCount)] end
 
   if leftCount > 0 then return leftList[random(leftCount)] end
-
   return routeList[random(routeCount)]
 end
 
@@ -136,7 +134,6 @@ local function put(texture, memo, cx, cy, hw, hh, c)
       memo.on = false
       texture:Hide()
     end
-
     return false
   end
 
@@ -179,7 +176,6 @@ local function put(texture, memo, cx, cy, hw, hh, c)
     memo.on = true
     texture:Show()
   end
-
   return true
 end
 
@@ -198,7 +194,6 @@ local function applySprite(data, id, weightSum)
       slot.on = false
       slot.texture:Hide()
     end
-
     return
   end
 
@@ -340,7 +335,6 @@ local function placeLight(index, route, u, alpha)
 
   if not ids or #ids < 2 then
     hideLight(index)
-
     return
   end
 
@@ -384,7 +378,7 @@ local function rest()
 end
 
 local function spawn(dir)
-  for index = 1, POOL do
+  for index = 1, math.max(1, math.ceil(POOL * kit.density())) do
     if gState[index] == 0 then
       local route = anyRoute()
       local big = wantBig and not state.bigOut
@@ -396,11 +390,9 @@ local function spawn(dir)
       gSpeed[index] = SPEED * (1 - SPREAD + random() * 2 * SPREAD)
       gFade[index], gPhase[index], gBig[index], gAlpha[index] = 1, random() * 6, big, -1
       alive, hub = alive + 1, 1
-
       return true
     end
   end
-
   return false
 end
 
@@ -441,7 +433,6 @@ local function place(index)
 
   if alpha < 0.01 then
     hideGem(index)
-
     return
   end
 
@@ -539,7 +530,6 @@ local function alphaOf(entry, t)
   elseif name == "bloc" then
     return min(1, max(hub * 0.7, glow * 0.3))
   end
-
   return min(1, glow * 0.85 + entry.pulse * 0.45) * (0.92 + 0.08 * sin(t * 9 + phase) * sin(t * 3.7 + phase * 2))
 end
 
@@ -575,7 +565,6 @@ local function moveLights(dt, t)
       end
     end
   end
-
   return pulsing
 end
 
@@ -604,7 +593,6 @@ end
 local function tick(dt)
   if not kit.moving() then
     rest()
-
     return
   end
 
@@ -745,7 +733,6 @@ function QueueAmbience.show(win)
 
   if not base then
     QueueAmbience.hide()
-
     return
   end
 

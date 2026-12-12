@@ -390,3 +390,9 @@ function RT.InitBoard()
   end)
   RT.api:On("EBONHOLD_READY", function() RT.RequestBoard("login") end)
 end
+
+if RT.api.TimeFunction then
+  RT.api:TimeFunction("Board.QuestLog", RT, "WatchBoardQuestLog")
+  RT.api:TimeFunction("Board.ResumeQuestPass", RT, "ResumeBoardQuestPass")
+  RT.api:TimeFunction("Board.Request", RT, "RequestBoard")
+end

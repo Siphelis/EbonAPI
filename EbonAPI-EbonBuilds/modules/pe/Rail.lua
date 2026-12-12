@@ -20,6 +20,7 @@ local addRow
 local rows = {}
 local listeners = {}
 local subscribed = false
+local stale = false
 
 local function railWidth()
     local Shell = EbonBuilds.Pe.Shell
@@ -177,55 +178,64 @@ local function layout(count)
     return scale, BASE_SIZE * scale + ROW_GAP
 end
 
+local function paint(active, preview)
+    local builds = liveBuilds()
+    local scale, pitch = layout(#builds + 1)
+
+    local shown = 0
+    for i = 1, #builds do
+        local build = builds[i]
+        local slot = tonumber(build.slot)
+        local row = rows[i]
+        if not row then
+            row = makeRow()
+            row.spec.onClick = function(mouse)
+                if mouse == "RightButton" then
+                    EbonBuilds.Pe.IconWindow.Open(row.slot, row.buildName)
+                else
+                    choose(row.slot)
+                end
+            end
+            rows[i] = row
+        end
+        local name = buildName(build)
+        row.slot = slot
+        row.tipText = name
+        row.hintText = EbonBuilds.L.RAIL_ICON_HINT
+        row.buildName = name
+        row.spec.icon = EbonBuilds.Pe.IconWindow.Get(slot, name)
+        row.spec.classColor = classColor()
+        place(row, i, scale, pitch)
+        paintRow(row, slot == preview, slot == active)
+        row:Show()
+        shown = i
+    end
+    for i = shown + 1, #rows do
+        rows[i].slot = nil
+        rows[i]:Hide()
+    end
+
+    if addRow then
+        addRow.spec.icon = nil
+        addRow.spec.initials = ""
+        addRow.spec.color = emptyColor
+        addRow.tipText = EbonBuilds.L.RAIL_NEW_BUILD
+        addRow.hintText = EbonBuilds.L.RAIL_NEW_BUILD_TIP
+        place(addRow, #builds + 1, scale, pitch)
+        addRow:SetState("idle")
+        addRow.mark:Hide()
+    end
+end
+
 function Rail.Refresh()
     if frame and addRow then
-        local builds = liveBuilds()
         local active = activeSlot()
         local preview = shownSlot(active)
-        local scale, pitch = layout(#builds + 1)
-
-        local shown = 0
-        for i = 1, #builds do
-            local build = builds[i]
-            local slot = tonumber(build.slot)
-            local row = rows[i]
-            if not row then
-                row = makeRow()
-                row.spec.onClick = function(mouse)
-                    if mouse == "RightButton" then
-                        EbonBuilds.Pe.IconWindow.Open(row.slot, row.buildName)
-                    else
-                        choose(row.slot)
-                    end
-                end
-                rows[i] = row
-            end
-            local name = buildName(build)
-            row.slot = slot
-            row.tipText = name
-            row.hintText = EbonBuilds.L.RAIL_ICON_HINT
-            row.buildName = name
-            row.spec.icon = EbonBuilds.Pe.IconWindow.Get(slot, name)
-            row.spec.classColor = classColor()
-            place(row, i, scale, pitch)
-            paintRow(row, slot == preview, slot == active)
-            row:Show()
-            shown = i
-        end
-        for i = shown + 1, #rows do
-            rows[i].slot = nil
-            rows[i]:Hide()
-        end
-
-        if addRow then
-            addRow.spec.icon = nil
-            addRow.spec.initials = ""
-            addRow.spec.color = emptyColor
-            addRow.tipText = EbonBuilds.L.RAIL_NEW_BUILD
-            addRow.hintText = EbonBuilds.L.RAIL_NEW_BUILD_TIP
-            place(addRow, #builds + 1, scale, pitch)
-            addRow:SetState("idle")
-            addRow.mark:Hide()
+        if frame:IsVisible() then
+            stale = false
+            paint(active, preview)
+        else
+            stale = true
         end
     end
     notify()
@@ -498,6 +508,11 @@ function Rail.Create(parent)
 
     frame:SetScript("OnSizeChanged", function()
         Rail.Refresh()
+    end)
+    frame:SetScript("OnShow", function()
+        if stale then
+            Rail.Refresh()
+        end
     end)
 
     addRow = makeRow()

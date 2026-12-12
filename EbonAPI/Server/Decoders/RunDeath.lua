@@ -11,9 +11,7 @@ Decoders.register(12, {
   family = "RunDeath",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     local sold, copper = match(body, "^(%d+)|(%d+)$")
 
@@ -40,22 +38,16 @@ Decoders.register(13, {
   family = "RunDeath",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     local fields = split(body, ";")
     local count = #fields
 
-    if not RUN_COUNTS[count] then
-      return nil, "unsupported field count " .. count
-    end
+    if not RUN_COUNTS[count] then return nil, "unsupported field count " .. count end
 
     if count ~= 25 then
       for index = 1, count do
-        if fields[index] == "" then
-          return nil, "empty field " .. index
-        end
+        if fields[index] == "" then return nil, "empty field " .. index end
       end
     end
 
@@ -65,9 +57,7 @@ Decoders.register(13, {
       data[RUN_FIELDS[index]] = tonumber(fields[index]) or 0
     end
 
-    if count == 14 then
-      data.remainingBanishes = 1
-    end
+    if count == 14 then data.remainingBanishes = 1 end
 
     data.hasReachedMaxLevel = data.hasReachedMaxLevel == 1
     data.paidRezAvailable = data.paidRezAvailable == 1
@@ -88,9 +78,7 @@ Decoders.register(14, {
 
     local value = tonumber(body)
 
-    if not value then
-      return nil, "not a number"
-    end
+    if not value then return nil, "not a number" end
 
     return { multiplier = value }
   end,
@@ -101,9 +89,7 @@ Decoders.register(15, {
   family = "RunDeath",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     local nums = {}
 
@@ -111,9 +97,7 @@ Decoders.register(15, {
       nums[#nums + 1] = tonumber(digits)
     end
 
-    if not (nums[1] and nums[2]) then
-      return nil, "need spendable and committed"
-    end
+    if not (nums[1] and nums[2]) then return nil, "need spendable and committed" end
 
     local data = { spendable = nums[1], committed = nums[2] }
 
@@ -134,9 +118,7 @@ Decoders.register(21, {
   family = "RunDeath",
   mode = "event",
   decode = function(body)
-    if type(body) ~= "string" then
-      return nil, "not a string"
-    end
+    if type(body) ~= "string" then return nil, "not a string" end
 
     local items = {}
 

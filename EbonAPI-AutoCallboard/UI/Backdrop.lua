@@ -288,16 +288,9 @@ local function build(frame, kit)
     end
   end
 
-  local acc = 0
-  holder:SetScript("OnUpdate", function(_, elapsed)
-    acc = acc + elapsed
-
-    if acc < RATE then return end
-
-    local dt = min(acc, 0.05)
-    acc = 0
-    shine(dt)
-  end)
+  kit.clock(holder, function(elapsed)
+    shine(min(elapsed, 0.05))
+  end, RATE)
 
   layout(frame:GetWidth() or 0, frame:GetHeight() or 0)
 

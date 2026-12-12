@@ -6,9 +6,7 @@ local split = EbonAPI.Decoders.split
 
 local function anyNumber(f, last)
   for i = 1, last do
-    if tonumber(f[i]) then
-      return true
-    end
+    if tonumber(f[i]) then return true end
   end
 
   return false
@@ -17,15 +15,11 @@ end
 EbonAPI.Decoders.register(1250, {
   name = "SEND_LFG_TORMENT_DATA", family = "DungeonFinder", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" or body == "" then
-      return nil, "empty"
-    end
+    if type(body) ~= "string" or body == "" then return nil, "empty" end
 
     local f = split(body, "|")
 
-    if not anyNumber(f, 7) then
-      return nil, "no_number"
-    end
+    if not anyNumber(f, 7) then return nil, "no_number" end
 
     return {
       selected = tonumber(f[1]) or 1,
@@ -44,9 +38,7 @@ EbonAPI.Decoders.register(1250, {
 EbonAPI.Decoders.register(1251, {
   name = "SEND_LFG_TORMENT_RESULT", family = "DungeonFinder", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" or body == "" then
-      return nil, "empty"
-    end
+    if type(body) ~= "string" or body == "" then return nil, "empty" end
 
     local status, payload = match(body, "^(%a+),(.*)$")
 
@@ -69,15 +61,11 @@ EbonAPI.Decoders.register(1251, {
 EbonAPI.Decoders.register(1252, {
   name = "SEND_LFG_QUEUE_STATE", family = "DungeonFinder", mode = "event",
   decode = function(body)
-    if type(body) ~= "string" or body == "" then
-      return nil, "empty"
-    end
+    if type(body) ~= "string" or body == "" then return nil, "empty" end
 
     local f = split(body, "|")
 
-    if not anyNumber(f, 7) then
-      return nil, "no_number"
-    end
+    if not anyNumber(f, 7) then return nil, "no_number" end
 
     return {
       players = tonumber(f[1]) or 0,
@@ -94,9 +82,7 @@ EbonAPI.Decoders.register(1252, {
 EbonAPI.Decoders.register(1268, {
   name = "SEND_LFG_TIER_COUNTS", family = "DungeonFinder", mode = "state",
   decode = function(body)
-    if type(body) ~= "string" or body == "" then
-      return nil, "empty"
-    end
+    if type(body) ~= "string" or body == "" then return nil, "empty" end
 
     local waiting = {}
 

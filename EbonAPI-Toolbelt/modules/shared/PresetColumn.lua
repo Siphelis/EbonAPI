@@ -60,7 +60,7 @@ local FRAME_PARTS = {
     { -5, "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 392, 429, 9, true },
     { -5, "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 75, 16, 312, true },
     { -5, "!UI-Frame", 64, 256, 11, 0, 10, 256, 446, 40, 10, 350, true },
-    { -3, "UI-Frame", 128, 128, 1, 1, 78, 78, -6, -3, 78, 78 },
+    { -3, "UI-Frame", 128, 128, 1, 1, 78, 78, -6, -3, 78, 78, false, "ARTWORK" },
     { -3, "UI-Frame", 128, 128, 81, 1, 33, 33, 423, 7, 33, 33 },
     { -3, "_UI-Frame", 256, 128, 0, 56, 256, 28, 72, 7, 351, 28, true },
     { -2, "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 68, 438, 324, true },
@@ -76,10 +76,10 @@ local FRAME_PARTS = {
 
 local function Frame(f, icon)
     for i = 1, #FRAME_PARTS do
-        local level, file, fileW, fileH, sx, sy, sw, sh, x, y, w, h, tile = unpack(FRAME_PARTS[i])
+        local level, file, fileW, fileH, sx, sy, sw, sh, x, y, w, h, tile, layer = unpack(FRAME_PARTS[i])
         local left, top = math.max(x, 0), math.max(y, 0)
         local right, bottom = math.min(x + w, FRAME_W), math.min(y + h, FRAME_H)
-        local part = f:CreateTexture(nil, "BACKGROUND", nil, level)
+        local part = f:CreateTexture(nil, layer or "BACKGROUND", nil, level)
         part:SetTexture(ART .. file, tile)
         part:SetPoint("TOPLEFT", f, "TOPLEFT", left, -top)
         part:SetSize(right - left, bottom - top)
@@ -87,7 +87,7 @@ local function Frame(f, icon)
             (sy + top - y) / fileH, (sy + bottom - y) / fileH)
     end
 
-    local portrait = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+    local portrait = f:CreateTexture(nil, "BORDER")
     portrait:SetPoint("TOPLEFT", f, "TOPLEFT", 2, 0)
     portrait:SetSize(61, 61)
     SetPortraitToTexture(portrait, icon)

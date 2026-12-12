@@ -6,8 +6,7 @@ if not Replace then
   return
 end
 
-local type, pairs, ipairs, pcall, tonumber = type, pairs, ipairs, pcall, tonumber
-local _G = _G
+local type, ipairs, pcall, tonumber, _G = type, ipairs, pcall, tonumber, _G
 
 local KEEP = {
   icon = true, texture = true, factionIcon = true, favorite = true, iconBorder = true, unusable = true,
@@ -28,9 +27,7 @@ local function ground(native, keep)
 end
 
 local function swap(native, kind, opts, keep)
-  if not native then
-    return
-  end
+  if not native then return end
 
   local piece = Replace.piece(native, kind, opts or {})
 
@@ -88,9 +85,7 @@ end
 local function dressFilter(journal)
   local filter = journal.FilterButton or _G.MountJournalFilterButton
 
-  if not filter then
-    return
-  end
+  if not filter then return end
 
   swap(filter, "button", { menu = true })
 
@@ -138,12 +133,8 @@ local function followHover(row, piece)
   end
 
   hoverHooked[row] = true
-  pcall(row.HookScript, row, "OnEnter", function()
-    setHovered(row, true)
-  end)
-  pcall(row.HookScript, row, "OnLeave", function()
-    setHovered(row, false)
-  end)
+  pcall(row.HookScript, row, "OnEnter", function() setHovered(row, true) end)
+  pcall(row.HookScript, row, "OnLeave", function() setHovered(row, false) end)
 end
 
 local function dressRows(journal)
@@ -162,20 +153,15 @@ local function dressRows(journal)
         inkedRows[row] = true
 
         if type(hooksecurefunc) == "function" then
-          -- the native list update calls name:SetFontObject on every refresh, which resets the colour
+          local function ink() inkName(row) end
+
           if type(row.name.SetFontObject) == "function" then
-            pcall(hooksecurefunc, row.name, "SetFontObject", function()
-              inkName(row)
-            end)
+            pcall(hooksecurefunc, row.name, "SetFontObject", ink)
           end
 
           if row.selectedTexture then
-            pcall(hooksecurefunc, row.selectedTexture, "Show", function()
-              inkName(row)
-            end)
-            pcall(hooksecurefunc, row.selectedTexture, "Hide", function()
-              inkName(row)
-            end)
+            pcall(hooksecurefunc, row.selectedTexture, "Show", ink)
+            pcall(hooksecurefunc, row.selectedTexture, "Hide", ink)
           end
         end
       end

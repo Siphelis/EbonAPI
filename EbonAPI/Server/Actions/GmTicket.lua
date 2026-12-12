@@ -12,9 +12,7 @@ Actions.define({
   name = "CreateGmTicket", cs = "REQUEST_CREATE_GM_TICKET",
   service = { "CustomTicket", "Submit" },
   check = function(text)
-    if type(text) ~= "string" or trim(text) == "" then
-      return "the ticket text must be a non-empty string"
-    end
+    if type(text) ~= "string" or trim(text) == "" then return "the ticket text must be a non-empty string" end
   end,
   body = function(text)
     return trim(text):sub(1, MAX_LENGTH)

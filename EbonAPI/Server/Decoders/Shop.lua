@@ -3,17 +3,13 @@ local type, tonumber = type, tonumber
 local gmatch = string.gmatch
 
 local function nullable(text)
-  if text == nil or text == "NULL" then
-    return nil
-  end
+  if text == nil or text == "NULL" then return nil end
 
   return tonumber(text)
 end
 
 local function decodeShop(body)
-  if type(body) ~= "string" then
-    return nil, "not_a_string"
-  end
+  if type(body) ~= "string" then return nil, "not_a_string" end
 
   local entries = {}
 
@@ -48,9 +44,7 @@ end
 local function decodeBalance(body)
   local balance = tonumber(body)
 
-  if not balance then
-    return nil, "not_a_number"
-  end
+  if not balance then return nil, "not_a_number" end
 
   return { balance = balance }
 end

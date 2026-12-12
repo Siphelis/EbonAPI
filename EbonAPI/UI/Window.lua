@@ -72,10 +72,17 @@ local function descFailed(node, err)
   EbonAPI.Kit.fail("EBONAPI.OPTIONS.DESC_FAILED", err, node.owner, { option = pathOf(node) })
 end
 
-local function blockBackground(frame, key)
-  local texture = frame:CreateTexture(nil, "BACKGROUND")
+local function solid(frame, layer)
+  local texture = frame:CreateTexture(nil, layer)
 
   texture:SetTexture(Bricks.media("solid"))
+
+  return texture
+end
+
+local function blockBackground(frame, key)
+  local texture = solid(frame, "BACKGROUND")
+
   texture:SetAllPoints(frame)
   Bricks.paint(texture, "SetVertexColor", key)
 
@@ -85,9 +92,7 @@ end
 local function apply(node, ...)
   local ok, err = pcall(Options.set, node, ...)
 
-  if not ok then
-    report(err, node, "set")
-  end
+  if not ok then report(err, node, "set") end
 
   Window.refresh()
 end
@@ -132,9 +137,7 @@ local function textWidth(option, available, widget)
 end
 
 local function sideWidth(option, width, available, widget)
-  if not option.labelLeft then
-    return width
-  end
+  if not option.labelLeft then return width end
 
   local need = widget:LabelWidth() + S("widgets.toggle.gap") + floor(width * 0.6)
 
@@ -227,6 +230,16 @@ end
 
 local viewOfPools = setmetatable({}, { __mode = "k" })
 
+local function dropFrame(frames, path)
+  local old = frames and frames[path]
+
+  if old then
+    old:Hide()
+    old:SetParent(nil)
+    frames[path] = nil
+  end
+end
+
 local function hostPath(node)
   return table.concat(node.path, ".")
 end
@@ -236,17 +249,11 @@ local function sideHost(node, parent, pools)
   local frames = view and view.frames
   local path = hostPath(node) .. "#side"
 
-  if frames and frames[path] then
-    frames[path]:Hide()
-    frames[path]:SetParent(nil)
-    frames[path] = nil
-  end
+  dropFrame(frames, path)
 
   local host = CreateFrame("Frame", nil, parent)
 
-  if frames then
-    frames[path] = host
-  end
+  if frames then frames[path] = host end
 
   return host
 end
@@ -264,9 +271,7 @@ function builders.execute(node, parent, available, pools)
   widget.onClick = function()
     local ok, err = pcall(Options.run, node)
 
-    if not ok then
-      report(err, node, "run")
-    end
+    if not ok then report(err, node, "run") end
 
     Window.refresh()
   end
@@ -369,7 +374,6 @@ function builders.description(node, parent, available, pools)
     end
   end
 
-
   local widget = pools.description:acquire(parent)
   local height = widget:SetContent(name, available, node.option.fontSize)
 
@@ -382,27 +386,17 @@ function builders.frame(node, parent, available, pools)
   local path = hostPath(node)
   local frames = view and view.frames
 
-  if frames and frames[path] then
-    frames[path]:Hide()
-    frames[path]:SetParent(nil)
-    frames[path] = nil
-  end
+  dropFrame(frames, path)
 
   local height = option.height
 
-  if type(height) == "function" then
-    height = height(available)
-  end
+  if type(height) == "function" then height = height(available) end
 
   local frame = option.build(parent, available)
 
-  if not frame then
-    return nil
-  end
+  if not frame then return nil end
 
-  if frames then
-    frames[path] = frame
-  end
+  if frames then frames[path] = frame end
 
   frame:ClearAllPoints()
   frame:SetParent(parent)
@@ -469,16 +463,12 @@ local function rowItems(list, skipNavGroups)
 end
 
 local function columnsOf(list, columns, width)
-  if columns ~= 2 then
-    return nil
-  end
+  if columns ~= 2 then return nil end
 
   local gapX = S("page.gap.x")
   local columnWidth = floor((width - gapX) / 2)
 
-  if columnWidth < S("page.unit") then
-    return nil
-  end
+  if columnWidth < S("page.unit") then return nil end
 
   local split = { {}, {} }
 
@@ -630,13 +620,9 @@ layoutList = function(list, parent, left, top, width, skipNavGroups, pools, colu
       local desc = mode ~= "TOOLTIP" and INLINE[kind] and inlineDesc(child)
       local alone = full or stacked or desc
 
-      if mode == "INLINE" then
-        widget.tipBody = nil
-      end
+      if mode == "INLINE" then widget.tipBody = nil end
 
-      if alone or (x > 0 and x + used > width) then
-        breakRow()
-      end
+      if alone or (x > 0 and x + used > width) then breakRow() end
 
       put(widget, left + x + indent, top + y)
 
@@ -710,9 +696,7 @@ Window.layoutList = layoutList
 
 local function hasContent(node)
   for _, child in ipairs(Options.children(node)) do
-    if child.option.type ~= "group" or child.option.inline then
-      return true
-    end
+    if child.option.type ~= "group" or child.option.inline then return true end
   end
 
   return false
@@ -735,9 +719,7 @@ local function pageId(owner, key)
 end
 
 function Window.detached(part)
-  if part == "page" then
-    return (S("windows.detach.page") or S("windows.detach.pages")) and true or false
-  end
+  if part == "page" then return (S("windows.detach.page") or S("windows.detach.pages")) and true or false end
 
   return S("windows.detach." .. part) and true or false
 end
@@ -752,16 +734,12 @@ function Window.detachedAll()
 end
 
 local function pageDetached(owner, key)
-  if Window.detached("pages") then
-    return true
-  end
+  if Window.detached("pages") then return true end
 
   local id = pageId(owner, key)
 
   for _, entry in ipairs(S("windows.detach.list")) do
-    if entry == id then
-      return true
-    end
+    if entry == id then return true end
   end
 
   return false
@@ -770,16 +748,12 @@ end
 local function nodeOf(owner, key)
   local root = Options.root(owner)
 
-  if not root then
-    return nil
-  end
+  if not root then return nil end
 
   if key then
     local child = Options.child(root, key)
 
-    if child and not Options.isHidden(child) then
-      return child
-    end
+    if child and not Options.isHidden(child) then return child end
 
     return nil
   end
@@ -790,16 +764,12 @@ end
 local function normalized(owner, key)
   local root = Options.root(owner)
 
-  if not root then
-    return "EbonAPI", "general"
-  end
+  if not root then return "EbonAPI", "general" end
 
   if key then
     local child = Options.child(root, key)
 
-    if child and not Options.isHidden(child) then
-      return owner, key
-    end
+    if child and not Options.isHidden(child) then return owner, key end
 
     key = nil
   end
@@ -807,9 +777,7 @@ local function normalized(owner, key)
   if not hasContent(root) then
     local first = navGroups(root)[1]
 
-    if first then
-      return owner, first.key
-    end
+    if first then return owner, first.key end
   end
 
   return owner, key
@@ -843,23 +811,17 @@ end
 local function pageName(owner, key)
   local node = nodeOf(owner, key)
 
-  if not node then
-    return nil
-  end
+  if not node then return nil end
 
   return Options.name(node)
 end
 
 local function remember(owner, key)
-  if traveling then
-    return
-  end
+  if traveling then return end
 
   local current = history[cursor]
 
-  if current and current.owner == owner and current.key == key then
-    return
-  end
+  if current and current.owner == owner and current.key == key then return end
 
   for index = #history, cursor + 1, -1 do
     history[index] = nil
@@ -867,9 +829,7 @@ local function remember(owner, key)
 
   history[#history + 1] = { owner = owner, key = key }
 
-  if #history > HISTORY then
-    remove(history, 1)
-  end
+  if #history > HISTORY then remove(history, 1) end
 
   cursor = #history
 end
@@ -877,14 +837,10 @@ end
 local function openTab(owner, key)
   local limit = S("page.strip.tabs")
 
-  if limit <= 1 then
-    return
-  end
+  if limit <= 1 then return end
 
   for _, entry in ipairs(openTabs) do
-    if entry.owner == owner and entry.key == key then
-      return
-    end
+    if entry.owner == owner and entry.key == key then return end
   end
 
   openTabs[#openTabs + 1] = { owner = owner, key = key }
@@ -925,16 +881,14 @@ local function stripTab(strip)
 
   tab:SetHeight(height)
   tab.fill = blockBackground(tab, S("page.strip.idle"))
-  tab.separator = tab:CreateTexture(nil, "ARTWORK")
-  tab.separator:SetTexture(Bricks.media("solid"))
+  tab.separator = solid(tab, "ARTWORK")
   tab.separator:SetWidth(S("page.strip.separatorWidth"))
   tab.separator:SetPoint("TOPRIGHT", tab, "TOPRIGHT", 0, 0)
   tab.separator:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
   Bricks.paint(tab.separator, "SetVertexColor", S("page.strip.separator"))
 
   if border > 0 then
-    tab.accent = tab:CreateTexture(nil, "OVERLAY")
-    tab.accent:SetTexture(Bricks.media("solid"))
+    tab.accent = solid(tab, "OVERLAY")
     tab.accent:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0)
     tab.accent:SetPoint("TOPRIGHT", tab, "TOPRIGHT", 0, 0)
     tab.accent:SetHeight(border)
@@ -971,9 +925,7 @@ local function stripTab(strip)
     hover(false)
   end)
   tab:SetScript("OnClick", function(self)
-    if self.onClick then
-      self.onClick()
-    end
+    if self.onClick then self.onClick() end
   end)
 
   function tab:Setup(text, active, closable)
@@ -983,9 +935,7 @@ local function stripTab(strip)
     self.text:SetText(text or "")
     width = (self.text:GetStringWidth() or 0) + padding * 2
 
-    if self.close then
-      width = width + closeWidth
-    end
+    if self.close then width = width + closeWidth end
 
     self:SetWidth(width)
     self:Refresh()
@@ -995,13 +945,9 @@ local function stripTab(strip)
     Bricks.paint(self.fill, "SetVertexColor", self.active and S("page.strip.tab") or S("page.strip.idle"))
     Bricks.paint(self.text, "SetTextColor", self.active and S("page.strip.text") or S("page.strip.idleText"))
 
-    if self.accent then
-      Lib.setShown(self.accent, self.active)
-    end
+    if self.accent then Lib.setShown(self.accent, self.active) end
 
-    if self.close then
-      Lib.setShown(self.close, self.closable and (self.active or self.hovered))
-    end
+    if self.close then Lib.setShown(self.close, self.closable and (self.active or self.hovered)) end
   end
 
   return tab
@@ -1036,9 +982,7 @@ local function drawStrip(strip, entries)
     tab:SetPoint("TOPLEFT", strip.frame, "TOPLEFT", x, -strip.edge)
     tab.onClick = entry.onClick
 
-    if tab.close then
-      tab.close.onClick = entry.onClose
-    end
+    if tab.close then tab.close.onClick = entry.onClose end
 
     tab:Setup(entry.text, entry.active, entry.closable)
     tab:Show()
@@ -1076,9 +1020,7 @@ local function newView(id, parent, closable, card)
   local top = edge + stripHeight + crumbsHeight + insetY
   local titleY = -(top + S("page.title.y"))
 
-  if stripHeight > 0 then
-    view.strip = newStrip(frame, stripHeight, edge)
-  end
+  if stripHeight > 0 then view.strip = newStrip(frame, stripHeight, edge) end
 
   if crumbsHeight > 0 then
     local middle = -(edge + stripHeight + crumbsHeight / 2)
@@ -1111,9 +1053,7 @@ local function newView(id, parent, closable, card)
     title:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -left, titleY)
   end
 
-  if not S("page.title.show") then
-    title:Hide()
-  end
+  if not S("page.title.show") then title:Hide() end
 
   local gap = S("page.description.gap")
   local desc = Bricks.text(frame, S("page.description.font"), S("page.description.color"))
@@ -1122,9 +1062,7 @@ local function newView(id, parent, closable, card)
   desc:SetPoint("TOPRIGHT", title, "BOTTOMRIGHT", 0, -gap)
   desc:SetJustifyH("LEFT")
 
-  if not S("page.description.show") then
-    desc:Hide()
-  end
+  if not S("page.description.show") then desc:Hide() end
 
   local pageTop = top + S("page.top")
   local scroll = Bricks.create("scroll", frame)
@@ -1164,9 +1102,7 @@ end
 
 local function bleedsTop(list)
   for _, child in ipairs(list) do
-    if child.option.bleedTop then
-      return true
-    end
+    if child.option.bleedTop then return true end
   end
 
   return false
@@ -1186,9 +1122,7 @@ local function finishView(view)
   local used = view.hostsUsed or {}
 
   for path, host in pairs(view.hosts) do
-    if not used[path] then
-      host:Hide()
-    end
+    if not used[path] then host:Hide() end
   end
 end
 
@@ -1296,9 +1230,7 @@ local function renderView(view)
     if node then
       local okDesc, desc = pcall(Options.desc, node)
 
-      if not okDesc then
-        descFailed(node, desc)
-      end
+      if not okDesc then descFailed(node, desc) end
 
       view.title:SetText(Options.name(node))
       view.desc:SetText(okDesc and desc or "")
@@ -1316,9 +1248,7 @@ local function renderView(view)
 
   finishView(view)
 
-  if view.crumbs then
-    view.crumbs:SetText(crumbs)
-  end
+  if view.crumbs then view.crumbs:SetText(crumbs) end
 
   if view.strip then
     local entries
@@ -1337,16 +1267,12 @@ local function renderView(view)
 end
 
 function Window.render()
-  if not main then
-    return
-  end
+  if not main then return end
 
   Bricks.closeMenu()
 
   for _, view in pairs(views) do
-    if view.frame:IsVisible() then
-      renderView(view)
-    end
+    if view.frame:IsVisible() then renderView(view) end
   end
 end
 
@@ -1355,15 +1281,11 @@ local function railed()
 end
 
 local function isCollapsed(owner)
-  if not S("nav.tree.collapsible") then
-    return false
-  end
+  if not S("nav.tree.collapsible") then return false end
 
   local state = collapsed[owner]
 
-  if state == nil then
-    return not S("nav.tree.expanded")
-  end
+  if state == nil then return not S("nav.tree.expanded") end
 
   return state
 end
@@ -1411,9 +1333,7 @@ local function navEntries()
         end
       end)
 
-      if not ok then
-        report(err, { owner = owner }, "nav")
-      end
+      if not ok then report(err, { owner = owner }, "nav") end
     end
   end
 
@@ -1421,9 +1341,7 @@ local function navEntries()
 end
 
 local function isSelected(entry)
-  if entry.action then
-    return false
-  end
+  if entry.action then return false end
 
   if pageDetached(entry.owner, entry.key) then
     local host = pageWindows[pageId(entry.owner, entry.key)]
@@ -1437,9 +1355,7 @@ end
 local function normalize()
   local ok, err = pcall(currentNode)
 
-  if not ok then
-    report(err, { owner = shown.owner, path = shown.key }, "page")
-  end
+  if not ok then report(err, { owner = shown.owner, path = shown.key }, "page") end
 end
 
 local function decorateTab(button, entry)
@@ -1467,8 +1383,7 @@ local function decorateTab(button, entry)
     local x = offset + floor(size / 2) - entry.indent
 
     if not button.guide then
-      button.guide = button:CreateTexture(nil, "ARTWORK")
-      button.guide:SetTexture(Bricks.media("solid"))
+      button.guide = solid(button, "ARTWORK")
       button.guide:SetWidth(S("nav.tree.guideWidth"))
       Bricks.paint(button.guide, "SetVertexColor", S("nav.tree.guideColor"))
     end
@@ -1483,22 +1398,16 @@ local function decorateTab(button, entry)
 end
 
 local function refreshControls()
-  if controls.back then
-    controls.back:SetDisabledState(history[cursor - 1] == nil)
-  end
+  if controls.back then controls.back:SetDisabledState(history[cursor - 1] == nil) end
 
-  if controls.forward then
-    controls.forward:SetDisabledState(history[cursor + 1] == nil)
-  end
+  if controls.forward then controls.forward:SetDisabledState(history[cursor + 1] == nil) end
 end
 
 local function railIcon(owner)
   local root = Options.root(owner)
   local icon = Lib.icon(root and root.option.icon) or EbonAPI:AddonIcon(owner)
 
-  if icon then
-    return icon
-  end
+  if icon then return icon end
 
   return owner == "EbonAPI" and Bricks.media("icon") or Bricks.media("addonIcon")
 end
@@ -1527,8 +1436,7 @@ local function railItem(rail)
   item.icon:SetHeight(iconSize)
   item.icon:SetPoint("CENTER", item, "CENTER", 0, 0)
   item.icon:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
-  item.indicator = item:CreateTexture(nil, "OVERLAY")
-  item.indicator:SetTexture(Bricks.media("solid"))
+  item.indicator = solid(item, "OVERLAY")
   item.indicator:SetWidth(S("nav.rail.indicator"))
   Bricks.paint(item.indicator, "SetVertexColor", S("nav.rail.indicatorColor"))
 
@@ -1561,9 +1469,7 @@ end
 local function buildRail()
   local rail = nav.rail
 
-  if not rail then
-    return
-  end
+  if not rail then return end
 
   local size, spacing = S("nav.rail.width"), S("nav.rail.spacing")
   local outer = navOnRight() and "RIGHT" or "LEFT"
@@ -1596,9 +1502,7 @@ local function buildRail()
 end
 
 function Window.buildNav()
-  if not nav then
-    return
-  end
+  if not nav then return end
 
   normalize()
   buildRail()
@@ -1683,9 +1587,7 @@ end
 local function navSpan()
   local width = navHidden and 0 or S("nav.width")
 
-  if nav and nav.rail then
-    width = width + S("nav.rail.width") + (navHidden and 0 or S("nav.rail.gap"))
-  end
+  if nav and nav.rail then width = width + S("nav.rail.width") + (navHidden and 0 or S("nav.rail.gap")) end
 
   return width
 end
@@ -1746,9 +1648,7 @@ end
 
 local function rollUp()
   for _, block in ipairs({ nav, page, footer }) do
-    if block and block:GetParent() == main then
-      block:Hide()
-    end
+    if block and block:GetParent() == main then block:Hide() end
   end
 
   main:Resize(main:GetWidth(), S("header.height"))
@@ -1813,9 +1713,7 @@ local function arrange()
     height = headerHeight
   end
 
-  if footer and (columns or headerHere) then
-    height = height + S("footer.height")
-  end
+  if footer and (columns or headerHere) then height = height + S("footer.height") end
 
   main:Resize(width, height)
   main.used = headerHere or columns
@@ -1829,9 +1727,7 @@ local function arrange()
     header:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
     header:SetHeight(headerHeight)
 
-    if not headerHere then
-      host:Resize(width, headerHeight)
-    end
+    if not headerHere then host:Resize(width, headerHeight) end
   end
 
   if footer then
@@ -1853,15 +1749,11 @@ local function arrange()
     page:Show()
   end
 
-  if nav.panel.divider then
-    Lib.setShown(nav.panel.divider, navHere and pageHere and not navHidden)
-  end
+  if nav.panel.divider then Lib.setShown(nav.panel.divider, navHere and pageHere and not navHidden) end
 
   arrangeGround(width, columns and not shaded)
 
-  if shaded then
-    rollUp()
-  end
+  if shaded then rollUp() end
 end
 
 Window.arrange = arrange
@@ -1920,14 +1812,10 @@ local function freeSlot()
   local used = {}
 
   for _, host in pairs(pageWindows) do
-    if host:IsShown() then
-      used[host.slot] = true
-    end
+    if host:IsShown() then used[host.slot] = true end
   end
 
-  if searchWindow and searchWindow:IsShown() then
-    used[searchWindow.slot] = true
-  end
+  if searchWindow and searchWindow:IsShown() then used[searchWindow.slot] = true end
 
   local slot = 1
 
@@ -1956,9 +1844,7 @@ local function detachedHost(id, name)
   host:Resize(S("page.width") + pad * 2, S("page.height") + pad * 2)
   placeDetached(host)
   host:HookScript("OnHide", function()
-    if installed then
-      Window.buildNav()
-    end
+    if installed then Window.buildNav() end
   end)
 
   return host
@@ -2023,9 +1909,7 @@ local function runOpens(owner, key)
 end
 
 local function showPage(owner, key)
-  if runOpens(owner, key) then
-    return
-  end
+  if runOpens(owner, key) then return end
 
   owner, key = normalized(owner or "EbonAPI", key)
   selected.owner, selected.key = owner, key
@@ -2045,18 +1929,14 @@ end
 
 local function anyPageShown()
   for _, host in pairs(pageWindows) do
-    if host:IsShown() then
-      return true
-    end
+    if host:IsShown() then return true end
   end
 
   return false
 end
 
 local function refreshSearchHint()
-  if not searchHint then
-    return
-  end
+  if not searchHint then return end
 
   Lib.setShown(searchHint, query == "" and not searchBox.focused)
 end
@@ -2064,9 +1944,7 @@ end
 local function setQuery(text)
   text = Lib.trim(text or "")
 
-  if text == query then
-    return
-  end
+  if text == query then return end
 
   query = text
   refreshSearchHint()
@@ -2121,13 +1999,9 @@ local function buildHeader()
     version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", versionGap, versionY)
   end
 
-  if not S("header.title.show") then
-    title:Hide()
-  end
+  if not S("header.title.show") then title:Hide() end
 
-  if not S("header.version.show") then
-    version:Hide()
-  end
+  if not S("header.version.show") then version:Hide() end
 
   local closeY = -S("header.close.y")
   local edge = pad + S("header.inset")
@@ -2146,9 +2020,7 @@ local function buildHeader()
 
   local closeShown = S("header.close.show")
 
-  if not closeShown then
-    close:Hide()
-  end
+  if not closeShown then close:Hide() end
 
   closeButton = close
 
@@ -2255,19 +2127,17 @@ local function buildHeader()
     self:ClearFocus()
   end)
 
-  if not S("header.search.show") then
-    searchBox:Hide()
-  end
+  if not S("header.search.show") then searchBox:Hide() end
 
   if S("header.history.show") then
     local width, size = S("header.history.width"), S("header.search.height")
-    local forward = Bricks.flatButton(frame)
-    local back = Bricks.flatButton(frame)
+    local forward, back = Bricks.flatButton(frame), Bricks.flatButton(frame)
 
-    forward:SetWidth(width)
-    forward:SetHeight(size)
-    back:SetWidth(width)
-    back:SetHeight(size)
+    for _, button in ipairs({ forward, back }) do
+      button:SetWidth(width)
+      button:SetHeight(size)
+    end
+
     forward:SetPoint("RIGHT", searchBox, "LEFT", -spacing, 0)
     back:SetPoint("RIGHT", forward, "LEFT", -spacing, 0)
     forward:SetLabel(S("header.history.forward"))
@@ -2301,9 +2171,7 @@ local function loggedCount(journal, name)
   local total = 0
 
   for key, item in pairs(journal and journal[name] or {}) do
-    if Problems.option(Problems.addonOf(key), "center") then
-      total = total + item.n
-    end
+    if Problems.option(Problems.addonOf(key), "center") then total = total + item.n end
   end
 
   return total
@@ -2312,17 +2180,13 @@ end
 local function refreshFooter()
   local items = footer and footer.items
 
-  if not items then
-    return
-  end
+  if not items then return end
 
   local names = EbonAPI:AddonNames()
   local updates = 0
 
   for _, name in ipairs(names) do
-    if EbonAPI.Version.available(name) then
-      updates = updates + 1
-    end
+    if EbonAPI.Version.available(name) then updates = updates + 1 end
   end
 
   local journal = Problems.journal()
@@ -2367,8 +2231,7 @@ local function statusItem(parent, icon)
   local padding = floor(S("footer.gap") / 2)
 
   item:SetHeight(S("footer.height"))
-  item.hover = item:CreateTexture(nil, "BACKGROUND")
-  item.hover:SetTexture(Bricks.media("solid"))
+  item.hover = solid(item, "BACKGROUND")
   item.hover:SetAllPoints(item)
   Bricks.paint(item.hover, "SetVertexColor", "rowHover")
   item.hover:Hide()
@@ -2395,9 +2258,7 @@ local function statusItem(parent, icon)
     Bricks.hideTip()
   end)
   item:SetScript("OnClick", function(self)
-    if self.onClick then
-      self.onClick()
-    end
+    if self.onClick then self.onClick() end
   end)
 
   function item:SetValue(text)
@@ -2406,9 +2267,7 @@ local function statusItem(parent, icon)
     self.text:SetText(text)
     width = (self.text:GetStringWidth() or 0) + padding * 2
 
-    if self.icon then
-      width = width + size + spacing
-    end
+    if self.icon then width = width + size + spacing end
 
     self:SetWidth(width)
   end
@@ -2423,8 +2282,7 @@ local function buildFooter()
   frame.background = blockBackground(frame, "footerBg")
 
   if S("footer.rule") then
-    frame.rule = frame:CreateTexture(nil, "ARTWORK")
-    frame.rule:SetTexture(Bricks.media("solid"))
+    frame.rule = solid(frame, "ARTWORK")
     frame.rule:SetHeight(S("footer.ruleSize"))
     frame.rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     frame.rule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
@@ -2502,8 +2360,7 @@ local function buildNav()
   end
 
   if divider > 0 then
-    panel.divider = panel:CreateTexture(nil, "ARTWORK")
-    panel.divider:SetTexture(Bricks.media("solid"))
+    panel.divider = solid(panel, "ARTWORK")
     panel.divider:SetWidth(divider)
     Bricks.paint(panel.divider, "SetVertexColor", S("nav.divider.color"))
   end
@@ -2527,19 +2384,13 @@ local function buildNav()
 end
 
 local function create()
-  if main then
-    return main
-  end
+  if main then return main end
 
   main = Windows.create("main", NAME, nil, NAME)
 
-  if S("header.show") then
-    header = buildHeader()
-  end
+  if S("header.show") then header = buildHeader() end
 
-  if S("footer.show") then
-    footer = buildFooter()
-  end
+  if S("footer.show") then footer = buildFooter() end
 
   nav = buildNav()
 
@@ -2561,30 +2412,20 @@ end
 function Window.relabel()
   refreshSearchHint()
 
-  if searchHint then
-    searchHint:SetText(L.UI_SEARCH)
-  end
+  if searchHint then searchHint:SetText(L.UI_SEARCH) end
 
-  if closeButton then
-    closeButton.tipTitle = L.UI_CLOSE
-  end
+  if closeButton then closeButton.tipTitle = L.UI_CLOSE end
 
   for name, key in pairs(TIPS) do
-    if controls[name] then
-      controls[name].tipTitle = L[key]
-    end
+    if controls[name] then controls[name].tipTitle = L[key] end
   end
 
   for _, view in pairs(views) do
-    if view.close then
-      view.close.tipTitle = L.UI_CLOSE
-    end
+    if view.close then view.close.tipTitle = L.UI_CLOSE end
 
     if view.strip then
       for _, tab in ipairs(view.strip.tabs) do
-        if tab.close then
-          tab.close.tipTitle = L.UI_CLOSE
-        end
+        if tab.close then tab.close.tipTitle = L.UI_CLOSE end
       end
     end
   end
@@ -2602,22 +2443,16 @@ local function clearQuery()
   if query ~= "" then
     query = ""
 
-    if searchBox then
-      searchBox:SetText("")
-    end
+    if searchBox then searchBox:SetText("") end
 
-    if searchWindow then
-      searchWindow:Hide()
-    end
+    if searchWindow then searchWindow:Hide() end
 
     refreshSearchHint()
   end
 end
 
 function Window.select(owner, key)
-  if runOpens(owner, key) then
-    return
-  end
+  if runOpens(owner, key) then return end
 
   clearQuery()
   showPage(owner, key)
@@ -2628,9 +2463,7 @@ end
 local function travel(step)
   local target = history[cursor + step]
 
-  if not target or not main then
-    return false
-  end
+  if not target or not main then return false end
 
   cursor = cursor + step
   traveling = true
@@ -2640,9 +2473,7 @@ local function travel(step)
 
   traveling = false
 
-  if not ok then
-    error(err, 0)
-  end
+  if not ok then error(err, 0) end
 
   Window.buildNav()
   Window.render()
@@ -2726,16 +2557,12 @@ function Window.open(owner, key)
 
   local wasShown = Windows.anyShown()
 
-  if main.used then
-    main:Show()
-  end
+  if main.used then main:Show() end
 
   for _, id in ipairs(BLOCK_ORDER) do
     local host = Windows.get(id)
 
-    if host then
-      host:Show()
-    end
+    if host then host:Show() end
   end
 
   if owner then
@@ -2746,9 +2573,7 @@ function Window.open(owner, key)
     remember(shown.owner, shown.key)
   end
 
-  if not wasShown then
-    Bricks.sound("window.sound.open")
-  end
+  if not wasShown then Bricks.sound("window.sound.open") end
 
   refreshFooter()
   Window.buildNav()
@@ -2762,9 +2587,7 @@ function Window.close()
 end
 
 function Window.shade()
-  if not main or not header or header:GetParent() ~= main then
-    return nil
-  end
+  if not main or not header or header:GetParent() ~= main then return nil end
 
   if shaded then
     shaded = false
@@ -2832,9 +2655,7 @@ function Window.searchWindow()
 end
 
 function Window.pool(kind, id)
-  if id then
-    return views[id] and views[id].pools[kind]
-  end
+  if id then return views[id] and views[id].pools[kind] end
 
   return (views.main and views.main.pools[kind]) or navPools[kind]
 end
@@ -2858,9 +2679,7 @@ local function hideMenus()
 end
 
 local function installPanel()
-  if not InterfaceOptions_AddCategory then
-    return
-  end
+  if not InterfaceOptions_AddCategory then return end
 
   local panel = CreateFrame("Frame", nil, UIParent)
 
@@ -2895,9 +2714,7 @@ end
 local function installGameMenu()
   local menu, logout = GameMenuFrame, GameMenuButtonLogout
 
-  if not menu or not logout then
-    return
-  end
+  if not menu or not logout then return end
 
   local button = CreateFrame("Button", nil, menu, "GameMenuButtonTemplate")
 
@@ -2910,13 +2727,9 @@ local function installGameMenu()
 
   local function hangsFrom(frame, target)
     for _ = 1, 20 do
-      if not frame then
-        return false
-      end
+      if not frame then return false end
 
-      if frame == target then
-        return true
-      end
+      if frame == target then return true end
 
       local _, relative = frame:GetPoint(1)
       frame = relative
@@ -2930,9 +2743,7 @@ local function installGameMenu()
     local measured = quit and quit:IsShown() and logout:GetBottom() and quit:GetTop()
       and (logout:GetBottom() - quit:GetTop()) or nil
 
-    if measured and measured >= 0 and measured < 40 then
-      return measured
-    end
+    if measured and measured >= 0 and measured < 40 then return measured end
 
     return S("gamemenu.gap")
   end
@@ -2940,9 +2751,7 @@ local function installGameMenu()
   local function place()
     local point, relative, relativePoint, x, y = logout:GetPoint(1)
 
-    if not point or not relative or hangsFrom(relative, button) then
-      return
-    end
+    if not point or not relative or hangsFrom(relative, button) then return end
 
     local gap = step()
 
@@ -2959,9 +2768,7 @@ local function installGameMenu()
       if child:IsShown() and child:GetObjectType() == "Button" then
         local edge = child:GetBottom()
 
-        if edge and (not bottom or edge < bottom) then
-          bottom = edge
-        end
+        if edge and (not bottom or edge < bottom) then bottom = edge end
       end
     end
 
@@ -2972,9 +2779,7 @@ local function installGameMenu()
     if not padding then
       local bottom, base = lowest(), menu:GetBottom()
 
-      if not bottom or not base then
-        return
-      end
+      if not bottom or not base then return end
 
       padding = bottom - base
     end
@@ -2983,9 +2788,7 @@ local function installGameMenu()
 
     local top, bottom = menu:GetTop(), lowest()
 
-    if top and bottom then
-      menu:SetHeight(top - bottom + padding)
-    end
+    if top and bottom then menu:SetHeight(top - bottom + padding) end
   end
 
   local waiter = CreateFrame("Frame", nil, menu)
@@ -3007,15 +2810,11 @@ local function installGameMenu()
 end
 
 function Window.paintMenuButton()
-  if Window.menuButton then
-    Window.menuButton:SetText(Palette.code("menu") .. L.UI_NAME .. "|r")
-  end
+  if Window.menuButton then Window.menuButton:SetText(Palette.code("menu") .. L.UI_NAME .. "|r") end
 end
 
 function Window.install()
-  if installed then
-    return
-  end
+  if installed then return end
 
   installed = true
 
@@ -3024,9 +2823,7 @@ function Window.install()
     Window.paintMenuButton()
 
     if main then
-      if name == "tabs" then
-        arrange()
-      end
+      if name == "tabs" then arrange() end
 
       Window.refresh()
     end
@@ -3047,9 +2844,7 @@ local function requireOptions(owner)
 end
 
 function EbonAPI:OpenOptions(owner, key)
-  if owner then
-    requireOptions(owner)
-  end
+  if owner then requireOptions(owner) end
 
   return Window.open(owner, key)
 end

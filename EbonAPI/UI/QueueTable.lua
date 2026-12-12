@@ -15,7 +15,6 @@ local format, lower, tostring, tonumber, type, ipairs, pcall = string.format, st
 local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
 local sort, select = table.sort, select
 
-local THEME = Palette.THEME
 local DOT = "\194\183"
 local AVG_SCALE = 120
 
@@ -178,20 +177,103 @@ local function tipText(data)
   return text
 end
 
-local function newRow(frame)
-  local row = CreateFrame("Button", nil, frame.scroll.child)
-  local Q = parts()
+local function baseRow(parent)
+  local row = CreateFrame("Button", nil, parent)
+  local solid = S("media.solid", "Interface\\Buttons\\WHITE8X8")
   row.fill = row:CreateTexture(nil, "BACKGROUND")
-  row.fill:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+  row.fill:SetTexture(solid)
   row.fill:SetAllPoints(row)
   row.fill:Hide()
   row.line = row:CreateTexture(nil, "BORDER")
-  row.line:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
+  row.line:SetTexture(solid)
   row.line:SetHeight(1)
   row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
   row.line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
   row.line:Hide()
   row.mem, row.look = {}, {}
+
+  return row
+end
+
+local function spine(frame)
+  frame.rule = frame:CreateTexture(nil, "ARTWORK")
+  frame.rule:SetTexture(Bricks.media("solid"))
+  frame.rule:SetHeight(1)
+  frame.rule:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, 0)
+  frame.rule:SetPoint("TOPRIGHT", frame.head, "BOTTOMRIGHT", 0, 0)
+  Palette.paint(frame.rule, "SetVertexColor", "borderDim")
+  frame.scroll = Bricks.create("scroll", frame)
+  frame.scroll:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, -1)
+  frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+end
+
+local function rowStride()
+  return (tonumber(S("widgets.queue.table.row", 28)) or 28) + select(2, styleOf())
+end
+
+local function skinSig(last)
+  local style, gap, radius = styleOf()
+
+  return style .. gap .. radius .. hue("text") .. hue("muted") .. hue("danger") .. hue("borderDim") .. hue("card") .. hue("rowHover") .. hue(last)
+end
+
+local function hoverPaint(_, row)
+  if paintHighlight(row, row.hovered) then
+    return
+  end
+
+  if row.hovered then
+    tint(row.fill, "SetVertexColor", "rowHover", 1)
+    row.fill:Show()
+  elseif row.look.zebra then
+    tint(row.fill, "SetVertexColor", "borderDim", 0.15)
+    row.fill:Show()
+  else
+    row.fill:Hide()
+  end
+end
+
+local function cell(row, target, x, width, justify)
+  target:ClearAllPoints()
+  target:SetPoint("LEFT", row, "LEFT", x, 0)
+  target:SetWidth(max(1, width))
+  target:SetHeight(14)
+  target:SetJustifyH(justify)
+end
+
+local function place(target, point, row, rel, x, y, width)
+  target:ClearAllPoints()
+  target:SetPoint(point, row, rel, x, y or 0)
+  if width then
+    target:SetWidth(width)
+  end
+end
+
+local function counts(row, Parts, waiting, queued, sent, failed, maxSent, laneKey)
+  if waiting > 0 then
+    row.pill:Set(Parts.number(waiting), "accent")
+    row.pill:Frame():Show()
+    row.zero:Hide()
+  else
+    row.pill:Frame():Hide()
+    row.zero:Show()
+  end
+
+  row.queued:SetText(Parts.number(queued))
+  row.bar:Set(maxSent > 0 and sent / maxSent or 0, Parts.laneColor(laneKey))
+  row.sent:SetText(Parts.number(sent))
+  if failed > 0 then
+    row.failed:SetText(Parts.number(failed))
+    Palette.paint(row.failed, "SetTextColor", "danger")
+  else
+    row.failed:SetText(DOT)
+    Palette.paint(row.failed, "SetTextColor", "muted")
+  end
+end
+
+local function newRow(frame)
+  local row = baseRow(frame.scroll.child)
+  local Q = parts()
   row.who = Bricks.text(row, "button", "text")
   row.laneDot = Q.dot(row)
   row.laneText = Bricks.text(row, "small", "muted")
@@ -264,6 +346,7 @@ function QueueTable.people(parent, opts)
   local toolH = 24
 
   frame.onEnter, frame.onLeave = opts.onEnter, opts.onLeave
+
   frame.dests, frame.list, frame.order = {}, {}, {}
   frame.rank = {}
   frame.sortId, frame.sortDesc = "waiting", true
@@ -289,15 +372,7 @@ function QueueTable.people(parent, opts)
   frame.head:SetHeight(headH)
   frame.head:SetPoint("TOPLEFT", frame.tool, "BOTTOMLEFT", 0, 0)
   frame.head:SetPoint("TOPRIGHT", frame.tool, "BOTTOMRIGHT", 0, 0)
-  frame.rule = frame:CreateTexture(nil, "ARTWORK")
-  frame.rule:SetTexture(Bricks.media("solid"))
-  frame.rule:SetHeight(1)
-  frame.rule:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, 0)
-  frame.rule:SetPoint("TOPRIGHT", frame.head, "BOTTOMRIGHT", 0, 0)
-  Palette.paint(frame.rule, "SetVertexColor", "borderDim")
-  frame.scroll = Bricks.create("scroll", frame)
-  frame.scroll:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, -1)
-  frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  spine(frame)
 
   for index, column in ipairs(COLUMNS) do
     local header = Bricks.flatButton(frame.head)
@@ -318,16 +393,6 @@ function QueueTable.people(parent, opts)
       end
     end
     frame.headers[index] = header
-  end
-
-  local function rowStride()
-    return (tonumber(S("widgets.queue.table.row", 28)) or 28) + select(2, styleOf())
-  end
-
-  local function skinSig()
-    local style, gap, radius = styleOf()
-
-    return style .. gap .. radius .. hue("text") .. hue("muted") .. hue("danger") .. hue("borderDim") .. hue("card") .. hue("rowHover") .. hue("heading")
   end
 
   function frame:Relayout()
@@ -466,66 +531,30 @@ function QueueTable.people(parent, opts)
     self:Paint()
   end
 
-  function frame:PaintHover(row)
-    if paintHighlight(row, row.hovered) then
-      return
-    end
-
-    if row.hovered then
-      tint(row.fill, "SetVertexColor", "rowHover", 1)
-      row.fill:Show()
-    elseif row.look.zebra then
-      tint(row.fill, "SetVertexColor", "borderDim", 0.15)
-      row.fill:Show()
-    else
-      row.fill:Hide()
-    end
-  end
+  frame.PaintHover = hoverPaint
 
   local function layoutRow(row)
     local s, xs = frame.sizes, frame.xs
-    local function right(cell, i)
-      cell:ClearAllPoints()
-      cell:SetPoint("LEFT", row, "LEFT", xs[i] + inset, 0)
-      cell:SetWidth(max(1, s[i] - inset * 2))
-      cell:SetHeight(14)
-      cell:SetJustifyH("RIGHT")
+    local function right(target, i)
+      cell(row, target, xs[i] + inset, s[i] - inset * 2, "RIGHT")
     end
 
-    row.who:ClearAllPoints()
-    row.who:SetPoint("LEFT", row, "LEFT", xs[1] + inset, 0)
-    row.who:SetWidth(max(1, s[1] - inset * 2))
-    row.who:SetHeight(14)
-    row.who:SetJustifyH("LEFT")
+    cell(row, row.who, xs[1] + inset, s[1] - inset * 2, "LEFT")
     row.laneDot:Frame():ClearAllPoints()
     row.laneDot:Frame():SetPoint("LEFT", row, "LEFT", xs[2] + inset, 0)
-    row.laneText:ClearAllPoints()
-    row.laneText:SetPoint("LEFT", row, "LEFT", xs[2] + inset + 14, 0)
-    row.laneText:SetWidth(max(1, s[2] - inset * 2 - 14))
-    row.laneText:SetHeight(14)
-    row.laneText:SetJustifyH("LEFT")
-    row.pill:Frame():ClearAllPoints()
-    row.pill:Frame():SetPoint("RIGHT", row, "LEFT", xs[3] + s[3] - inset, 0)
+    cell(row, row.laneText, xs[2] + inset + 14, s[2] - inset * 2 - 14, "LEFT")
+    place(row.pill:Frame(), "RIGHT", row, "LEFT", xs[3] + s[3] - inset)
     right(row.zero, 3)
     right(row.queued, 4)
-    local barWidth = max(10, s[5] - inset * 3 - 44)
-    row.bar:Frame():ClearAllPoints()
-    row.bar:Frame():SetPoint("LEFT", row, "LEFT", xs[5] + inset, 0)
-    row.bar:Frame():SetWidth(barWidth)
-    row.sent:ClearAllPoints()
-    row.sent:SetPoint("LEFT", row, "LEFT", xs[5] + s[5] - inset - 42, 0)
-    row.sent:SetWidth(42)
-    row.sent:SetHeight(14)
-    row.sent:SetJustifyH("RIGHT")
+    place(row.bar:Frame(), "LEFT", row, "LEFT", xs[5] + inset, 0, max(10, s[5] - inset * 3 - 44))
+    cell(row, row.sent, xs[5] + s[5] - inset - 42, 42, "RIGHT")
     right(row.failed, 6)
     row.avg:ClearAllPoints()
     row.avg:SetPoint("TOPLEFT", row, "TOPLEFT", xs[7] + inset, -3)
     row.avg:SetWidth(max(1, s[7] - inset * 2))
     row.avg:SetHeight(13)
     row.avg:SetJustifyH("LEFT")
-    row.range:Frame():ClearAllPoints()
-    row.range:Frame():SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", xs[7] + inset, 3)
-    row.range:Frame():SetWidth(max(10, min(AVG_SCALE, s[7] - inset * 2)))
+    place(row.range:Frame(), "BOTTOMLEFT", row, "BOTTOMLEFT", xs[7] + inset, 3, max(10, min(AVG_SCALE, s[7] - inset * 2)))
     right(row.last, 8)
     row.layout = frame.layoutId
   end
@@ -551,25 +580,7 @@ function QueueTable.people(parent, opts)
       row.who:SetText(tostring(data.who or ""))
       row.laneDot:Set(laneKey)
       row.laneText:SetText(laneText)
-      if waiting > 0 then
-        row.pill:Set(Parts.number(waiting), "accent")
-        row.pill:Frame():Show()
-        row.zero:Hide()
-      else
-        row.pill:Frame():Hide()
-        row.zero:Show()
-      end
-
-      row.queued:SetText(Parts.number(queued))
-      row.bar:Set(maxSent > 0 and sent / maxSent or 0, Parts.laneColor(laneKey))
-      row.sent:SetText(Parts.number(sent))
-      if failed > 0 then
-        row.failed:SetText(Parts.number(failed))
-        Palette.paint(row.failed, "SetTextColor", "danger")
-      else
-        row.failed:SetText(DOT)
-        Palette.paint(row.failed, "SetTextColor", "muted")
-      end
+      counts(row, Parts, waiting, queued, sent, failed, maxSent, laneKey)
 
       row.avg:SetText(avgText)
       row.range:Set(avg, peak, AVG_SCALE)
@@ -592,7 +603,7 @@ function QueueTable.people(parent, opts)
 
     local offset = self.scroll:Offset() or 0
     local first = max(1, floor(offset / stride) + 1)
-    local sig = skinSig()
+    local sig = skinSig("heading")
     local maxSent = 0
     for i = 1, #self.dests do
       maxSent = max(maxSent, number(type(self.dests[i]) == "table" and self.dests[i].sent))
@@ -772,31 +783,13 @@ function QueueTable.addons(parent, opts)
   frame.head:SetHeight(headH)
   frame.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
   frame.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-  frame.rule = frame:CreateTexture(nil, "ARTWORK")
-  frame.rule:SetTexture(Bricks.media("solid"))
-  frame.rule:SetHeight(1)
-  frame.rule:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, 0)
-  frame.rule:SetPoint("TOPRIGHT", frame.head, "BOTTOMRIGHT", 0, 0)
-  Palette.paint(frame.rule, "SetVertexColor", "borderDim")
-  frame.scroll = Bricks.create("scroll", frame)
-  frame.scroll:SetPoint("TOPLEFT", frame.head, "BOTTOMLEFT", 0, -1)
-  frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  spine(frame)
 
   for index, column in ipairs(LIST_COLUMNS) do
     local header = Bricks.text(frame.head, "small", "muted")
     header:SetHeight(headH)
     header:SetJustifyH(column.right and "RIGHT" or "LEFT")
     frame.headers[index] = header
-  end
-
-  local function rowStride()
-    return (tonumber(S("widgets.queue.table.row", 28)) or 28) + select(2, styleOf())
-  end
-
-  local function skinSig()
-    local style, gap, radius = styleOf()
-
-    return style .. gap .. radius .. hue("text") .. hue("muted") .. hue("danger") .. hue("borderDim") .. hue("card") .. hue("rowHover") .. hue("focus")
   end
 
   function frame:Relayout()
@@ -830,35 +823,10 @@ function QueueTable.addons(parent, opts)
     self.mem.size = width .. "x" .. height
   end
 
-  function frame:PaintHover(row)
-    if paintHighlight(row, row.hovered) then
-      return
-    end
-
-    if row.hovered then
-      tint(row.fill, "SetVertexColor", "rowHover", 1)
-      row.fill:Show()
-    elseif row.look.zebra then
-      tint(row.fill, "SetVertexColor", "borderDim", 0.15)
-      row.fill:Show()
-    else
-      row.fill:Hide()
-    end
-  end
+  frame.PaintHover = hoverPaint
 
   local function newListRow()
-    local row = CreateFrame("Button", nil, frame.scroll.child)
-    row.fill = row:CreateTexture(nil, "BACKGROUND")
-    row.fill:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
-    row.fill:SetAllPoints(row)
-    row.fill:Hide()
-    row.line = row:CreateTexture(nil, "BORDER")
-    row.line:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
-    row.line:SetHeight(1)
-    row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-    row.line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
-    row.line:Hide()
-    row.mem, row.look = {}, {}
+    local row = baseRow(frame.scroll.child)
     row.name = Bricks.text(row, "button", "text")
     row.pill = Q.pill(row)
     row.zero = Bricks.text(row, "small", "muted")
@@ -918,28 +886,17 @@ function QueueTable.addons(parent, opts)
 
   local function layoutListRow(row)
     local s, xs = frame.sizes, frame.xs
-    local function cell(target, i, justify, width, left)
-      target:ClearAllPoints()
-      target:SetPoint("LEFT", row, "LEFT", xs[i] + inset + (left or 0), 0)
-      target:SetWidth(max(1, (width or (s[i] - inset * 2))))
-      target:SetHeight(14)
-      target:SetJustifyH(justify)
+    local function at(target, i, justify, width, left)
+      cell(row, target, xs[i] + inset + (left or 0), width or (s[i] - inset * 2), justify)
     end
 
-    cell(row.name, 1, "LEFT")
-    row.pill:Frame():ClearAllPoints()
-    row.pill:Frame():SetPoint("RIGHT", row, "LEFT", xs[2] + s[2] - inset, 0)
-    cell(row.zero, 2, "RIGHT")
-    cell(row.queued, 3, "RIGHT")
-    row.bar:Frame():ClearAllPoints()
-    row.bar:Frame():SetPoint("LEFT", row, "LEFT", xs[4] + inset, 0)
-    row.bar:Frame():SetWidth(max(10, s[4] - inset * 3 - 48))
-    row.sent:ClearAllPoints()
-    row.sent:SetPoint("LEFT", row, "LEFT", xs[4] + s[4] - inset - 46, 0)
-    row.sent:SetWidth(46)
-    row.sent:SetHeight(14)
-    row.sent:SetJustifyH("RIGHT")
-    cell(row.failed, 5, "RIGHT")
+    at(row.name, 1, "LEFT")
+    place(row.pill:Frame(), "RIGHT", row, "LEFT", xs[2] + s[2] - inset)
+    at(row.zero, 2, "RIGHT")
+    at(row.queued, 3, "RIGHT")
+    place(row.bar:Frame(), "LEFT", row, "LEFT", xs[4] + inset, 0, max(10, s[4] - inset * 3 - 48))
+    cell(row, row.sent, xs[4] + s[4] - inset - 46, 46, "RIGHT")
+    at(row.failed, 5, "RIGHT")
     for i, column in ipairs(row.columns) do
       column:ClearAllPoints()
       column:SetPoint("LEFT", row, "LEFT", xs[6] + inset + (i - 1) * CLASS_WIDTH, 0)
@@ -948,11 +905,9 @@ function QueueTable.addons(parent, opts)
     end
 
     local rangeWidth = 64
-    cell(row.avg, 7, "LEFT", max(1, s[7] - inset * 2 - rangeWidth - 4))
-    row.range:Frame():ClearAllPoints()
-    row.range:Frame():SetPoint("RIGHT", row, "LEFT", xs[7] + s[7] - inset, 0)
-    row.range:Frame():SetWidth(rangeWidth)
-    cell(row.last, 8, "RIGHT")
+    at(row.avg, 7, "LEFT", max(1, s[7] - inset * 2 - rangeWidth - 4))
+    place(row.range:Frame(), "RIGHT", row, "LEFT", xs[7] + s[7] - inset, 0, rangeWidth)
+    at(row.last, 8, "RIGHT")
     row.layout = frame.layoutId
   end
 
@@ -974,25 +929,7 @@ function QueueTable.addons(parent, opts)
       frame.paints = frame.paints + 1
       shapeRow(frame, row, style, radius, index)
       row.name:SetText(tostring(data.lane or ""))
-      if waiting > 0 then
-        row.pill:Set(Parts.number(waiting), "accent")
-        row.pill:Frame():Show()
-        row.zero:Hide()
-      else
-        row.pill:Frame():Hide()
-        row.zero:Show()
-      end
-
-      row.queued:SetText(Parts.number(queued))
-      row.bar:Set(maxSent > 0 and sent / maxSent or 0, Parts.laneColor(data.lane))
-      row.sent:SetText(Parts.number(sent))
-      if failed > 0 then
-        row.failed:SetText(Parts.number(failed))
-        Palette.paint(row.failed, "SetTextColor", "danger")
-      else
-        row.failed:SetText(DOT)
-        Palette.paint(row.failed, "SetTextColor", "muted")
-      end
+      counts(row, Parts, waiting, queued, sent, failed, maxSent, data.lane)
 
       local top, sum = 0, 0
       for i = 1, CLASSES do
@@ -1030,7 +967,7 @@ function QueueTable.addons(parent, opts)
 
     local offset = self.scroll:Offset() or 0
     local first = max(1, floor(offset / stride) + 1)
-    local sig = skinSig()
+    local sig = skinSig("focus")
     local maxSent = 0
     for i = 1, n do
       maxSent = max(maxSent, number(type(lanes[i]) == "table" and lanes[i].sent))

@@ -566,6 +566,13 @@ function EbonBuilds.Matrix.CombinedScore(spellId, class)
     return (incl or 0) * POINTS.pick + (ban or 0) * POINTS.ban
 end
 
+if EbonBuilds.api then
+    EbonBuilds.api:TimeFunction("Matrix.CombinedScore", EbonBuilds.Matrix, "CombinedScore")
+end
+
+local lastBuilds
+local lastClass
+
 function EbonBuilds.Matrix.Init()
     Store()
     InvalidateInclusion()
@@ -583,6 +590,9 @@ function EbonBuilds.Matrix.Init()
             EbonBuilds.api:Reject("MATRIX.REJECTED", { reason = "no_class", sample = "class unknown" })
             return
         end
+        if builds == lastBuilds and class == lastClass then
+            return
+        end
         local slots = {}
         for slot, build in pairs(builds.slots) do
             local echoes = EbonAPI.State.BuildEchoes(build) or {}
@@ -595,5 +605,6 @@ function EbonBuilds.Matrix.Init()
             end
         end
         EbonBuilds.Matrix.SetOwnBuilds(class, slots)
+        lastBuilds, lastClass = builds, class
     end)
 end

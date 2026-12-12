@@ -1,17 +1,7 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueCards = EbonAPI.QueueCards or {}
 
--- The Addons tab of the send queue window. `lanes(parent, opts)` is the whole view: a toolbar
--- ([Cards | List], "Sort by" [Waiting | A to Z | Longest wait], "N addons"), the compact cards (five per row:
--- ring without text, name, waiting pill, histogram of the seven wait classes, three lines of figures, average
--- and maximum pills) scrolled by the Kit scroll brick, and the List view (QueueTable.addons), hidden while
--- the cards are chosen. Frames are built once and recycled; `:SetLanes(lanes)` is the only entry point: it
--- sorts a COPY of the list and repaints only what changed, in the view that is shown. Card shape:
--- widgets.cards.shape (square, bevel, round, pill, flat), with a fallback taken from the border style and
--- the corners of the skin. No colour per addon: the name takes the text colour.
-
 local QueueCards = EbonAPI.QueueCards
-local Skins = EbonAPI.Skins
 local Palette = EbonAPI.Palette
 local Parameters = EbonAPI.Parameters
 local Bricks = EbonAPI.Bricks
@@ -21,10 +11,8 @@ local format, floor, ceil, max, min = string.format, math.floor, math.ceil, math
 local pcall, tostring, tonumber, type, ipairs = pcall, tostring, tonumber, type, ipairs
 local lower, sort = string.lower, table.sort
 
-local THEME = Palette.THEME
-
 local CLASSES = 7
-local CLASS_KEY = EbonAPI.QueueParts.CLASS_KEY
+local CLASS_KEY = QueueParts.CLASS_KEY
 local MIN_SHARE = 0.04
 local HIST_W, HIST_H = 74, 38
 local PAD, GAP = 7, 7
@@ -34,17 +22,14 @@ local SHAPES = { square = true, bevel = true, round = true, pill = true, flat = 
 local SORTS = { "waiting", "az", "max" }
 local SORT_WORD = { waiting = "QUEUEVIEW_LANES_SORT_WAITING", az = "QUEUEVIEW_LANES_SORT_AZ", max = "QUEUEVIEW_LANES_SORT_MAX" }
 
-local word = EbonAPI.QueueParts.word
+local word, value, num, hide_or_show = QueueParts.word, QueueParts.value, QueueParts.num, QueueParts.hideOrShow
+local hue, tint = EbonAPI.QueueStrips.hue, EbonAPI.QueueStrips.tint
 
-local value = EbonAPI.QueueParts.value
-
-local num = EbonAPI.QueueParts.num
-
-local hue = EbonAPI.QueueStrips.hue
-
-local tint = EbonAPI.QueueStrips.tint
-
-local hide_or_show = EbonAPI.QueueParts.hideOrShow
+local function noWrap(text)
+  if text.SetWordWrap then
+    text:SetWordWrap(false)
+  end
+end
 
 local GAME_CARD = {
   bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -186,15 +171,14 @@ local function newCard(owner, index)
   end)
 
   card.ring = QueueParts.ring(card)
-  card.ring:Frame():SetWidth(ringSize())
-  card.ring:Frame():SetHeight(ringSize())
-  card.ring:Frame():SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -PAD)
+  local ringFrame = card.ring:Frame()
+  ringFrame:SetWidth(ringSize())
+  ringFrame:SetHeight(ringSize())
+  ringFrame:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -PAD)
   card.name = Bricks.text(card, "normal", "text")
-  card.name:SetPoint("LEFT", card.ring:Frame(), "RIGHT", 6, 0)
+  card.name:SetPoint("LEFT", ringFrame, "RIGHT", 6, 0)
   card.name:SetJustifyH("LEFT")
-  if card.name.SetWordWrap then
-    card.name:SetWordWrap(false)
-  end
+  noWrap(card.name)
 
   card.pill = QueueParts.pill(card)
   card.pill:Frame():SetPoint("RIGHT", card, "TOPRIGHT", -PAD, -(PAD + ringSize() / 2))
@@ -211,9 +195,7 @@ local function newCard(owner, index)
   for i = 1, 3 do
     local line = Bricks.text(card, "small", "text")
     line:SetJustifyH("LEFT")
-    if line.SetWordWrap then
-      line:SetWordWrap(false)
-    end
+    noWrap(line)
     card.lines[i] = line
   end
 
@@ -251,10 +233,11 @@ local function layout(card, width)
     line:SetWidth(max(10, width - left - PAD))
   end
 
-  card.avgPill:Frame():ClearAllPoints()
-  card.avgPill:Frame():SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", PAD, PAD)
-  card.maxPill:Frame():ClearAllPoints()
-  card.maxPill:Frame():SetPoint("LEFT", card.avgPill:Frame(), "RIGHT", 6, 0)
+  local avgFrame, maxFrame = card.avgPill:Frame(), card.maxPill:Frame()
+  avgFrame:ClearAllPoints()
+  avgFrame:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", PAD, PAD)
+  maxFrame:ClearAllPoints()
+  maxFrame:SetPoint("LEFT", avgFrame, "RIGHT", 6, 0)
 end
 
 local function signature(lane, look)
@@ -304,17 +287,16 @@ local function paintCard(card, lane, shape)
 
   if waiting > 0 then
     card.pill:Set(QueueParts.number(waiting), "accent")
-    card.pill:Frame():Show()
-  else
-    card.pill:Frame():Hide()
   end
+
+  hide_or_show(card.pill:Frame(), waiting > 0)
 
   card.lines[1]:SetText(format(word("QUEUEVIEW_LANES_QUEUED"), QueueParts.number(queued)))
   card.lines[2]:SetText(format(word("QUEUEVIEW_LANES_SENT"), QueueParts.number(sent)))
   card.lines[3]:SetText(format(word(failed <= 1 and "QUEUEVIEW_LANES_FAILED_ONE" or "QUEUEVIEW_LANES_FAILED_MANY"), QueueParts.number(failed)))
-  Palette.paint(card.lines[1], "SetTextColor", "text")
-  Palette.paint(card.lines[2], "SetTextColor", "text")
-  Palette.paint(card.lines[3], "SetTextColor", failed > 0 and "danger" or "text")
+  for i, line in ipairs(card.lines) do
+    Palette.paint(line, "SetTextColor", i == 3 and failed > 0 and "danger" or "text")
+  end
 
   local buckets = lane.buckets or {}
   local top, sum = 0, 0
@@ -347,7 +329,6 @@ local function paintCard(card, lane, shape)
   card.paints = card.paints + 1
 end
 
--- Sorted COPY of the lanes (the list received is never modified); stable: ties keep the order received.
 local function sorted(lanes, key)
   local list = {}
   for _, lane in ipairs(lanes or {}) do
@@ -424,12 +405,12 @@ function QueueCards.lanes(parent, opts)
     return button
   end
 
-  segment("mode", "cards", "QUEUEVIEW_LANES_CARDS", function(key)
+  local function setMode(key)
     view:SetMode(key)
-  end)
-  segment("mode", "list", "QUEUEVIEW_LANES_LIST", function(key)
-    view:SetMode(key)
-  end)
+  end
+
+  segment("mode", "cards", "QUEUEVIEW_LANES_CARDS", setMode)
+  segment("mode", "list", "QUEUEVIEW_LANES_LIST", setMode)
 
   view.sortLabel = Bricks.text(bar, "small", "muted")
   view.sortLabel:SetText(word("QUEUEVIEW_LANES_SORT"))
@@ -535,7 +516,6 @@ function QueueCards.lanes(parent, opts)
     end
   end
 
-  -- Paints the view that is shown with the sorted list; the other one is fed when it is chosen.
   function view:Apply()
     local width, height = sizeOf()
     local count = #self.ordered

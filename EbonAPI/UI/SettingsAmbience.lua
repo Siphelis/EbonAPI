@@ -8,7 +8,7 @@ local SettingsAmbience = {}
 EbonAPI.SettingsAmbience = SettingsAmbience
 
 local ipairs, pairs = ipairs, pairs
-local min, max, sin, cos, sqrt, floor, random, pi = math.min, math.max, math.sin, math.cos, math.sqrt, math.floor, math.random, math.pi
+local min, max, sin, cos, sqrt, floor, random, pi, ceil = math.min, math.max, math.sin, math.cos, math.sqrt, math.floor, math.random, math.pi, math.ceil
 local GetTime = GetTime
 
 local RATE = 1 / 30
@@ -25,6 +25,8 @@ local BRASS = EbonAPI.SettingsAmbienceData.brass
 local BRASS_X, BRASS_Y, BRASS_SPAN, BRASS_TEXELS, BRASS_STEPS = 915, 379, 100, 128, 64
 local TWO_PI = 2 * pi
 local VELVET_STEP = 64
+local MOTE_ALPHA_STEP, MOTE_PIXEL_STEP = 64, 10
+local LIGHT_STEP = 64
 
 local kit = EbonAPI.LivingPage.kit
 
@@ -39,6 +41,7 @@ local brassKnots, brassRings, brassTurns = {}, {}, { 0, 0, 0 }
 local velvetTex, velvetLast, velvetStamp = {}, {}, {}
 local velvetLive, velvetPass = {}, 0
 local velvetIds, velvetVals = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+local lightQ = {}
 
 local function spawn(mote)
   local roll = random()
@@ -61,14 +64,21 @@ local function spawn(mote)
   return mote
 end
 
+local function stepLight(slot, side, copy, alpha)
+  local q = floor(alpha * LIGHT_STEP + 0.5)
+
+  if lightQ[slot] == q then return end
+
+  lightQ[slot] = q
+  alpha = q / LIGHT_STEP
+  lights[side][1][copy]:SetAlpha(alpha)
+  lights[side][2][copy]:SetAlpha(alpha)
+end
+
 local function setLights(first, second, boost, layer)
   for side = 1, 2 do
-    local alpha = side == 1 and first or second
-
-    for part = 1, 2 do
-      lights[side][part][1]:SetAlpha(alpha)
-      lights[side][part][2]:SetAlpha(layer == side and boost or 0)
-    end
+    stepLight(side * 2 - 1, side, 1, side == 1 and first or second)
+    stepLight(side * 2, side, 2, layer == side and boost or 0)
   end
 end
 
@@ -199,7 +209,10 @@ local function douse()
   douseBrass()
   kit.quench(pool)
 
-  for _, mote in ipairs(motes) do mote.shown = false end
+  for _, mote in ipairs(motes) do
+    mote.shown = false
+    mote.px, mote.py, mote.pa = nil, nil, nil
+  end
 end
 
 local function settle()
@@ -284,34 +297,57 @@ local function moveMotes(dt, t, fl)
   local flow = pi / 2 + 0.22 * sin(t * 0.05) + 0.1 * sin(t * 0.13 + 1)
   local k, left, top = state.k, state.left, state.top
 
+  local limit = max(1, ceil(MOTES * kit.density()))
+
   for index, mote in ipairs(motes) do
     local texture = pool[index].texture
-    local direction = flow + mote.side + 0.38 * sin(t * mote.rate + mote.phase) + 0.18 * sin(t * mote.rate * 2.3 + mote.phase * 2)
-
-    mote.x = mote.x + cos(direction) * mote.speed * dt
-    mote.y = mote.y + sin(direction) * mote.speed * dt
-    mote.run = mote.run + mote.speed * dt
-    mote.age = mote.age + dt
-
-    local remaining = mote.reach - mote.run
-
-    if remaining <= 0 or mote.y > HEIGHT - 8 / DIV or mote.x < 4 / DIV or mote.x > WIDTH - 4 / DIV then
-      spawn(mote)
-      texture:Hide()
-      mote.shown = false
+    if index > limit then
+      if mote.shown then
+        texture:Hide()
+        mote.shown = false
+        mote.px, mote.py, mote.pa = nil, nil, nil
+      end
     else
-      local birth = min(1, mote.age / 1.2)
-      local death = min(1, remaining / (mote.reach * 0.25))
-      local dx, dy = mote.x - CANDLE_X, mote.y - CANDLE_Y
-      local near = max(0, 1 - sqrt(dx * dx + dy * dy) * DIV / 700)
+      local direction = flow + mote.side + 0.38 * sin(t * mote.rate + mote.phase) + 0.18 * sin(t * mote.rate * 2.3 + mote.phase * 2)
 
-      texture:SetPoint("CENTER", state.main, "TOPLEFT", left + mote.x * k, -top - mote.y * k)
-      texture:SetVertexColor(TINT[1], TINT[2], TINT[3], max(0, min(1, (0.22 + 0.45 * near) * birth * death * fl)))
+      mote.x = mote.x + cos(direction) * mote.speed * dt
+      mote.y = mote.y + sin(direction) * mote.speed * dt
+      mote.run = mote.run + mote.speed * dt
+      mote.age = mote.age + dt
 
-      if not mote.shown then
-        texture:SetSize(mote.size * 4 * k, mote.size * 4 * k)
-        texture:Show()
-        mote.shown = true
+      local remaining = mote.reach - mote.run
+
+      if remaining <= 0 or mote.y > HEIGHT - 8 / DIV or mote.x < 4 / DIV or mote.x > WIDTH - 4 / DIV then
+        spawn(mote)
+        texture:Hide()
+        mote.shown = false
+        mote.px, mote.py, mote.pa = nil, nil, nil
+      else
+        local birth = min(1, mote.age / 1.2)
+        local death = min(1, remaining / (mote.reach * 0.25))
+        local dx, dy = mote.x - CANDLE_X, mote.y - CANDLE_Y
+        local near = max(0, 1 - sqrt(dx * dx + dy * dy) * DIV / 700)
+
+        local px = floor((left + mote.x * k) * MOTE_PIXEL_STEP + 0.5)
+        local py = floor((-top - mote.y * k) * MOTE_PIXEL_STEP + 0.5)
+
+        if mote.px ~= px or mote.py ~= py then
+          mote.px, mote.py = px, py
+          texture:SetPoint("CENTER", state.main, "TOPLEFT", px / MOTE_PIXEL_STEP, py / MOTE_PIXEL_STEP)
+        end
+
+        local pa = floor(max(0, min(1, (0.22 + 0.45 * near) * birth * death * fl)) * MOTE_ALPHA_STEP + 0.5)
+
+        if mote.pa ~= pa then
+          mote.pa = pa
+          texture:SetVertexColor(TINT[1], TINT[2], TINT[3], pa / MOTE_ALPHA_STEP)
+        end
+
+        if not mote.shown then
+          texture:SetSize(mote.size * 4 * k, mote.size * 4 * k)
+          texture:Show()
+          mote.shown = true
+        end
       end
     end
   end
@@ -452,7 +488,10 @@ local function layout()
   layoutVelvet(main, left, top, k)
   layoutBrass(main, left, top, k)
 
-  for _, mote in ipairs(motes) do mote.shown = false end
+  for _, mote in ipairs(motes) do
+    mote.shown = false
+    mote.px, mote.py, mote.pa = nil, nil, nil
+  end
 end
 
 function SettingsAmbience.show(main, base, left, top, inner)

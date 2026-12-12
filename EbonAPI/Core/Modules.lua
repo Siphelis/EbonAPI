@@ -2,11 +2,7 @@ EbonAPI = EbonAPI or {}
 EbonAPI.ModuleLoader = {}
 
 local Modules = EbonAPI.ModuleLoader
-local Lib = EbonAPI.Lib
-local Log = EbonAPI.Log
-local DB = EbonAPI.DB
-local Problems = EbonAPI.Problems
-local Migration = EbonAPI.Migration
+local Lib, Log, DB, Problems, Migration = EbonAPI.Lib, EbonAPI.Log, EbonAPI.DB, EbonAPI.Problems, EbonAPI.Migration
 
 local type, pairs, ipairs, sort = type, pairs, ipairs, table.sort
 
@@ -16,21 +12,15 @@ Problems.declare("EbonAPI", "EBONAPI", {
 })
 
 local FIELD = "X-EbonAPI-Module"
--- The folder is "EbonAPI-<Name>"; the name the module gives to EbonAPI:NewAddon (its data bucket, kit
--- entry, window ids) is read from this field, and is the folder name when the field is absent.
 local KEY_FIELD = "X-EbonAPI-Name"
 
 local list = nil
-local byName = {}
-local applied = {}
-local outcome = {}
+local byName, applied, outcome = {}, {}, {}
 
 local metadata = Migration.metadata
 
 local function discover()
-  if list then
-    return list
-  end
+  if list then return list end
 
   list = {}
 
@@ -38,7 +28,6 @@ local function discover()
     local name, title, notes = GetAddOnInfo(index)
 
     if name and metadata(name, FIELD) == "1" then
-      -- A module ships inside EbonAPI and has no version of its own: it takes EbonAPI's.
       local module = { name = name, key = metadata(name, KEY_FIELD) or name, title = title or name,
         notes = notes ~= "" and notes or nil, version = EbonAPI.version }
 
@@ -55,21 +44,15 @@ local function discover()
 end
 
 local function carryChoices()
-  if not DB.isAttached() then
-    return
-  end
+  if not DB.isAttached() then return end
 
   local account = DB.shared().account
   local saved = account.modules
 
-  if type(saved) ~= "table" then
-    return
-  end
+  if type(saved) ~= "table" then return end
 
   for name, enabled in pairs(saved) do
-    if enabled == false and byName[name] then
-      DisableAddOn(name)
-    end
+    if enabled == false and byName[name] then DisableAddOn(name) end
   end
 
   account.modules = nil
@@ -85,36 +68,26 @@ function Modules.isModule(name)
   return byName[name] ~= nil
 end
 
--- True for a module named by its folder or by its key (the name it gives to EbonAPI:NewAddon).
 function Modules.owns(name)
   discover()
 
-  if byName[name] then
-    return true
-  end
+  if byName[name] then return true end
 
   for _, module in ipairs(list) do
-    if module.key == name then
-      return true
-    end
+    if module.key == name then return true end
   end
 
   return false
 end
 
--- A module has no version of its own: it is EbonAPI's. Any other addon keeps the one of its `.toc`.
 function Modules.versionOf(name)
-  if Modules.owns(name) then
-    return EbonAPI.version
-  end
+  if Modules.owns(name) then return EbonAPI.version end
 
   return metadata(name, "Version")
 end
 
 function Modules.isEnabled(name)
-  if not Modules.isModule(name) then
-    return false
-  end
+  if not Modules.isModule(name) then return false end
 
   local _, _, _, active = GetAddOnInfo(name)
 
@@ -122,9 +95,7 @@ function Modules.isEnabled(name)
 end
 
 function Modules.setEnabled(name, enabled)
-  if not Modules.isModule(name) then
-    return false, "unknown_module"
-  end
+  if not Modules.isModule(name) then return false, "unknown_module" end
 
   enabled = enabled and true or false
 
@@ -147,9 +118,7 @@ function Modules.pending()
   for _, module in ipairs(discover()) do
     local wanted = applied[module.name]
 
-    if wanted ~= nil and wanted ~= Modules.isEnabled(module.name) then
-      return true
-    end
+    if wanted ~= nil and wanted ~= Modules.isEnabled(module.name) then return true end
   end
 
   return false
@@ -157,9 +126,7 @@ end
 
 function Modules.anyDisabled()
   for _, module in ipairs(discover()) do
-    if not Modules.isEnabled(module.name) then
-      return true
-    end
+    if not Modules.isEnabled(module.name) then return true end
   end
 
   return false
@@ -172,14 +139,11 @@ local function load(module)
 
   local loaded, reason = LoadAddOn(name)
 
-  if loaded then
-    Migration.settle(module)
-  end
+  if loaded then Migration.settle(module) end
 
   outcome[name] = loaded and true or reason or "failed"
 end
 
--- Loads one wanted module and returns the problem code it raised, if any.
 local function loadOne(module)
   local name = module.name
   local former = Migration.former(module)
@@ -207,7 +171,6 @@ local function loadOne(module)
   return "MODULE.LOAD_FAILED"
 end
 
--- A problem entry is closed by its code, so it closes only when no module raised that code this session.
 function Modules.load()
   local raised = {}
 
@@ -230,16 +193,13 @@ function Modules.load()
   end
 
   for _, code in ipairs({ "MODULE.LOAD_FAILED", "MODULE.LEGACY_ADDON" }) do
-    if not raised[code] then
-      Problems.restore("EbonAPI", code)
-    end
+    if not raised[code] then Problems.restore("EbonAPI", code) end
   end
 end
 
 function Modules.state(name)
   local module = byName[name]
-  local loaded = IsAddOnLoaded(name) and true or false
-  local result = outcome[name]
+  local loaded, result = IsAddOnLoaded(name) and true or false, outcome[name]
 
   return {
     name = name,

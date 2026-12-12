@@ -29,6 +29,7 @@ local subscribed = false
 local lists, counts, filtered = nil, nil, {}
 local builtFrame
 local firstPending = false
+local scanningNote
 
 local function copySelection(selection)
     local copy = {}
@@ -189,6 +190,9 @@ function View.Build(parent)
     View.columnFrame = Pe.PlayersColumn.Build(zone(frame, COLUMN), View)
     local listHost = listZone(frame)
     View.listHost = listHost
+    scanningNote = listHost:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    scanningNote:SetPoint("TOP", listHost, "TOP", 0, -24)
+    scanningNote:SetText(EbonBuilds.TextOrKey("PLAYERS_SCANNING", "Reading the player builds..."))
     View.listFrame = Pe.PlayersList.Build(listHost, View)
     View.detailFrame = Pe.PlayersDetail.Build(detailZone(frame, listHost), View)
 
@@ -222,6 +226,11 @@ function View.Refresh()
     Pe.PlayersList.Refresh(filtered, View)
     Pe.PlayersDetail.Refresh(View)
     pushPreview()
+    if EbonBuilds.Recovered.IsScanning() then
+        scanningNote:Show()
+    else
+        scanningNote:Hide()
+    end
 end
 
 function View.SelectEntry(entry)

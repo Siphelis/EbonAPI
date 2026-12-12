@@ -112,7 +112,7 @@ end
 
 local taskNow
 
-local function Tick()
+function RT.SchedulerTick()
   local now = GetTime()
 
   if Busy() then
@@ -153,12 +153,16 @@ local function Tick()
   end
 end
 
+if RT.api.TimeFunction then
+  RT.api:TimeFunction("Scheduler.tick", RT, "SchedulerTick")
+end
+
 frame:SetScript("OnUpdate", function()
   if nextTickAt and GetTime() < nextTickAt and not Busy() then
     return
   end
 
-  RT.api:Guard("Scheduler.tick", Tick)
+  RT.api:Guard("Scheduler.tick", RT.SchedulerTick)
 end)
 
 local EVENTS = {}

@@ -4,7 +4,7 @@ local LivingPage = EbonAPI.LivingPage
 local kit = LivingPage.kit
 local listen = LivingPage.listen
 
-local type, rawget, tonumber, _G = type, rawget, tonumber, _G
+local type, rawget, tonumber, _G, unpack = type, rawget, tonumber, _G, unpack
 local floor, min, max, exp, sin, sqrt, random = math.floor, math.min, math.max, math.exp, math.sin, math.sqrt, math.random
 local byte = string.byte
 local GetTime = GetTime
@@ -15,6 +15,7 @@ local BASE = 0.06
 local HOLD = 1.4
 local STABLE = 0.13
 local IDLE = 1 / 15
+local BUSY = 1 / 30
 local RIPPLES, GLINTS, FRONTS = 24, 24, 4
 local TAIL = 650 * K
 local PACK = 65
@@ -34,9 +35,10 @@ local FILTER = "ProjectEbonholdEchoJournalFilterButton"
 local S
 local count, glintCount, cols, rows, size, width, height = 0, 0, 0, 0, 16, 1024, 512
 local texture, nodeX, nodeY, phaseA, phaseB, packed, grid = {}, {}, {}, {}, {}, {}, {}
+local columns = {}
 local lightR, lightG, lightB, glintNodes = {}, {}, {}, {}
 local ripples, glints, fronts = {}, {}, {}
-local amb, ambTarget = { BRONZE[1], BRONZE[2], BRONZE[3] }, { BRONZE[1], BRONZE[2], BRONZE[3] }
+local amb, ambTarget = { unpack(BRONZE) }, { unpack(BRONZE) }
 local stir, phase, lastAct, nextGlint = 0, 0, -9, 0
 local hovered, pending, pendingAt
 local lastFilter
@@ -44,16 +46,35 @@ local still
 local fixed = {}
 local adopted = setmetatable({}, { __mode = "k" })
 
-for index = 1, RIPPLES do ripples[index] = { on = false } end
-for index = 1, GLINTS do glints[index] = { on = false } end
-for index = 1, FRONTS do fronts[index] = { on = false } end
+local function drain(list, n)
+  for index = 1, n do
+    list[index] = list[index] or {}
+    list[index].on = false
+  end
+end
+
+local function tint(to, from)
+  to[1], to[2], to[3] = from[1], from[2], from[3]
+end
+
+drain(ripples, RIPPLES)
+drain(glints, GLINTS)
+drain(fronts, FRONTS)
+
+local function anyOn(list, n)
+  for index = 1, n do
+    if list[index].on then return true end
+  end
+
+  return false
+end
 
 local function live()
   return S and kit.moving() and S.frame:IsVisible()
 end
 
 local function hurry()
-  if S.clock.rate > 0 then S.clock.rate = 0 end
+  if S.clock.rate > BUSY then S.clock.rate = BUSY end
 end
 
 local function paint(index, r, g, b)
@@ -75,7 +96,7 @@ local function ripple(x, y, color, amp, speed, span, life, echo)
   local slot = 1
   local oldest = now
 
-  for index = 1, RIPPLES do
+  for index = 1, math.max(1, math.ceil(RIPPLES * kit.density())) do
     local item = ripples[index]
 
     if not item.on then
@@ -191,13 +212,11 @@ local function onSearch(box)
 end
 
 local function onFilter(button, text)
-  if not live() or text == lastFilter then
-    lastFilter = text
-
-    return
-  end
+  local same = text == lastFilter
 
   lastFilter = text
+
+  if not live() or same then return end
 
   local red, green, blue, found = 0, 0, 0, 0
 
@@ -214,7 +233,7 @@ local function onFilter(button, text)
   if found > 0 then
     ambTarget[1], ambTarget[2], ambTarget[3] = red / found, green / found, blue / found
   else
-    ambTarget[1], ambTarget[2], ambTarget[3] = BRONZE[1], BRONZE[2], BRONZE[3]
+    tint(ambTarget, BRONZE)
   end
 
   local x, y = centerOf(button, button)
@@ -260,7 +279,7 @@ function listen.roll(delta)
   stir = min(1, stir + (delta < 0 and -delta or delta) * 0.004)
   phase = phase + delta * 0.004
 
-  if S.clock.rate > 1 / 30 then S.clock.rate = 1 / 30 end
+  if S.clock.rate > BUSY then S.clock.rate = BUSY end
 end
 
 function listen.build(sheet)
@@ -273,6 +292,7 @@ function listen.build(sheet)
   size, cols, rows = data.s, data.cols, data.rows
   width, height = size * (cols - 1), size * (rows - 1)
   count, glintCount = 0, 0
+  columns = {}
 
   local map = data.map
 
@@ -294,6 +314,16 @@ function listen.build(sheet)
         phaseA[count] = (0.0055 * x + 0.0035 * (y + 32)) / K
         phaseB[count] = (0.0033 * x - 0.0021 * (y + 32)) / K
         grid[j * cols + i + 1] = count
+
+        local column = columns[i]
+
+        if not column then
+          column = { n = 0 }
+          columns[i] = column
+        end
+
+        column.n = column.n + 1
+        column[column.n] = count
         lightR[count], lightG[count], lightB[count] = 0, 0, 0
 
         if mark == 50 then
@@ -317,19 +347,15 @@ end
 function listen.close()
   hovered, pending = nil, nil
 
-  for index = 1, RIPPLES do ripples[index].on = false end
-  for index = 1, GLINTS do glints[index].on = false end
-  for index = 1, FRONTS do fronts[index].on = false end
+  drain(ripples, RIPPLES)
+  drain(glints, GLINTS)
+  drain(fronts, FRONTS)
 end
 
 local function addRipple(item, now)
   local age = now - item.t
 
-  if age >= item.life * 2.2 then
-    item.on = false
-
-    return false
-  end
+  if age >= item.life * 2.2 then item.on = false return false end
 
   local radius, span = item.speed * age, item.span
   local limit = radius + 3 * span
@@ -338,25 +364,32 @@ local function addRipple(item, now)
   local ix, iy = item.x, item.y
   local tail, soft, wave = radius - TAIL, 160 * K, 0.06 / K
 
-  for index = 1, count do
-    local dx = nodeX[index] - ix
+  local i0, i1 = max(0, floor((ix - limit) / size)), min(cols - 1, floor((ix + limit) / size) + 1)
 
-    if dx <= limit and dx >= -limit then
-      local dy = nodeY[index] - iy
-      local dist = sqrt(dx * dx + dy * dy)
+  for i = i0, i1 do
+    local column = columns[i]
 
-      if dist <= limit and dist >= tail then
-        local u = (dist - radius) / span
-        local v = exp(-u * u)
+    for at = 1, column and column.n or 0 do
+      local index = column[at]
+      local dx = nodeX[index] - ix
 
-        if dist < radius then
-          v = v + 0.4 * exp((dist - radius) / soft) * (0.6 + 0.4 * sin(dist * wave - age * 14))
-        end
+      if dx <= limit and dx >= -limit then
+        local dy = nodeY[index] - iy
+        local dist = sqrt(dx * dx + dy * dy)
 
-        v = v * amp
+        if dist <= limit and dist >= tail then
+          local u = (dist - radius) / span
+          local v = exp(-u * u)
 
-        if v >= 0.004 then
-          lightR[index], lightG[index], lightB[index] = lightR[index] + r * v, lightG[index] + g * v, lightB[index] + b * v
+          if dist < radius then
+            v = v + 0.4 * exp((dist - radius) / soft) * (0.6 + 0.4 * sin(dist * wave - age * 14))
+          end
+
+          v = v * amp
+
+          if v >= 0.004 then
+            lightR[index], lightG[index], lightB[index] = lightR[index] + r * v, lightG[index] + g * v, lightB[index] + b * v
+          end
         end
       end
     end
@@ -374,26 +407,29 @@ local function addFront(item, now)
     ripple(item.tx, item.ty, arrive, 0.7, 420, 20, 0.9)
   end
 
-  if xf < -200 * K then
-    item.on = false
-
-    return false
-  end
+  if xf < -200 * K then item.on = false return false end
 
   local r, g, b, from = item.r, item.g, item.b, item.x
   local wide, trail = 70 * K, 260 * K
 
-  for index = 1, count do
-    local x = nodeX[index]
-    local d = x - xf
+  local i0, i1 = max(0, floor((xf - 3 * wide) / size)), min(cols - 1, floor((xf + 5 * trail) / size) + 1)
 
-    if d > -3 * wide and d < 5 * trail then
-      local u = d / wide
-      local v = exp(-u * u) * 0.9
+  for i = i0, i1 do
+    local column = columns[i]
 
-      if d > 0 and x < from then v = v + 0.12 * exp(-d / trail) end
+    for at = 1, column and column.n or 0 do
+      local index = column[at]
+      local x = nodeX[index]
+      local d = x - xf
 
-      lightR[index], lightG[index], lightB[index] = lightR[index] + r * v, lightG[index] + g * v, lightB[index] + b * v
+      if d > -3 * wide and d < 5 * trail then
+        local u = d / wide
+        local v = exp(-u * u) * 0.9
+
+        if d > 0 and x < from then v = v + 0.12 * exp(-d / trail) end
+
+        lightR[index], lightG[index], lightB[index] = lightR[index] + r * v, lightG[index] + g * v, lightB[index] + b * v
+      end
     end
   end
 
@@ -403,11 +439,7 @@ end
 local function addGlint(item, now)
   local age = now - item.t
 
-  if age >= item.life then
-    item.on = false
-
-    return
-  end
+  if age >= item.life then item.on = false return end
 
   local radius = item.r
   local cx = item.x + item.vx * age
@@ -436,7 +468,7 @@ local function addGlint(item, now)
 end
 
 local function spawnGlint(now)
-  for index = 1, GLINTS do
+  for index = 1, math.max(1, math.ceil(GLINTS * kit.density())) do
     local item = glints[index]
 
     if not item.on then
@@ -453,10 +485,6 @@ local function spawnGlint(now)
   end
 end
 
-local function still_paint()
-  for index = 1, count do paint(index, BASE * amb[1], BASE * amb[2], BASE * amb[3]) end
-end
-
 function listen.update(sheet, dt, now)
   if count == 0 then return true end
 
@@ -464,9 +492,9 @@ function listen.update(sheet, dt, now)
     if not still then
       still = true
       listen.close()
-      amb[1], amb[2], amb[3] = BRONZE[1], BRONZE[2], BRONZE[3]
-      ambTarget[1], ambTarget[2], ambTarget[3] = BRONZE[1], BRONZE[2], BRONZE[3]
-      still_paint()
+      tint(amb, BRONZE)
+      tint(ambTarget, BRONZE)
+      for index = 1, count do paint(index, BASE * amb[1], BASE * amb[2], BASE * amb[3]) end
     end
 
     return true
@@ -503,6 +531,7 @@ function listen.update(sheet, dt, now)
   local gain = 0.3 + stir * 1.6
   local ar, ag, ab = amb[1], amb[2], amb[3]
   local t1, t2, drift = 0.85 * now, 0.55 * now, phase * 0.6
+  local calm = not (anyOn(ripples, RIPPLES) or anyOn(fronts, FRONTS) or anyOn(glints, GLINTS))
 
   for index = 1, count do
     local s1, s2 = sin(phaseA[index] - t1 + phase), sin(phaseB[index] + t2 - drift)
@@ -524,7 +553,11 @@ function listen.update(sheet, dt, now)
       a = a + gain * 0.35 * q8 * q8
     end
 
-    lightR[index], lightG[index], lightB[index] = ar * a, ag * a, ab * a
+    if calm then
+      paint(index, ar * a, ag * a, ab * a)
+    else
+      lightR[index], lightG[index], lightB[index] = ar * a, ag * a, ab * a
+    end
   end
 
   local busy = pending ~= nil
@@ -547,9 +580,11 @@ function listen.update(sheet, dt, now)
     if item.on then addGlint(item, now) end
   end
 
-  for index = 1, count do paint(index, lightR[index], lightG[index], lightB[index]) end
+  if not calm then
+    for index = 1, count do paint(index, lightR[index], lightG[index], lightB[index]) end
+  end
 
-  sheet.clock.rate = busy and 0 or IDLE
+  sheet.clock.rate = busy and BUSY or IDLE
 
   return false
 end

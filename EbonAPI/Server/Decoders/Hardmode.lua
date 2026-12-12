@@ -2,9 +2,7 @@
 local tonumber, type = tonumber, type
 
 local function notString(body)
-  if type(body) ~= "string" then
-    return "body is not a string"
-  end
+  if type(body) ~= "string" then return "body is not a string" end
 end
 
 EbonAPI.Decoders.register(500, {
@@ -30,9 +28,7 @@ EbonAPI.Decoders.register(501, {
 
     local status, payload = body:match("^(%a+),(.+)$")
 
-    if status == "OK" then
-      return { ok = true, tier = tonumber(payload) or 1 }
-    end
+    if status == "OK" then return { ok = true, tier = tonumber(payload) or 1 } end
 
     return { ok = false, reason = payload }
   end,

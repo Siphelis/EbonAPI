@@ -1634,6 +1634,26 @@ local function restaurer(S)
   if S.count:GetParent() ~= S.parent then S.count:SetParent(S.parent) end
 end
 
+local coeurs = setmetatable({}, { __mode = "k" })
+
+local function animationsActives()
+  local P = EbonAPI and EbonAPI.Parameters
+  local lire = P and P.animating
+  if type(lire) ~= "function" then return true end
+  return lire() and true or false
+end
+
+local function repasserEnRepos(S)
+  if S.mode == "sequence" and S.repos then S.repos() end
+end
+
+if EbonAPI and EbonAPI.On then
+  EbonAPI:On("PARAMETER_CHANGED", function(_, name)
+    if name ~= "animationQuality" or animationsActives() then return end
+    for _, S in pairs(coeurs) do repasserEnRepos(S) end
+  end)
+end
+
 local function build(ring, count)
   if not ring or not count then return end
   if ring.ebonapiCoeur then return end
@@ -1644,8 +1664,11 @@ local function build(ring, count)
   construire(S, ring, W)
   fournir(S, ring, count)
 
+  local horloge
+
   local function repos()
     S.mode = "repos"
+    if horloge then horloge.rate = PAS_REPOS end
     S.acc = 0
     reposNombre(S)
     rendre(S, S.t, -1)
@@ -1657,13 +1680,10 @@ local function build(ring, count)
     S.sale = true
   end
 
-  local function surMiseAJour(_, ecoule)
+  local function surMiseAJour(ecoule)
     if ecoule > 0.05 then ecoule = 0.05 end
-    S.acc = S.acc + ecoule
     local sequence = S.mode == "sequence"
-    if S.acc < (sequence and STEP or PAS_REPOS) - 1e-9 then return end
-    local pas = S.acc
-    S.acc = 0
+    local pas = ecoule
     S.t = S.t + pas
     if not sequence then
       rendre(S, S.t, -1)
@@ -1687,6 +1707,16 @@ local function build(ring, count)
   end
 
   local function demarrer(precedent)
+    if not animationsActives() then
+      repos()
+      horloge.rate = PAS_REPOS
+      if not S.actif then
+        S.actif = true
+        horloge:Show()
+      end
+      return
+    end
+    horloge.rate = STEP
     S.mode = "sequence"
     S.tau = 0
     S.acc = 0
@@ -1698,16 +1728,21 @@ local function build(ring, count)
     image()
     if not S.actif then
       S.actif = true
-      ring:SetScript("OnUpdate", surMiseAJour)
+      horloge:Show()
     end
   end
+
+  horloge = EbonAPI.LivingPage.kit.clock(ring, surMiseAJour, PAS_REPOS, "MagmatharCoeur")
+  horloge:Hide()
+  S.repos = repos
+  coeurs[ring] = S
 
   repos()
 
   ring:HookScript("OnHide", function()
     if S.actif then
       S.actif = false
-      ring:SetScript("OnUpdate", nil)
+      horloge:Hide()
     end
     if S.mode == "sequence" then repos() end
     restaurer(S)

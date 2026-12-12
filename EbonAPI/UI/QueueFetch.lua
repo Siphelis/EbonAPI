@@ -1,15 +1,10 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueCards = EbonAPI.QueueCards or {}
 
--- The Fetch tab of the send queue window: a row of six figures, the slot of the holders table on the left
--- (filled by EbonAPI.QueueTable.holders), one card per request in flight on the right. Cards are pooled,
--- repainted only when their values, the palette or the card shape of the skin changed.
--- Shape: widgets.cards.shape (square, bevel, round, pill, flat, line; frame and glass kept for the Kit).
-
 local QueueCards = EbonAPI.QueueCards
 
-local format, floor, ceil, max, min = string.format, math.floor, math.ceil, math.max, math.min
-local pcall, tostring, tonumber, type, ipairs, setmetatable = pcall, tostring, tonumber, type, ipairs, setmetatable
+local format, floor, max = string.format, math.floor, math.max
+local tostring, tonumber, type, ipairs, setmetatable = tostring, tonumber, type, ipairs, setmetatable
 local concat = table.concat
 
 local WAIT_LIMITS = { 10, 20 }
@@ -24,11 +19,9 @@ local SHAPES = {
   round = { bg = "card", bgAlpha = 1, edge = "borderDim", edgeAlpha = 1, size = 8, rounded = true },
 }
 
-local value = EbonAPI.QueueParts.value
-
 local NOTHING = ""
 
-local num = EbonAPI.QueueParts.num
+local value, num = EbonAPI.QueueParts.value, EbonAPI.QueueParts.num
 local word, hue, tint = EbonAPI.QueueGroups.word, EbonAPI.QueueGroups.hue, EbonAPI.QueueGroups.tint
 
 local backdrops = {}
@@ -104,20 +97,22 @@ end
 local function placeCard(card, pad)
   local frame = card.frame
 
+  local queuedFrame, barFrame = card.queued.frame, card.bar.frame
+
   card.limit:ClearAllPoints()
   card.limit:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -pad, -pad)
   card.age:ClearAllPoints()
   card.age:SetPoint("RIGHT", card.limit, "LEFT", -4, 0)
-  card.queued.frame:ClearAllPoints()
-  card.queued.frame:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -pad, -pad + 2)
+  queuedFrame:ClearAllPoints()
+  queuedFrame:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -pad, -pad + 2)
   card.key:ClearAllPoints()
   card.key:SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -pad)
   card.key:SetPoint("RIGHT", card.age, "LEFT", -6, 0)
   card.peer:ClearAllPoints()
   card.peer:SetPoint("TOPLEFT", card.key, "BOTTOMLEFT", 0, -3)
-  card.bar.frame:ClearAllPoints()
-  card.bar.frame:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", pad, pad)
-  card.bar.frame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
+  barFrame:ClearAllPoints()
+  barFrame:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", pad, pad)
+  barFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -pad, pad)
 end
 
 local function rowArtOn()
@@ -205,17 +200,10 @@ end
 
 local function layout(self)
   local root = self.root
-  local width, height = root:GetWidth() or 0, root:GetHeight() or 0
   local parent = self.parent
+  local width, height = root:GetWidth() or 0, root:GetHeight() or 0
 
-  if width <= 1 then
-    width = parent:GetWidth() or 0
-  end
-
-  if height <= 1 then
-    height = parent:GetHeight() or 0
-  end
-
+  width, height = width <= 1 and (parent:GetWidth() or 0) or width, height <= 1 and (parent:GetHeight() or 0) or height
   width, height = floor(width), floor(height)
 
   local gap = tonumber(value("widgets.cards.gap", 6)) or 6
@@ -302,11 +290,7 @@ local function paintFlights(self)
     self.cards[index].frame:Hide()
   end
 
-  if #self.flights == 0 then
-    self.empty:Show()
-  else
-    self.empty:Hide()
-  end
+  EbonAPI.Lib.setShown(self.empty, #self.flights == 0)
 end
 
 function QueueCards.fetch(parent, opts)

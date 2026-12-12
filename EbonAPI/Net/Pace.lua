@@ -66,9 +66,7 @@ local function now()
 end
 
 local function number(value, fallback)
-  if type(value) == "number" and value == value and value > -huge and value < huge then
-    return value
-  end
+  if type(value) == "number" and value == value and value > -huge and value < huge then return value end
 
   return fallback
 end
@@ -77,7 +75,6 @@ local function baseRate()
   return 1 / Queue.DEFAULT_INTERVAL
 end
 
--- The rate now, as the queue reports it; the base rate when it does not (or says something invalid).
 local function currentRate()
   if type(Queue.rate) ~= "function" then
     return baseRate()
@@ -88,8 +85,6 @@ local function currentRate()
   return value and value > 0 and value or baseRate()
 end
 
--- Without a ceiling from the queue the rate stays at its base: it never rises on a guess. The ceiling
--- is the one of the queue (AUTO_MAX_RATE), and never below the base rate.
 local function topRate()
   local top = number(Queue.AUTO_MAX_RATE, 0)
   local base = baseRate()
@@ -97,14 +92,10 @@ local function topRate()
   return top > base and top or base
 end
 
--- The counters of the queue are read like everything else: a table that is missing, or a field of it,
--- counts as zero and never raises an error in the tick.
 local function sentTotal()
   local sent = Queue.sent
 
-  if type(sent) ~= "table" then
-    return 0
-  end
+  if type(sent) ~= "table" then return 0 end
 
   return number(sent.server, 0) + number(sent.channel, 0) + number(sent.whisper, 0)
 end
@@ -121,7 +112,6 @@ local function forecast()
   return value > 0 and value or 0
 end
 
--- Holt's smoothing of the queue length: a level and a trend per second.
 local function observe(length)
   local before = level
 
@@ -141,8 +131,6 @@ local function record(from, to, why)
   end
 end
 
--- Every change of rate restarts the window: a decision is judged on seconds measured at the rate it
--- concerns, never on a mix.
 local function apply(rate, target, why)
   refused = Queue.setRate(target, "auto") == false
   since = 0
@@ -152,7 +140,6 @@ local function apply(rate, target, why)
   end
 end
 
--- One step more for each threshold the forecast has passed.
 local function stepFor(expected)
   local step = 1
 
@@ -165,12 +152,10 @@ local function stepFor(expected)
   return step
 end
 
--- The rings hold the WINDOW last seconds, one slot per tick. ago(0) is the newest slot.
 local function slotAgo(back)
   return (ticks - back) % WINDOW + 1
 end
 
--- Sum of the n newest values of a ring.
 local function sumLast(ring, n)
   local total = 0
 
@@ -205,15 +190,6 @@ local function minLast(ring, n)
   return low
 end
 
--- The rules, evaluated at every tick (the back-off comes first, and a hold silences the rest):
---  * rise: only on a full WINDOW (15 s) measured entirely at the current rate, with the queue never
---    empty, busy on average (above BUSY) and not falling by about 10% (WINDOW_FALL) from the first
---    second to the last. A burst empties by itself and never gets here. Step: 1, 2 or 3 by Holt's
---    forecast at HORIZON (FORECAST_STEPS), never above the ceiling.
---  * fall above the normal rate: once the queue stayed empty for FALL_AFTER seconds and the sends were
---    below the rate, straight back to the base in one decision.
---  * fall below the normal rate: on a full WINDOW with the queue empty and fewer than QUIET_OUT sends
---    per second, one step of 1 down to REST_RATE.
 local function decide(rate)
   local base, top = baseRate(), topRate()
   local target, why
@@ -242,16 +218,12 @@ local function decide(rate)
   end
 end
 
--- Sends fail for local reasons too (a channel not joined yet, a whisper the client refuses): only a
--- real share of the sends of the last seconds counts, not a few failures in a quiet moment.
 local function failing()
   local failed = sumLast(fails, PAUSE)
 
   return failed >= FAIL_MIN and failed >= FAIL_SHARE * (failed + sumLast(outs, PAUSE))
 end
 
--- The server does not say when it is flooded: sends that fail are the only sign, so the rate is
--- halved (not below REST_RATE) and held for a while. The failures are counted again from nothing afterwards.
 local function backOff(rate)
   local target = rate / 2
 
@@ -267,9 +239,6 @@ local function backOff(rate)
   end
 end
 
--- What a request may wait in silence: twice the worst wait of the last minute plus the time to empty
--- the queue at the current pace (never faster than the normal interval: at rest it empties slower).
--- The holders keep their own pace.
 local function refreshLimit(worst)
   local ahead = trend > 0 and level + HORIZON * trend or level
   local interval = 1 / currentRate()
@@ -338,16 +307,8 @@ local function tick()
   end
 end
 
--- Called by the queue when it goes from empty to filled, in the path of a send: it only reads the
--- queue and arms the tick, it never sets the rate. Idle again once the queue is empty, the limit has
--- fallen back to its floor (up to a minute after a wait over 15 seconds) and the rate has come down to
--- REST_RATE (about 15 seconds a step, 45 at most from the normal rate) or the queue refuses the changes.
--- The window starts again at every wake. It is marked running only once everything is read, so that no
--- failure can leave it running without a tick.
 function Pace.wake()
-  if running then
-    return
-  end
+  if running then return end
 
   local start = number(Queue.length(), 0)
   local failedStart, sentStart = failedTotal(), sentTotal()
@@ -365,7 +326,6 @@ function Pace.wake()
   Bus.tick(TICK_ID, TICK, tick)
 end
 
--- Seconds a request may wait in silence. A plain read: the tick of every second keeps it up to date.
 function Pace.limit()
   return limit
 end
@@ -378,8 +338,6 @@ function Pace.state()
   }
 end
 
--- A short read for a status display, in the shape of Queue.summary(): a list of { id, value, level, ... }
--- and the worst level. Only raw numbers; a value that does not exist yet is left out, never zero.
 function Pace.summary()
   local current = now()
   local rate = type(Queue.rate) == "function" and number(Queue.rate(), nil) or nil
@@ -411,7 +369,6 @@ function Pace.summary()
   return items, worst
 end
 
--- The last decisions on the rate, newest first.
 function Pace.recent(count)
   local rows = {}
   local n = rCount < (count or RECENT) and rCount or (count or RECENT)

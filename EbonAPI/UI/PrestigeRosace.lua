@@ -392,6 +392,10 @@ local function build(ring, countText)
 
   ring:SetScript("OnShow", opening)
   ring:SetScript("OnHide", halt)
+  ring.ebonapiRest = halt
+  ring.ebonapiResume = function()
+    if ring:IsVisible() then opening() end
+  end
   if ring:IsVisible() then opening() end
 
   hooksecurefunc(countText, "SetText", function(_, text)

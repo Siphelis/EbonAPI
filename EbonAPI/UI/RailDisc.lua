@@ -55,6 +55,25 @@ local function layer(parent, drawLayer, r, g, b, path)
   return texture
 end
 
+local function borders(parent, size, r, g, b)
+  local top, bottom, left, right = layer(parent, "BORDER", r, g, b), layer(parent, "BORDER", r, g, b), layer(parent, "BORDER", r, g, b), layer(parent, "BORDER", r, g, b)
+
+  top:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  top:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+  top:SetHeight(size)
+  bottom:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+  bottom:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+  bottom:SetHeight(size)
+  left:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(size)
+  right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(size)
+
+  return { top, bottom, left, right }
+end
+
 local function iconPath(self)
   local path = Kit.evaluate(self, self.spec.icon)
 
@@ -66,9 +85,7 @@ local function iconPath(self)
 end
 
 local function showCircle(self)
-  if self.kitIconPath == nil then
-    return
-  end
+  if self.kitIconPath == nil then return end
 
   self.kitIconPath = nil
   self.kitDisc:SetTexture(Bricks.media("circle"))
@@ -78,9 +95,7 @@ end
 local function classRGB(color)
   local nr, ng, nb = neutralColor()
 
-  if type(color) ~= "table" then
-    return nr, ng, nb
-  end
+  if type(color) ~= "table" then return nr, ng, nb end
 
   return color.r or color[1] or nr, color.g or color[2] or ng, color.b or color[3] or nb
 end
@@ -140,11 +155,7 @@ local function paint(self)
     self.kitEdge:Show()
     self.kitCaption:SetText(Kit.evaluate(self, spec.initials) or "")
 
-    if self.kitState == "active" then
-      self.kitHalo:Show()
-    else
-      self.kitHalo:Hide()
-    end
+    self.kitHalo[self.kitState == "active" and "Show" or "Hide"](self.kitHalo)
 
     return
   end
@@ -162,11 +173,7 @@ local function paint(self)
   self.kitDisc:SetVertexColor(r, g, b, 1)
   self.kitCaption:SetText(Kit.evaluate(self, spec.initials) or "")
 
-  if self.kitState == "active" then
-    self.kitHalo:Show()
-  else
-    self.kitHalo:Hide()
-  end
+  self.kitHalo[self.kitState == "active" and "Show" or "Hide"](self.kitHalo)
 end
 
 local function newRailDisc(owner, parent, spec)
@@ -182,31 +189,7 @@ local function newRailDisc(owner, parent, spec)
 
   local gr, gg, gb = goldColor()
 
-  local top = layer(box.kitHalo, "BORDER", gr, gg, gb)
-
-  top:SetPoint("TOPLEFT", box.kitHalo, "TOPLEFT", 0, 0)
-  top:SetPoint("TOPRIGHT", box.kitHalo, "TOPRIGHT", 0, 0)
-  top:SetHeight(RING)
-
-  local bottom = layer(box.kitHalo, "BORDER", gr, gg, gb)
-
-  bottom:SetPoint("BOTTOMLEFT", box.kitHalo, "BOTTOMLEFT", 0, 0)
-  bottom:SetPoint("BOTTOMRIGHT", box.kitHalo, "BOTTOMRIGHT", 0, 0)
-  bottom:SetHeight(RING)
-
-  local left = layer(box.kitHalo, "BORDER", gr, gg, gb)
-
-  left:SetPoint("TOPLEFT", box.kitHalo, "TOPLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", box.kitHalo, "BOTTOMLEFT", 0, 0)
-  left:SetWidth(RING)
-
-  local right = layer(box.kitHalo, "BORDER", gr, gg, gb)
-
-  right:SetPoint("TOPRIGHT", box.kitHalo, "TOPRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", box.kitHalo, "BOTTOMRIGHT", 0, 0)
-  right:SetWidth(RING)
-
-  box.kitRing = { top, bottom, left, right }
+  box.kitRing = borders(box.kitHalo, RING, gr, gg, gb)
 
   local nr, ng, nb = neutralColor()
 

@@ -33,6 +33,12 @@ local function lineHeight(fs, role)
   return max(size, min(ceil(fs:GetStringHeight() or 0), size * 2))
 end
 
+function Tiles.wrap(fs, on)
+  if fs and fs.SetWordWrap then
+    fs:SetWordWrap(on)
+  end
+end
+
 local function wire(box, tile)
   local frame = tile.frame
 
@@ -71,11 +77,8 @@ local function newTile(box)
     tile.sub:SetWordWrap(true)
   end
 
-  for _, fs in ipairs({ tile.label, tile.value }) do
-    if fs.SetWordWrap then
-      fs:SetWordWrap(false)
-    end
-  end
+  Tiles.wrap(tile.label, false)
+  Tiles.wrap(tile.value, false)
 
   return tile
 end
@@ -95,6 +98,12 @@ local function setTip(tile)
 
   frame.tipTitle = item.label
   frame.tipBody = body
+end
+
+local function setTexts(tile, item)
+  tile.label:SetText(item.label or "")
+  tile.value:SetText(item.value or "")
+  tile.sub:SetText(item.sub or "")
 end
 
 local MARKERS = {
@@ -147,9 +156,7 @@ local function paintTile(widget, tile, width, height)
   Bricks.paint(tile.label, "SetTextColor", "muted")
   Bricks.paint(tile.value, "SetTextColor", "text")
   Bricks.paint(tile.sub, "SetTextColor", "muted")
-  tile.label:SetText(item.label or "")
-  tile.value:SetText(item.value or "")
-  tile.sub:SetText(item.sub or "")
+  setTexts(tile, item)
   setTip(tile)
 
   local inset = Bricks.insetOf(frame) + PAD
@@ -198,6 +205,21 @@ local function tileHeight(box)
   return max(want, need)
 end
 
+local function advance(box, group, index, cols, th, gap, y)
+  local rows = ceil(#group.tiles / cols)
+
+  y = y + rows * th + max(0, rows - 1) * gap
+
+  return index < #box.groups and y + gap or y
+end
+
+local function finish(box, y)
+  box:SetHeight(max(1, y))
+  box.contentHeight = y
+
+  return y
+end
+
 local function layoutGrid(box)
   local width = max(1, box.boxWidth)
   local gap = S("widgets.synthesis.gap")
@@ -207,7 +229,6 @@ local function layoutGrid(box)
   local size = (width - (cols - 1) * gap) / cols
   local role = S("widgets.synthesis.label.font")
   local y = 0
-  local count = 0
 
   for index, group in ipairs(box.groups or {}) do
     local label = box.labelPool[index]
@@ -233,22 +254,12 @@ local function layoutGrid(box)
       tile.frame:ClearAllPoints()
       tile.frame:SetPoint("TOPLEFT", box, "TOPLEFT", col * (size + gap), -(y + row * (th + gap)))
       tile.frame:Show()
-      count = count + 1
     end
 
-    local rows = ceil(#group.tiles / cols)
-
-    y = y + rows * th + max(0, rows - 1) * gap
-
-    if index < #box.groups then
-      y = y + gap
-    end
+    y = advance(box, group, index, cols, th, gap, y)
   end
 
-  box:SetHeight(max(1, y))
-  box.contentHeight = y
-
-  return y
+  return finish(box, y)
 end
 
 local function layoutColumns(box)
@@ -278,19 +289,10 @@ local function layoutColumns(box)
       end
     end
 
-    local rows = ceil(#group.tiles / cols)
-
-    y = y + rows * th + max(0, rows - 1) * gap
-
-    if index < #box.groups then
-      y = y + gap
-    end
+    y = advance(box, group, index, cols, th, gap, y)
   end
 
-  box:SetHeight(max(1, y))
-  box.contentHeight = y
-
-  return y
+  return finish(box, y)
 end
 
 local function updateTile(box, tile, old)
@@ -299,9 +301,7 @@ local function updateTile(box, tile, old)
   local level = item.level ~= old.level
 
   if text then
-    tile.label:SetText(item.label or "")
-    tile.value:SetText(item.value or "")
-    tile.sub:SetText(item.sub or "")
+    setTexts(tile, item)
     setTip(tile)
   end
 
@@ -318,12 +318,6 @@ local function updateTile(box, tile, old)
 end
 
 local look = { new = newTile, paint = paintTile, update = updateTile, height = tileHeight }
-
-function Tiles.wrap(fs, on)
-  if fs and fs.SetWordWrap then
-    fs:SetWordWrap(on)
-  end
-end
 
 Tiles.looks = { default = look }
 Tiles.wire = wire

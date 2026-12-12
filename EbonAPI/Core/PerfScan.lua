@@ -45,23 +45,6 @@ local running = false
 local lastResult = nil
 local onDoneFn = nil
 local state = nil
-local selfPiece = nil
-
-local function hasScript(frame, name)
-  return frame:HasScript(name)
-end
-
-local function getScript(frame, name)
-  return frame:GetScript(name)
-end
-
-local function frameName(frame)
-  return frame:GetName()
-end
-
-local function frameParent(frame)
-  return frame:GetParent()
-end
 
 local function ownerFolder(owner)
   local name
@@ -128,9 +111,7 @@ local function buildFolders()
 end
 
 local function matchFolder(text)
-  if type(text) ~= "string" then
-    return nil
-  end
+  if type(text) ~= "string" then return nil end
 
   local cache = state.matchCache
   local cached = cache[text]
@@ -162,9 +143,7 @@ local function matchFolder(text)
 end
 
 local function taintOf(container, key)
-  if not state.capable or not issecurevariable then
-    return nil
-  end
+  if not state.capable or not issecurevariable then return nil end
 
   local ok, _, who = pcall(issecurevariable, container, key)
 
@@ -176,23 +155,17 @@ local function taintOf(container, key)
 end
 
 local function readCost(fn)
-  if not GetFunctionCPUUsage then
-    return 0, 0
-  end
+  if not GetFunctionCPUUsage then return 0, 0 end
 
   local ok, ms, calls = pcall(GetFunctionCPUUsage, fn, false)
 
-  if not ok then
-    return 0, 0
-  end
+  if not ok then return 0, 0 end
 
   return tonumber(ms) or 0, tonumber(calls) or 0
 end
 
 local function addPiece(fn, label, kind, addon, named)
-  if type(fn) ~= "function" then
-    return nil
-  end
+  if type(fn) ~= "function" then return nil end
 
   local seen = state.seen
   local known = seen[fn]
@@ -203,9 +176,7 @@ local function addPiece(fn, label, kind, addon, named)
     return known
   end
 
-  if known == false then
-    return nil
-  end
+  if known == false then return nil end
 
   local ms, calls = readCost(fn)
 
@@ -215,9 +186,7 @@ local function addPiece(fn, label, kind, addon, named)
     return nil
   end
 
-  if state.pieceCount >= LIMITS.maxPieces then
-    return nil
-  end
+  if state.pieceCount >= LIMITS.maxPieces then return nil end
 
   local piece = { label = label, kind = kind, ms = ms, calls = calls, count = 1, addon = addon, fn = fn }
 
@@ -233,10 +202,10 @@ local function scriptsOf(frame, label, addon, named)
 
   for index = 1, #scripts do
     local script = scripts[index]
-    local ok, has = pcall(hasScript, frame, script)
+    local ok, has = pcall(frame.HasScript, frame, script)
 
     if ok and has then
-      local got, fn = pcall(getScript, frame, script)
+      local got, fn = pcall(frame.GetScript, frame, script)
 
       if got and type(fn) == "function" then
         addPiece(fn, label .. ":" .. script, KIND[script] or "script", addon, named)
@@ -246,7 +215,7 @@ local function scriptsOf(frame, label, addon, named)
 end
 
 local function frameLabelAndAddon(frame)
-  local okName, name = pcall(frameName, frame)
+  local okName, name = pcall(frame.GetName, frame)
 
   if not okName or type(name) ~= "string" then
     name = nil
@@ -263,13 +232,11 @@ local function frameLabelAndAddon(frame)
   local depth = 0
 
   while (not name or not addon) and depth < LIMITS.parentDepth do
-    local okParent, up = pcall(frameParent, parent)
+    local okParent, up = pcall(parent.GetParent, parent)
 
-    if not okParent or type(up) ~= "table" then
-      break
-    end
+    if not okParent or type(up) ~= "table" then break end
 
-    local okUp, upName = pcall(frameName, up)
+    local okUp, upName = pcall(up.GetName, up)
 
     if okUp and type(upName) == "string" then
       if not label then
@@ -293,9 +260,7 @@ end
 local function processFrame(frame, label, addon, named)
   local visited = state.visited
 
-  if visited[frame] then
-    return
-  end
+  if visited[frame] then return end
 
   visited[frame] = true
   state.frames = state.frames + 1
@@ -373,9 +338,7 @@ end
 local function pushTable(tbl, addon, depth, path)
   local visited = state.visited
 
-  if visited[tbl] or isFrameTable(tbl) or state.tables >= LIMITS.maxTables then
-    return
-  end
+  if visited[tbl] or isFrameTable(tbl) or state.tables >= LIMITS.maxTables then return end
 
   visited[tbl] = true
   state.tables = state.tables + 1
@@ -390,9 +353,7 @@ local function walkEntry(item, key)
   local kind = type(value)
   local isRoot = item.tbl == _G
 
-  if kind ~= "function" and kind ~= "table" then
-    return
-  end
+  if kind ~= "function" and kind ~= "table" then return end
 
   local textKey = type(key) == "string" and key or tostring(key)
   local addon = item.addon
@@ -545,29 +506,24 @@ local function buildResult()
   }
 end
 
-local function finish()
+local function finish(cancelled)
   Bus.untick(LIMITS.timerId)
 
-  lastResult = buildResult()
-  running = false
-  state = nil
-  selfPiece = nil
+  if not cancelled then lastResult = buildResult() end
+
+  running, state = false, nil
 
   local done = onDoneFn
 
   onDoneFn = nil
 
   if done then
-    pcall(done, lastResult)
+    if cancelled then pcall(done, nil, true) else pcall(done, lastResult) end
   end
 end
 
 local function step()
-  if not running or not state then
-    Bus.untick(LIMITS.timerId)
-
-    return
-  end
+  if not running or not state then return Bus.untick(LIMITS.timerId) end
 
   local t0 = debugprofilestop()
   local ok = pcall(advance, t0)
@@ -580,9 +536,7 @@ local function step()
 end
 
 function PerfScan.start(onDone)
-  if running then
-    return false
-  end
+  if running then return false end
 
   local capable = false
 
@@ -612,7 +566,6 @@ function PerfScan.start(onDone)
   state.folders = buildFolders()
   running = true
   onDoneFn = onDone
-  selfPiece = nil
 
   Bus.tick(LIMITS.timerId, LIMITS.tickEvery, step, LIMITS.coreName)
 
@@ -624,23 +577,9 @@ function PerfScan.running()
 end
 
 function PerfScan.cancel()
-  if not running then
-    return false
-  end
+  if not running then return false end
 
-  Bus.untick(LIMITS.timerId)
-
-  running = false
-  state = nil
-  selfPiece = nil
-
-  local done = onDoneFn
-
-  onDoneFn = nil
-
-  if done then
-    pcall(done, nil, true)
-  end
+  finish(true)
 
   return true
 end

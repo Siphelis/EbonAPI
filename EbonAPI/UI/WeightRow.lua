@@ -2,8 +2,7 @@ EbonAPI = EbonAPI or {}
 EbonAPI.WeightRow = {}
 
 local WeightRow = EbonAPI.WeightRow
-local Bricks = EbonAPI.Bricks
-local Kit = EbonAPI.Kit
+local Bricks, Kit = EbonAPI.Bricks, EbonAPI.Kit
 
 local format, max, min, floor = string.format, math.max, math.min, math.floor
 local concat = table.concat
@@ -56,9 +55,7 @@ end
 function ROW:ScoreText()
   local scores, parts = self.spec.scores, {}
 
-  if type(scores) ~= "table" then
-    return ""
-  end
+  if type(scores) ~= "table" then return "" end
 
   for index = 1, 4 do
     parts[index] = tostring(scores[index] or 0)
@@ -70,9 +67,7 @@ end
 function ROW:WeightText()
   local weight = self.spec.weight
 
-  if type(weight) ~= "number" then
-    return ""
-  end
+  if type(weight) ~= "number" then return "" end
 
   return tostring(floor(weight))
 end
@@ -96,47 +91,34 @@ function ROW:Refresh()
 
   self.name:SetText(spec.name or "")
 
-  if state == "locked" then
-    Bricks.paint(self.name, "SetTextColor", "title")
-    self.tag:SetText(self.tagLocked)
-    Bricks.paint(self.tag, "SetTextColor", "title")
-    self.tag:Show()
-  elseif state == "banned" then
-    Bricks.paint(self.name, "SetTextColor", "muted")
-    self.tag:SetText(self.tagBanned)
-    Bricks.paint(self.tag, "SetTextColor", "muted")
-    self.tag:Show()
-  else
+  if state == "none" then
     Bricks.paint(self.name, "SetTextColor", "text")
     self.tag:SetText("")
     self.tag:Hide()
+  else
+    local tone = state == "locked" and "title" or "muted"
+
+    Bricks.paint(self.name, "SetTextColor", tone)
+    self.tag:SetText(state == "locked" and self.tagLocked or self.tagBanned)
+    Bricks.paint(self.tag, "SetTextColor", tone)
+    self.tag:Show()
   end
 
   for index, star in ipairs(self.stars) do
-    if index <= filled then
-      Bricks.glyph(star.tex, "starOn")
-      Bricks.paint(star.tex, "SetVertexColor", "title")
-    else
-      Bricks.glyph(star.tex, "star")
-      Bricks.paint(star.tex, "SetVertexColor", "muted")
-    end
-
     star.filled = index <= filled
+    Bricks.glyph(star.tex, star.filled and "starOn" or "star")
+    Bricks.paint(star.tex, "SetVertexColor", star.filled and "title" or "muted")
   end
 
   self.score:SetText(self:ScoreText())
   Bricks.paint(self.score, "SetTextColor", locked and "muted" or "text")
 
-  if not self.field:HasFocus() then
-    self.field:SetText(self:WeightText())
-  end
+  if not self.field:HasFocus() then self.field:SetText(self:WeightText()) end
 
   self.field:EnableMouse(not locked)
   self.field:SetAlpha(locked and 0.5 or 1)
 
-  if locked then
-    self.field:ClearFocus()
-  end
+  if locked then self.field:ClearFocus() end
 end
 
 ROW.kitRefresh = ROW.Refresh
@@ -164,68 +146,34 @@ function ROW:SetStars(value)
   return self
 end
 
-function ROW:SetScores(scores)
-  self.spec.scores = scores
-  self:Refresh()
+for method, key in pairs({ SetScores = "scores", SetWeight = "weight", SetName = "name", SetIcon = "icon" }) do
+  ROW[method] = function(self, value)
+    self.spec[key] = value
+    self:Refresh()
 
-  return self
-end
-
-function ROW:SetWeight(value)
-  self.spec.weight = value
-  self:Refresh()
-
-  return self
+    return self
+  end
 end
 
 function ROW:GetWeight()
   return self.spec.weight
 end
 
-function ROW:SetName(text)
-  self.spec.name = text
-  self:Refresh()
-
-  return self
-end
-
-function ROW:SetIcon(texture)
-  self.spec.icon = texture
-  self:Refresh()
-
-  return self
-end
-
 function ROW:ApplyField()
   local text = self.field:GetText()
   local value = tonumber(text)
 
-  if self.state ~= "none" then
-    self.field:SetText(self:WeightText())
-
-    return
-  end
-
-  if value == nil then
-    self.field:SetText(self:WeightText())
-
-    return
-  end
+  if self.state ~= "none" or value == nil then return self.field:SetText(self:WeightText()) end
 
   value = floor(value)
 
-  if value == self.spec.weight then
-    self.field:SetText(tostring(value))
+  local changed = value ~= self.spec.weight
 
-    return
-  end
+  if changed then self.spec.weight = value end
 
-  self.spec.weight = value
   self.field:SetText(tostring(value))
 
-  if self.spec.onWeight then
-    self.spec.onWeight(value)
-  end
+  if changed and self.spec.onWeight then self.spec.onWeight(value) end
 end
 
 local tr = EbonAPI.Lib.textOr

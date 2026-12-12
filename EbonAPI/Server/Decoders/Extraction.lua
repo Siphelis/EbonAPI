@@ -27,9 +27,7 @@ end
 
 local function applyResult(body)
   local result, err = okFail(body)
-  if result and result.reason then
-    result.pattern = REASON_PATTERNS[normalizeReason(result.reason)]
-  end
+  if result and result.reason then result.pattern = REASON_PATTERNS[normalizeReason(result.reason)] end
   return result, err
 end
 

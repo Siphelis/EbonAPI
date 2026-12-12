@@ -16,17 +16,11 @@ local list = {}
 local store = nil
 
 local function positions()
-  if not DB.isAttached() then
-    return nil
-  end
+  if not DB.isAttached() then return nil end
 
-  if not store then
-    store = DB.store("EbonAPI", { account = { windows = {} } })
-  end
+  store = store or DB.store("EbonAPI", { account = { windows = {} } })
 
-  if type(store.account.windows) ~= "table" then
-    store.account.windows = {}
-  end
+  if type(store.account.windows) ~= "table" then store.account.windows = {} end
 
   return store.account.windows
 end
@@ -34,9 +28,7 @@ end
 local function save(frame)
   local saved = positions()
 
-  if not saved then
-    return
-  end
+  if not saved then return end
 
   local point, _, relativePoint, x, y = frame:GetPoint(1)
 
@@ -46,9 +38,7 @@ end
 Windows.save = save
 
 local function nearest(best, candidate, distance)
-  if abs(candidate) <= distance and (best == nil or abs(candidate) < abs(best)) then
-    return candidate
-  end
+  if abs(candidate) <= distance and (best == nil or abs(candidate) < abs(best)) then return candidate end
 
   return best
 end
@@ -57,9 +47,7 @@ function Windows.snap(frame)
   local distance = S("windows.snap")
   local left, right, top, bottom = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
 
-  if distance <= 0 or not (left and right and top and bottom) then
-    return false
-  end
+  if distance <= 0 or not (left and right and top and bottom) then return false end
 
   local gap = S("windows.gap")
   local dx, dy = nil, nil
@@ -89,9 +77,7 @@ function Windows.snap(frame)
     end
   end
 
-  if dx == nil and dy == nil then
-    return false
-  end
+  if dx == nil and dy == nil then return false end
 
   frame:ClearAllPoints()
   frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left + (dx or 0), top + (dy or 0))
@@ -101,9 +87,7 @@ end
 
 local function anyShown(group)
   for _, frame in ipairs(list) do
-    if frame.group == group and frame:IsShown() then
-      return true
-    end
+    if frame.group == group and frame:IsShown() then return true end
   end
 
   return false
@@ -115,9 +99,7 @@ local function moved(self)
   Windows.snap(self)
   save(self)
 
-  if self.afterMoved then
-    self.afterMoved(self)
-  end
+  if self.afterMoved then self.afterMoved(self) end
 end
 
 local pending = {}
@@ -161,11 +143,7 @@ local function highest(frame, top)
   for _, child in ipairs({ frame:GetChildren() }) do
     local level = child:GetFrameLevel()
 
-    if level > top then
-      top = level
-    end
-
-    top = highest(child, top)
+    top = highest(child, level > top and level or top)
   end
 
   return top
@@ -180,9 +158,7 @@ local function above(frame)
     end
   end
 
-  if top >= frame:GetFrameLevel() then
-    EbonAPI.Kit.relevel(frame, top + 1)
-  end
+  if top >= frame:GetFrameLevel() then EbonAPI.Kit.relevel(frame, top + 1) end
 end
 
 local function raise(frame)
@@ -201,9 +177,7 @@ local function raise(frame)
 
     frame:Raise()
 
-    if frame.frontOnShow then
-      above(frame)
-    end
+    if frame.frontOnShow then above(frame) end
   end
 end
 
@@ -211,9 +185,7 @@ local function layerOf(frame)
   while frame do
     for key, roots in pairs(layers) do
       for _, root in ipairs(roots()) do
-        if root == frame then
-          return key
-        end
+        if root == frame then return key end
       end
     end
 
@@ -228,9 +200,7 @@ local propagates = nil
 
 local function container(frame)
   while frame do
-    if frame.frontOnShow then
-      return frame
-    end
+    if frame.frontOnShow then return frame end
 
     frame = frame.GetParent and frame:GetParent() or nil
   end
@@ -246,9 +216,7 @@ local function visit(old, new, ...)
   for i = 1, select("#", ...) do
     local child = select(i, ...)
 
-    if child:GetFrameStrata() == old then
-      child:SetFrameStrata(new)
-    end
+    if child:GetFrameStrata() == old then child:SetFrameStrata(new) end
 
     visit(old, new, child:GetChildren())
   end
@@ -258,9 +226,7 @@ local function sameStrata(old, ...)
   for i = 1, select("#", ...) do
     local child = select(i, ...)
 
-    if child:GetFrameStrata() == old then
-      return child
-    end
+    if child:GetFrameStrata() == old then return child end
   end
 
   return nil
@@ -269,29 +235,19 @@ end
 local function place(root, strata)
   local old = root:GetFrameStrata()
 
-  if old == strata then
-    return false
-  end
+  if old == strata then return false end
 
-  if protectedNow(root) then
-    return true
-  end
+  if protectedNow(root) then return true end
 
   local probe = nil
 
-  if propagates == nil then
-    probe = sameStrata(old, root:GetChildren())
-  end
+  if propagates == nil then probe = sameStrata(old, root:GetChildren()) end
 
   root:SetFrameStrata(strata)
 
-  if probe then
-    propagates = probe:GetFrameStrata() == strata
-  end
+  if probe then propagates = probe:GetFrameStrata() == strata end
 
-  if propagates == false then
-    visit(old, strata, root:GetChildren())
-  end
+  if propagates == false then visit(old, strata, root:GetChildren()) end
 
   return false
 end
@@ -309,9 +265,7 @@ settle = function()
     end
   end
 
-  if not top then
-    return
-  end
+  if not top then return end
 
   local high = S("window.strata")
   local low = high
@@ -340,9 +294,7 @@ settle = function()
 end
 
 local function stack(window)
-  if pile[#pile] == window then
-    return
-  end
+  if pile[#pile] == window then return end
 
   for index, candidate in ipairs(pile) do
     if candidate == window then
@@ -375,9 +327,7 @@ function Windows.front(target)
   elseif type(target) == "table" then
     local window = container(target)
 
-    if window then
-      stack(window)
-    end
+    if window then stack(window) end
 
     raise(target)
   end
@@ -389,9 +339,7 @@ Bricks.opened = Windows.front
 function Windows.create(id, name, group, matter)
   local frame = containers[id]
 
-  if frame then
-    return frame
-  end
+  if frame then return frame end
 
   frame = Bricks.Container(name, matter)
   frame.id = id
@@ -406,9 +354,7 @@ function Windows.create(id, name, group, matter)
     unstack(self)
     Bricks.closeMenu()
 
-    if not group and not anyShown() then
-      Bricks.sound("window.sound.close")
-    end
+    if not group and not anyShown() then Bricks.sound("window.sound.close") end
   end)
 
   containers[id] = frame
@@ -471,11 +417,7 @@ function Windows.keep(frame)
   local saved = positions()
   local position = saved and frame.id and saved[frame.id]
 
-  if not (frame.adoptOrigin and type(position) == "table" and position.point) then
-    return
-  end
-
-  Windows.place(frame, frame.placeInitial)
+  if frame.adoptOrigin and type(position) == "table" and position.point then Windows.place(frame, frame.placeInitial) end
 end
 
 local tick = 0
@@ -502,9 +444,7 @@ local function adoptNow(id, frame, group)
 
   local other = containers[id]
 
-  if other and other ~= frame then
-    unlist(other)
-  end
+  if other and other ~= frame then unlist(other) end
 
   frame.adoptOrigin = origin
   frame.adoptPending = nil
@@ -516,9 +456,7 @@ local function adoptNow(id, frame, group)
   containers[id] = frame
 
   for _, candidate in ipairs(list) do
-    if candidate == frame then
-      return
-    end
+    if candidate == frame then return end
   end
 
   list[#list + 1] = frame
@@ -554,9 +492,7 @@ local function releaseNow(frame)
     return
   end
 
-  if containers[frame.id] == frame then
-    containers[frame.id] = nil
-  end
+  if containers[frame.id] == frame then containers[frame.id] = nil end
 
   unlist(frame)
   restore(frame, origin.points)
@@ -568,17 +504,11 @@ local function releaseNow(frame)
     frame:RegisterForDrag()
   end
 
-  frame.adoptOrigin = nil
-  frame.adoptPending = nil
-  frame.id = nil
-  frame.group = nil
-  frame.onMoved = nil
+  frame.adoptOrigin, frame.adoptPending, frame.id, frame.group, frame.onMoved = nil, nil, nil, nil, nil
 end
 
 function Windows.release(frame)
-  if not (frame.adoptOrigin or frame.adoptPending) then
-    return
-  end
+  if not (frame.adoptOrigin or frame.adoptPending) then return end
 
   if locked() then
     later(function()
@@ -606,9 +536,7 @@ function Windows.reset()
   local saved = positions()
 
   if saved then
-    for key in pairs(saved) do
-      saved[key] = nil
-    end
+    for key in pairs(saved) do saved[key] = nil end
   end
 
   local frames = {}
@@ -638,9 +566,7 @@ end
 
 function Windows.hideAll(group)
   for _, frame in ipairs(list) do
-    if frame.group == group then
-      frame:Hide()
-    end
+    if frame.group == group then frame:Hide() end
   end
 end
 
@@ -649,9 +575,7 @@ local seen = nil
 local owed = false
 
 function Windows.onSkin(run)
-  if type(run) == "function" then
-    followers[#followers + 1] = run
-  end
+  if type(run) == "function" then followers[#followers + 1] = run end
 end
 
 local function adopted(stale)
@@ -685,26 +609,20 @@ local function changed(name, before)
   for _, run in ipairs(followers) do
     local ok, err = pcall(run, name, before)
 
-    if not ok and EbonAPI.Lib and EbonAPI.Lib.report then
-      EbonAPI.Lib.report(err, "EbonAPI")
-    end
+    if not ok and EbonAPI.Lib and EbonAPI.Lib.report then EbonAPI.Lib.report(err, "EbonAPI") end
   end
 end
 
 local function skinFollowed()
   local name = Skins.active()
 
-  if name == seen then
-    return
-  end
+  if name == seen then return end
 
   local before = seen
 
   seen = name
 
-  if before == nil then
-    return
-  end
+  if before == nil then return end
 
   if locked() then
     if not owed then
@@ -722,9 +640,7 @@ local function skinFollowed()
 end
 
 follow = function()
-  if Windows.following then
-    return
-  end
+  if Windows.following then return end
 
   Windows.following = true
   seen = Skins.active()

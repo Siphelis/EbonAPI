@@ -22,27 +22,17 @@ local function fill(owner)
   local registry = registries[owner]
   local L = tables[owner]
 
-  if not registry or not L then
-    return
-  end
+  if not registry or not L then return end
 
   for key in pairs(L) do
     L[key] = nil
   end
 
-  local base = registry[BASE_LANGUAGE]
+  for i = 1, activeLanguage ~= BASE_LANGUAGE and 2 or 1 do
+    local source = registry[i == 1 and BASE_LANGUAGE or activeLanguage]
 
-  if type(base) == "table" then
-    for key, value in pairs(base) do
-      L[key] = value
-    end
-  end
-
-  if activeLanguage ~= BASE_LANGUAGE then
-    local chosen = registry[activeLanguage]
-
-    if type(chosen) == "table" then
-      for key, value in pairs(chosen) do
+    if type(source) == "table" then
+      for key, value in pairs(source) do
         L[key] = value
       end
     end
@@ -102,9 +92,7 @@ end
 
 local function isAvailable(code)
   for _, registry in pairs(registries) do
-    if registry[code] then
-      return true
-    end
+    if registry[code] then return true end
   end
 
   return false

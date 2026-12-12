@@ -136,7 +136,7 @@ local function execute(spec, ...)
     state = prepared
   end
 
-  local outcome = nil
+  local outcome
   local fn = spec.service and Ebonhold.ServiceFunction(spec.service[1], spec.service[2])
   local refusal = not spec.service and spec.why and probe(spec.why, ...)
 
@@ -299,7 +299,7 @@ end
 
 Actions.define({
   name = "BanishEcho", cs = "REQUEST_BANISH_PERK", service = { "PerkService", "BanishPerk" },
-  check = indexCheck, body = function(index) return tostring(index) end,
+  check = indexCheck, body = Actions.spellBody,
   why = function(index)
     local reason = cardRefusal(index, perks().pendingBanishIndex, "banish")
 
@@ -321,7 +321,7 @@ Actions.define({
 
 Actions.define({
   name = "FreezeEcho", cs = "REQUEST_FREEZE_PERK", service = { "PerkService", "FreezePerk" },
-  check = indexCheck, body = function(index) return tostring(index) end,
+  check = indexCheck, body = Actions.spellBody,
   why = function(index)
     local reason = cardRefusal(index, perks().pendingFreezeIndex, "freeze")
 
@@ -345,6 +345,14 @@ local function now()
   return (GetTime and GetTime()) or 0
 end
 
+function Actions.busy()
+  local p = perks()
+
+  if p.pendingBuildSlotRequest and now() - (p.pendingBuildSlotRequestAt or 0) <= 3 then
+    return "ProjectEbonhold is busy with another build action (guard of 3 s)"
+  end
+end
+
 local function stopListening()
   if subscribed then
     Decoders.unsubscribe(UPLOAD_ANSWER, onUpload)
@@ -354,7 +362,7 @@ local function stopListening()
   Bus.untick(TICK)
 end
 
-local function deliver(waiter, result)
+local function drop(waiter)
   for index = 1, #waiters do
     if waiters[index] == waiter then
       remove(waiters, index)
@@ -365,7 +373,10 @@ local function deliver(waiter, result)
   if #waiters == 0 then
     stopListening()
   end
+end
 
+local function deliver(waiter, result)
+  drop(waiter)
   Lib.safeCall(waiter.onResult, result)
 end
 
@@ -411,11 +422,7 @@ end
 
 Actions.sanitize = sanitize
 
-local function wishlistCheck(name, echoes, options)
-  if type(name) ~= "string" then
-    return "the name must be a string"
-  end
-
+function Actions.echoesCheck(echoes, quality)
   if type(echoes) ~= "table" or #echoes == 0 then
     return "the list of echoes must not be empty"
   end
@@ -427,9 +434,25 @@ local function wishlistCheck(name, echoes, options)
       return "echo " .. index .. " has no valid spellId"
     end
 
+    if quality and echo.quality ~= nil and (not integer(echo.quality) or echo.quality < 0) then
+      return "echo " .. index .. " has an invalid quality"
+    end
+
     if echo.stacks ~= nil and (not integer(echo.stacks) or echo.stacks < 1) then
       return "echo " .. index .. " has an invalid stacks count"
     end
+  end
+end
+
+local function wishlistCheck(name, echoes, options)
+  if type(name) ~= "string" then
+    return "the name must be a string"
+  end
+
+  local bad = Actions.echoesCheck(echoes)
+
+  if bad then
+    return bad
   end
 
   if options ~= nil and type(options) ~= "table" then
@@ -462,13 +485,7 @@ Actions.define({
 
     return (options and options.slot or 0) .. "|" .. sanitize(name) .. "|" .. concat(parts, ",")
   end,
-  why = function()
-    local p = perks()
-
-    if p.pendingBuildSlotRequest and now() - (p.pendingBuildSlotRequestAt or 0) <= 3 then
-      return "ProjectEbonhold is busy with another build action (guard of 3 s)"
-    end
-  end,
+  why = Actions.busy,
   prepare = function(name, echoes, options)
     local onResult = options and options.onResult
 
@@ -494,16 +511,7 @@ Actions.define({
   end,
   settle = function(state, sent)
     if state and state.waiter and not sent then
-      for index = 1, #waiters do
-        if waiters[index] == state.waiter then
-          remove(waiters, index)
-          break
-        end
-      end
-
-      if #waiters == 0 then
-        stopListening()
-      end
+      drop(state.waiter)
     end
   end,
 })
@@ -548,8 +556,6 @@ local function memoryRefusal()
   if not Ebonhold.HasMemoryCard() then
     return "no memory card on the table"
   end
-
-  return nil
 end
 
 Actions.define({
