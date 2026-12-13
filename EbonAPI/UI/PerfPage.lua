@@ -10,7 +10,7 @@ local ipairs, pairs, pcall, setmetatable, type = ipairs, pairs, pcall, setmetata
 local OWNER = EbonAPI.name
 
 PerfPage.LIMITS = {
-  progressEvery = 1,
+  progressEvery = 0.5,
   maxRows = 16,
   minRows = 4,
   mapHeight = 260,
@@ -47,7 +47,7 @@ local function viewItems()
   }
 end
 
-local function makeZone(root, state)
+local function makeZone(root)
   local zone = CreateFrame("Frame", nil, root)
   zone.contentHeight = 0
   zone:SetHeight(zone.contentHeight)
@@ -188,16 +188,28 @@ function PerfPage.status(root)
   elseif run.state == "scanning" then
     text = L.PERFPAGE_RUN_SCANNING
   end
+  if not active(run) then
+    text = EbonAPI.PerfModel.runNote(EbonAPI.Perf.last()) or text
+  end
   if state.statusText then state.statusText:SetText(text) end
   if state.recording then
-    local left = run.state == "running" and EbonAPI.PerfModel.remainingText() or nil
-    if left then
+    if not active(run) then state.stopping = false end
+    local stopping = state.stopping or run.state == "scanning"
+    local left = not stopping and run.state == "running" and EbonAPI.PerfModel.remainingText() or nil
+    if stopping then
+      state.recording:SetState("warn", L.PERFPAGE_RUN_STOPPING)
+    elseif left then
       state.recording:SetState("bad", left)
+    end
+    state.stopButton:SetDisabledState(stopping and true or false)
+    if left or stopping then
       state.recording:Show()
-      state.recordingDot:Show()
+      state.stopButton:Show()
+      state.stopDot:Show()
     else
       state.recording:Hide()
-      state.recordingDot:Hide()
+      state.stopButton:Hide()
+      state.stopDot:Hide()
     end
   end
   if state.scanToggle and active(run) and (run.scan and true or false) ~= state.scan then
@@ -343,11 +355,11 @@ function PerfPage.build(parent, width, height)
       tip = item.tip,
     })
   end
-  state.zones.dashboard = makeZone(root, state)
-  state.zones.map = makeZone(root, state)
-  state.zones.freezes = makeZone(root, state)
-  state.zones.detail = makeZone(root, state)
-  state.zones.footer = makeZone(root, state)
+  state.zones.dashboard = makeZone(root)
+  state.zones.map = makeZone(root)
+  state.zones.freezes = makeZone(root)
+  state.zones.detail = makeZone(root)
+  state.zones.footer = makeZone(root)
   root:SetScript("OnShow", function(self) PerfPage.shown(self) end)
   root:SetScript("OnHide", function() PerfPage.sync() end)
   for _, builder in ipairs(PerfPage.builders) do builder(root, state) end
@@ -487,6 +499,9 @@ local function buildBoard(root, state)
             line:SetWidth(max(1, panel - 4))
             local text = format("%s  %s  %s", fn.name, format(L.PERFPAGE_FREEZE_MS, format("%.1f", fn.ms)),
               format(L.PERFPAGE_PIECE_CALLS, fn.calls))
+            if fn.inc then
+              text = text .. "  " .. L.PERFPAGE_COST_WITH_CALLEES .. " " .. format(L.PERFPAGE_FREEZE_MS, format("%.1f", fn.inc))
+            end
             if fn.replaced then text = text .. "  " .. L.PERFPAGE_FUNC_REPLACED end
             line:SetText(text)
             line:Show()
@@ -741,7 +756,7 @@ local MAP_TABS = {
   { id = "growth", text = "PERFPAGE_MAP_TAB_GROWTH" },
 }
 
-local function buildMap(root, state)
+local function buildMap(_, state)
   local Kit, Bricks, L = EbonAPI.Kit, EbonAPI.Bricks, EbonAPI.L
   local model = EbonAPI.PerfModel
   local zone = state.zones.map
@@ -889,17 +904,30 @@ local function buildFooter(root, state)
   })
   state.durations:ClearAllPoints()
   state.durations:SetPoint("LEFT", run, "RIGHT", gap, 0)
-  state.recordingDot = zone:CreateTexture(nil, "OVERLAY")
-  state.recordingDot:SetTexture(Bricks.media("solid"))
-  Bricks.paint(state.recordingDot, "SetVertexColor", S("widgets.pill.bad"))
-  state.recordingDot:SetWidth(S("fonts.small.size"))
-  state.recordingDot:SetHeight(S("fonts.small.size"))
-  state.recordingDot:SetPoint("LEFT", state.durations, "RIGHT", gap, 0)
-  state.recordingDot:Hide()
   state.recording = Kit.create(OWNER, "pill", zone, { level = "bad", text = "" })
+  local dotSide = max(18, state.recording:GetHeight())
+  local stopSide = max(24, dotSide)
+  state.stopButton = Kit.create(OWNER, "button", zone, {
+    text = "",
+    width = stopSide,
+    height = stopSide,
+    tip = L.PERFPAGE_STOP_TIP,
+    onClick = function()
+      EbonAPI.Perf.finish()
+      state.stopping = true
+      PerfPage.status(root)
+    end,
+  })
+  state.stopButton:ClearAllPoints()
+  state.stopButton:SetPoint("LEFT", state.durations, "RIGHT", gap, 0)
+  state.stopDot = state.stopButton:CreateTexture(nil, "OVERLAY")
+  state.stopDot:SetTexture(Bricks.media("solid"))
+  Bricks.paint(state.stopDot, "SetVertexColor", S("widgets.pill.bad"))
+  state.stopDot:SetSize(dotSide, dotSide)
+  state.stopDot:SetPoint("CENTER", state.stopButton, "CENTER", 0, 0)
   state.recording:ClearAllPoints()
-  state.recording:SetPoint("LEFT", state.recordingDot, "RIGHT", gap, 0)
-  state.recording:Hide()
+  state.recording:SetPoint("LEFT", state.stopButton, "RIGHT", gap, 0)
+  for _, widget in ipairs({ state.stopDot, state.stopButton, state.recording }) do widget:Hide() end
   local gc = button({
     id = "gc",
     text = L.UI_PERF_GC,
@@ -974,13 +1002,10 @@ local NO_ROWS = {}
 local FREEZE_TOP_LINES = 3
 local FREEZE_ADDON_NAMES = 3
 
-local function freezeVerdict(L, gel)
-  if gel.loading then return L.PERFPAGE_FREEZE_LOADING end
-  local d = gel.d or 0
-  if (gel.lua or 0) >= d / 2 then return L.PERFPAGE_FREEZE_VERDICT_OWN end
-  if (gel.sc or 0) >= d / 2 then return L.PERFPAGE_FREEZE_VERDICT_LUA end
-  return L.PERFPAGE_FREEZE_VERDICT_CLIENT
-end
+local SUMMARY_BANDS = {
+  "PERFPAGE_SUMMARY_BAND_1", "PERFPAGE_SUMMARY_BAND_2", "PERFPAGE_SUMMARY_BAND_3",
+  "PERFPAGE_SUMMARY_BAND_4", "PERFPAGE_SUMMARY_BAND_5",
+}
 
 local PE_PIECE_LINES = 12
 local PE_ADDON = "ProjectEbonhold"
@@ -1002,10 +1027,13 @@ local function freezePiece(L, piece)
   text = format("%s  %s", label, format(L.PERFPAGE_FREEZE_MS, format("%.1f", piece.ms or 0)))
   if kind then text = L[kind] .. "  " .. text end
   if (piece.calls or 0) > 0 then text = text .. "  " .. format(L.PERFPAGE_PIECE_CALLS, piece.calls) end
+  if piece.inc then
+    text = text .. "  " .. L.PERFPAGE_COST_WITH_CALLEES .. " " .. format(L.PERFPAGE_FREEZE_MS, format("%.1f", piece.inc))
+  end
   return text
 end
 
-local function buildFreezes(root, state)
+local function buildFreezes(_, state)
   local Bricks, L = EbonAPI.Bricks, EbonAPI.L
   local zone = state.zones.freezes
   local gap = S("kit.gap")
@@ -1024,6 +1052,9 @@ local function buildFreezes(root, state)
     block.heap = Bricks.text(block, "small", "muted")
     block.events = Bricks.text(block, "small", "muted")
     block.scene = Bricks.text(block, "small", "muted")
+    block.sheet = Bricks.text(block, "small", "muted")
+    block.trap = Bricks.text(block, "small", "muted")
+    block.outside = Bricks.text(block, "small", "muted")
     return block
   end
   local function pieceLine(block, index)
@@ -1067,6 +1098,45 @@ local function buildFreezes(root, state)
     for index = count + 1, #ui.pe do ui.pe[index]:Hide() end
     return count
   end
+  local function passageBlock(first)
+    local texts = {}
+    local ok, entry = pcall(EbonAPI.Perf.last)
+    if not ok then
+      geterrorhandler()(entry)
+      entry = nil
+    end
+    local info = EbonAPI.PerfModel.trapBlock(entry)
+    if info then
+      if info.title then
+        texts[#texts + 1] = info.title
+        for _, line in ipairs(info.lines) do texts[#texts + 1] = line end
+        for _, caller in ipairs(info.callers) do texts[#texts + 1] = caller.text end
+        if info.others then texts[#texts + 1] = info.others.text end
+      end
+      if #info.frames > 0 then
+        texts[#texts + 1] = info.framesTitle
+        for _, frame in ipairs(info.frames) do
+          texts[#texts + 1] = format("%s  %s  %s  %s", frame.name or "", frame.addon or "", frame.msText,
+            format(L.PERFPAGE_PIECE_CALLS, frame.calls or 0))
+        end
+      end
+    end
+    for index = 1, #texts do
+      local line = ui.pass[index]
+      if not line then
+        line = Bricks.text(zone, "small", "text")
+        line:SetJustifyH("LEFT")
+        ui.pass[index] = line
+      end
+      line:ClearAllPoints()
+      line:SetPoint("TOPLEFT", zone, "TOPLEFT", 0, -((first + index) * lineHeight()))
+      line:SetWidth(max(1, state.width))
+      line:SetText(texts[index])
+      line:Show()
+    end
+    for index = #texts + 1, #ui.pass do ui.pass[index]:Hide() end
+    return #texts
+  end
   local function place(text, block, row)
     text:ClearAllPoints()
     text:SetPoint("TOPLEFT", block, "TOPLEFT", 0, -(row * lineHeight()))
@@ -1085,18 +1155,40 @@ local function buildFreezes(root, state)
     block.head:SetText(format("%02d:%02d  %s  %s %s (%.0f %%)", floor(t / 60), t % 60,
       format(L.PERFPAGE_FREEZE_MS, format("%.0f", d)), L.PERFPAGE_FREEZE_LUA,
       format(L.PERFPAGE_FREEZE_MS, format("%.0f", gel.lua or 0)), d > 0 and (gel.lua or 0) / d * 100 or 0))
+    local sheet = EbonAPI.PerfModel.freezeSheet(gel)
     local flags = ""
     if gel.combat then flags = L.PERFPAGE_FREEZE_COMBAT end
     if gel.loading then
       flags = flags == "" and L.PERFPAGE_FREEZE_LOADING or (flags .. "  " .. L.PERFPAGE_FREEZE_LOADING)
     else
-      local verdict = freezeVerdict(L, gel)
+      local verdict = L[sheet.verdict]
       flags = flags == "" and verdict or (flags .. "  " .. verdict)
     end
     block.flags:ClearAllPoints()
     block.flags:SetPoint("TOPRIGHT", block, "TOPRIGHT", 0, 0)
     block.flags:SetText(flags)
     row = row + 1
+    place(block.sheet, block, row)
+    block.sheet:SetText(format("%s  %s   %s  %s", L.PERFPAGE_FREEZE_SCRIPTS,
+      format(L.PERFPAGE_FREEZE_MS, format("%.0f", sheet.scripts)), L.PERFPAGE_FREEZE_CLIENT_ONLY,
+      format(L.PERFPAGE_FREEZE_MS, format("%.0f", sheet.client))))
+    row = row + 1
+    if sheet.gsText or sheet.ppText then
+      place(block.trap, block, row)
+      block.trap:SetText(sheet.gsText and sheet.ppText and (sheet.gsText .. "   " .. sheet.ppText) or sheet.gsText or sheet.ppText)
+      block.trap:Show()
+      row = row + 1
+    else
+      block.trap:Hide()
+    end
+    if sheet.outside ~= nil then
+      place(block.outside, block, row)
+      block.outside:SetText(format("%s  %s", L.PERFPAGE_FREEZE_OUTSIDE, format(L.PERFPAGE_FREEZE_MS, format("%.0f", sheet.outside))))
+      block.outside:Show()
+      row = row + 1
+    else
+      block.outside:Hide()
+    end
     local top = gel.top or NO_ROWS
     local inside = gel.inside or NO_ROWS
     for index = 1, min(#top, FREEZE_TOP_LINES) do
@@ -1196,10 +1288,48 @@ local function buildFreezes(root, state)
     end
     return row
   end
+  local function totalLine(row, text)
+    ui.tot[row] = ui.tot[row] or Bricks.text(zone, "small", "text")
+    ui.tot[row]:ClearAllPoints()
+    ui.tot[row]:SetPoint("TOPLEFT", zone, "TOPLEFT", 0, -(row * lineHeight()))
+    ui.tot[row]:SetWidth(max(1, state.width))
+    ui.tot[row]:SetJustifyH("LEFT")
+    ui.tot[row]:SetText(text)
+    ui.tot[row]:Show()
+  end
+  local function sharePart(label, share)
+    if share == nil then return "" end
+    return format("   %s  %.0f %%", label, share * 100)
+  end
+  local function totalRows(all, first)
+    local row = 0
+    if type(all) == "table" then
+      local summary = EbonAPI.PerfModel.freezeSummary(EbonAPI.PerfData.decodeFreezeAll(all))
+      for _, group in ipairs(summary.groups) do
+        row = row + 1
+        totalLine(first + row, format("%s  %d %s  %s  %s%s%s", L[group.key], group.count, L.PERFPAGE_SUMMARY_COUNT,
+          L.PERFPAGE_SUMMARY_TOTAL_MS, format(L.PERFPAGE_FREEZE_MS, format("%.0f", group.ms)),
+          sharePart(L.PERFPAGE_SUMMARY_SCRIPTS_SHARE, group.scriptsShare),
+          sharePart(L.PERFPAGE_SUMMARY_CLIENT_SHARE, group.clientShare)))
+      end
+      for index, band in ipairs(summary.bands) do
+        row = row + 1
+        totalLine(first + row, format("%s  %d %s", L[SUMMARY_BANDS[index]], band.count, L.PERFPAGE_SUMMARY_COUNT))
+      end
+      for _, extra in ipairs({ summary.gsText or false, summary.ppText or false }) do
+        if extra then
+          row = row + 1
+          totalLine(first + row, extra)
+        end
+      end
+    end
+    for index = first + row + 1, #ui.tot do ui.tot[index]:Hide() end
+    return row
+  end
   local function draw()
     if state.view ~= "freezes" then return end
     if not ui then
-      ui = { blocks = {}, sum = {}, pe = {} }
+      ui = { blocks = {}, sum = {}, tot = {}, pe = {}, pass = {} }
       ui.head = Bricks.text(zone, "small", "muted")
       ui.head:SetPoint("TOPLEFT", zone, "TOPLEFT", 0, 0)
       ui.head:SetText(L.PERFPAGE_FREEZE_HEAD)
@@ -1222,8 +1352,10 @@ local function buildFreezes(root, state)
     local last = summaryRows(info.evc, info.evcs, L.PERFPAGE_FREEZE_SUM_COMBAT, 0)
     last = summaryRows(info.evo, info.evos, L.PERFPAGE_FREEZE_SUM_OUT, last)
     for index = last + 1, #ui.sum do ui.sum[index]:Hide() end
+    last = last + totalRows(info.all, last)
     local pieceLines = pieceBlock(snapshot.pieceStats, snapshot.rows, last + 1)
     last = last + pieceLines
+    last = last + passageBlock(last)
     y = y + last * lineHeight()
     if #list == 0 then
       ui.head:Hide()

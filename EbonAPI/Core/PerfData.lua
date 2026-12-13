@@ -490,12 +490,16 @@ function PerfData.encodeRecording(buf, opts)
   if n < 1 or count < 1 then return nil end
   local top = opts and opts.top or PerfData.FULL_TOP
   local cpu, at, heap, folders = buf.cpu, buf.at, buf.heap, buf.folder
-  local atMs, heapT, totalT = {}, {}, {}
+  local atMs, heapT, totalT, scT = {}, {}, {}, {}
   local sums, peaks, actives, cums = {}, {}, {}, {}
+  local sc = buf.sc
   for s = 1, count do
     atMs[s] = floor((at[s] - at[1]) * 1000 + 0.5)
     heapT[s] = tenths(heap[s])
     totalT[s] = 0
+    if sc then
+      scT[s] = tenths(sc[s])
+    end
   end
   for a = 1, n do
     local cum, prev, peak, active = {}, nil, 0, 0
@@ -557,6 +561,7 @@ function PerfData.encodeRecording(buf, opts)
     at = PerfData.encodeInts(secondDiff(atMs, count), count),
     heap = PerfData.encodeInts(heapT, count),
     total = PerfData.encodeInts(totalT, count),
+    sc = sc and PerfData.encodeInts(scT, count) or nil,
     names = concat(names, "|"),
     sum = plainList(sums, n),
     peak = plainList(peaks, n),
@@ -628,6 +633,10 @@ local function scaled(v, unit)
   v = num(v)
   return v and format("%d", floor(v * unit + 0.5)) or ""
 end
+local function hundredths(v)
+  local s = scaled(v, 100)
+  return s == "" and "0" or s
+end
 local function addonTitle(id)
   local _, title = GetAddOnInfo(id)
   if type(title) ~= "string" or title == "" then return id end
@@ -637,8 +646,8 @@ local function encodePieces(list)
   local out = {}
   for i = 1, #(list or {}) do
     local p = list[i]
-    out[i] = format("%s:%s:%d:%d:%s", clean(p.kind), scaled(p.ms, 100) == "" and "0" or scaled(p.ms, 100),
-      p.calls or 0, p.count or 1, cleanLabel(p.label))
+    out[i] = format("%s:%s:%d:%s:%s", clean(p.kind), hundredths(p.ms),
+      p.calls or 0, (p.count or 1) .. (num(p.inc) and ("~" .. scaled(p.inc, 100)) or ""), cleanLabel(p.label))
   end
   return table.concat(out, ",")
 end
@@ -666,7 +675,7 @@ end
 function PerfData.encodePieces(list)
   return encodePieces(list)
 end
-local function encodeFreeze(g)
+function PerfData.encodeFreeze(g)
   local flags = (g.combat and "c" or "") .. (g.loading and "l" or "") .. (g.overflow and "o" or "") .. (g.reset and "r" or "")
   local addons = {}
   for i = 1, #(g.addons or {}) do
@@ -678,14 +687,28 @@ local function encodeFreeze(g)
     encodePieces(g.top), encodePieces(g.inside), table.concat(addons, ","), scaled(g.addonsMs, 10),
     scaled(g.addonsWindow, 1), scaled(g.ev, 1), g.evTop and string.gsub(g.evTop, "[;|\r\n]", " ") or "", scaled(g.plates, 1),
     scaled(g.raid, 1), scaled(g.fps, 10), type(g.pcs) == "string" and string.gsub(g.pcs, "[;|\r\n]", " ") or "",
+    "", "", scaled(g.outside, 10),
+    scaled(g.gsMs, 10), scaled(g.ppN, 1),
   }
   local count = 14
-  for i = 15, 20 do
+  for i = 15, 25 do
     if fields[i] ~= "" then
-      count = 20
+      count = i <= 20 and math.max(count, 20) or (i <= 23 and 23 or 25)
     end
   end
   return table.concat(fields, "|", 1, count)
+end
+function PerfData.encodeFreezeAll(all)
+  local n = math.min(all.n or 0, #(all.t or {}))
+  return { n = n, t = PerfData.encodeInts(all.t, n), d = PerfData.encodeInts(all.d, n, false),
+    sc = PerfData.encodeInts(all.sc, n, false), f = PerfData.encodeInts(all.f, n, false),
+    gs = all.gs and PerfData.encodeInts(all.gs, n, false) or nil, pp = all.pp and PerfData.encodeInts(all.pp, n, false) or nil }
+end
+function PerfData.decodeFreezeAll(enc)
+  if type(enc) ~= "table" then return nil end
+  return { n = enc.n or 0, t = PerfData.decodeInts(enc.t), d = PerfData.decodeInts(enc.d, nil, false),
+    sc = PerfData.decodeInts(enc.sc, nil, false), f = PerfData.decodeInts(enc.f, nil, false),
+    gs = PerfData.decodeInts(enc.gs, nil, false), pp = PerfData.decodeInts(enc.pp, nil, false) }
 end
 local function statsList(stats)
   local list = {}
@@ -710,12 +733,12 @@ function PerfData.encodePieceStats(stats)
     for name, e in pairs(type(p.ev) == "table" and p.ev or {}) do
       if type(e) == "table" then
         events[#events + 1] = format("%s=%d=%s=%s", (string.gsub(cleanLabel(name), "[=/]", " ")), num(e.calls) or 0,
-          scaled(e.total, 100) == "" and "0" or scaled(e.total, 100), scaled(e.net, 100) == "" and "0" or scaled(e.net, 100))
+          hundredths(e.total), hundredths(e.net))
       end
     end
     table.sort(events)
-    out[i] = format("%s:%d:%s:%s:%s", cleanLabel(p.label), num(p.calls) or 0, scaled(p.total, 100) == "" and "0" or scaled(p.total, 100),
-      scaled(p.net, 100) == "" and "0" or scaled(p.net, 100), table.concat(events, "/"))
+    out[i] = format("%s:%d:%s:%s:%s", cleanLabel(p.label), num(p.calls) or 0, hundredths(p.total),
+      hundredths(p.net), table.concat(events, "/"))
   end
   return table.concat(out, ",")
 end
@@ -724,12 +747,9 @@ function PerfData.encodeFunctionTimes(list)
   for i = 1, #(list or {}) do
     local f = list[i]
     out[i] = format("%s:%s:%d:%s:%d", cleanLabel(f.owner), cleanLabel(f.name), num(f.calls) or 0,
-      scaled(f.ms, 100) == "" and "0" or scaled(f.ms, 100), f.replaced and 1 or 0)
+      hundredths(f.ms), f.replaced and 1 or 0)
   end
   return table.concat(out, ",")
-end
-function PerfData.encodeFreeze(freeze)
-  return encodeFreeze(freeze)
 end
 function PerfData.encodeFreezes(list)
   local sorted, out = {}, {}
@@ -740,9 +760,36 @@ function PerfData.encodeFreezes(list)
     return (num(a.t) or 0) < (num(b.t) or 0)
   end)
   for i = 1, #sorted do
-    out[i] = encodeFreeze(sorted[i])
+    out[i] = PerfData.encodeFreeze(sorted[i])
   end
   return table.concat(out, ";")
+end
+local function cleanTrap(text)
+  return (string.gsub(tostring(text or ""), "[|\r\n]", " "))
+end
+function PerfData.encodeTrap(report)
+  if type(report) ~= "table" then return "" end
+  local o = report.others
+  local lines = { table.concat({
+    num(report.profCalls) or 0, num(report.calls) or 0, hundredths(report.ms), hundredths(report.missMs), num(report.missN) or 0,
+    o and (num(o.n) or 0) or "", o and hundredths(o.ms) or "", o and hundredths(o.max) or "", o and (num(o.size) or 0) or "",
+    hundredths(report.profMs),
+  }, "|") }
+  for i = 1, #(report.callers or {}) do
+    local c = report.callers[i]
+    lines[#lines + 1] = table.concat({
+      cleanTrap(c.who), num(c.n) or 0, hundredths(c.ms), hundredths(c.max), num(c.size) or 0, c.pat and cleanTrap(c.pat) or "",
+    }, "|")
+  end
+  return table.concat(lines, "\n")
+end
+function PerfData.encodeFrames(list)
+  local out = {}
+  for i = 1, #(list or {}) do
+    local c = list[i]
+    out[i] = format("%s:%s:%s:%d", cleanLabel(c.name), cleanLabel(c.addon), hundredths(c.ms), num(c.calls) or 0)
+  end
+  return table.concat(out, ",")
 end
 local function label(raw)
   local L = EbonAPI.L or {}
@@ -760,18 +807,25 @@ local function decodePieces(text, window)
   for item in string.gmatch(text or "", "[^,]+") do
     local kind, ms, calls, count, raw = string.match(item, "^([^:]*):([^:]*):([^:]*):([^:]*):(.*)$")
     if kind then
+      local base, inc = string.match(count, "^([^~]*)~(.*)$")
+      if base then count = base end
       local v = (tonumber(ms) or 0) / 100
       out[#out + 1] = { label = label(raw), kind = kind, ms = v, calls = tonumber(calls) or 0, count = tonumber(count) or 1,
+        inc = unit(inc, 100),
         rate = (window > 0 and (v > 0 or kind ~= "rest")) and v / window or nil }
     end
   end
   return out
 end
-local function decodeRow(lines, at, window, totalMs)
+local function fields(line)
   local f = {}
-  for field in string.gmatch(lines[at] .. "|", "([^|]*)|") do
+  for field in string.gmatch(line .. "|", "([^|]*)|") do
     f[#f + 1] = field
   end
+  return f
+end
+local function decodeRow(lines, at, window, totalMs)
+  local f = fields(lines[at])
   local ms = unit(f[5], 10)
   local row = { id = f[2], title = f[3] ~= "" and f[3] or addonTitle(f[2]), own = f[4] == "1", ms = ms, memKB = unit(f[6], 10), growth = unit(f[7], 100),
     peak = unit(f[8], 10), growthPeak = unit(f[9], 100), msRaw = unit(f[10], 10), kind = "addon", core = f[1] == "c",
@@ -809,7 +863,7 @@ end
 function PerfData.decodePieces(text, window)
   return decodePieces(text, window or 0)
 end
-local function decodeStats(text)
+function PerfData.decodePieceStats(text)
   local list = {}
   for item in string.gmatch(text or "", "[^,]+") do
     local name, calls, total, net, events = string.match(item, "^(.*):(%d+):(%-?%d+):(%-?%d+):(.*)$")
@@ -822,9 +876,6 @@ local function decodeStats(text)
     end
   end
   return list
-end
-function PerfData.decodePieceStats(text)
-  return decodeStats(text)
 end
 function PerfData.decodeFunctionTimes(text)
   local list = {}
@@ -847,10 +898,7 @@ local function decodeFreezePieces(text)
   return out
 end
 local function decodeFreeze(line)
-  local f = {}
-  for field in string.gmatch(line .. "|", "([^|]*)|") do
-    f[#f + 1] = field
-  end
+  local f = fields(line)
   local flags = f[6] or ""
   local addons = {}
   for item in string.gmatch(f[12] or "", "[^,]+") do
@@ -870,12 +918,45 @@ local function decodeFreeze(line)
     addonsMs = unit(f[13], 10), addonsWindow = unit(f[14], 1),
     ev = unit(f[15], 1), evTop = (f[16] or "") ~= "" and f[16] or nil, plates = unit(f[17], 1), raid = unit(f[18], 1),
     fps = unit(f[19], 10), pcs = decodeFreezePieces(f[20]),
+    outside = unit(f[23], 10),
+    gsMs = unit(f[24], 10), ppN = unit(f[25], 1),
   }
 end
 function PerfData.decodeFreezes(text)
   local out = {}
   for line in string.gmatch(text or "", "[^;]+") do
     out[#out + 1] = decodeFreeze(line)
+  end
+  return out
+end
+function PerfData.decodeTrap(text)
+  if type(text) ~= "string" or text == "" then return nil end
+  local lines = {}
+  for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+    lines[#lines + 1] = line
+  end
+  local h = fields(lines[1])
+  local out = { profCalls = tonumber(h[1]) or 0, calls = tonumber(h[2]) or 0, ms = (tonumber(h[3]) or 0) / 100,
+    missMs = (tonumber(h[4]) or 0) / 100, missN = tonumber(h[5]) or 0, profMs = (h[10] or "") ~= "" and (tonumber(h[10]) or 0) / 100 or nil, callers = {} }
+  if (h[6] or "") ~= "" then
+    out.others = { n = tonumber(h[6]) or 0, ms = (tonumber(h[7]) or 0) / 100, max = (tonumber(h[8]) or 0) / 100, size = tonumber(h[9]) or 0 }
+  end
+  for i = 2, #lines do
+    local f = fields(lines[i])
+    if f[1] and f[2] then
+      out.callers[#out.callers + 1] = { who = f[1], n = tonumber(f[2]) or 0, ms = (tonumber(f[3]) or 0) / 100,
+        max = (tonumber(f[4]) or 0) / 100, size = tonumber(f[5]) or 0, pat = (f[6] or "") ~= "" and f[6] or nil }
+    end
+  end
+  return out
+end
+function PerfData.decodeFrames(text)
+  local out = {}
+  for item in string.gmatch(text or "", "[^,]+") do
+    local name, addon, ms, calls = string.match(item, "^([^:]*):([^:]*):(%-?%d+):(%d+)$")
+    if name then
+      out[#out + 1] = { name = name, addon = addon, ms = tonumber(ms) / 100, calls = tonumber(calls) }
+    end
   end
   return out
 end
@@ -917,7 +998,7 @@ function PerfData.entryPieceStats(entry)
     return statsList(entry.pp)
   end
   return cached(entry, "pp", function()
-    return type(entry.pp) == "string" and decodeStats(entry.pp) or nil
+    return type(entry.pp) == "string" and PerfData.decodePieceStats(entry.pp) or nil
   end)
 end
 function PerfData.entryFunctionTimes(entry)

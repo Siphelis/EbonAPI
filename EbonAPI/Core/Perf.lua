@@ -23,6 +23,10 @@ local cpuSince = started
 local function uiKB()
   local ok, kb = pcall(collectgarbage, "count")
 
+  if not ok then
+    geterrorhandler()(kb)
+  end
+
   return ok and kb or 0
 end
 
@@ -466,7 +470,11 @@ end
 function Perf.gcAll()
   local before = uiKB()
 
-  pcall(collectgarbage, "collect")
+  local ok, err = pcall(collectgarbage, "collect")
+
+  if not ok then
+    geterrorhandler()(err)
+  end
 
   return before, uiKB()
 end
@@ -696,7 +704,7 @@ local runGrowth = {}
 local scratchRun = {}
 local blocked = nil
 local pending = nil
-local hist = { slices = {}, prevMs = {}, prevMem = {}, prevAt = nil }
+local hist = { slices = {}, prevCpu = {}, prevMem = {}, prevAt = nil }
 
 function Perf.eachTracked(fn)
   for owner, list in pairs(tracked) do
@@ -733,7 +741,11 @@ end
 local function writeProfiler(value)
   if inCombat() then return false end
 
-  local ok = pcall(SetCVar, CVAR, value)
+  local ok, err = pcall(SetCVar, CVAR, value)
+
+  if not ok then
+    geterrorhandler()(err)
+  end
 
   if ok and value == OFF then
     local acc = account()
@@ -751,7 +763,7 @@ local Instr = { active = false }
 local Frz = { selfMs = 0 }
 
 local Rec = { active = false, n = 0, count = 0, memCount = 0, cap = 0, memCap = 0, dropped = 0, index = {}, folder = {},
-  at = {}, heap = {}, cpu = {}, memAt = {}, mem = {} }
+  at = {}, heap = {}, cpu = {}, sc = {}, fresh = {}, memAt = {}, mem = {} }
 
 local function stopSampling()
   Rec.active = false
@@ -767,12 +779,13 @@ end
 
 local function clearHistory()
   clear(hist.slices)
-  clear(hist.prevMs)
+  clear(hist.prevCpu)
   clear(hist.prevMem)
   hist.prevAt = nil
 end
 
 local function clearRun()
+  Perf.trapStop()
   stopSampling()
   Frz.clear()
   clearHistory()
@@ -858,6 +871,8 @@ function Perf.weight(value, depth)
   return bytes
 end
 
+Perf.MAX_RUNS = 3
+
 function Perf.keepRun(entry)
   local acc = account()
 
@@ -866,6 +881,10 @@ function Perf.keepRun(entry)
   end
 
   table.insert(acc.perfRuns, 1, entry)
+
+  while #acc.perfRuns > Perf.MAX_RUNS do
+    table.remove(acc.perfRuns)
+  end
 
   return entry
 end
@@ -928,7 +947,7 @@ local function recordSlice(t)
 
     for folder, ms in pairs(scratchRun) do
       if folder ~= TOTAL_KEY then
-        slice.cpu[folder] = math.max(0, ms - (hist.prevMs[folder] or 0)) / dt
+        slice.cpu[folder] = math.max(0, ms - (hist.prevCpu[folder] or 0)) / dt
       end
     end
 
@@ -947,11 +966,11 @@ local function recordSlice(t)
     end
   end
 
-  clear(hist.prevMs)
+  clear(hist.prevCpu)
   clear(hist.prevMem)
 
   for folder, ms in pairs(scratchRun) do
-    hist.prevMs[folder] = ms
+    hist.prevCpu[folder] = ms
   end
 
   for folder, kb in pairs(hist.nowMem) do
@@ -1032,7 +1051,10 @@ local WEAK_KEYS = { __mode = "k" }
 local S = { stamp = 1, touchedN = 0, overflow = false, touched = {}, handTouched = {}, handTouchedN = 0, handSlots = {},
   handPool = {}, handUsed = 0, tickSlots = {}, tickN = 0, curTop = nil, probes = 0, frzActive = false, frzPrimed = false,
   frzCarry = 0, frzStartAt = 0, frzLastHeap = 0, keptList = {}, rootFrame = {}, rootName = {}, rootDelta = {}, rootBase = {},
-  rootSeen = {}, rootN = 0, rootMode = "off", rootPassMs = 0, cpuPrev = {}, frzN = 0, frzSum = 0,
+  rootSeen = {}, rootN = 0, rootMode = "off", rootPassMs = 0, frzN = 0, frzSum = 0,
+  pend = {}, pendFrom = {}, pendEnd = {}, pendN = 0, all = { n = 0, t = {}, d = {}, sc = {}, f = {}, gs = {}, pp = {} }, lastAll = nil,
+  gsLast = 0, ppLast = 0,
+  frzLastClock = 0, frzLastAt = 0,
   hookIndex = {}, hookList = {}, hookN = 0, hookNest = {}, hookNestN = 0, orph = {}, orphN = 0, clockMark = nil,
   evFrame = {}, evNames = {}, evN = 0, evCost = 0, evSess = { {}, {} }, evSecs = { 0, 0 }, evOut = {}, evPick = {}, evBest = {},
   evScratch = {}, frzFps = nil, modSlots = setmetatable({}, WEAK_KEYS), modList = {}, modIndex = {}, modOther = nil,
@@ -1847,6 +1869,7 @@ local function syncFz()
   if fz then
     fz.n, fz.sum, fz.kept, fz.self, fz.roots = S.frzN, S.frzSum, #S.keptList, Frz.selfMs, S.rootMode
     fz.pass = math.floor(S.rootPassMs * 1000 + 0.5)
+    fz.all = PerfData.encodeFreezeAll(S.all)
   end
 end
 
@@ -1876,63 +1899,92 @@ local function windowContext(g)
 end
 
 local FREEZE_LOAD_GUARD = 2
+local FREEZE_ALL_CAP = 4000
 
-local function addonDeltas(g)
+local function keptSlot(g)
+  for i = 1, #S.keptList do
+    if S.keptList[i] == g then return i end
+  end
+
+  return nil
+end
+
+local function reencode(g)
+  local lines = S.runFz and S.runFz.list
+  local slot = keptSlot(g)
+
+  if slot and lines then
+    lines[slot] = PerfData.encodeFreeze(g)
+  end
+end
+
+local function completeGel(g, from, s)
   local n = Rec.n
-
-  if n <= 0 or not profiling() then return end
-
-  refreshCpu()
-
-  local at = now()
-  local from = at - g.d / 1000
   local row = nil
 
-  for r = Rec.count, 1, -1 do
-    if Rec.at[r] <= from then
+  for r = s - 1, 1, -1 do
+    if Rec.fresh[r] == 1 and Rec.at[r] <= from then
       row = r
 
       break
     end
   end
 
-  if row == nil and S.gelAt == nil and Rec.count > 0 then
-    row = 1
-  end
+  if not row or not keptSlot(g) then return end
 
-  local useRec = row ~= nil and (S.gelAt == nil or S.gelAt > from or Rec.at[row] > S.gelAt)
-  local base = useRec and (row - 1) * n or nil
-  local baseAt = useRec and Rec.at[row] or S.gelAt
   local list, total = {}, 0
+  local cur, prev = (s - 1) * n, (row - 1) * n
 
   for a = 1, n do
-    local cur = GetAddOnCPUUsage(Rec.index[a]) or 0
-    local before = useRec and Rec.cpu[base + a] or S.cpuPrev[a]
+    local delta = Rec.cpu[cur + a] - Rec.cpu[prev + a]
 
-    if baseAt and before then
-      local delta = cur - before
+    total = total + delta
 
-      total = total + delta
-
-      if delta > 0 then
-        list[#list + 1] = { id = Rec.folder[a], ms = delta }
-      end
+    if delta > 0 then
+      list[#list + 1] = { id = Rec.folder[a], ms = delta }
     end
-
-    S.cpuPrev[a] = cur
   end
 
-  S.gelAt = at
+  table.sort(list, byMs)
 
-  if baseAt then
-    table.sort(list, byMs)
-
-    for i = #list, LIMITS.freezePieces + 1, -1 do
-      list[i] = nil
-    end
-
-    g.addons, g.addonsMs, g.addonsWindow = list, total, (at - baseAt) * 1000
+  for i = #list, LIMITS.freezePieces + 1, -1 do
+    list[i] = nil
   end
+
+  g.addons, g.addonsMs, g.addonsWindow = list, total, (Rec.at[s] - Rec.at[row]) * 1000
+
+  if GetScriptCPUUsage then
+    local outside = Rec.sc[s] - Rec.sc[row] - total
+
+    g.outside = outside > 0 and outside or 0
+  end
+
+  reencode(g)
+end
+
+function Frz.settle(s)
+  local waiting = S.pendN
+
+  if waiting == 0 then return end
+
+  local keep = 0
+
+  for i = 1, waiting do
+    local g, from, to = S.pend[i], S.pendFrom[i], S.pendEnd[i]
+
+    if Rec.at[s] < to then
+      keep = keep + 1
+      S.pend[keep], S.pendFrom[keep], S.pendEnd[keep] = g, from, to
+    else
+      completeGel(g, from, s)
+    end
+  end
+
+  for i = waiting, keep + 1, -1 do
+    S.pend[i], S.pendFrom[i], S.pendEnd[i] = nil, nil, nil
+  end
+
+  S.pendN = keep
 end
 
 function Frz.topEvents(counts, names, n, limit)
@@ -1988,6 +2040,8 @@ function Frz.context(g)
   g.ev, g.evTop = total, Frz.topEvents(S.evFrame, S.evNames, S.evN, 5)
   g.fps = GetFramerate and S.frzFps or nil
 
+  g.gsMs, g.ppN = S.gsDelta, S.ppDelta
+
   local raid = GetNumRaidMembers and GetNumRaidMembers() or 0
 
   if raid <= 0 then
@@ -2012,8 +2066,8 @@ function Frz.context(g)
   end
 end
 
-function Frz.record(d, sc, hd)
-  local g = { t = now() - S.frzStartAt, d = d, sc = sc, hd = hd, combat = inCombat(), overflow = S.overflow }
+function Frz.record(d, sc, hd, jumped, from, at)
+  local g = { t = at - S.frzStartAt, d = d, sc = sc, hd = hd, combat = inCombat(), overflow = S.overflow }
   local pieces = {}
   local loop = 0
 
@@ -2086,7 +2140,7 @@ function Frz.record(d, sc, hd)
 
   g.loading = (row ~= nil and row.stamp ~= nil and row.stamp >= S.stamp - 1)
     or (S.frzReload and g.t - d / 1000 < FREEZE_LOAD_GUARD) or false
-  g.reset = lua > d * 1.02 + 1
+  g.reset = jumped or lua > d * 1.02 + 1
   g.lua, g.top, g.inside = lua, top, inside
 
   local top = pieceCall("top", LIMITS.freezePieces)
@@ -2098,9 +2152,21 @@ function Frz.record(d, sc, hd)
 
   g.pcs = concat(parts, ",")
   windowContext(g)
-  addonDeltas(g)
   Frz.context(g)
   S.frzN, S.frzSum = S.frzN + 1, S.frzSum + d
+
+  local all = S.all
+  local n = all.n + 1
+
+  if n <= FREEZE_ALL_CAP then
+    all.n = n
+    all.t[n], all.d[n], all.sc[n] = math.floor(g.t * 10 + 0.5), math.floor(d + 0.5), math.floor((sc or 0) + 0.5)
+    all.f[n] = (g.combat and 1 or 0) + (g.loading and 2 or 0)
+    all.gs[n], all.pp[n] = math.floor((g.gsMs or 0) * 10 + 0.5), g.ppN or 0
+    S.lastAll = n
+  else
+    S.lastAll = nil
+  end
 
   local line = PerfData.encodeFreeze(g)
   local lines = S.runFz and S.runFz.list
@@ -2122,7 +2188,7 @@ function Frz.record(d, sc, hd)
     end
   end
 
-  S.lastFz, S.lastFzSlot = g, slotIndex
+  S.lastFz = g
 
   if slotIndex then
     S.keptList[slotIndex] = g
@@ -2130,13 +2196,184 @@ function Frz.record(d, sc, hd)
     if lines then
       lines[slotIndex] = line
     end
+
+    if Rec.n > 0 then
+      local p = S.pendN + 1
+
+      S.pendN = p
+      S.pend[p], S.pendFrom[p], S.pendEnd[p] = g, from, at
+    end
   end
 
   syncFz()
 end
 
+local Tr = { on = false, posed = false, ppPosed = false, started = false, orig = nil, read = nil, ms0 = 0, calls0 = 0, msB = 0, callsB = 0,
+  n = 0, ms = 0, missN = 0, missMs = 0, pp = 0, callers = {}, callerN = 0, others = nil }
+
+Perf.TRAP_NOTABLE_MS = 2
+Perf.TRAP_NOTABLE_BYTES = 4096
+Perf.TRAP_MAX_CALLERS = 200
+Perf.TRAP_PATTERN_CHARS = 48
+
+local function noRead()
+  return 0, 0
+end
+
+local function trapNote(stack, dms, size, pat)
+  local who = "?"
+
+  for line in string.gmatch(stack or "", "[^\n]+") do
+    if strsub(line, 1, 3) ~= "[C]" then
+      who = strsub(line, 1, 120)
+
+      break
+    end
+  end
+
+  pat = type(pat) == "string" and strsub(pat, 1, Perf.TRAP_PATTERN_CHARS) or nil
+
+  local e = Tr.callers[who]
+
+  if not e then
+    if Tr.callerN >= Perf.TRAP_MAX_CALLERS then
+      local o = Tr.others
+
+      if not o then
+        o = { n = 0, ms = 0, max = 0, size = 0 }
+        Tr.others = o
+      end
+
+      o.n, o.ms = o.n + 1, o.ms + dms
+      o.max = dms > o.max and dms or o.max
+      o.size = size > o.size and size or o.size
+
+      return
+    end
+
+    e = { who = who, n = 0, ms = 0, max = 0, size = -1 }
+    Tr.callers[who] = e
+    Tr.callerN = Tr.callerN + 1
+  end
+
+  e.n, e.ms = e.n + 1, e.ms + dms
+  e.max = dms > e.max and dms or e.max
+
+  if size > e.size then
+    e.size, e.pat = size, pat
+  end
+end
+
+function Perf.trapHook(subject, pattern)
+  if not Tr.on then return end
+
+  local ms, calls = Tr.read(Tr.orig, false)
+
+  ms, calls = ms or 0, calls or 0
+
+  local dc, dms = calls - Tr.calls0, ms - Tr.ms0
+
+  Tr.ms0, Tr.calls0 = ms, calls
+
+  if dc > 1 then
+    Tr.missN, Tr.missMs = Tr.missN + dc, Tr.missMs + dms
+
+    return
+  end
+
+  Tr.n, Tr.ms = Tr.n + 1, Tr.ms + dms
+
+  local size = type(subject) == "string" and #subject or 0
+
+  if dms < Perf.TRAP_NOTABLE_MS and size < Perf.TRAP_NOTABLE_BYTES then return end
+
+  trapNote(debugstack(2, 4, 0), dms, size, pattern)
+end
+
+function Perf.ppHook()
+  if Tr.on then
+    Tr.pp = Tr.pp + 1
+  end
+end
+
+function Perf.trapPose()
+  if not Tr.posed then
+    Tr.posed = true
+    Tr.orig = string.gsub
+
+    if _G.gsub then
+      hooksecurefunc("gsub", Perf.trapHook)
+    end
+
+    hooksecurefunc(string, "gsub", Perf.trapHook)
+  end
+
+  if not Tr.ppPosed and type(PrimaryProfession_Update) == "function" then
+    Tr.ppPosed = true
+    hooksecurefunc("PrimaryProfession_Update", Perf.ppHook)
+  end
+end
+
+function Perf.trapPrepare()
+  local data = account().perfRun
+
+  if type(data) == "table" and data.phase == PHASE_ARMED then
+    Perf.trapPose()
+  end
+end
+
+function Perf.trapStart()
+  Perf.trapPose()
+
+  Tr.read = GetFunctionCPUUsage or noRead
+  Tr.ms0, Tr.calls0 = Tr.read(Tr.orig, false)
+  Tr.ms0, Tr.calls0 = Tr.ms0 or 0, Tr.calls0 or 0
+  Tr.msB, Tr.callsB = Tr.ms0, Tr.calls0
+  Tr.n, Tr.ms, Tr.missN, Tr.missMs, Tr.pp = 0, 0, 0, 0, 0
+  Tr.callers, Tr.callerN, Tr.others = {}, 0, nil
+  Tr.started, Tr.on = true, true
+end
+
+function Perf.trapStop()
+  Tr.on = false
+end
+
+function Perf.trapTotals()
+  if not Tr.started then return nil end
+
+  local ms, calls = Tr.read(Tr.orig, false)
+
+  return (ms or 0) - Tr.msB, (calls or 0) - Tr.callsB
+end
+
+function Perf.ppCount()
+  return Tr.pp
+end
+
+local function byTrapMs(a, b)
+  if a.ms ~= b.ms then return a.ms > b.ms end
+
+  return a.who < b.who
+end
+
+function Perf.trapReport()
+  local list = {}
+
+  for _, e in pairs(Tr.callers) do
+    list[#list + 1] = e
+  end
+
+  table.sort(list, byTrapMs)
+
+  local profMs, profCalls = Perf.trapTotals()
+
+  return { profCalls = profCalls or 0, profMs = profMs or 0, calls = Tr.n, ms = Tr.ms, missMs = Tr.missMs, missN = Tr.missN,
+    callers = list, others = Tr.others }
+end
+
 local function frzTick(_, elapsed)
   local t0, r0 = clock(), excludedAll
+  local at = now()
   local heap = collectgarbage("count")
   local sc = GetScriptCPUUsage and GetScriptCPUUsage() or nil
 
@@ -2153,25 +2390,38 @@ local function frzTick(_, elapsed)
     if not late.loading and event ~= nil and event.stamp == S.stamp then
       late.loading = true
 
-      local slot, lines = S.lastFzSlot, S.runFz and S.runFz.list
-
-      if slot and lines and S.keptList[slot] == late then
-        lines[slot] = PerfData.encodeFreeze(late)
+      if S.lastAll then
+        S.all.f[S.lastAll] = S.all.f[S.lastAll] + 2
       end
+
+      reencode(late)
     end
+  end
+
+  local scDelta = (sc and S.frzLastSc) and sc - S.frzLastSc or nil
+
+  local gsNow, ppNow = Perf.trapTotals(), Tr.pp
+
+  if gsNow then
+    local dg, dp = gsNow - S.gsLast, ppNow - S.ppLast
+
+    S.gsDelta, S.ppDelta = dg > 0 and dg or 0, dp > 0 and dp or 0
+    S.gsLast, S.ppLast = gsNow, ppNow
   end
 
   if S.frzPrimed then
     S.evCost = S.evCost + (pieceCall("takeCost") or 0)
 
-    local d = elapsed * 1000 - S.frzCarry - S.evCost
+    local gap = t0 - S.frzLastClock
+    local jumped = gap < 0
+    local d = (jumped and elapsed * 1000 or gap) - S.frzCarry - S.evCost
 
     if d >= LIMITS.freezeMs then
-      Frz.record(d, (sc and S.frzLastSc) and sc - S.frzLastSc or nil, heap - S.frzLastHeap)
+      Frz.record(d, scDelta, heap - S.frzLastHeap, jumped, S.frzLastAt, at)
     end
   end
 
-  S.frzPrimed, S.frzLastHeap, S.frzLastSc = true, heap, sc
+  S.frzPrimed, S.frzLastHeap, S.frzLastSc, S.frzLastClock, S.frzLastAt = true, heap, sc, t0, at
 
   for i = 1, S.evN do
     S.evFrame[S.evNames[i]] = 0
@@ -2243,9 +2493,21 @@ function Frz.start()
   end
 
   S.frzN, S.frzSum, Frz.selfMs = 0, 0, 0
-  S.frzStartAt, S.gelAt = now(), nil
+  S.frzStartAt = now()
   S.frzReload, S.reloaded, S.lastFz = S.reloaded, nil, nil
   S.frzPrimed, S.frzCarry = false, 0
+  clear(S.pend)
+  clear(S.pendFrom)
+  clear(S.pendEnd)
+  clear(S.all.t)
+  clear(S.all.d)
+  clear(S.all.sc)
+  clear(S.all.f)
+  clear(S.all.gs)
+  clear(S.all.pp)
+  S.pendN, S.all.n, S.lastAll = 0, 0, nil
+  S.gsLast, S.ppLast, S.gsDelta, S.ppDelta = Perf.trapTotals() or 0, Perf.ppCount(), nil, nil
+  S.frzLastClock, S.frzLastAt = 0, 0
   clear(S.evFrame)
   clear(S.evSess[1])
   clear(S.evSess[2])
@@ -2277,7 +2539,7 @@ function Frz.start()
   S.runFz = nil
 
   if type(data) == "table" then
-    S.runFz = { fmt = 1, th = LIMITS.freezeMs, n = 0, sum = 0, kept = 0, pass = 0, roots = S.rootMode, self = 0, list = {} }
+    S.runFz = { fmt = 2, th = LIMITS.freezeMs, n = 0, sum = 0, kept = 0, pass = 0, roots = S.rootMode, self = 0, list = {} }
     data.fz = S.runFz
     syncFz()
   end
@@ -2310,10 +2572,11 @@ end
 function Frz.entry()
   if not S.runFz then return nil end
 
-  return { fmt = 1, th = LIMITS.freezeMs, n = S.frzN, sum = S.frzSum, kept = #S.keptList, pass = math.floor(S.rootPassMs * 1000 + 0.5),
+  return { fmt = 2, th = LIMITS.freezeMs, n = S.frzN, sum = S.frzSum, kept = #S.keptList, pass = math.floor(S.rootPassMs * 1000 + 0.5),
     roots = S.rootMode, self = Frz.selfMs, list = PerfData.encodeFreezes(S.keptList),
     evc = Frz.topEvents(S.evSess[2], nil, 0, 10), evo = Frz.topEvents(S.evSess[1], nil, 0, 10),
-    evcs = math.floor(S.evSecs[2] * 10 + 0.5) / 10, evos = math.floor(S.evSecs[1] * 10 + 0.5) / 10 }
+    evcs = math.floor(S.evSecs[2] * 10 + 0.5) / 10, evos = math.floor(S.evSecs[1] * 10 + 0.5) / 10,
+    all = PerfData.encodeFreezeAll(S.all) }
 end
 
 function Frz.clear()
@@ -2326,10 +2589,9 @@ function Frz.clear()
 
   clear(S.rootBase)
   clear(S.rootSeen)
-  clear(S.cpuPrev)
   S.rootN, S.rootMode, S.rootPassMs = 0, "off", 0
   S.frzN, S.frzSum, Frz.selfMs = 0, 0, 0
-  S.gelAt, S.runFz = nil, nil
+  S.runFz = nil
 end
 end
 
@@ -2552,6 +2814,8 @@ function Rec.start(duration)
   recordFill(Rec.at, Rec.cap)
   recordFill(Rec.heap, Rec.cap)
   recordFill(Rec.cpu, Rec.cap * n)
+  recordFill(Rec.sc, Rec.cap)
+  recordFill(Rec.fresh, Rec.cap)
   recordFill(Rec.memAt, Rec.memCap)
   recordFill(Rec.mem, Rec.memCap * n)
   Rec.count, Rec.memCount, Rec.dropped = 0, 0, 0
@@ -2570,6 +2834,8 @@ function Rec.release()
   clear(Rec.at)
   clear(Rec.heap)
   clear(Rec.cpu)
+  clear(Rec.sc)
+  clear(Rec.fresh)
   clear(Rec.memAt)
   clear(Rec.mem)
 end
@@ -2597,6 +2863,12 @@ function Rec.sample(withMemory)
   end
 
   Rec.at[s], Rec.heap[s], Rec.count = t, collectgarbage("count"), s
+  Rec.sc[s] = GetScriptCPUUsage and GetScriptCPUUsage() or 0
+
+  if lastCpuRefreshAt == t then
+    Rec.fresh[s] = 1
+    Frz.settle(s)
+  end
 
   local m = Rec.memCount + 1
 
@@ -2635,6 +2907,7 @@ function Perf.recording()
 end
 
 local function startRun()
+  Perf.trapStart()
   Perf.resetAll(true)
   clear(runPeaks)
   clear(runGrowth)
@@ -2690,7 +2963,18 @@ end
 function Perf.enableProfiler(seconds, opts)
   if profiling() then return Perf.begin(seconds, opts) end
 
-  if inCombat() or not pcall(SetCVar, CVAR, ON) then
+  local combat = inCombat()
+  local ok, err = true, nil
+
+  if not combat then
+    ok, err = pcall(SetCVar, CVAR, ON)
+  end
+
+  if not ok then
+    geterrorhandler()(err)
+  end
+
+  if combat or not ok then
     blocked = true
     pending = seconds
 
@@ -2728,7 +3012,7 @@ function Perf.disableProfiler()
   return true
 end
 
-Perf.PURGED_KEYS = { "perfLast", "perfReports", "perfRuns" }
+Perf.PURGED_KEYS = { "perfLast", "perfReports" }
 
 function Perf.purgeLegacy()
   local acc = account()
@@ -2991,7 +3275,13 @@ local function correctForInstrument(snap, extra, record)
   record.cpuOwnCorrectedMs = math.max(0, record.cpuOwnMs - instrumentMs)
 end
 
-local function complete(startedMs, startedWall, scanned)
+local function haltSampling()
+  Rec.sample(true)
+  stopSampling()
+  sampleRun()
+end
+
+local function complete(startedMs, startedWall, scanned, interrupted)
   local data = account().perfRun
   local result = scanned and scanResult() or {}
 
@@ -3040,6 +3330,10 @@ local function complete(startedMs, startedWall, scanned)
     ua = PerfData.encodePieces(trimPieces(result.unattributed or {}, LIMITS.unattributedKept, window)),
     pp = PerfData.encodePieceStats(pieceCall("stats")),
     ft = PerfData.encodeFunctionTimes(timedList()),
+    gs = PerfData.encodeTrap(Perf.trapReport()),
+    fc = PerfData.encodeFrames(result.frames),
+    interrupted = interrupted and true or nil,
+    scanMissed = (interrupted and data.scan) and true or nil,
     cards = pieceCall("cards"),
     stats = { frames = stats.frames, tables = stats.tables, functions = stats.functions, ms = stats.ms },
   })
@@ -3051,7 +3345,20 @@ local function complete(startedMs, startedWall, scanned)
   data.phase = PHASE_DONE
   data.fz = nil
   clearRun()
-  say(L.PERFPAGE_RUN_DONE)
+
+  if not interrupted then
+    say(L.PERFPAGE_RUN_DONE)
+  end
+end
+
+local function closeRun(...)
+  local ok, err = pcall(complete, ...)
+
+  if not ok then
+    geterrorhandler()(err)
+  end
+
+  return ok
 end
 
 function Perf.finish()
@@ -3059,9 +3366,7 @@ function Perf.finish()
 
   if type(data) ~= "table" or data.phase ~= PHASE_RUNNING then return false end
 
-  Rec.sample(true)
-  stopSampling()
-  sampleRun()
+  haltSampling()
 
   local startedMs = nil
 
@@ -3086,7 +3391,7 @@ function Perf.finish()
     local started = scan.start(function(_, cancelled)
       if data.phase ~= PHASE_SCANNING then return end
 
-      if cancelled or not pcall(complete, startedMs, startedWall, true) then
+      if cancelled or not closeRun(startedMs, startedWall, true) then
         abort()
       end
     end)
@@ -3094,10 +3399,24 @@ function Perf.finish()
     if not started and data.phase == PHASE_SCANNING then
       abort()
     end
-  elseif not pcall(complete, startedMs, startedWall, false) then
+  elseif not closeRun(startedMs, startedWall, false) then
     abort()
   end
 
   return true
 end
+
+function Perf.saveInterrupted()
+  local data = account().perfRun
+
+  if type(data) ~= "table" or (data.phase ~= PHASE_RUNNING and data.phase ~= PHASE_SCANNING) then return false end
+
+  if data.phase == PHASE_RUNNING then
+    haltSampling()
+  end
+
+  return closeRun(nil, runStart, false, true)
+end
+
+EbonAPI.Bus.on("PLAYER_LOGOUT", Perf.saveInterrupted, "EbonAPI")
 end

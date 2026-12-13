@@ -11,14 +11,14 @@ local Handle = EbonAPI.Handle
 local Map = EbonAPI.Bridge.Map
 
 local type, tonumber, tostring, error, pcall = type, tonumber, tostring, error, pcall
-local match, find, lower, len, sub = string.match, string.find, string.lower, string.len, string.sub
+local match, find, lower, len, sub, gsub = string.match, string.find, string.lower, string.len, string.sub, string.gsub
 local ceil = math.ceil
 local concat = table.concat
+local insert, remove = table.insert, table.remove
 
 local NAME = "ebonapi"
 local TAG = "EA1"
 local GROUP_TAG = "EA2"
--- Off while 2.1.x clients are around: they reject EA2 lines. Turn on when the client moves to the PTR.
 local GROUPING = false
 local PACKET_MAX = 16
 local ASSEMBLY_TIMEOUT = 30
@@ -27,9 +27,6 @@ local JOIN_TICK = 1
 local JOIN_RETRY = 10
 local JOIN_WARN = 3
 
--- The client rejoins the channels of the last session on its own, seconds after login; a /join
--- sent before registers the channel twice and breaks outgoing chat (worldChannel_service.lua:
--- 104-126 of ProjectEbonhold). The first /join waits for that, at most RESTORE_WAIT seconds.
 local RESTORE_WAIT = 30
 
 Channel.NAME = NAME
@@ -50,9 +47,10 @@ local warned = false
 local restoreUntil = 0
 local serial = 0
 local baseName = Queue.baseName
+local legacyFn = nil
 
 Channel.received = 0
-Channel.drops = { tag = 0, bounds = 0, expired = 0 }
+Channel.drops = { tag = 0, bounds = 0, expired = 0, code = 0 }
 
 local drops = Channel.drops
 
@@ -93,16 +91,43 @@ local function keyFor(addon, op)
   return addon .. ":" .. op
 end
 
-local function checkAddon(addon, who)
+local function checkAddon(addon, who, level)
   if type(addon) ~= "string" or not match(addon, "^[%w_]+$") then
-    error(who .. ' expects an addon name (letters, digits and "_"), got ' .. tostring(addon), 3)
+    error(who .. ' expects an addon name (letters, digits and "_"), got ' .. tostring(addon), level or 3)
   end
 end
 
-local function checkOp(op, who, addon)
+local function checkOp(op, who, addon, level)
   if type(op) ~= "string" or not match(op, "^%w+$") then
-    error(who .. " expects an alphanumeric op for " .. addon .. ", got " .. tostring(op), 3)
+    error(who .. " expects an alphanumeric op for " .. addon .. ", got " .. tostring(op), level or 3)
   end
+end
+
+local encodes = { ["."] = "!0", ["!"] = "!1" }
+local decodes = { ["!0"] = ".", ["!1"] = "!" }
+
+local function encode(body)
+  return (gsub(body, "[%.!]", encodes))
+end
+
+local function decode(body)
+  if find(body, "![^01]") or find(body, "!$") then
+    return nil
+  end
+
+  return (gsub(body, "![01]", decodes))
+end
+
+function Channel.onLegacy(fn)
+  if type(fn) ~= "function" then
+    error("EbonAPI.Channel.onLegacy expects a function, got " .. type(fn), 2)
+  end
+
+  legacyFn = fn
+end
+
+function Channel.offLegacy()
+  legacyFn = nil
 end
 
 function Channel.on(addon, op, fn, handle)
@@ -248,6 +273,35 @@ local function ours(channelString, channelBase)
   return type(channelString) == "string" and find(lower(channelString), NAME, 1, true) ~= nil
 end
 
+local function mute(_, _, _, _, _, channelString, _, _, _, channelIndex, channelBase)
+  return (index ~= nil and channelIndex == index) or ours(channelString, channelBase)
+end
+
+local function guard()
+  if not (ChatFrame_GetMessageEventFilters and ChatFrame_AddMessageEventFilter) then
+    return
+  end
+
+  local list = ChatFrame_GetMessageEventFilters("CHAT_MSG_CHANNEL")
+
+  if not list then
+    ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", mute)
+    return
+  end
+
+  local first = list[1] == mute
+
+  for i = #list, first and 2 or 1, -1 do
+    if list[i] == mute then
+      remove(list, i)
+    end
+  end
+
+  if not first then
+    insert(list, 1, mute)
+  end
+end
+
 local function onNotice(kind, _, _, channelString, _, _, _, _, channelBase)
   if not ours(channelString, channelBase) then
     return
@@ -261,6 +315,10 @@ local function onNotice(kind, _, _, channelString, _, _, _, _, channelBase)
 end
 
 local function recheck()
+  if enabled then
+    guard()
+  end
+
   if not wanted then
     return
   end
@@ -309,6 +367,7 @@ function Channel.enable()
   Bus.onCore("CHAT_MSG_CHANNEL_NOTICE", onNotice)
   Bus.onCore("CHANNEL_UI_UPDATE", recheck)
   Bus.onCore("PLAYER_ENTERING_WORLD", recheck)
+  guard()
 
   if wanted and not joined and not tryJoin() then
     Bus.tick("EbonAPI:channel", JOIN_TICK, tryJoin)
@@ -335,6 +394,10 @@ function Channel.disable()
   Bus.offCore("PLAYER_ENTERING_WORLD", recheck)
   Bus.untick("EbonAPI:channel")
   streams:clear()
+
+  if ChatFrame_RemoveMessageEventFilter then
+    ChatFrame_RemoveMessageEventFilter("CHAT_MSG_CHANNEL", mute)
+  end
 
   return true
 end
@@ -372,6 +435,29 @@ local function deliver(addon, op, sender, body, at)
   if list then
     list:fire(sender, body, addon, op)
   end
+end
+
+local function finish(legacy, addon, op, sender, body, at)
+  if legacy then
+    if legacyFn then
+      local ok, err = pcall(legacyFn, sender, addon, op, body)
+
+      if not ok then
+        geterrorhandler()(err)
+      end
+    end
+
+    return
+  end
+
+  local text = decode(body)
+
+  if not text then
+    reject("code", sender, body)
+    return
+  end
+
+  deliver(addon, op, sender, text, at)
 end
 
 local function fromOurChannel(channelIndex, channelString, channelBase)
@@ -421,7 +507,7 @@ onChannelMessage = function(text, sender, _, channelString, _, _, _, channelInde
 
       local record = sub(text, from, from + size - 1)
 
-      if not match(record, "^[%w_]+:%w+:%d+%.1/1:") then
+      if not match(record, "^[%w_]+:%w+:%d+/1/1:") then
         drops.tag = drops.tag + 1
         return
       end
@@ -445,9 +531,9 @@ onChannelMessage = function(text, sender, _, channelString, _, _, _, channelInde
     local now_ = now()
 
     for index = 1, count do
-      local addon, op, _, _, _, body = match(records[index], "^([%w_]+):(%w+):(%d+)%.(%d+)/(%d+):(.*)$")
+      local addon, op, _, _, _, body = match(records[index], "^([%w_]+):(%w+):(%d+)/(%d+)/(%d+):(.*)$")
 
-      deliver(addon, op, sender, body, now_)
+      finish(false, addon, op, sender, body, now_)
     end
 
     return
@@ -458,7 +544,13 @@ onChannelMessage = function(text, sender, _, channelString, _, _, _, channelInde
     return
   end
 
-  local addon, op, number, k, n, body = match(text, "^([%w_]+):(%w+):(%d+)%.(%d+)/(%d+):(.*)$", start + 4)
+  local legacy = false
+  local addon, op, number, k, n, body = match(text, "^([%w_]+):(%w+):(%d+)/(%d+)/(%d+):(.*)$", start + 4)
+
+  if not addon then
+    legacy = true
+    addon, op, number, k, n, body = match(text, "^([%w_]+):(%w+):(%d+)%.(%d+)/(%d+):(.*)$", start + 4)
+  end
 
   if not addon then
     reject("tag", sender, text)
@@ -474,11 +566,12 @@ onChannelMessage = function(text, sender, _, channelString, _, _, _, channelInde
   local at = now()
 
   if k == "1" and n == "1" then
-    deliver(addon, op, sender, body, at)
+    finish(legacy, addon, op, sender, body, at)
     return
   end
 
-  local whole, state = streams:add(sender, addon .. ":" .. op .. ":" .. number, tonumber(k), tonumber(n), body, at)
+  local key = addon .. ":" .. op .. ":" .. number .. (legacy and "." or "")
+  local whole, state = streams:add(sender, key, tonumber(k), tonumber(n), body, at)
 
   if state == "bounds" then
     reject("bounds", sender, text)
@@ -486,7 +579,7 @@ onChannelMessage = function(text, sender, _, channelString, _, _, _, channelInde
   end
 
   if whole then
-    deliver(addon, op, sender, whole, at)
+    finish(legacy, addon, op, sender, whole, at)
   end
 end
 
@@ -536,7 +629,7 @@ local function mergeLines(texts, count)
   for index = 1, count do
     local text = texts[index]
 
-    if type(text) ~= "string" or sub(text, 1, 4) ~= TAG .. ":" or not match(text, "^[%w_]+:%w+:%d+%.1/1:", 5) then
+    if type(text) ~= "string" or sub(text, 1, 4) ~= TAG .. ":" or not match(text, "^[%w_]+:%w+:%d+/1/1:", 5) then
       return nil
     end
 
@@ -558,56 +651,53 @@ end
 local slices = {}
 
 function Channel.bodyMax(addon, op)
-  return PACKET_MAX * (Channel.LINE_MAX - len(TAG .. ":" .. addon .. ":" .. op .. ":999999.") - 6)
+  return PACKET_MAX * (Channel.LINE_MAX - len(TAG .. ":" .. addon .. ":" .. op .. ":999999/") - 6)
 end
 
-function Channel.packets(addon, op, body)
-  local head = TAG .. ":" .. addon .. ":" .. op .. ":" .. (serial % 999999 + 1) .. "."
-  local budget = Channel.LINE_MAX - len(head) - 6
-
-  if budget < 1 or ceil(len(body) / budget) > PACKET_MAX then
+local function split(coded, budget)
+  if budget < 1 or ceil(len(coded) / budget) > PACKET_MAX then
     return nil
   end
 
-  local _, count = Lib.splitUtf8(body, budget, slices)
+  local _, count = Lib.splitUtf8(coded, budget, slices)
 
   return count <= PACKET_MAX and count or nil
 end
 
-function Channel.say(addon, op, body, done)
-  checkAddon(addon, "EbonAPI.Channel.say")
-  checkOp(op, "EbonAPI.Channel.say", addon)
+function Channel.packets(addon, op, body)
+  local head = TAG .. ":" .. addon .. ":" .. op .. ":" .. (serial % 999999 + 1) .. "/"
+
+  return split(encode(body), Channel.LINE_MAX - len(head) - 6)
+end
+
+local function speak(legacy, who, addon, op, body, done)
+  checkAddon(addon, who, 4)
+  checkOp(op, who, addon, 4)
 
   body = body or ""
 
   if type(body) ~= "string" then
-    error("EbonAPI.Channel.say expects a text body for " .. addon .. ":" .. op .. ", got " .. type(body), 2)
+    error(who .. " expects a text body for " .. addon .. ":" .. op .. ", got " .. type(body), 3)
   end
 
   if find(body, "|", 1, true) then
-    error("EbonAPI.Channel.say: the body of " .. addon .. ":" .. op .. " contains '|'", 2)
+    error(who .. ": the body of " .. addon .. ":" .. op .. " contains '|'", 3)
   end
 
   local number = serial % 999999 + 1
-  local head = TAG .. ":" .. addon .. ":" .. op .. ":" .. number .. "."
+  local head = TAG .. ":" .. addon .. ":" .. op .. ":" .. number .. (legacy and "." or "/")
   local budget = Channel.LINE_MAX - len(head) - 6
 
   if budget < 1 then
-    error("EbonAPI.Channel.say: op too long for " .. addon .. ":" .. op, 2)
+    error(who .. ": op too long for " .. addon .. ":" .. op, 3)
   end
 
-  local length = len(body)
-  local total = PACKET_MAX + 1
+  local coded = legacy and body or encode(body)
+  local total = split(coded, budget)
 
-  if ceil(length / budget) <= PACKET_MAX then
-    local _, count = Lib.splitUtf8(body, budget, slices)
-
-    total = count
-  end
-
-  if total > PACKET_MAX then
-    error("EbonAPI.Channel.say: body of " .. length .. " bytes for " .. addon .. ":"
-      .. op .. ", the limit is " .. (PACKET_MAX * budget) .. " bytes", 2)
+  if not total then
+    error(who .. ": body of " .. len(coded) .. " bytes for " .. addon .. ":"
+      .. op .. ", the limit is " .. (PACKET_MAX * budget) .. " bytes", 3)
   end
 
   Channel.require()
@@ -627,6 +717,18 @@ function Channel.say(addon, op, body, done)
   serial = number
 
   return true
+end
+
+function Channel.say(addon, op, body, done)
+  local ok, why = speak(false, "EbonAPI.Channel.say", addon, op, body, done)
+
+  return ok, why
+end
+
+function Channel.sayLegacy(addon, op, body, done)
+  local ok, why = speak(true, "EbonAPI.Channel.sayLegacy", addon, op, body, done)
+
+  return ok, why
 end
 
 local function checkWhisper(prefix, text, who)
@@ -685,7 +787,7 @@ function Channel.whisperAll(prefix, target, parts, count, lane, key, body, singl
 end
 
 function Channel.droppedTotal()
-  return drops.tag + drops.bounds + drops.expired
+  return drops.tag + drops.bounds + drops.expired + drops.code
 end
 
 function Handle:OnChannel(op, fn)

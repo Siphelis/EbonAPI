@@ -7,6 +7,7 @@ local EMPTY_TEXTURE = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local BANG_TEXTURE = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
 local QUEST_R, QUEST_G, QUEST_B = 1, 0.82, 0
 local DIM_ALPHA = 0.4
+local GHOST_ALPHA = 0.35
 local BANG = 14
 
 local type, pairs = type, pairs
@@ -76,11 +77,23 @@ local function zoneTint(self)
 
   if not tint then return end
 
-  if self.zoneR and not self.filled then
+  if self.zoneR and not self.filled and not self.zonePlain then
     tint:SetTexture(self.zoneR, self.zoneG, self.zoneB, S("kit.slot.zone.tint"))
     tint:Show()
   else
     tint:Hide()
+  end
+end
+
+local function ghostShow(self)
+  local ghost = self.ghostTexture
+
+  if not ghost then return end
+
+  if self.ghost and not self.filled then
+    ghost:Show()
+  else
+    ghost:Hide()
   end
 end
 
@@ -265,6 +278,7 @@ local function newItemSlot(owner, parent, spec)
     self.icon:Show()
     self.count:SetText(type(count) == "number" and count > 1 and count or "")
     self.filled = true
+    ghostShow(self)
 
     if self.quality then
       ensureEdge(self)
@@ -320,6 +334,7 @@ local function newItemSlot(owner, parent, spec)
     self.cooldown:Hide()
     self.filled = false
     zoneTint(self)
+    ghostShow(self)
 
     if self.bang then
       self.bang:Hide()
@@ -357,15 +372,37 @@ local function newItemSlot(owner, parent, spec)
     return self
   end
 
-  function button:SetZone(r, g, b, sides, pad)
+  function button:SetGhost(texture)
+    self.ghost = texture
+
+    if texture and not self.ghostTexture then
+      self.ghostTexture = self:CreateTexture(nil, "OVERLAY")
+      self.ghostTexture:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -inset)
+      self.ghostTexture:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -inset, inset)
+      self.ghostTexture:SetAlpha(GHOST_ALPHA)
+      Kit.trim(self.ghostTexture)
+    end
+
+    if self.ghostTexture then
+      self.ghostTexture:SetTexture(texture)
+    end
+
+    ghostShow(self)
+
+    return self
+  end
+
+  function button:SetZone(r, g, b, sides, pad, plain)
     if r == nil then
       self.zoneR, self.zoneG, self.zoneB = nil, nil, nil
       self.zoneSides = nil
       self.zonePad = 0
+      self.zonePlain = nil
     else
       self.zoneR, self.zoneG, self.zoneB = r, g, b
       self.zoneSides = sides
       self.zonePad = pad or 0
+      self.zonePlain = plain
 
       if not self.zoneTint then
         self.zoneTint = self:CreateTexture(nil, "OVERLAY")

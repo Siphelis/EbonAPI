@@ -42,6 +42,7 @@ onAddonLoaded = function(name)
   safeCall(State.enable)
 
   Log.trace("boot", ADDON_NAME, "database attached")
+  safeCall(EbonAPI.Perf.trapPrepare)
 end
 
 onPlayerLogin = function()

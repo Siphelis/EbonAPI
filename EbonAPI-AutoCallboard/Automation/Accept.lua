@@ -27,6 +27,8 @@ local excluded = {}
 local readOnlyNoted = false
 local closedAt = 0
 local statusKey, statusArgs
+local finishedMemory = {}
+local previousReady
 
 local function StatusText()
   local text = L[statusKey] or ""
@@ -104,6 +106,8 @@ local function DoneStatus()
 
   if session.skipped then
     SetQuestStatus("BOARD_REFUSED_SKIPPED", session.skipped)
+  elseif session.held then
+    SetQuestStatus("BOARD_HELD", Core.questTitle(session.held))
   elseif session.taken > 0 then
     SetQuestStatus("BOARD_DONE_TAKEN", session.taken)
   elseif unpaid then
@@ -115,6 +119,49 @@ local function DoneStatus()
   end
 end
 
+local function FinishedSet()
+  local entry = RT.EnsureCharacterState()
+
+  if entry then
+    if type(entry.finishedQuests) ~= "table" then
+      entry.finishedQuests = {}
+    end
+
+    return entry.finishedQuests
+  end
+
+  return finishedMemory
+end
+
+local function ClearFinished()
+  local finished = FinishedSet()
+
+  if next(finished) == nil then
+    return
+  end
+
+  for key in pairs(finished) do
+    finished[key] = nil
+  end
+
+  RT.TouchState()
+end
+
+local function IsBusy(board, target)
+  local accepted = board.accepted
+
+  for i = 1, #(accepted or {}) do
+    local quest = accepted[i]
+    local key = Core.questKey(quest)
+
+    if (key and state.desiredQuests[key] == true) or Core.questMatchesInstanceTarget(quest, target) then
+      return true
+    end
+  end
+
+  return false
+end
+
 local function NextContract(board, source)
   local target = RT.RefreshCurrentInstanceQuestTarget(source)
   local wanted, unpaid = Core.wantedContracts(board.quests, state.desiredQuests, target, SessionExclusions())
@@ -122,16 +169,23 @@ local function NextContract(board, source)
   session.unpaid = unpaid[1]
   session.target = RT.instanceTargetSignature
 
-  for i = 1, #(wanted) do
-    local quest = wanted[i]
+  local quest, release, held = Core.pickContract(wanted, function(candidate)
+    return RT.FindQuestLogIndexByID(candidate.questId)
+  end, FinishedSet(), IsBusy(board, target))
 
-    if not RT.FindQuestLogIndexByID(quest.questId) then
-      return quest
-    end
+  local was = session.held
 
+  session.held = held
+
+  if held and (not was or was.questId ~= held.questId) then
+    session.done = nil
   end
 
-  return nil
+  if release then
+    ClearFinished()
+  end
+
+  return quest
 end
 
 local function ForgetAsked(board)
@@ -286,8 +340,39 @@ function RT.EvaluateBoard(source)
   return false
 end
 
+local function NoteFinished(board)
+  local current = {}
+  local ready = board and board.ready or {}
+
+  for i = 1, #(ready) do
+    current[ready[i].questId] = ready[i]
+  end
+
+  if board then
+    local finished = FinishedSet()
+    local changed = false
+
+    for questId, quest in pairs(previousReady or {}) do
+      local key = Core.questKey(quest)
+
+      if not current[questId] and key and not finished[key] then
+        finished[key] = true
+        changed = true
+      end
+    end
+
+    if changed then
+      RT.TouchState()
+    end
+
+    previousReady = current
+  end
+end
+
 function RT.OnBoardChanged()
   local board = RT.GetBoard()
+
+  NoteFinished(board)
 
   if session then
     session.fresh = true
@@ -407,6 +492,8 @@ end
 
 function RT.OnBoardReset()
   excluded = {}
+  ClearFinished()
+  previousReady = nil
 
   if session then
     session.asked = {}

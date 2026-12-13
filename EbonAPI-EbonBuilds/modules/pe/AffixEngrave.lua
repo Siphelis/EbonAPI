@@ -6,23 +6,23 @@ local Engrave = EbonBuilds.Pe.AffixEngrave
 
 local format = string.format
 local select, tonumber, type, ipairs = select, tonumber, type, ipairs
+local max, floor, ceil = math.max, math.floor, math.ceil
 
-local WIDTH = 392
-local HEIGHT = 330
-local MARGIN = 12
-local COLUMN_WIDTH = 168
-local COLUMN_RIGHT = 212
+local WIDTH = 420
+local MARGIN = 14
+local GROUND = 0.92
+local PANE_GAP = 12
+local PANE_PAD = 10
+local PANE_WIDTH = (WIDTH - 2 * MARGIN - PANE_GAP) / 2
+local TEXT_WIDTH = PANE_WIDTH - 2 * PANE_PAD
 local ICON_SIZE = 46 * 0.8
-local TITLE_Y = 10
-local TILE_Y = 28
-local NAME_Y = 112
-local EFFECT_Y = 134
-local EFFECT_HEIGHT = 70
-local COST_Y = 214
-local REPLACE_Y = 236
-local REASON_Y = 258
-local RESULT_Y = 280
-local BUTTON_Y = 300
+local ICON_BLOCK = ceil(ICON_SIZE) + 4
+local LABEL_HEIGHT = 14
+local ROW_GAP = 6
+local BLOCK_GAP = 12
+local EFFECT_MIN = 36
+local BUTTON_WIDTH = 140
+local PANES = { "before", "after" }
 local BAG = 255
 local REPLY_DELAY = 5
 local MIN_QUALITY = 3
@@ -122,27 +122,64 @@ local function isLearned(familyId, rank)
     return false
 end
 
-local function setText(element, text)
-    if element.spec.text ~= text then
-        element.spec.text = text
-        element:Refresh()
-    end
+local function heightOf(field)
+    return ceil(field:GetStringHeight() or 0)
 end
 
 local function setTile(tile, family, rank, equipped, learned)
-    if not family then
-        tile:Hide()
-        return
-    end
-    tile.spec.category = CATEGORY_KEYS[family.category]
-    tile.spec.icon = family.icon
+    tile.spec.category = family and CATEGORY_KEYS[family.category] or nil
+    tile.spec.icon = family and family.icon or nil
     tile.spec.state = nil
-    tile.spec.equipped = equipped
+    tile.spec.equipped = equipped == true
     tile.spec.bagged = false
-    tile.spec.rank = learned and rank or nil
+    tile.spec.rank = family and learned and rank or nil
     tile.spec.text = ""
     tile:Refresh()
-    tile:Show()
+end
+
+local function layout(window)
+    local inset = window.inset
+    local title, close = window.title, window.close
+    local y = inset + MARGIN / 2 + max(0, floor((close:GetHeight() - title:GetHeight()) / 2))
+
+    title:ClearAllPoints()
+    title:SetPoint("TOP", window, "TOP", 0, -y)
+    y = y + title:GetHeight() + BLOCK_GAP
+
+    local nameHeight = max(heightOf(window.beforeName), heightOf(window.afterName))
+    local effectHeight = max(EFFECT_MIN, heightOf(window.beforeEffect), heightOf(window.afterEffect))
+    local effectTop = PANE_PAD + LABEL_HEIGHT + ROW_GAP + ICON_BLOCK + ROW_GAP + nameHeight + ROW_GAP
+    local paneHeight = effectTop + effectHeight + PANE_PAD
+
+    for index, prefix in ipairs(PANES) do
+        local pane = window[prefix .. "Pane"]
+        local effect = window[prefix .. "Effect"]
+        pane:SetHeight(paneHeight)
+        pane:ClearAllPoints()
+        pane:SetPoint("TOPLEFT", window, "TOPLEFT", inset + MARGIN + (index - 1) * (PANE_WIDTH + PANE_GAP), -y)
+        effect:ClearAllPoints()
+        effect:SetPoint("TOP", pane, "TOP", 0, -effectTop)
+    end
+    y = y + paneHeight + BLOCK_GAP
+
+    local costWidth = window.costLabel:GetStringWidth() + ROW_GAP + window.costValue:GetStringWidth()
+    window.costLabel:ClearAllPoints()
+    window.costLabel:SetPoint("TOPLEFT", window, "TOPLEFT", floor((window:GetWidth() - costWidth) / 2), -y)
+    y = y + heightOf(window.costLabel) + ROW_GAP
+
+    if window.hasMessage then
+        window.message:ClearAllPoints()
+        window.message:SetPoint("TOP", window, "TOP", 0, -y)
+        window.message:Show()
+        y = y + heightOf(window.message) + ROW_GAP
+    else
+        window.message:Hide()
+    end
+    y = y + BLOCK_GAP - ROW_GAP
+
+    window.button:ClearAllPoints()
+    window.button:SetPoint("TOP", window, "TOP", 0, -y)
+    window:SetHeight(y + window.button:GetHeight() + MARGIN + inset)
 end
 
 local function evaluate(families, slot, link)
@@ -189,38 +226,40 @@ local function refresh()
     local wornFamily = worn and worn.familyId and families and families[worn.familyId] or nil
     local learned = family and isLearned(state.familyId, state.rank)
 
-    setText(window.beforeTitle, T("AFF_ENGRAVE_BEFORE"))
-    setText(window.afterTitle, T("AFF_ENGRAVE_AFTER"))
+    local paint = EbonAPI.Bricks.paint
 
     if wornFamily then
         setTile(window.beforeTile, wornFamily, worn.rank, true, true)
-        setText(window.beforeName, familyName(wornFamily, worn.rank))
-        setText(window.beforeEffect, effectText(wornFamily, worn.rank))
+        window.beforeName:SetText(familyName(wornFamily, worn.rank))
+        window.beforeEffect:SetText(effectText(wornFamily, worn.rank))
     else
         setTile(window.beforeTile, nil)
-        setText(window.beforeName, link and T("AFF_ENGRAVE_NONE") or T("AFF_ENGRAVE_NO_PIECE"))
-        setText(window.beforeEffect, "")
+        window.beforeName:SetText(link and T("AFF_ENGRAVE_NONE") or T("AFF_ENGRAVE_NO_PIECE"))
+        window.beforeEffect:SetText("")
     end
+    paint(window.beforeName, "SetTextColor", wornFamily and "heading" or "muted")
 
     setTile(window.afterTile, family, state.rank, false, learned)
-    setText(window.afterName, family and familyName(family, state.rank) or "")
-    setText(window.afterEffect, family and effectText(family, state.rank) or "")
+    window.afterName:SetText(family and familyName(family, state.rank) or "")
+    window.afterEffect:SetText(family and effectText(family, state.rank) or "")
 
     local reason, cost = evaluate(families, slot, link)
-    setText(window.costLabel, T("AFF_ENGRAVE_COST"))
-    setText(window.costValue, GetCoinTextureString(cost, 12))
-    setText(window.replace, wornFamily and format(T("AFF_ENGRAVE_REPLACES"), familyName(wornFamily, worn.rank)) or "")
-    setText(window.reason, reason and T(reason) or "")
-    setText(window.result, state.result or "")
+    local message = state.result or (reason and T(reason)) or ""
+    window.costValue:SetText(GetCoinTextureString(cost, 12))
+    paint(window.costValue, "SetTextColor", reason == "AFF_ENGRAVE_NO_GOLD" and "danger" or "text")
+    window.message:SetText(message)
+    paint(window.message, "SetTextColor", state.result and state.success and "success" or "danger")
+    window.hasMessage = message ~= ""
 
     state.canEngrave = reason == nil
     window.button.spec.disabled = (reason ~= nil) or state.pending == true
     window.button:Refresh()
+    layout(window)
 end
 
-local function finish(result)
+local function finish(result, success)
     state.pending = false
-    state.result = result
+    state.result, state.success = result, success == true
     if state.timer then
         EbonBuilds.Timer.Cancel(state.timer)
     end
@@ -232,7 +271,7 @@ local function onReply(payload)
         return
     end
     if type(payload) == "table" and payload.ok then
-        finish(T("AFF_ENGRAVE_DONE"))
+        finish(T("AFF_ENGRAVE_DONE"), true)
     elseif type(payload) == "table" and payload.pattern == "anvilTooFar" then
         finish(T("AFF_ENGRAVE_TOO_FAR"))
     else
@@ -259,7 +298,7 @@ local function engrave()
     end
     local sent = EbonAPI.Actions.ApplyAffix(entry.spellId, BAG, slot - 1)
     if not (sent and sent.sent) then
-        state.result = T("AFF_ENGRAVE_NO_REPLY")
+        state.result, state.success = T("AFF_ENGRAVE_NO_REPLY"), false
         refresh()
         return
     end
@@ -270,18 +309,37 @@ local function engrave()
     refresh()
 end
 
-local function place(window, key, kind, spec, x, y)
-    local element = createKit(kind, window, spec)
-    element:SetPoint("TOPLEFT", window, "TOPLEFT", x, -y)
-    window[key] = element
-    return element
+local function centered(parent, role, color, width)
+    local field = EbonAPI.Bricks.text(parent, role, color)
+    field:SetWidth(width)
+    field:SetJustifyH("CENTER")
+    field:SetJustifyV("TOP")
+    return field
 end
 
-local function column(window, prefix, x)
-    place(window, prefix .. "Title", "status", { text = "", width = COLUMN_WIDTH }, x, TITLE_Y)
-    place(window, prefix .. "Tile", "affixTile", { category = "offensive", equipped = false, bagged = false, text = "", iconSize = ICON_SIZE }, x, TILE_Y)
-    place(window, prefix .. "Name", "text", { text = "", width = COLUMN_WIDTH }, x, NAME_Y)
-    place(window, prefix .. "Effect", "status", { text = "", width = COLUMN_WIDTH, height = EFFECT_HEIGHT }, x, EFFECT_Y)
+local function pane(window, prefix, label)
+    local Bricks = EbonAPI.Bricks
+    local frame = CreateFrame("Frame", nil, window)
+    frame:SetWidth(PANE_WIDTH)
+    Bricks.frame(frame, "small", "card", "borderDim")
+
+    local tile = createKit("affixTile", frame, { category = "offensive", equipped = false, bagged = false, text = "", iconSize = ICON_SIZE })
+    tile:ClearAllPoints()
+    tile:SetPoint("TOP", frame, "TOP", 0, -(PANE_PAD + LABEL_HEIGHT + ROW_GAP))
+
+    local front = CreateFrame("Frame", nil, frame)
+    front:SetAllPoints(frame)
+    front:SetFrameLevel(tile:GetFrameLevel() + 1)
+
+    local title = centered(front, "small", "muted", TEXT_WIDTH)
+    title:SetPoint("TOP", frame, "TOP", 0, -PANE_PAD)
+    title:SetText(label)
+
+    local name = centered(front, "normal", "heading", TEXT_WIDTH)
+    name:SetPoint("TOP", frame, "TOP", 0, -(PANE_PAD + LABEL_HEIGHT + ROW_GAP + ICON_BLOCK + ROW_GAP))
+
+    window[prefix .. "Pane"], window[prefix .. "Tile"] = frame, tile
+    window[prefix .. "Name"], window[prefix .. "Effect"] = name, centered(front, "small", "text", TEXT_WIDTH)
 end
 
 local function refreshIfShown()
@@ -293,13 +351,13 @@ end
 local function build()
     local window = CreateFrame("Frame", nil, UIParent)
     window:SetFrameStrata("DIALOG")
-    window:SetWidth(WIDTH)
-    window:SetHeight(HEIGHT)
     window:EnableMouse(true)
     window.spec = {}
-    if EbonAPI.Bricks.frame then
-        EbonAPI.Bricks.frame(window, "small")
-    end
+    EbonAPI.Bricks.frame(window, "large", "bg", "border")
+    EbonAPI.Bricks.ground(window, GROUND)
+    window.shadow = EbonAPI.Bricks.shadow(window)
+    window.inset = EbonAPI.Bricks.insetOf(window)
+    window:SetWidth(WIDTH + 2 * window.inset)
     window:Hide()
     window:SetClampedToScreen(true)
     EbonAPI.Bricks.drag(window)
@@ -308,23 +366,25 @@ local function build()
     local close = EbonAPI.Bricks.create("close", window)
     close:SetWidth(value("page.close.width"))
     close:SetHeight(value("page.close.size"))
-    close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -MARGIN / 2, -MARGIN / 2)
+    close:SetPoint("TOPRIGHT", window, "TOPRIGHT", -MARGIN / 2 - window.inset, -MARGIN / 2 - window.inset)
     close:SetLabel(value("page.close.glyph"))
     close.onClick = function()
         Engrave.Close()
     end
     window.close = close
 
-    column(window, "before", MARGIN)
-    column(window, "after", COLUMN_RIGHT)
+    local reserve = MARGIN + close:GetWidth() + ROW_GAP
+    window.title = createKit("heading", window, { text = T("AFF_ENGRAVE_TITLE"), width = WIDTH - 2 * reserve })
 
-    local full = WIDTH - 2 * MARGIN
-    place(window, "costLabel", "status", { text = "", width = COLUMN_WIDTH }, MARGIN, COST_Y)
-    place(window, "costValue", "text", { text = "", width = COLUMN_WIDTH }, COLUMN_RIGHT, COST_Y)
-    place(window, "replace", "status", { text = "", width = full }, MARGIN, REPLACE_Y)
-    place(window, "reason", "text", { text = "", width = full }, MARGIN, REASON_Y)
-    place(window, "result", "text", { text = "", width = full }, MARGIN, RESULT_Y)
-    place(window, "button", "button", { text = T("AFF_ENGRAVE_BUTTON"), disabled = true, onClick = engrave }, MARGIN, BUTTON_Y)
+    pane(window, "before", T("AFF_ENGRAVE_BEFORE"))
+    pane(window, "after", T("AFF_ENGRAVE_AFTER"))
+
+    window.costLabel = EbonAPI.Bricks.text(window, "normal", "muted")
+    window.costLabel:SetText(T("AFF_ENGRAVE_COST"))
+    window.costValue = EbonAPI.Bricks.text(window, "normal", "text")
+    window.costValue:SetPoint("LEFT", window.costLabel, "RIGHT", ROW_GAP, 0)
+    window.message = centered(window, "small", "danger", WIDTH - 2 * MARGIN)
+    window.button = createKit("button", window, { text = T("AFF_ENGRAVE_BUTTON"), disabled = true, minWidth = BUTTON_WIDTH, onClick = engrave })
 
     window:RegisterEvent("PLAYER_MONEY")
     window:SetScript("OnEvent", refreshIfShown)
@@ -349,8 +409,8 @@ function Engrave.Open(familyId, rank, anchorTile, slot)
     else
         window:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
-    refresh()
     window:Show()
+    refresh()
 end
 
 function Engrave.Close()

@@ -881,9 +881,31 @@ function State.CallboardCategories()
   return copyCategories(CALLBOARD_CATEGORIES)
 end
 local mapAreaZone
+local memoryAccount = {}
+local function mapAreaAccount()
+  local DB = EbonAPI.DB
+  if DB.isAttached() then
+    return DB.store("EbonAPI", { account = {} }).account
+  end
+  return memoryAccount
+end
+local function mapAreaSignature()
+  local parts = {}
+  for c = 1, 4 do
+    parts[#parts + 1] = c .. ":" .. table.concat({ GetMapZones(c) }, ",")
+  end
+  return table.concat(parts, "|")
+end
 local function mapAreaZones()
   if mapAreaZone then return mapAreaZone end
   if WorldMapFrame and WorldMapFrame:IsShown() then return nil end
+  local account = mapAreaAccount()
+  local signature = mapAreaSignature()
+  local saved = account.mapAreaZones
+  if type(saved) == "table" and saved.signature == signature and type(saved.zones) == "table" then
+    mapAreaZone = saved.zones
+    return mapAreaZone
+  end
   local zones = {}
   for c = 1, 4 do
     for i, name in ipairs({ GetMapZones(c) }) do
@@ -892,6 +914,7 @@ local function mapAreaZones()
     end
   end
   SetMapToCurrentZone()
+  account.mapAreaZones = { signature = signature, zones = zones }
   mapAreaZone = zones
   return zones
 end

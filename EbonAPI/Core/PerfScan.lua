@@ -17,6 +17,8 @@ local LIMITS = {
   maxRootKeys = 100000,
   maxTables = 6000,
   maxFrames = 20000,
+  topFramesCap = 30,
+  frameKeep = 120,
   maxPieces = 6000,
   piecesCap = 100,
   unattributedCap = 100,
@@ -155,13 +157,37 @@ local function taintOf(container, key)
 end
 
 local function readCost(fn)
-  if not GetFunctionCPUUsage then return 0, 0 end
+  if not GetFunctionCPUUsage then return 0, 0, 0 end
 
   local ok, ms, calls = pcall(GetFunctionCPUUsage, fn, false)
 
-  if not ok then return 0, 0 end
+  if not ok then return 0, 0, 0 end
 
-  return tonumber(ms) or 0, tonumber(calls) or 0
+  ms = tonumber(ms) or 0
+
+  local okInc, inc = pcall(GetFunctionCPUUsage, fn, true)
+
+  inc = okInc and tonumber(inc) or ms
+
+  return ms, tonumber(calls) or 0, inc
+end
+
+PerfScan.readCost = readCost
+
+local function byFrameCost(a, b)
+  if a.ms ~= b.ms then return a.ms > b.ms end
+
+  return a.calls > b.calls
+end
+
+function PerfScan.topFrames(list, n)
+  sort(list, byFrameCost)
+
+  for index = #list, n + 1, -1 do
+    list[index] = nil
+  end
+
+  return list
 end
 
 local function addPiece(fn, label, kind, addon, named)
@@ -178,7 +204,7 @@ local function addPiece(fn, label, kind, addon, named)
 
   if known == false then return nil end
 
-  local ms, calls = readCost(fn)
+  local ms, calls, inc = readCost(fn)
 
   if not named and ms <= 0 and calls <= 0 then
     seen[fn] = false
@@ -188,7 +214,7 @@ local function addPiece(fn, label, kind, addon, named)
 
   if state.pieceCount >= LIMITS.maxPieces then return nil end
 
-  local piece = { label = label, kind = kind, ms = ms, calls = calls, count = 1, addon = addon, fn = fn }
+  local piece = { label = label, kind = kind, ms = ms, calls = calls, inc = inc, count = 1, addon = addon, fn = fn }
 
   seen[fn] = piece
   state.pieceCount = state.pieceCount + 1
@@ -267,6 +293,23 @@ local function processFrame(frame, label, addon, named)
 
   if not label then
     label, addon = frameLabelAndAddon(frame)
+  end
+
+  if GetFrameCPUUsage then
+    local ok, ms, calls = pcall(GetFrameCPUUsage, frame, false)
+
+    ms = ok and tonumber(ms) or 0
+    calls = ok and tonumber(calls) or 0
+
+    if ms > 0 or calls > 0 then
+      local list = state.frameList
+
+      list[#list + 1] = { name = label, addon = addon, ms = ms, calls = calls }
+
+      if #list > LIMITS.frameKeep then
+        PerfScan.topFrames(list, LIMITS.topFramesCap)
+      end
+    end
   end
 
   scriptsOf(frame, label, addon, named)
@@ -457,7 +500,7 @@ local function buildResult()
 
   for index = 1, state.pieceCount do
     local piece = pieces[index]
-    local out = { label = piece.label, kind = piece.kind, ms = piece.ms, calls = piece.calls, count = piece.count }
+    local out = { label = piece.label, kind = piece.kind, ms = piece.ms, calls = piece.calls, inc = piece.inc, count = piece.count }
 
     if piece.addon then
       local entry = byAddon[piece.addon]
@@ -501,6 +544,7 @@ local function buildResult()
 
   return {
     byAddon = byAddon,
+    frames = PerfScan.topFrames(state.frameList, LIMITS.topFramesCap),
     unattributed = unattributed,
     stats = { frames = state.frames, tables = state.tables, functions = state.pieceCount, ms = state.ms },
   }
@@ -558,6 +602,7 @@ function PerfScan.start(onDone)
     stack = {},
     matchCache = {},
     frames = 0,
+    frameList = {},
     frameSteps = 0,
     tables = 0,
     ms = 0,

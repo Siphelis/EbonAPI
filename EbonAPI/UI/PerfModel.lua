@@ -98,16 +98,18 @@ local function levelLow(value, warn, bad)
   return "ok"
 end
 
-local function totalsOf(snapshot)
-  local totals = type(snapshot) == "table" and snapshot.totals
+local function tableOf(snapshot, key)
+  local value = type(snapshot) == "table" and snapshot[key]
 
-  return type(totals) == "table" and totals or {}
+  return type(value) == "table" and value or {}
+end
+
+local function totalsOf(snapshot)
+  return tableOf(snapshot, "totals")
 end
 
 local function rowsOf(snapshot)
-  local list = type(snapshot) == "table" and snapshot.rows
-
-  return type(list) == "table" and list or {}
+  return tableOf(snapshot, "rows")
 end
 
 local function profiling(snapshot)
@@ -567,4 +569,206 @@ function PerfModel.remainingText(seconds)
   if seconds == nil then return nil end
 
   return format(text("PERFPAGE_REMAINING"), EbonAPI.PerfData.clock(seconds) or "0:00")
+end
+
+local FREEZE_BANDS = { 150, 250, 500, 1000 }
+local FREEZE_BITS = { 0, 1, 2 }
+local FREEZE_GROUPS = {
+  { key = "PERFPAGE_SUMMARY_OUT" },
+  { key = "PERFPAGE_SUMMARY_COMBAT" },
+  { key = "PERFPAGE_SUMMARY_LOADING" },
+}
+
+local function freezeVerdictKey(gel, clientMs)
+  if gel.loading then return "PERFPAGE_FREEZE_LOADING" end
+
+  if (gel.lua or 0) >= (gel.d or 0) / 2 then return "PERFPAGE_FREEZE_VERDICT_OWN" end
+
+  if (gel.sc or 0) >= clientMs then return "PERFPAGE_FREEZE_VERDICT_LUA" end
+
+  return "PERFPAGE_FREEZE_VERDICT_CLIENT"
+end
+
+local function gsText(ms, key)
+  ms = num(ms)
+
+  if ms == nil then return nil end
+
+  return format(text(key), decimal(ms, 1))
+end
+
+local function ppText(count, key)
+  count = num(count)
+
+  if count == nil then return nil end
+
+  return format(text(key), format("%d", count))
+end
+
+function PerfModel.freezeSheet(gel)
+  local d, sc = num(gel.d) or 0, num(gel.sc) or 0
+  local clientMs = max(0, d - sc)
+
+  return {
+    scripts = sc,
+    client = clientMs,
+    outside = num(gel.outside),
+    gsMs = num(gel.gsMs),
+    ppN = num(gel.ppN),
+    gsText = gsText(gel.gsMs, "PERFPAGE_FREEZE_GSUB"),
+    ppText = ppText(gel.ppN, "PERFPAGE_FREEZE_PRIMARY"),
+    verdict = freezeVerdictKey(gel, clientMs),
+  }
+end
+
+function PerfModel.freezeSummary(all)
+  local groups = {}
+  local bands = {}
+  local n = min(all.n or 0, #(all.d or {}))
+  local gsTenths, ppTotal = 0, 0
+
+  for i, group in ipairs(FREEZE_GROUPS) do
+    groups[i] = { key = group.key, count = 0, ms = 0, scripts = 0, client = 0 }
+  end
+
+  for i = 1, #FREEZE_BANDS + 1 do
+    bands[i] = { from = FREEZE_BANDS[i - 1] or 100, to = FREEZE_BANDS[i], count = 0 }
+  end
+
+  for i = 1, n do
+    local d = all.d[i] or 0
+    local sc = min(d, all.sc and all.sc[i] or 0)
+    local f = all.f and all.f[i] or 0
+    local band = 1
+
+    gsTenths = gsTenths + (num(all.gs and all.gs[i]) or 0)
+    ppTotal = ppTotal + (num(all.pp and all.pp[i]) or 0)
+
+    while band <= #FREEZE_BANDS and d >= FREEZE_BANDS[band] do band = band + 1 end
+
+    bands[band].count = bands[band].count + 1
+
+    for g = 1, #FREEZE_GROUPS do
+      local bit = FREEZE_BITS[g]
+      local hit
+      if bit == 0 then hit = f == 0 else hit = f % (bit * 2) >= bit end
+
+      if hit then
+        local row = groups[g]
+
+        row.count, row.ms = row.count + 1, row.ms + d
+        row.scripts, row.client = row.scripts + sc, row.client + d - sc
+      end
+    end
+  end
+
+  for _, row in ipairs(groups) do
+    if row.ms > 0 then row.scriptsShare, row.clientShare = row.scripts / row.ms, row.client / row.ms end
+  end
+
+  local gsMs = gsTenths / 10
+
+  return {
+    groups = groups,
+    bands = bands,
+    gsMs = gsMs,
+    ppN = ppTotal,
+    gsText = gsText(gsMs, "PERFPAGE_SUMMARY_GSUB"),
+    ppText = ppText(ppTotal, "PERFPAGE_SUMMARY_PRIMARY"),
+  }
+end
+
+local function bytesText(size)
+  size = num(size)
+
+  if size == nil then return LIMITS.none end
+
+  return memory(size / 1024)
+end
+
+local function callerText(row)
+  return format(
+    text("PERFPAGE_TRAP_CALLER"),
+    row.who or LIMITS.none,
+    format("%d", row.n or 0),
+    decimal(row.ms or 0, 2),
+    decimal(row.max or 0, 2),
+    bytesText(row.size),
+    row.pat or LIMITS.none
+  )
+end
+
+local function othersText(row)
+  return format(
+    text("PERFPAGE_TRAP_OTHERS"),
+    format("%d", row.n or 0),
+    decimal(row.ms or 0, 2),
+    decimal(row.max or 0, 2),
+    bytesText(row.size)
+  )
+end
+
+function PerfModel.trapBlock(entry)
+  if type(entry) ~= "table" then return nil end
+
+  local data = EbonAPI.PerfData
+  local report = data.decodeTrap(entry.gs)
+  local frames = data.decodeFrames(entry.fc)
+  local block = { callers = {}, frames = {}, framesTitle = text("PERFPAGE_FRAMES_TITLE") }
+
+  for i, frame in ipairs(frames or {}) do
+    block.frames[i] = {
+      name = frame.name,
+      addon = frame.addon,
+      ms = frame.ms,
+      calls = frame.calls,
+      msText = format(text("PERFPAGE_FREEZE_MS"), decimal(num(frame.ms) or 0, 2)),
+    }
+  end
+
+  if type(report) ~= "table" then return block end
+
+  block.title = text("PERFPAGE_TRAP_TITLE")
+  block.lines = {
+    format(text("PERFPAGE_TRAP_PROF_CALLS"), format("%d", report.profCalls or 0), decimal(report.profMs or 0, 2)),
+    format(text("PERFPAGE_TRAP_CAUGHT"), format("%d", report.calls or 0)),
+    format(text("PERFPAGE_TRAP_CAUGHT_MS"), decimal(report.ms or 0, 2)),
+    format(text("PERFPAGE_TRAP_MISSED"), format("%d", report.missN or 0), decimal(report.missMs or 0, 2)),
+  }
+
+  for i, row in ipairs(report.callers or {}) do
+    block.callers[i] = {
+      who = row.who,
+      n = row.n,
+      ms = row.ms,
+      max = row.max,
+      size = row.size,
+      pat = row.pat,
+      text = callerText(row),
+    }
+  end
+
+  if report.others then block.others = { n = report.others.n, text = othersText(report.others) } end
+
+  return block
+end
+
+function PerfModel.runNote(entry)
+  if type(entry) ~= "table" then return nil end
+
+  local parts = {}
+
+  if entry.interrupted == true then
+    parts[1] = entry.scanMissed == true and text("PERFPAGE_NO_FUNCTIONS") or text("PERFPAGE_RUN_INTERRUPTED")
+  end
+
+  local block = PerfModel.trapBlock(entry)
+
+  if block and block.lines then
+    for _, line in ipairs(block.lines) do parts[#parts + 1] = line end
+  end
+
+  if #parts == 0 then return nil end
+
+  return table.concat(parts, "\n")
 end

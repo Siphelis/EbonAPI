@@ -7,13 +7,14 @@ local Channel, Version, Share, Whisper = EbonAPI.Channel, EbonAPI.Version, EbonA
 local match, sub = string.match, string.sub
 
 local NAME = "EbonAPI"
-local OLD_BEACON, OLD_LINE, OLD_VERSIONS = "B", "F", "V"
+local OLD_BEACON, OLD_VERSIONS = "B", "V"
 
 local enabled = false
 
 local RELAY_EVERY = 600
 local RELAY_PEERS_MAX = 64
-local RELAY_MARK = "~,"
+local RELAY_MARK = "~~,"
+local OLD_RELAY_MARK = "~,"
 
 local RELAY_DELAY_MAX = 20
 local RELAY_TIMER = "EbonAPI.Legacy.relay"
@@ -53,7 +54,7 @@ local function send()
 
   local versions = Version.line()
 
-  if not versions or not Channel.say(NAME, OLD_VERSIONS, RELAY_MARK .. versions) then return false end
+  if not versions or not Channel.sayLegacy(NAME, OLD_VERSIONS, RELAY_MARK .. versions) then return false end
 
   forgetSeen()
 
@@ -104,9 +105,26 @@ local function onOldVersions(sender, body)
     return
   end
 
+  if sub(body, 1, #OLD_RELAY_MARK) == OLD_RELAY_MARK then
+    Share.ignore(sender)
+    relay(sender)
+
+    return
+  end
+
   Version.onBeacon(sender, body)
   Share.ignore(sender)
   relay(sender)
+end
+
+local function onOld(sender, addon, op, body)
+  if addon == NAME and op == OLD_BEACON then
+    onOldBeacon(sender, body)
+  elseif addon == NAME and op == OLD_VERSIONS then
+    onOldVersions(sender, body)
+  else
+    onOldLine(sender)
+  end
 end
 
 Legacy.onBeacon = onOldBeacon
@@ -125,9 +143,7 @@ function Legacy.enable()
   forgetPeers()
   EbonAPI:On("CHANNEL_JOINED", forgetPeers)
 
-  Channel.on(NAME, OLD_BEACON, onOldBeacon)
-  Channel.on(NAME, OLD_LINE, onOldLine)
-  Channel.on(NAME, OLD_VERSIONS, onOldVersions)
+  Channel.onLegacy(onOld)
 
   for i = 1, 3 do Whisper.onStream(NAME, STREAMS[i], onOldStream) end
 
@@ -142,9 +158,7 @@ function Legacy.disable()
   EbonAPI:Off("CHANNEL_JOINED", forgetPeers)
   forgetPeers()
 
-  Channel.off(NAME, OLD_BEACON, onOldBeacon)
-  Channel.off(NAME, OLD_LINE, onOldLine)
-  Channel.off(NAME, OLD_VERSIONS, onOldVersions)
+  Channel.offLegacy()
 
   for i = 1, 3 do Whisper.offStream(NAME, STREAMS[i], onOldStream) end
 

@@ -276,3 +276,25 @@ function Core.wantedContracts(quests, desired, currentInstanceTarget, excluded)
 
   return wanted, unpaid
 end
+
+function Core.pickContract(wanted, inJournal, finished, busy)
+  local held
+
+  for i = 1, #(wanted) do
+    local quest = wanted[i]
+
+    if not inJournal(quest) then
+      if not finished[Core.questKey(quest)] then
+        return quest, false
+      end
+
+      held = held or quest
+    end
+  end
+
+  if held and not busy then
+    return held, true
+  end
+
+  return nil, false, held
+end
