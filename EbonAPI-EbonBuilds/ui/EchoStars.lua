@@ -48,8 +48,9 @@ local function annotate(button)
     local Marks, Rating = ns.JournalMarks, ns.Rating
     local spellId = Marks.Spell(button)
     if annotated or not spellId or not GameTooltip:IsOwned(button) then return end
-    local hint, stars = Marks.Hint(button), Rating.Stars(spellId)
-    annotated = (hint or stars) ~= nil
+    local hint, tome, stars = Marks.Hint(button), Marks.Tome(button), Rating.Stars(spellId)
+    annotated = (hint or tome or stars) ~= nil
+    if tome then GameTooltip:AddLine(L.LOOT_ON_MAP, 0.4, 0.4, 0.4) end
     if hint then GameTooltip:AddLine(hint, 0.4, 0.4, 0.4) end
     if stars then
         writeInterest(stars)

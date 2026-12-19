@@ -273,61 +273,31 @@ function RT.IsQuestArrowEnabled()
 end
 
 local SELECTION_DELAY = 0.1
-local QUEST_FRAMES = { WorldMapFrame = true, QuestLogFrame = true, QuestLogDetailFrame = true, EbonholdQuestTracker = true, WatchFrame = true }
-local QUEST_WINDOWS = { "WorldMapFrame", "QuestLogFrame", "QuestLogDetailFrame" }
 
 local portalPoint
-local chosenId, chosenTitle, clickedId
+local chosenId, chosenTitle
 
-local function ReadQuestLog()
-  local ids, collapsed = {}, 0
-  local selected = GetQuestLogSelection and GetQuestLogSelection() or 0
-  local selectedId, selectedTitle
-
-  for index = 1, GetNumQuestLogEntries() do
-    local title, _, _, _, isHeader, isCollapsed, _, _, questId = GetQuestLogTitle(index)
-    questId = tonumber(questId)
-
-    if isHeader then
-      if isCollapsed == 1 or isCollapsed == true then
-        collapsed = collapsed + 1
-      end
-    elseif questId and questId > 0 then
-      ids[#ids + 1] = questId
-
-      if index == selected then
-        selectedId, selectedTitle = questId, title
-      end
-    end
-  end
-
-  return ids, collapsed, selectedId, selectedTitle
-end
-
-local function Listed(ids, questId)
-  for i = 1, #ids do
-    if ids[i] == questId then
-      return true
-    end
-  end
-
-  return false
-end
-
-local function WatchSelection()
-  if not GetNumQuestLogEntries or not GetQuestLogTitle then
+local function WatchChosenQuest()
+  if not chosenId then
     return
   end
 
-  local ids, collapsed, id, title = ReadQuestLog()
+  local folded = false
 
-  if clickedId and clickedId == id then
-    chosenId, chosenTitle = id, title
-  elseif chosenId and collapsed == 0 and not Listed(ids, chosenId) then
-    chosenId, chosenTitle = nil, nil
+  for index = 1, GetNumQuestLogEntries() do
+    local title, _, _, _, isHeader, isCollapsed, _, _, questId = GetQuestLogTitle(index)
+
+    if isHeader then
+      folded = folded or isCollapsed == 1 or isCollapsed == true
+    elseif tonumber(questId) == chosenId then
+      chosenTitle = title
+      return
+    end
   end
 
-  clickedId = nil
+  if not folded then
+    chosenId, chosenTitle = nil, nil
+  end
 end
 
 local function ZoneLabel(point)
@@ -335,7 +305,7 @@ local function ZoneLabel(point)
 end
 
 local function ChosenTarget()
-  if not chosenId or not RT.IsQuestArrowEnabled() then
+  if not chosenTitle or not RT.IsQuestArrowEnabled() then
     return nil
   end
 
@@ -369,7 +339,7 @@ local function ContractTarget()
 end
 
 function RT.RefreshQuestArrow()
-  WatchSelection()
+  WatchChosenQuest()
 
   if target and target.source == "route" then
     return false
@@ -418,43 +388,78 @@ local function RefreshFromSelection()
   RT.RefreshQuestArrow("selection")
 end
 
-local function InQuestFrame(frame)
-  while frame do
-    local name = frame.GetName and frame:GetName()
+local function Choose(questId)
+  questId = tonumber(questId)
 
-    if name and QUEST_FRAMES[name] then
-      return true
-    end
-
-    frame = frame.GetParent and frame:GetParent()
-  end
-
-  return false
-end
-
-local function OverQuestWindow()
-  for i = 1, #QUEST_WINDOWS do
-    local frame = _G[QUEST_WINDOWS[i]]
-
-    if frame and frame:IsVisible() and frame:IsMouseOver() then
-      return true
-    end
-  end
-
-  return false
-end
-
-hooksecurefunc("SelectQuestLogEntry", function(index)
-  local clicked = (GetMouseFocus and InQuestFrame(GetMouseFocus())) or OverQuestWindow()
-
-  if not clicked or EbonAPI.QuestLog.isAbandoning() then
+  if not questId or questId <= 0 then
     return
   end
 
+  if questId ~= chosenId then
+    chosenId, chosenTitle = questId, nil
+  end
+
+  RT.api:After("arrowSelection", SELECTION_DELAY, RefreshFromSelection)
+end
+
+local function ChooseEntry(index)
   local _, _, _, _, isHeader, _, _, _, questId = GetQuestLogTitle(tonumber(index) or 0)
 
-  clickedId = not isHeader and tonumber(questId) or nil
-  RT.api:After("arrowSelection", SELECTION_DELAY, RefreshFromSelection)
+  if not isHeader then
+    Choose(questId)
+  end
+end
+
+local mapRows = {}
+
+local function ChooseMapRow(row)
+  if row:IsMouseOver() then
+    Choose(row.questId)
+  end
+end
+
+hooksecurefunc("WorldMapFrame_GetQuestFrame", function(index)
+  local row = _G["WorldMapQuestFrame" .. index]
+
+  if row and not mapRows[row] then
+    mapRows[row] = true
+    row:HookScript("OnMouseUp", ChooseMapRow)
+  end
+end)
+
+hooksecurefunc("WorldMapQuestPOI_OnClick", function(pin)
+  Choose(pin.quest and pin.quest.questId)
+end)
+
+hooksecurefunc("QuestLogTitleButton_OnClick", function(row)
+  if not IsModifiedClick() then
+    ChooseEntry(row:GetID())
+  end
+end)
+
+hooksecurefunc("QuestLog_OpenToQuest", ChooseEntry)
+hooksecurefunc("WorldMap_OpenToQuest", Choose)
+
+local MAP_PICKS = {
+  OpenQuestLogTo = ChooseEntry,
+  ShowQuestDetail = ChooseEntry,
+  FlashQuestPOI = Choose,
+  PickQuestFromCanvas = Choose,
+}
+
+RT.api:On("EBONHOLD_READY", function()
+  local dragon = EbonAPI.Ebonhold.Frame("DragonUI")
+  local map = dragon and dragon.WorldMap
+
+  if type(map) ~= "table" then
+    return
+  end
+
+  for name, pick in pairs(MAP_PICKS) do
+    if type(map[name]) == "function" then
+      hooksecurefunc(map, name, pick)
+    end
+  end
 end)
 
 local function StepFacts(step)

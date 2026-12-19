@@ -59,9 +59,8 @@ function Sel.Toggle(sel, tab, max)
     return "added"
 end
 
-function Sel.PerRow(count, blockWidth, gap, pad, screenWidth)
-    local fit = math.floor((screenWidth - 2 * pad + gap) / (blockWidth + gap))
-    return math.max(1, math.min(Sel.PER_ROW, count, fit))
+local function fitting(room, size, gap)
+    return math.max(1, math.floor((room + gap) / (size + gap)))
 end
 
 function Sel.Layout(wanted)
@@ -71,22 +70,26 @@ function Sel.Layout(wanted)
     return "horizontal"
 end
 
-function Sel.Origin(layout, k, blockWidth, blockHeight, gap, perRow)
+function Sel.Grid(layout, count, blockWidth, blockHeight, gap, roomWidth, roomHeight)
+    local across = fitting(roomWidth, blockWidth, gap)
     if layout == "vertical" then
-        return 0, (k - 1) * (blockHeight + gap)
+        local rows = math.min(count, math.max(fitting(roomHeight, blockHeight, gap), math.ceil(count / across)))
+        return math.ceil(count / rows), rows
     end
-    perRow = perRow or Sel.PER_ROW
-    local col = (k - 1) % perRow
-    local row = math.floor((k - 1) / perRow)
+    local cols = math.min(Sel.PER_ROW, count, across)
+    return cols, math.ceil(count / cols)
+end
+
+function Sel.Origin(layout, k, blockWidth, blockHeight, gap, cols, rows)
+    local col, row
+    if layout == "vertical" then
+        col, row = math.floor((k - 1) / rows), (k - 1) % rows
+    else
+        col, row = (k - 1) % cols, math.floor((k - 1) / cols)
+    end
     return col * (blockWidth + gap), row * (blockHeight + gap)
 end
 
-function Sel.Size(layout, count, blockWidth, blockHeight, gap, perRow)
-    if layout == "vertical" then
-        return blockWidth, count * blockHeight + (count - 1) * gap
-    end
-    perRow = perRow or Sel.PER_ROW
-    local cols = math.min(count, perRow)
-    local rows = math.ceil(count / perRow)
+function Sel.Size(blockWidth, blockHeight, gap, cols, rows)
     return cols * blockWidth + (cols - 1) * gap, rows * blockHeight + (rows - 1) * gap
 end

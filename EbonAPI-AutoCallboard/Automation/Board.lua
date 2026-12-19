@@ -6,6 +6,8 @@ local Log = RT.Log
 
 local REQUEST_INTERVAL = 10
 local RESET_MARGIN = 0.5
+local RENEW_WAIT = 3
+local RENEW_TRIES = 5
 
 local board
 local boardEnabled = true
@@ -81,6 +83,36 @@ function RT.RequestBoard(source, now)
   return true
 end
 
+local renewal
+
+function RT.RenewBoard(source)
+  if not RT.RequestBoard(source, true) then
+    return false
+  end
+
+  renewal = { source = source, tries = 1 }
+
+  return true
+end
+
+function RT.IsBoardRenewing()
+  return renewal ~= nil
+end
+
+function RT.WatchBoardRenewal()
+  if not renewal or GetTime() - lastRequestAt < RENEW_WAIT then
+    return
+  end
+
+  if renewal.tries < RENEW_TRIES and RT.RequestBoard(renewal.source, true) then
+    renewal.tries = renewal.tries + 1
+    return
+  end
+
+  Log("board", "no answer to the board request source=", renewal.source)
+  renewal = nil
+end
+
 function RT.SendBoardAccept(questId)
   return Send("Accept", questId)
 end
@@ -127,6 +159,7 @@ local function OnBoard(_, received, problem)
   board = Core.boardView(received)
   boardEnabled = board ~= nil or problem ~= nil
   revision = revision + 1
+  renewal = nil
   ForgetReported()
 
   Log("board", "board received contracts=", board and #(board.quests) or (problem and "not recognized") or "off",
@@ -381,6 +414,8 @@ function RT.InitBoard()
   RT.api:On("SERVER_CALLBOARD", OnBoard)
   RT.api:On("SERVER_CALLBOARD_RESULT", OnBoardResult)
   RT.api:Tick("board", 0.25, function()
+    RT.WatchBoardRenewal()
+    RT.WatchNewLife()
     RT.WatchBoard()
     RT.ResumeBoardQuestPass()
   end)

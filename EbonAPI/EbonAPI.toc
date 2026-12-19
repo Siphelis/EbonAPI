@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.2.0
+## Version: 3.2.1-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -68,6 +68,8 @@ Server\BagSort.lua
 Server\BagWindows.lua
 Server\BagMarks.lua
 Server\GuildBankPages.lua
+Server\Data\ItemSounds.lua
+Server\ItemSounds.lua
 Server\ExtBank.lua
 Server\JournalPilot.lua
 Server\Data\AffixEffects.lua

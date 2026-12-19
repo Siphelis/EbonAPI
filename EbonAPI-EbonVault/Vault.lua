@@ -113,7 +113,6 @@ local function readVendor()
 end
 
 local function askState(force)
-  if not ns.OwnsTool("vendor") then return end
   local now = GetTime()
   if not force and asked and now - asked < STATE_EVERY then return end
   asked = now
@@ -313,9 +312,9 @@ end
 local function placeBeside(frame, prev, dir, gap, y)
   frame:ClearAllPoints()
   if dir == 1 then
-    frame:SetPoint("TOPLEFT", prev, "TOPRIGHT", gap, y)
+    frame:SetPoint("LEFT", prev, "RIGHT", gap, y)
   else
-    frame:SetPoint("TOPRIGHT", prev, "TOPLEFT", -gap, y)
+    frame:SetPoint("RIGHT", prev, "LEFT", -gap, y)
   end
 end
 
@@ -323,11 +322,10 @@ local function placeRow(list)
   local first = windowOf(list[1])
   if not first then return end
   local scale = first:GetEffectiveScale() or 1
-  local cx = first:GetCenter()
+  local cx, cy = first:GetCenter()
   local dir = Row.Direction((cx or 0) * scale, UIParent:GetWidth() * UIParent:GetEffectiveScale())
   local gap = ns.Gap()
-  local base = first:GetTop()
-  base = base and base * scale
+  local base = cy and cy * scale
   local screen = UIParent:GetHeight() * UIParent:GetEffectiveScale()
   local lifted = 0
   for i = 2, #list do
@@ -336,10 +334,11 @@ local function placeRow(list)
     if window and prev then
       local own = window:GetEffectiveScale() or 1
       local foot = page.foot and page.foot()
-      local lift = (page.rise and page.rise() or 0) * own
+      local half = (window:GetHeight() or 0) * own / 2
+      local lift = (page.rise and page.rise() or 0) * own / 2
       if base then
         local below = foot and foot:IsShown() and (foot:GetHeight() or 0) * foot:GetEffectiveScale() or 0
-        lift = Row.Lift(base, lift, (window:GetHeight() or 0) * own + below, screen)
+        lift = Row.Lift(base, lift + half, half * 2 + below, screen) - half
       end
       placeBeside(window, prev, dir, gap, (lift - lifted) / own)
       lifted = lift
@@ -374,8 +373,12 @@ function layout()
   attach()
 end
 
+local function toolsShown()
+  return support and support:IsShown() and ns.OwnsTool("vendor")
+end
+
 local function countsSoon()
-  if support and support:IsShown() and ns.OwnsTool("vendor") then api:After("ev_vendor_counts", COUNT_DELAY, Vault.Refresh) end
+  if toolsShown() then api:After("ev_vendor_counts", COUNT_DELAY, Vault.Refresh) end
 end
 
 local function onResult(result)
@@ -420,7 +423,7 @@ function Vault.Refresh()
       api:OnEvent("BAG_UPDATE", countsSoon)
       api:OnEvent("UPDATE_INVENTORY_DURABILITY", function()
         countsSoon()
-        if support and support:IsShown() then askState() end
+        if toolsShown() then askState() end
       end)
     end
   end
@@ -486,9 +489,19 @@ local function closeDependents()
   end
 end
 
+local function endSession(id)
+  if id ~= "bank" and not (EXT[id] and ns.Get("bank", "enabled")) then return end
+  if not atBank() or pageShown("bank") then return end
+  for other in pairs(EXT) do
+    if pageShown(other) then return end
+  end
+  ns.CloseBank()
+end
+
 function Vault.Hidden(id)
   if id == BASE and not pageShown(BASE) then closeDependents() end
   if Row.Anchor(rowState) == id then notePlace(windowOf(id)) end
   Row.Remove(rowState, id)
   layout()
+  endSession(id)
 end

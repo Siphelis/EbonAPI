@@ -154,7 +154,11 @@ local function cellClick(f, cell, button, drag)
   if taken then
     local from = taken.cell
     release()
-    if from ~= cell then e.Move(from.vAt.bag, from.vAt.slot, at.bag, at.slot) end
+    if from == cell then
+      EbonAPI.ItemSounds.PutDown(cell.vItem)
+    else
+      e.Move(from.vAt.bag, from.vAt.slot, at.bag, at.slot)
+    end
     return
   end
   if not full then return end
@@ -164,6 +168,7 @@ local function cellClick(f, cell, button, drag)
   end
   taken = { cell = cell, f = f }
   mark(cell, true)
+  EbonAPI.ItemSounds.PickUp(cell.vItem)
 end
 
 local function wireCell(f, cell)
@@ -695,8 +700,6 @@ function ExtVault.Open(id)
       end
     end)
   end
-  local other = OTHER[id]
-  if isOpen(other) then W[other].win:Close() end
   local f = W[id] or build(id)
   e.Begin(f.store)
   if f.win:IsShown() then
@@ -704,6 +707,8 @@ function ExtVault.Open(id)
   else
     f.win:Open()
   end
+  local other = OTHER[id]
+  if isOpen(other) then W[other].win:Close() end
 end
 
 function ExtVault.Close(id)

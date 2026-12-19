@@ -41,7 +41,7 @@ local listening = false
 local hidden = false
 local view = "bank"
 local buying, editing = false, false
-local rise, shapeH, shapeFoot = 0, 0, 0
+local rise, shapeH, shapeFoot, shapeScale = 0, 0, 0, 1
 local wantAll = false
 
 local function enabled()
@@ -394,16 +394,27 @@ local function layout()
   local gridH = ROWS * SLOT + (ROWS - 1) * spacing
   local headH = max(blocks[1].heading:GetHeight() or 0, 20)
   local blockH = headH + GAP + gridH
+  foot:SetWidth(single)
+  tabs.spec.wrap = single
+  ensureTabButtons()
+  tabs:Refresh()
+  local footH = max(1, tabs:GetHeight() or 0)
+  foot:SetHeight(footH)
+  local line = max(deposit:GetHeight() or 22, 22)
+  local moneyH = money:GetHeight() or 14
+  local bottomH = GAP + max(line, moneyH + floor(GAP / 2) + (withdrawals:GetHeight() or moneyH)) + PAD
   local scale = window:GetEffectiveScale()
-  local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale() / (scale > 0 and scale or 1)
+  local unit = UIParent:GetEffectiveScale() / (scale > 0 and scale or 1)
+  local roomW = UIParent:GetWidth() * unit - PAD * 2
+  local roomH = UIParent:GetHeight() * unit - y - bottomH - footH
   local mode = ns.GuildSelection.Layout(ns.Get(ID, "layout"))
-  local perRow = ns.GuildSelection.PerRow(max(count, 1), width, GAP, PAD, screen)
-  local zoneW, zoneH = ns.GuildSelection.Size(mode, max(count, 1), width, blockH, GAP, perRow)
+  local cols, rows = ns.GuildSelection.Grid(mode, max(count, 1), width, blockH, GAP, roomW, roomH)
+  local zoneW, zoneH = ns.GuildSelection.Size(width, blockH, GAP, cols, rows)
   local above = zoneH - blockH
   for k = 1, #blocks do
     local block = blocks[k]
     if k <= count then
-      local ox, oy = ns.GuildSelection.Origin(mode, k, width, blockH, GAP, perRow)
+      local ox, oy = ns.GuildSelection.Origin(mode, k, width, blockH, GAP, cols, rows)
       oy = above - oy
       local tab = list[k]
       local fresh = not block.shown
@@ -437,9 +448,8 @@ local function layout()
     ns.GuildLog.Hide()
   end
   width = zoneW
+  local height = y + zoneH + bottomH
   y = y + zoneH + GAP
-  local line = max(deposit:GetHeight() or 22, 22)
-  local moneyH = money:GetHeight() or 14
   money:ClearAllPoints()
   money:SetPoint("TOPLEFT", root, "TOPLEFT", PAD, -y)
   withdrawals:ClearAllPoints()
@@ -448,20 +458,13 @@ local function layout()
   withdraw:SetPoint("TOPRIGHT", root, "TOPLEFT", PAD + width, -y)
   deposit:ClearAllPoints()
   deposit:SetPoint("RIGHT", withdraw, "LEFT", -GAP, 0)
-  y = y + max(line, moneyH + floor(GAP / 2) + (withdrawals:GetHeight() or moneyH)) + PAD
   window.spec.width = width + PAD * 2
-  window.spec.height = y
+  window.spec.height = height
   window:Refresh()
   root:SetWidth(width + PAD * 2)
-  root:SetHeight(y)
-  foot:SetWidth(single)
-  tabs.spec.wrap = single
-  ensureTabButtons()
-  tabs:Refresh()
-  local footH = max(1, tabs:GetHeight() or 0)
-  foot:SetHeight(footH)
-  if above ~= rise or y ~= shapeH or footH ~= shapeFoot then
-    rise, shapeH, shapeFoot = above, y, footH
+  root:SetHeight(height)
+  if above ~= rise or height ~= shapeH or footH ~= shapeFoot or scale ~= shapeScale then
+    rise, shapeH, shapeFoot, shapeScale = above, height, footH, scale
     if window:IsShown() then ns.Vault.Place() end
   end
 end
@@ -756,7 +759,6 @@ local function build()
       return
     end
     if frameId ~= ID or not window then return end
-    if key == "spacing" or key == "layout" then layout() end
     if key == "allTabs" then
       wantAll = allTabs()
       if wantAll and isOpen and view == "bank" then
@@ -765,6 +767,7 @@ local function build()
       end
     end
     if key == "scale" or key == "alpha" or key == "showMoney" then applyView() end
+    if key == "spacing" or key == "layout" or key == "scale" then layout() end
     if key == "enabled" and not enabled() then
       isOpen = false
       window:Hide()

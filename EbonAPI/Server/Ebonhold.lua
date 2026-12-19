@@ -364,6 +364,17 @@ function Ebonhold.PlayerPosition()
   return nil, { tried = tried, indoors = indoors }
 end
 
+function Ebonhold.WorldPoint(file, x, y)
+  local all = file and service("WorldMapBounds")
+  local bounds = all and (all[file] or all[string.match(file, "^(.-)%d+$") or ""])
+
+  if not bounds then return nil end
+
+  local north, west = worldFromMap(bounds, x, y)
+
+  return north, west, bounds[5]
+end
+
 function Ebonhold.OptionsService()
   return frame("ProjectEbonholdOptionsService")
 end

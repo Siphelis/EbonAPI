@@ -305,6 +305,36 @@ function ClientData.ZoneName(key)
   if type(key) == "string" then return mapAreaFile[key] end
 end
 
+local mapNumbers
+
+local function mapNumber(file)
+  if not mapNumbers then
+    local areas = EbonAPI.Ebonhold.Service("CallboardMapAreas")
+    if not areas then return nil end
+    mapNumbers = {}
+    for number, area in pairs(areas) do mapNumbers[area.name] = number end
+  end
+  return mapNumbers[file]
+end
+
+function ClientData.OpenMap(file)
+  if type(file) ~= "string" or not WorldMapFrame then return false end
+  local number, level = mapNumber(file), nil
+  if not number then
+    local base, floorNumber = match(file, "^(.-)(%d+)$")
+    number, level = base and mapNumber(base), tonumber(floorNumber)
+  end
+  if not number then return false end
+  if not WorldMapFrame:IsShown() then
+    if InCombatLockdown() then return false, ERR_NOT_IN_COMBAT end
+    ShowUIPanel(WorldMapFrame)
+    if not WorldMapFrame:IsShown() then return false end
+  end
+  SetMapByID(number)
+  if level then SetDungeonMapLevel(level) end
+  return true
+end
+
 local dungeonCards, dungeonNames
 
 local function dragonMap()

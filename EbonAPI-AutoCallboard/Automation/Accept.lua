@@ -18,10 +18,12 @@ local SESSION_STOPS = {
 
 local RESET_EXCLUSIONS = { exhausted = true, inlog = true, notoffered = true, unknown = true }
 
-local TRANSIENT = { BOARD_ACCEPTING = true, BOARD_CLAIMING = true }
+local TRANSIENT = { BOARD_ACCEPTING = true, BOARD_CLAIMING = true, BOARD_READING = true }
 
 local armed = false
 local stoppedByDeath = false
+local died = false
+local lifeLevel
 local session
 local excluded = {}
 local readOnlyNoted = false
@@ -307,7 +309,7 @@ function RT.EvaluateBoard(source)
   end
   local board = RT.GetBoard()
 
-  if not session or not board or session.stopped or session.pending then
+  if not session or not board or session.stopped or session.pending or RT.IsBoardRenewing() then
     return false
   end
 
@@ -548,6 +550,25 @@ function RT.OnBoardReset()
   end
 end
 
+function RT.WatchNewLife()
+  local level = UnitLevel("player") or 0
+
+  if level <= 0 or UnitIsDeadOrGhost("player") then
+    return
+  end
+
+  local back = died or (lifeLevel ~= nil and level < lifeLevel)
+
+  died = false
+  lifeLevel = level
+
+  if back then
+    Log("board", "back to life level=", level)
+    EndSession()
+    RT.RenewBoard("new life")
+  end
+end
+
 function RT.WatchBoard()
   local access = RT.GetBoardAccess()
 
@@ -641,6 +662,8 @@ function RT.Start()
 
   if problem then
     SetQuestStatus(problem)
+  elseif session and RT.RenewBoard("start") then
+    SetQuestStatus("BOARD_READING")
   elseif session then
     RT.EvaluateBoard("start")
   elseif NothingWanted() then
@@ -673,6 +696,7 @@ end
 
 function RT.StopByDeath()
   stoppedByDeath = true
+  died = true
   boardLot = nil
 
   if type(RT.api.CancelAbandon) == "function" then

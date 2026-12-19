@@ -136,10 +136,15 @@ local function hookBank()
   ns.OnChange(function(frameId, key)
     if frameId == "bank" and key == "enabled" then sync() end
   end)
+  local function hideExt()
+    for id in pairs(ns.Vault.EXT) do ns.Vault.Hide(id) end
+  end
   api:OnEvent("BANKFRAME_OPENED", function()
     if enabled("bank") then ns.Vault.Show("bank") end
+    hideExt()
   end)
   api:OnEvent("BANKFRAME_CLOSED", function()
+    hideExt()
     if enabled("bank") then ns.Vault.Hide("bank") end
   end)
 end

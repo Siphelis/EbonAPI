@@ -278,3 +278,21 @@ function Toolbelt.SellAtMerchant(itemIDs)
 end
 
 EbonAPI.Bus.on("MERCHANT_SHOW", onMerchantShow, "EbonAPI.Toolbelt")
+
+local STATE_TICK, STATE_EVERY, STATE_TRIES = "EbonAPI.Toolbelt.state", 5, 6
+local tries = 0
+
+local function askUntilKnown()
+  if state() or tries >= STATE_TRIES then
+    EbonAPI.Bus.untick(STATE_TICK)
+    return
+  end
+  tries = tries + 1
+  EbonAPI.Actions.RequestToolbeltState()
+end
+
+EbonAPI.Bus.on("PLAYER_ENTERING_WORLD", function()
+  if state() or not peLoaded() then return end
+  tries = 0
+  EbonAPI.Bus.tick(STATE_TICK, STATE_EVERY, askUntilKnown, "EbonAPI.Toolbelt")
+end, "EbonAPI.Toolbelt")

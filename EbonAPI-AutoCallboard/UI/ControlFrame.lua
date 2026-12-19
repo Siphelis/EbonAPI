@@ -275,13 +275,22 @@ local function ShowTip(self)
   GameTooltip:Show()
 end
 
+local moving
+
 local function StartMoving()
   if IsShiftKeyDown() and not InCombatLockdown() and not RT.IsInterfaceLocked() then
+    moving = true
     controlFrame:StartMoving()
   end
 end
 
 local function StopMoving()
+  if not moving then
+    return
+  end
+
+  moving = nil
+
   local stop = controlFrame:GetScript("OnDragStop")
 
   if stop then
@@ -1138,15 +1147,7 @@ function RT.ShowTravelTarget(label)
 end
 
 local function Resize()
-  local centerX = controlFrame:GetCenter()
-  local top = controlFrame:GetTop()
-
   Skin.SizeWindow(controlFrame, live.width, live.height)
-
-  if centerX and top then
-    controlFrame:ClearAllPoints()
-    controlFrame:SetPoint("TOP", UIParent, "BOTTOMLEFT", centerX, top)
-  end
 
   if band and band:IsShown() then
     PlaceBand()

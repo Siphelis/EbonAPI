@@ -190,10 +190,6 @@ function RT.PlayerWorldPoint()
   return { x = position.west, y = position.north, map = tostring(serverMap) .. ":" .. (region or ""), continent = serverMap }
 end
 
-function Core.travelZoneKey(location)
-  return NormalizeLocation(location)
-end
-
 local MAP_REFRESH_INTERVAL = 1
 local mapRefreshedAt
 
@@ -279,14 +275,21 @@ function RT.QuestMapPoint(questId)
   return poiPoint
 end
 
-function RT.GetCurrentZoneKey()
-  if not GetMapInfo then
-    return ""
+function RT.PlayerArea()
+  if WorldMapFrame and RT.FrameIsVisibleOrShown(WorldMapFrame) then
+    return nil, true
   end
 
+  RT.InvalidatePlayerMap()
   RefreshPlayerMap()
 
-  return NormalizeLocation(GetMapInfo())
+  local id = tonumber(GetCurrentMapAreaID())
+
+  if not id or id <= 1 then
+    return nil
+  end
+
+  return id - 1
 end
 
 function RT.ReadPlayerMapPoint()
@@ -310,22 +313,6 @@ function RT.ReadPlayerMapPoint()
   end
 
   return (GetMapInfo and GetMapInfo()) or "", x, y, areaId
-end
-
-function RT.IsPlayerInTravelZone(location)
-  local wanted = Core.travelZoneKey(location)
-
-  if wanted == "" then
-    return false
-  end
-
-  local here = RT.GetCurrentZoneKey()
-
-  if here == "" then
-    return false
-  end
-
-  return here == wanted
 end
 
 function Core.chooseMeetingStone(checkpoints, lfg)
@@ -578,7 +565,7 @@ end
 
 local selectedQuestId
 
-local autoTarget, autoLocation, acceptedQuestKey, lastAcceptedQuestKey
+local autoTarget, autoLocation, autoDungeon, acceptedQuestKey, lastAcceptedQuestKey
 
 function RT.GetAcceptedTravelContract()
   local board = RT.GetBoard()
@@ -631,8 +618,25 @@ local function AutoTravelBlocked()
 end
 
 local SendTravel
+local roamAt, roamFrom, roamDestination
 
 RT.AutoTravelBlocked = AutoTravelBlocked
+
+local function AlreadyThere()
+  if autoDungeon and EbonAPI.ClientData.DungeonHere() == autoDungeon then
+    return true
+  end
+
+  local here, mapShown = RT.PlayerArea()
+
+  if not here and (mapShown or not IsInInstance()) then
+    return nil
+  end
+
+  local zone = zonesByName[NormalizeLocation(autoLocation)]
+
+  return zone ~= nil and here == zone.mapId - 1
+end
 
 function MaybeAutoTravel(questKey)
   if RT.IsStoppedByDeath() then
@@ -669,9 +673,16 @@ function MaybeAutoTravel(questKey)
     return false
   end
 
-  if RT.IsPlayerInTravelZone(autoLocation) then
+  local there = AlreadyThere()
+
+  if there == nil then
+    Log("travel", "auto held (position unknown) for ", questKey)
+    return false
+  end
+
+  if there then
     autoQuestKey = questKey
-    Log("travel", "auto skipped, already in ", tostring(autoLocation))
+    Log("travel", "auto skipped, already in ", tostring(autoLocation), " dungeon=", tostring(autoDungeon))
     return false
   end
 
@@ -692,6 +703,7 @@ function RT.ClearTravelSuggestion()
   lastTravelLocation = nil
   autoTarget = nil
   autoLocation = nil
+  autoDungeon = nil
   lastAcceptedQuestKey = nil
   RT.ShowTravelTarget(nil)
 end
@@ -785,10 +797,10 @@ local function ChooseFor(contract, checkpoints)
   chosen = chosen or Core.chooseTravelCheckpoint(checkpoints, location, true, PoiOf(contract), lfg)
 
   if chosen then
-    return chosen, location, true
+    return chosen, location, true, lfg
   end
 
-  return Core.chooseDefaultCapital(checkpoints, state and state.travelDefault, PlayerRaceToken()), location, false
+  return Core.chooseDefaultCapital(checkpoints, state and state.travelDefault, PlayerRaceToken()), location, false, lfg
 end
 
 function RT.RefreshTravelSuggestion(source, skipAuto)
@@ -850,12 +862,12 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
   end
 
   if accepted == contract then
-    autoTarget, autoLocation = onSite and chosen or nil, location
+    autoTarget, autoLocation, autoDungeon = onSite and chosen or nil, location, lfg
   elseif accepted then
-    local target, where, there = ChooseFor(accepted, checkpoints)
-    autoTarget, autoLocation = there and target or nil, where
+    local target, where, there, dungeon = ChooseFor(accepted, checkpoints)
+    autoTarget, autoLocation, autoDungeon = there and target or nil, where, dungeon
   else
-    autoTarget, autoLocation = nil, nil
+    autoTarget, autoLocation, autoDungeon = nil, nil, nil
   end
 
   if (chosen and chosen.id) ~= (suggestion and suggestion.id) or suggestionQuestKey ~= questKey then
@@ -915,6 +927,7 @@ function SendTravel(target, source)
     return false
   end
 
+  roamAt = GetTime()
   Log("travel", "teleport requested source=", tostring(source),
     " target=", Core.travelCheckpointLabel(target))
 
@@ -924,7 +937,6 @@ end
 RT.SendTravel = SendTravel
 
 local ROAM_MIN_INTERVAL = 60
-local roamAt, roamFrom, roamDestination
 
 function RT.MaybeTravelAround()
   if not RT.IsTravelAutoEnabled() then
@@ -945,16 +957,16 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  local here = RT.GetCurrentZoneKey()
+  local here = RT.PlayerArea()
 
-  if here == "" then
+  if not here then
     return false
   end
 
   for _, contract in ipairs(board.accepted) do
     local point = RT.ContractWorldPoint(contract)
 
-    if point and RT.IsPlayerInTravelZone(point.zone) then
+    if point and point.area == here then
       return false
     end
   end
@@ -965,7 +977,7 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  local destination = Core.travelZoneKey(point.zone)
+  local destination = point.area
   local now = GetTime and GetTime() or 0
 
   if roamAt and now - roamAt < ROAM_MIN_INTERVAL then

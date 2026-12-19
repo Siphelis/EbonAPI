@@ -664,11 +664,6 @@ local function anvilDone()
   hold(HOLD)
 end
 
-local function onReceived(_, addon, key)
-  if addon ~= ADDON or not loaded or sub(key, 1, #PREFIX) ~= PREFIX or key == ownKey then return end
-  update(key)
-end
-
 local function where(file, x, y)
   local lfg = tonumber(match(file, "^#(%d+)$"))
   if lfg then
@@ -680,51 +675,118 @@ local function where(file, x, y)
   if file ~= "" then return file, x, y end
 end
 
-local function compute(base)
-  local a = agg[base]
+local function sourceAt(a, count, file, npc, e)
+  local r = { total = a.total, players = a.players, count = count, file = file, npc = npc, name = npc and labels[npc] }
+  r.x, r.y = CENTER / SCALE, CENTER / SCALE
+  if e then r.x, r.y = e[2] / e[1] / SCALE, e[3] / e[1] / SCALE end
+  r.percent = min(100, floor(count * 100 / a.total + 0.5))
+  r.zone, r.zx, r.zy = where(file, r.x, r.y)
+  return r
+end
+
+local function compute(a)
   if not a or a.total <= 0 then return false end
   local _, file, count, best, bestCount, _, main = top(a.src)
-  local r = { total = a.total, players = a.players, familyId = familyOf(base) }
   if best and bestCount >= CREATURE_MIN and bestCount >= CREATURE_SHARE * a.total then
-    local e = a.src[main]
-    r.npc, r.name, r.count = best, labels[best], bestCount
-    r.file = match(main, ",(.*)$")
-    r.x, r.y = e[2] / e[1] / SCALE, e[3] / e[1] / SCALE
-  else
-    if not file then return false end
-    r.file, r.count, r.x, r.y = file, count, CENTER / SCALE, CENTER / SCALE
+    return sourceAt(a, bestCount, match(main, ",(.*)$"), best, a.src[main])
   end
-  r.percent = min(100, floor(r.count * 100 / a.total + 0.5))
-  r.zone, r.zx, r.zy = where(r.file, r.x, r.y)
-  return r
+  return file and sourceAt(a, count, file) or false
 end
 
-local function resultOf(base)
-  local r = results[base]
-  if r == nil then
-    r = compute(base)
-    results[base] = r
-  end
-  return r
-end
+do
+  local found, tied = {}, false
+  local north, west, world
 
-function AffixLoot.Best(familyId)
-  fetch()
-  local base = baseOf(familyId)
-  return base and resultOf(base) or nil
-end
-
-function AffixLoot.All()
-  fetch()
-  if listStale then
-    wipe(list)
-    for base in pairs(agg) do
-      local r = resultOf(base)
-      if r and r.zone then list[#list + 1] = r end
+  local function equals(a, r)
+    wipe(found)
+    for src, e in pairs(a.src) do
+      local npc, file = match(src, "^(%d+),(.*)$")
+      npc = tonumber(npc)
+      local same
+      if r.npc then
+        same = npc ~= 0 and creatures[npc] == r.count and e[1] == a.src[mains[npc]][1]
+      else
+        same = npc == 0 and e[1] == r.count
+      end
+      if same and file ~= "" and file ~= r.file then
+        local other = found[file]
+        if not other or leads[npc] > leads[other] or (leads[npc] == leads[other] and npc < other) then found[file] = npc end
+      end
     end
-    listStale = false
+    local rivals = { r.zone and r or nil }
+    local alone = #rivals
+    for file, npc in pairs(found) do
+      local o = sourceAt(a, r.count, file, npc ~= 0 and npc or nil, npc ~= 0 and a.src[npc .. "," .. file])
+      o.familyId = r.familyId
+      if o.zone then rivals[#rivals + 1] = o end
+    end
+    return #rivals > alone and rivals or nil
   end
-  return list
+
+  local function resultOf(base)
+    local r = results[base]
+    if r == nil then
+      r = compute(agg[base])
+      if r then
+        r.familyId = familyOf(base)
+        r.rivals = equals(agg[base], r)
+      end
+      results[base] = r
+    end
+    return r
+  end
+
+  local function locate()
+    local n, w, map
+    if IsInInstance() then
+      local lfg = ClientData.DungeonHere()
+      if lfg then n, w, map = Ebonhold.WorldPoint(where("#" .. lfg)) end
+    else
+      local spot = Ebonhold.PlayerPosition()
+      if spot then n, w, map = spot.north, spot.west, spot.serverMap end
+    end
+    if map then north, west, world = n, w, map end
+  end
+
+  local function nearest(rivals)
+    local best, least = rivals[1], nil
+    for i = 1, #rivals do
+      local r = rivals[i]
+      local n, w, map = Ebonhold.WorldPoint(r.zone, r.zx, r.zy)
+      if map and map == world then
+        local gap = (n - north) ^ 2 + (w - west) ^ 2
+        if not least or gap < least then best, least = r, gap end
+      end
+    end
+    return best
+  end
+
+  function AffixLoot.Best(familyId)
+    fetch()
+    local base = baseOf(familyId)
+    local r = base and resultOf(base) or nil
+    if not (r and r.rivals) then return r end
+    locate()
+    return nearest(r.rivals)
+  end
+
+  function AffixLoot.All()
+    fetch()
+    if listStale or tied then
+      wipe(list)
+      tied = false
+      for base in pairs(agg) do
+        local r = resultOf(base)
+        if r and r.rivals then
+          if not tied then locate() end
+          tied, r = true, nearest(r.rivals)
+        end
+        if r and r.zone then list[#list + 1] = r end
+      end
+      listStale = false
+    end
+    return list
+  end
 end
 
 function AffixLoot.ZoneName(file)
@@ -740,14 +802,203 @@ end
 function AffixLoot.Point(r, shown, continent)
   if r.zone == shown then return r.zx, r.zy end
   if not continent then return nil end
-  local all = Ebonhold.Service("WorldMapBounds")
-  if type(all) ~= "table" then return nil end
-  local zone, outer = all[r.zone] or all[match(r.zone, "^(.-)%d+$") or ""], all[shown]
-  if not zone or not outer or zone[5] ~= outer[5] then return nil end
-  local x = (zone[1] + r.zx * (zone[2] - zone[1]) - outer[1]) / (outer[2] - outer[1])
-  local y = (zone[3] + r.zy * (zone[4] - zone[3]) - outer[3]) / (outer[4] - outer[3])
+  local north, west, world = Ebonhold.WorldPoint(r.zone, r.zx, r.zy)
+  local all = world and Ebonhold.Service("WorldMapBounds")
+  local outer = all and all[shown]
+  if not outer or world ~= outer[5] then return nil end
+  local x = (west - outer[1]) / (outer[2] - outer[1])
+  local y = (north - outer[3]) / (outer[4] - outer[3])
   if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
   return x, y
+end
+
+do
+  local EchoCatalog, max = EbonAPI.EchoCatalog, math.max
+  local TOMES, TOME_KEY, TOME_TEXT, BOSS_CHANCE = "EbonTomeHunter", "^T(%d+)$", "T%d", 5
+  local JOURNAL, LFG_OF_MAP = { "raids", "dungeons" }, { [531] = 161, [534] = 195 }
+  local echoes, tomes, tomeList, tomeQueue, tomeStale, venues, bosses = nil, {}, {}, {}, false, {}, {}
+
+  local function chanceOf(drop)
+    if type(drop) ~= "table" then return type(drop) == "string" and 100 or drop or 0 end
+    local best = 0
+    for i = 1, #drop do best = max(best, chanceOf(drop[i])) end
+    return best
+  end
+
+  local function readJournal()
+    local data = Ebonhold.Service("JournalData")
+    for i = 1, #JOURNAL do
+      local instances = data and data[JOURNAL[i]] or {}
+      for j = 1, #instances do
+        local instance = instances[j]
+        local lfg = LFG_OF_MAP[instance.map] or ClientData.DungeonNamed(instance.name)
+        local venue = { file = lfg and "#" .. lfg or instance.file, name = Ebonhold.Text(instance.name) }
+        venues[instance.file], venues[venue.file] = venue, venue
+        for k = 1, #instance.bosses do
+          local boss = instance.bosses[k]
+          for l = 1, #(boss.loot or {}) do
+            local drop = boss.loot[l]
+            local chance = echoes[drop[1]] and chanceOf(drop[2]) or 0
+            if chance >= BOSS_CHANCE then
+              local known = bosses[drop[1]] or {}
+              bosses[drop[1]] = known
+              known[#known + 1] = { name = boss.name, file = venue.file, chance = chance }
+            end
+          end
+        end
+      end
+    end
+  end
+
+  local function credit(a, npc, file, n, x, y, lead, label, spoken)
+    gather(a.src, npc .. "," .. file, n, x, y, lead)
+    local names = a.names[npc] or {}
+    a.names[npc] = names
+    label = clean(label)
+    local known = names[label] or { 0, spoken }
+    names[label] = known
+    known[1] = known[1] + n
+  end
+
+  local function tally(item)
+    local a = { total = 0, src = {}, names = {}, spots = {} }
+    for row in gmatch((Share.get(TOMES, format(TOME_TEXT, item)) or "") .. ";", "([^;]*);") do
+      wipe(fields)
+      for field in gmatch(row .. "^", "([^%^]*)%^") do fields[#fields + 1] = field end
+      local x, y, n = tonumber(fields[3]), tonumber(fields[4]), tonumber(fields[10])
+      if x and y and n and x >= 0 and x <= SCALE and y >= 0 and y <= SCALE and n >= 1 then
+        local file, npc, spoken = gsub(fields[2], "[^%w_]", ""), tonumber(fields[5]), fields[7]
+        local venue = venues[file]
+        if venue then file, x, y = venue.file, CENTER, CENTER end
+        n = min(floor(n), COUNT_MAX)
+        a.total = a.total + n
+        gather(a.src, "0," .. file, n, CENTER, CENTER, 0)
+        local spot = a.spots[file]
+        if not spot or n > spot[1] then a.spots[file] = { n, x / SCALE, y / SCALE } end
+        if npc then
+          credit(a, npc, file, n, x, y, n, fields[6], spoken)
+        else
+          for id, label in gmatch(fields[11] or "", "(%d+):([^,]*)") do
+            credit(a, tonumber(id), file, n, x, y, 0, label, spoken)
+          end
+        end
+      end
+    end
+    return a
+  end
+
+  local function bossOf(item, src)
+    local known = bosses[item]
+    local best, most
+    for i = 1, known and #known or 0 do
+      local boss = known[i]
+      local seen = src["0," .. boss.file]
+      local n = seen and seen[1] or 0
+      if not best or boss.chance > best.chance or (boss.chance == best.chance and n > most) then best, most = boss, n end
+    end
+    return best
+  end
+
+  local function readTome(item)
+    local a = tally(item)
+    local boss = bossOf(item, a.src)
+    local r
+    if boss then
+      r = { total = a.total, boss = Ebonhold.Text(boss.name), file = boss.file }
+      r.zone, r.zx, r.zy = where(boss.file, CENTER / SCALE, CENTER / SCALE)
+    else
+      r = compute(a)
+      local spot = r and not r.npc and a.spots[r.file]
+      if spot then r.zone, r.zx, r.zy = where(r.file, spot[2], spot[3]) end
+      if r then r.names = r.npc and a.names[r.npc] end
+    end
+    if r then r.tome, r.echo = item, echoes[item] end
+    tomes[item], tomeStale = r or nil, true
+    return r
+  end
+
+  local function stepTomes()
+    for _ = 1, min(BATCH, #tomeQueue) do
+      readTome(tomeQueue[#tomeQueue])
+      tomeQueue[#tomeQueue] = nil
+    end
+    if #tomeQueue > 0 then
+      Bus.after("EbonAPI:affixloot-tomes", BATCH_DELAY, stepTomes)
+    else
+      Bus.after("EbonAPI:affixloot-changed", NEXT, emitChanged)
+    end
+  end
+
+  local function fetchTomes()
+    local database = not echoes and DB.isAttached() and EchoCatalog.Database()
+    if not database then return end
+    local mask = EchoCatalog.ClassBit(select(2, UnitClass("player"))) or 0
+    echoes = {}
+    for echo, entry in pairs(database) do
+      local item = entry.isTome and entry.requiredSpell
+      if item and not entry.disabled and band(entry.classMask or 0, mask) ~= 0 then
+        if not echoes[item] then tomeQueue[#tomeQueue + 1] = item end
+        echoes[item] = min(echoes[item] or echo, echo)
+      end
+    end
+    readJournal()
+    stepTomes()
+  end
+
+  function AffixLoot.Tomes()
+    fetchTomes()
+    if tomeStale and #tomeQueue == 0 then
+      wipe(tomeList)
+      for _, r in pairs(tomes) do
+        if r.zone then tomeList[#tomeList + 1] = r end
+      end
+      tomeStale = false
+    end
+    return tomeList
+  end
+
+  function AffixLoot.Tome(spellId)
+    fetchTomes()
+    local entry = EchoCatalog.Entry(spellId)
+    local item = entry and entry.isTome and entry.requiredSpell
+    if not item or not echoes or not echoes[item] then return nil end
+    local r = tomes[item] or readTome(item)
+    return r and r.zone and r or nil
+  end
+
+  function AffixLoot.TomeSource(r)
+    local venue, zone = venues[r.file], AffixLoot.ZoneName(r.file)
+    local place = venue and venue.name or zone
+    if r.boss then return r.boss, place end
+    local entry, sources, groups = EchoCatalog.Entry(r.echo), Ebonhold.PerkDropSources(), Ebonhold.PerkDropSourceByGroup()
+    local hint = sources and sources[r.echo] or (groups and entry and groups[entry.groupId])
+    local name, most, native
+    for label, known in pairs(r.names or {}) do
+      local own = (place and sub(known[2], 1, #place) == place or zone and sub(known[2], 1, #zone) == zone) or false
+      if not name or (own and not native) or (own == native and (known[1] > most or (known[1] == most and label < name))) then
+        name, most, native = label, known[1], own
+      end
+    end
+    return name and Ebonhold.Text(name), place, hint
+  end
+
+  local function onReceived(_, addon, key)
+    if addon == TOMES then
+      local item = echoes and tonumber(match(key, TOME_KEY))
+      if not item or not echoes[item] then return end
+      local old = tomes[item]
+      local file, npc = old and old.file, old and old.npc
+      local r = readTome(item)
+      if (r and r.file or nil) ~= file or (r and r.npc or nil) ~= npc then
+        Bus.after("EbonAPI:affixloot-changed", CHANGE_DELAY, emitChanged)
+      end
+      return
+    end
+    if addon ~= ADDON or not loaded or sub(key, 1, #PREFIX) ~= PREFIX or key == ownKey then return end
+    update(key)
+  end
+
+  EbonAPI:On("SHARE_RECEIVED", onReceived)
 end
 
 local function onEnteringWorld()
@@ -765,4 +1016,3 @@ end
 for i = 1, #ANVIL_SENT do Bridge.onClient(CS[ANVIL_SENT[i]], anvilSent) end
 for i = 1, #ANVIL_DONE do Bridge.on(SS[ANVIL_DONE[i]], anvilDone) end
 EbonAPI:On("AFFIXES_CHANGED", onAffixes)
-EbonAPI:On("SHARE_RECEIVED", onReceived)

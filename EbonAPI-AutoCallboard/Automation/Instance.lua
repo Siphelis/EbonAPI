@@ -176,22 +176,6 @@ local function InInstance()
   return ok and inside and true or false
 end
 
-local function PlayerArea()
-  if WorldMapFrame and RT.FrameIsVisibleOrShown(WorldMapFrame) then
-    return nil, true
-  end
-
-  RT.SafeCall(SetMapToCurrentZone)
-
-  local id = tonumber(RT.SafeCall(GetCurrentMapAreaID))
-
-  if not id or id <= 1 then
-    return nil
-  end
-
-  return id - 1
-end
-
 local function ZoneName(area)
   local name = EbonAPI.ClientData.ZoneName(area)
 
@@ -343,7 +327,7 @@ function RT.RefreshZoneTarget(source)
   elseif InInstance() then
     why = "instance"
   else
-    local here, mapShown = PlayerArea()
+    local here, mapShown = RT.PlayerArea()
 
     if mapShown then
       zone.dirty = true

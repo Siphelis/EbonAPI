@@ -627,7 +627,6 @@ local function closed(f)
     ns.Bags.Unwatch(f.id, f.fn)
     moneyWatchers = max(0, moneyWatchers - 1)
     if moneyWatchers == 0 then api:OffEvent("PLAYER_MONEY", onMoney) end
-    if f.id == "bank" and ns.Bags.AtBank() then ns.CloseBank() end
 end
 
 local function build(id)

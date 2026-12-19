@@ -1,14 +1,16 @@
 local _, ns = ...
 
+local AffixMap = {}
+ns.AffixMap = AffixMap
+
 local api = ns.api
 local L = ns.L
 
 local sin, cos, asin, pi = math.sin, math.cos, math.asin, math.pi
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 local sort, wipe = table.sort, wipe
-local GameTooltip = GameTooltip
+local GameTooltip, GetSpellInfo = GameTooltip, GetSpellInfo
 
-local KEY = "ebonapiAffixes"
 local PIN_SIZE = 34
 local K = PIN_SIZE / 31
 local HALF = PIN_SIZE / 2
@@ -19,28 +21,59 @@ local REACH = 4 * PIN_SIZE
 local RING_MAX = 8
 local TURNS = 32
 local SWEEP = 0.4
+local BEATS, BEAT, SWELL = 3, 0.6, 0.35
 local DOWN = pi / 2
 local STONE, WAYSTONE = 23, 18
 local HUB_LEVEL, FAN_LEVEL, BADGE_LEVEL = 22, 26, 2
+local BOOK, BOOK_SIZE = "Interface\\Icons\\INV_Misc_Book_09", 14
 local STONES = { MEETINGSTONE = true, MEETINGSTONE_RAID = true }
 local RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
 local DISC = "Interface\\Minimap\\UI-Minimap-Background"
 
+local AFFIXES = { key = "ebonapiAffixes", hidden = "hidden", text = "AFF_MAP_FILTER", groups = {} }
+local TOMES = { key = "ebonapiTomes", hidden = "hiddenTomes", text = "TOME_MAP_FILTER", groups = {} }
+local KINDS = { AFFIXES, TOMES }
+local BY_KEY = { [AFFIXES.key] = AFFIXES, [TOMES.key] = TOMES }
+
 api:DB({ account = { affixMap = {} } })
 
-local hubs, fans, spots, groups, blocks, taken, near, xs, ys = {}, {}, {}, {}, {}, {}, {}, {}, {}
-local slots, takes, radii = {}, {}, {}
+local hubs, fans, spots, missing, blocks, taken, near, xs, ys = {}, {}, {}, {}, {}, {}, {}, {}, {}
+local slots, takes, radii, listed = {}, {}, {}, {}
 local settings, hooked, dirty, lastKey, lastWidth, lastBlocks, opened, openedPin
 local motion, progress, heading, travel, bend, pace
+local focus, beat, pulse, pulsed
 local blockCount = 0
 
+function AFFIXES.list(Loot)
+    return Loot.All()
+end
+
+function TOMES.list(Loot)
+    local discovered = EbonAPI.Ebonhold.ServiceFunction("PerkService", "GetDiscoveredEchoes")
+    local known = discovered and discovered() or {}
+    local list = Loot.Tomes()
+    wipe(missing)
+    for i = 1, #list do
+        if not known[list[i].echo] then missing[#missing + 1] = list[i] end
+    end
+    return missing
+end
+
 local function shown()
-    return hooked and not settings.hidden
+    return hooked and (focus or not (settings.hidden and settings.hiddenTomes))
+end
+
+local function isFocus(r)
+    return focus ~= nil and r.tome == focus.tome and r.familyId == focus.familyId
+end
+
+local function focusKind()
+    return focus and (focus.tome and TOMES or AFFIXES)
 end
 
 local function tip(pin)
     GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
-    if not ns.AffixesView.FillTip(GameTooltip, pin.familyId) then GameTooltip:Hide() end
+    if not ns.AffixesView.FillLootTip(GameTooltip, pin.loot) then GameTooltip:Hide() end
 end
 
 local function lift(pin, level)
@@ -48,9 +81,13 @@ local function lift(pin, level)
     pin.badge:SetFrameLevel(level + BADGE_LEVEL)
 end
 
+local function rest(pin)
+    lift(pin, WorldMapDetailFrame:GetFrameLevel() + HUB_LEVEL)
+end
+
 local function close()
     if motion then motion:Hide() end
-    if openedPin then lift(openedPin, WorldMapDetailFrame:GetFrameLevel() + HUB_LEVEL) end
+    if openedPin then rest(openedPin) end
     opened, openedPin = nil, nil
     for i = 1, #fans do fans[i]:Hide() end
 end
@@ -67,10 +104,10 @@ local function makePin(onEnter)
     pin.disc:SetSize(20 * K, 20 * K)
     pin.disc:SetPoint("TOPLEFT", 7 * K, -5 * K)
     pin.disc:SetTexture(DISC)
-    pin.icon = pin:CreateTexture(nil, "ARTWORK")
+    pin.icon = pin:CreateTexture(nil, "BORDER")
     pin.icon:SetSize(20 * K, 20 * K)
     pin.icon:SetPoint("TOPLEFT", 7 * K, -5 * K)
-    pin.ring = pin:CreateTexture(nil, "OVERLAY")
+    pin.ring = pin:CreateTexture(nil, "ARTWORK")
     pin.ring:SetSize(53 * K, 53 * K)
     pin.ring:SetPoint("TOPLEFT", 0, 0)
     pin.ring:SetTexture(RING)
@@ -84,19 +121,62 @@ local function makePin(onEnter)
     return pin
 end
 
-local function dress(pin, familyId, families)
-    pin.familyId = familyId
-    local family = families and families[familyId]
-    local icon = family and family.icon or ns.K.UNKNOWN_ICON
+local function iconOf(loot, families)
+    if loot.tome then return (select(3, GetSpellInfo(loot.echo))) end
+    local family = families and families[loot.familyId]
+    return family and family.icon
+end
+
+local function dress(pin, loot, families)
+    pin.loot = loot
+    local icon = iconOf(loot, families) or ns.K.UNKNOWN_ICON
     if pin.path ~= icon then
         pin.path = icon
         SetPortraitToTexture(pin.icon, icon)
     end
+    if loot.tome then ns.ItemName(loot.tome) end
+    if loot.tome and not pin.book then
+        pin.book = pin:CreateTexture(nil, "OVERLAY")
+        pin.book:SetSize(BOOK_SIZE, BOOK_SIZE)
+        pin.book:SetPoint("BOTTOMLEFT", pin.icon, "BOTTOMLEFT", -4, -3)
+        pin.book:SetTexture(BOOK)
+        pin.book:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    if pin.book then
+        if loot.tome then pin.book:Show() else pin.book:Hide() end
+    end
 end
 
 local function move(pin, x, y)
+    local scale = pin:GetScale()
+    pin.x, pin.y = x, y
     pin:ClearAllPoints()
-    pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", x, -y)
+    pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", x / scale, -y / scale)
+end
+
+local function swell(scale)
+    pulsed:SetScale(scale)
+    move(pulsed, pulsed.x, pulsed.y)
+end
+
+local function still()
+    if not pulsed then return end
+    pulse:Hide()
+    swell(1)
+    pulsed = nil
+end
+
+local function calm()
+    local pin = pulsed
+    still()
+    beat = nil
+    if pin and pin ~= openedPin then rest(pin) end
+end
+
+local function throb(dt)
+    beat = beat + dt
+    if beat >= BEATS * BEAT then return calm() end
+    if EbonAPI.Parameters.animating() then swell(1 + SWELL * sin(pi * beat / BEAT) ^ 2) end
 end
 
 local function capacity(radius)
@@ -175,7 +255,7 @@ local function open(group, hub)
             local side, j = 1, slot
             if slot > half then side, j = -1, take - slot end
             pin.from, pin.rise, pin.radius, pin.side, pin.stop, pin.rank = from, rise, radius, side, j * angle, rank + j
-            dress(pin, members[i].familyId, families)
+            dress(pin, members[i], families)
             pin:Show()
         end
     end
@@ -193,6 +273,7 @@ end
 
 local function onHubClick(pin)
     local group = pin.group
+    calm()
     if opened ~= group then
         if #group.members > 1 then open(group, pin) end
     else
@@ -212,6 +293,7 @@ local function makeHub()
 end
 
 local function hideAll()
+    still()
     close()
     for i = 1, #hubs do hubs[i]:Hide() end
     lastKey = nil
@@ -243,17 +325,18 @@ local function readBlocks(width, height)
 end
 
 local function heavier(a, b)
+    if isFocus(a) ~= isFocus(b) then return isFocus(a) end
     if a.total ~= b.total then return a.total > b.total end
-    return a.familyId < b.familyId
+    return (a.tome or a.familyId) < (b.tome or b.familyId)
 end
 
 local function byWeight(a, b)
     return heavier(a.r, b.r)
 end
 
-local function gather()
+local function gather(kind)
     sort(spots, byWeight)
-    local count = 0
+    local groups, count = kind.groups, 0
     for i = 1, #spots do
         local spot = spots[i]
         local group
@@ -267,7 +350,7 @@ local function gather()
         end
         if not group then
             count = count + 1
-            group = groups[count] or { members = {} }
+            group = groups[count] or { members = {}, kind = kind }
             groups[count] = group
             wipe(group.members)
             group.x, group.y = spot.x, spot.y
@@ -285,7 +368,7 @@ local function collect(obstacles, total, x, y, reach)
     end
 end
 
-local function conflicts(x0, y0, count, width, height)
+local function conflicts(kind, x0, y0, count, width, height)
     local head, out, cover, hub = 0, 0, 0, nil
     for i = 1, count do
         local x, y = x0 + xs[i], y0 + ys[i]
@@ -298,10 +381,10 @@ local function conflicts(x0, y0, count, width, height)
                 local o = near[j]
                 local dx, dy, reach = x - o.x, y - o.y, o.r + HALF + GAP
                 if dx * dx + dy * dy < reach * reach then
-                    if o.hub then
-                        if i == 1 then hub = hub or o end
-                    else
+                    if not o.kind then
                         hit = true
+                    elseif i == 1 then
+                        if o.kind == kind then hub = hub or o else hit = true end
                     end
                 end
             end
@@ -338,7 +421,7 @@ local function crown(group, placed, width, height, anchor)
             else
                 x0, y0 = slide(group.x, xs, count, width), slide(group.y, ys, count, height)
             end
-            local head, out, cover, hub = conflicts(x0, y0, count, width, height)
+            local head, out, cover, hub = conflicts(group.kind, x0, y0, count, width, height)
             if not bestHead or head < bestHead or (head == bestHead and (out < bestOut
                 or (out == bestOut and cover < bestCover))) then
                 group.radius, group.turn, group.cx, group.cy = radius, turn, x0, y0
@@ -350,6 +433,71 @@ local function crown(group, placed, width, height, anchor)
     end
     layout(count, group.radius, group.turn)
     return bestHead == 1 and into or nil
+end
+
+local function listOf(kind, Loot)
+    wipe(listed)
+    if focusKind() == kind then listed[1] = focus end
+    if settings[kind.hidden] then return listed end
+    local list = kind.list(Loot)
+    for i = 1, #list do
+        if not isFocus(list[i]) then listed[#listed + 1] = list[i] end
+    end
+    return listed
+end
+
+local function locate(kind, Loot, file, continent, width, height)
+    local list = listOf(kind, Loot)
+    wipe(spots)
+    for i = 1, #list do
+        local r = list[i]
+        local x, y = Loot.Point(r, file, continent)
+        if x then spots[#spots + 1] = { x = x * width, y = y * height, r = r } end
+    end
+end
+
+local function settle(kind, placed, width, height)
+    local first = placed + 1
+    for i = 1, gather(kind) do
+        local group = kind.groups[i]
+        local into = crown(group, placed, width, height)
+        if into then
+            local members = into.group.members
+            for j = 1, #group.members do members[#members + 1] = group.members[j] end
+            sort(members, heavier)
+            into.grown = true
+        else
+            placed = placed + 1
+            local mark = taken[placed] or { r = HALF }
+            taken[placed] = mark
+            mark.group, mark.kind, mark.grown = group, kind, nil
+            mark.x = max(HALF, min(width - HALF, group.cx + xs[1]))
+            mark.y = max(HALF, min(height - HALF, group.cy + ys[1]))
+        end
+    end
+    for i = first, placed do
+        local mark = taken[i]
+        if mark.grown then crown(mark.group, placed, width, height, mark) end
+    end
+    return placed
+end
+
+local function reveal(placed)
+    for i = 1, placed do
+        local members = taken[i].group.members
+        if isFocus(members[1]) and members[1].zone == lastKey then
+            local pin = hubs[i]
+            if #members > 1 then
+                open(taken[i].group, pin)
+            else
+                lift(pin, WorldMapDetailFrame:GetFrameLevel() + FAN_LEVEL)
+            end
+            pulsed = pin
+            pulse = pulse or EbonAPI.LivingPage.kit.clock(WorldMapButton or WorldMapDetailFrame, throb, 0, "affixMapPulse")
+            pulse:Show()
+            return
+        end
+    end
 end
 
 local function refresh()
@@ -364,36 +512,13 @@ local function refresh()
     local found = readBlocks(width, height)
     if not dirty and file == lastKey and width == lastWidth and found == lastBlocks then return end
     dirty, lastKey, lastWidth, lastBlocks = false, file, width, found
+    still()
     close()
     local continent = GetCurrentMapZone() == 0 and GetCurrentMapContinent() > 0
-    local list = Loot.All()
-    wipe(spots)
-    for i = 1, #list do
-        local r = list[i]
-        local x, y = Loot.Point(r, file, continent)
-        if x then spots[#spots + 1] = { x = x * width, y = y * height, r = r } end
-    end
-    local count, placed = gather(), 0
-    for i = 1, count do
-        local group = groups[i]
-        local into = crown(group, placed, width, height)
-        if into then
-            local members = into.group.members
-            for j = 1, #group.members do members[#members + 1] = group.members[j] end
-            sort(members, heavier)
-            into.grown = true
-        else
-            placed = placed + 1
-            local mark = taken[placed] or { r = HALF, hub = true }
-            taken[placed] = mark
-            mark.group, mark.grown = group, nil
-            mark.x = max(HALF, min(width - HALF, group.cx + xs[1]))
-            mark.y = max(HALF, min(height - HALF, group.cy + ys[1]))
-        end
-    end
-    for i = 1, placed do
-        local mark = taken[i]
-        if mark.grown then crown(mark.group, placed, width, height, mark) end
+    local placed = 0
+    for i = 1, #KINDS do
+        locate(KINDS[i], Loot, file, continent, width, height)
+        placed = settle(KINDS[i], placed, width, height)
     end
     local families = EbonAPI.Affixes.GetFamilies()
     local hubLevel = frame:GetFrameLevel() + HUB_LEVEL
@@ -406,7 +531,7 @@ local function refresh()
             hubs[i] = pin
         end
         pin.group = mark.group
-        dress(pin, members[1].familyId, families)
+        dress(pin, members[1], families)
         lift(pin, hubLevel)
         move(pin, mark.x, mark.y)
         pin:Show()
@@ -418,6 +543,7 @@ local function refresh()
         end
     end
     for i = placed + 1, #hubs do hubs[i]:Hide() end
+    if beat then reveal(placed) end
 end
 
 local function redraw()
@@ -425,20 +551,48 @@ local function redraw()
     refresh()
 end
 
+local function forget()
+    calm()
+    focus = nil
+end
+
+local function onHide()
+    forget()
+    hideAll()
+end
+
+function AffixMap.Show(loot)
+    forget()
+    focus, beat = loot, 0
+    local ok, why = EbonAPI.ClientData.OpenMap(loot.zone)
+    if not ok then
+        forget()
+        if why then UIErrorsFrame:AddMessage(why, 1, 0.1, 0.1) end
+        return
+    end
+    GameTooltip:Hide()
+    redraw()
+end
+
 local function entries(original, ...)
     local list = original(...)
-    if type(list) == "table" then list[#list + 1] = { key = KEY, text = L.AFF_MAP_FILTER } end
+    if type(list) == "table" then
+        for i = 1, #KINDS do list[#list + 1] = { key = KINDS[i].key, text = L[KINDS[i].text] } end
+    end
     return list
 end
 
 local function isChecked(original, key, ...)
-    if key == KEY then return not settings.hidden end
+    local kind = BY_KEY[key]
+    if kind then return not settings[kind.hidden] end
     return original(key, ...)
 end
 
 local function toggle(original, key, ...)
-    if key == KEY then
-        settings.hidden = not settings.hidden or nil
+    local kind = BY_KEY[key]
+    if kind then
+        if focusKind() == kind then forget() end
+        settings[kind.hidden] = not settings[kind.hidden] or nil
     else
         original(key, ...)
     end
@@ -453,6 +607,7 @@ ns.Start("AffixMap", function()
     if not hooked or not WorldMapDetailFrame then return end
     api:OnEvent("WORLD_MAP_UPDATE", refresh)
     api:On("AFFIX_LOOT_CHANGED", redraw)
+    api:On("SERVER_CATALOG", redraw)
     WorldMapDetailFrame:HookScript("OnShow", redraw)
-    WorldMapDetailFrame:HookScript("OnHide", hideAll)
+    WorldMapDetailFrame:HookScript("OnHide", onHide)
 end)

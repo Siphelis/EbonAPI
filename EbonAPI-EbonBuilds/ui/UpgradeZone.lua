@@ -51,7 +51,7 @@ local function pieceLink()
     return state.slot and GetInventoryItemLink("player", state.slot) or nil
 end
 
-local function itemName(id)
+function ns.ItemName(id)
     local name = GetItemInfo(id)
     if not name then
         if not scan then
@@ -60,8 +60,13 @@ local function itemName(id)
         scan:SetOwner(UIParent, "ANCHOR_NONE")
         scan:SetHyperlink("item:" .. id)
         scan:Hide()
-        state.missing = true
     end
+    return name
+end
+
+local function itemName(id)
+    local name = ns.ItemName(id)
+    if not name then state.missing = true end
     return name
 end
 

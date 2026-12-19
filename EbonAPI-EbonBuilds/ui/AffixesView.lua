@@ -204,22 +204,38 @@ local function lootStats(best)
     return format(L.AFF_LOOT_STATS, best.percent, best.total, players)
 end
 
+local function addSource(tip, title, name, zone, stats)
+    tip:AddLine(title, 1, 0.82, 0)
+    tip:AddLine(name and zone and format(L.AFF_LOOT_PLACE, name, zone) or name or zone or L.UNKNOWN, 1, 1, 1, true)
+    if stats then tip:AddLine(stats, 0.7, 0.7, 0.7, true) end
+end
+
 local function addLoot(tip, familyId)
     local Loot = EbonAPI.AffixLoot
     local best = Loot and Loot.Best(familyId)
     if not best then return end
-    local zone = Loot.ZoneName(best.file)
-    local source
-    if best.npc then
-        local name = best.name or L.UNKNOWN
-        source = zone and format(L.AFF_LOOT_PLACE, name, zone) or name
-        tip:AddLine(L.AFF_LOOT_ON, 1, 0.82, 0)
+    local name = best.npc and (best.name or L.UNKNOWN)
+    addSource(tip, name and L.AFF_LOOT_ON or L.AFF_LOOT_IN, name, Loot.ZoneName(best.file), lootStats(best))
+end
+
+local function tomeStats(loot)
+    if loot.boss then return nil end
+    if loot.total == 1 then return L.AFF_LOOT_SINGLE end
+    return format(L.TOME_LOOT_STATS, loot.percent, loot.total)
+end
+
+local function fillTomeTip(tip, loot)
+    if ns.ItemName(loot.tome) then
+        tip:SetHyperlink("item:" .. loot.tome)
     else
-        source = zone or L.UNKNOWN
-        tip:AddLine(L.AFF_LOOT_IN, 1, 0.82, 0)
+        tip:SetText(GetSpellInfo(loot.echo) or L.UNKNOWN)
     end
-    tip:AddLine(source, 1, 1, 1, true)
-    tip:AddLine(lootStats(best), 0.7, 0.7, 0.7, true)
+    local name, zone, hint = EbonAPI.AffixLoot.TomeSource(loot)
+    tip:AddLine(" ")
+    if hint then tip:AddLine(hint, 1, 1, 1, true) end
+    addSource(tip, loot.boss and L.TOME_LOOT_BOSS or name and L.AFF_LOOT_ON or L.AFF_LOOT_IN, name, zone, tomeStats(loot))
+    tip:Show()
+    return true
 end
 
 local function fillAffixTip(tip, familyId, rank, header)
@@ -304,11 +320,21 @@ local function showEngravedTip()
     end
 end
 
+local function mapped(familyId)
+    if filters.wornSlot then return nil end
+    local best = EbonAPI.AffixLoot.Best(familyId)
+    return best and best.zone and best or nil
+end
+
 local function showAffixTip(tile)
     local familyId = tile.familyId
     if not (familyId and families and families[familyId]) then return end
     GameTooltip:SetOwner(tile, "ANCHOR_RIGHT")
     fillAffixTip(GameTooltip, familyId, highest[familyId])
+    if mapped(familyId) then
+        GameTooltip:AddLine(L.LOOT_ON_MAP, 0.4, 0.4, 0.4)
+        GameTooltip:Show()
+    end
     showEngravedTip()
 end
 
@@ -319,8 +345,13 @@ end
 
 local function onTileClick(tile, button)
     if button and button ~= "LeftButton" then return end
+    if not tile.familyId then return end
     local slot = filters.wornSlot
-    if not slot or not tile.familyId then return end
+    if not slot then
+        local loot = mapped(tile.familyId)
+        if loot then ns.AffixMap.Show(loot) end
+        return
+    end
     local Engrave = ns.AffixEngrave
     local rank = highest[tile.familyId] or 1
     if Engrave.IsOpen() then
@@ -566,9 +597,10 @@ local function readData()
     end
 end
 
-function View.FillTip(tip, familyId)
+function View.FillLootTip(tip, loot)
+    if loot.tome then return fillTomeTip(tip, loot) end
     if readStale or not families then readData() end
-    return fillAffixTip(tip, familyId, highest[familyId])
+    return fillAffixTip(tip, loot.familyId, highest[loot.familyId])
 end
 
 local function markButton(button)

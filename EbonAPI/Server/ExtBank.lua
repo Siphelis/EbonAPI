@@ -17,6 +17,7 @@ local MAX_SLOTS = 200
 local WARBAND_OPEN_GOLD = 1000
 local MAX_COPPER = 2147483647
 local CLICK_GAP = 0.3
+local MOVE_WAIT = 3
 local SORT_BUTTON = "ExtBankSortButton"
 local SORT_TICK = "EbonAPI.ExtBank.sort"
 local SORT_POLL = 0.5
@@ -34,6 +35,7 @@ local lastWarband = false
 local active = false
 local sorting
 local held
+local moving = {}
 local inputHooked = {}
 
 local guard = EbonAPI.BagSort.Guard
@@ -138,6 +140,49 @@ local function apply(kind, unlocked, bags, list, store)
   return true
 end
 
+local function entryAt(store, bag, slot)
+  local snap = models[store]
+  local row = snap and snap.cells[bag]
+  return row and row[slot]
+end
+
+local function bagCount(store)
+  local n = 0
+  local snap = models[store]
+  for _ in pairs(snap and snap.bags or {}) do n = n + 1 end
+  return n
+end
+
+local function follow(key, item, moved)
+  if item then moving[key] = { item = item, store = requested, at = GetTime(), moved = moved } end
+end
+
+local function followCell(bag, slot)
+  local entry = entryAt(requested, bag, slot)
+  if not entry then return end
+  local item, count = entry.item, entry.count
+  follow(bag .. ":" .. slot, item, function(store)
+    local now = entryAt(store, bag, slot)
+    return not now or now.item ~= item or now.count ~= count
+  end)
+end
+
+local function followBag(item)
+  local before = bagCount(requested)
+  follow("bags", item, function(store) return bagCount(store) ~= before end)
+end
+
+local function playMoved(store)
+  for key, move in pairs(moving) do
+    if GetTime() - move.at >= MOVE_WAIT then
+      moving[key] = nil
+    elseif move.store == store and move.moved(store) then
+      moving[key] = nil
+      EbonAPI.ItemSounds.PutDown(move.item)
+    end
+  end
+end
+
 local function onPacket(hex)
   if not watching or type(hex) ~= "string" or #hex < 8 then return end
   local ok, kind, unlocked, bags, list, store, gold, warband = pcall(decode, hex)
@@ -145,6 +190,7 @@ local function onPacket(hex)
   if apply(kind, unlocked, bags, list, store) then
     if gold then lastGold = gold end
     if warband ~= nil then lastWarband = warband end
+    playMoved(store)
     guard(subs.fire, subs, "changed", store)
   end
 end
@@ -443,12 +489,16 @@ end
 
 function ExtBank.Withdraw(bag, slot)
   if not (isIndex(bag) and isIndex(slot)) then return false end
+  followCell(bag, slot)
   return send(20 + bag, slot, 254, 0)
 end
 
 function ExtBank.PlaceBag(bag, slot, index)
   if not (isBag(bag) and isIndex(slot)) then return false end
-  if index == nil then return send(bag, slot, AREA_BAGSLOTS, AREA_FIRST_FREE) end
+  if index == nil then
+    followBag(GetContainerItemID(bag, slot))
+    return send(bag, slot, AREA_BAGSLOTS, AREA_FIRST_FREE)
+  end
   if not isIndex(index) then return false end
   return send(bag, slot, AREA_BAGSLOTS, index)
 end
@@ -459,6 +509,9 @@ end
 
 function ExtBank.TakeBag(index)
   if not isIndex(index) then return false end
+  local snap = models[requested]
+  local bag = snap and snap.bags and snap.bags[index]
+  if bag then followBag(bag.item) end
   return send(AREA_BAGSLOTS, index, AREA_TO_PLAYER, 0)
 end
 
@@ -507,6 +560,7 @@ function ExtBank.Move(fromBag, fromSlot, toBag, toSlot)
   if not (isIndex(fromBag) and isIndex(fromSlot) and isIndex(toBag) and isIndex(toSlot)) then
     return false
   end
+  followCell(fromBag, fromSlot)
   guard(move, 20 + fromBag, fromSlot, 20 + toBag, toSlot, 0)
   return true
 end

@@ -6,12 +6,13 @@ ns.JournalMarks = JournalMarks
 local api = ns.api
 local L = ns.L
 local EbonAPI = EbonAPI
-local IsControlKeyDown = IsControlKeyDown
+local IsControlKeyDown, IsModifierKeyDown = IsControlKeyDown, IsModifierKeyDown
 
 local POLL = 0.15
 local TICK = "JournalMarks.sweep"
 local MARK_TEXTURE = "Interface\\Buttons\\CheckButtonHilight"
 local MARK_CORNERS = { TOPLEFT = -2, BOTTOMRIGHT = 2 }
+local PICKING = { "EchoJournalLockAlert", "EchoJournalBuilderAlert" }
 
 ns.Domain("journal")
 
@@ -43,7 +44,22 @@ local function wished(button, mouseButton)
     return nil
 end
 
+local function picking()
+    for i = 1, #PICKING do
+        local alert = EbonAPI.Ebonhold.Frame(PICKING[i])
+        if alert and alert:IsShown() then return true end
+    end
+    return false
+end
+
+function JournalMarks.Tome(button)
+    if not button.spellId or button:GetParent() ~= grids[2].child or picking() then return nil end
+    if orbArmed() and (button.ownedStacks or 0) > 0 then return nil end
+    return EbonAPI.AffixLoot.Tome(button.spellId)
+end
+
 local function onClick(self, mouseButton, down)
+    local tome = mouseButton == "LeftButton" and not IsModifierKeyDown() and JournalMarks.Tome(self)
     local spellId = wished(self, mouseButton)
     if spellId then
         ns.Wishes.Toggle(spellId)
@@ -53,6 +69,7 @@ local function onClick(self, mouseButton, down)
         self._ebOriginal(self, mouseButton, down)
     end
     ns.Changed("journal", "click", self)
+    if tome then ns.AffixMap.Show(tome) end
 end
 
 local function onEnter(self)
