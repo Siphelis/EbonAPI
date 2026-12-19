@@ -35,16 +35,21 @@ local function bagParent(owner, parent, bag)
   return frame
 end
 
+local function outline(frame)
+  frame:SetBackdrop({ edgeFile = Bricks.media("solid"), edgeSize = S("border.size") })
+end
+
 local function border(self)
-  local hovered = self.hovered and not self.quality and not self.quest
   local edge = self.qualityEdge
 
-  Palette.paint(self, "SetBackdropBorderColor", hovered and S("kit.icon.hover") or S("kit.icon.border"))
+  Palette.paint(self, "SetBackdropBorderColor", S("kit.icon.border"))
 
   if edge then
     local alpha = self.borderAlpha or 1
 
-    if self.quest then
+    if self.preview ~= nil then
+      edge:Hide()
+    elseif self.quest then
       edge:SetBackdropBorderColor(QUEST_R, QUEST_G, QUEST_B, alpha)
       edge:Show()
     elseif self.quality then
@@ -61,12 +66,12 @@ local function ensureEdge(self)
   if not self.qualityEdge then
     self.qualityEdge = CreateFrame("Frame", nil, self)
     self.qualityEdge:SetAllPoints(self)
-    self.qualityEdge:SetBackdrop({ edgeFile = Bricks.media("solid"), edgeSize = S("border.size") })
+    outline(self.qualityEdge)
   end
 end
 
 local function shade(self)
-  self.icon:SetDesaturated((self.locked or self.dim) and true or false)
+  self.icon:SetDesaturated((self.locked or self.dim or self.moving) and true or false)
   self:SetAlpha(self.dim and DIM_ALPHA or 1)
 end
 
@@ -77,7 +82,7 @@ local function zoneTint(self)
 
   if not tint then return end
 
-  if self.zoneR and not self.filled and not self.zonePlain then
+  if self.zoneR and (self.zoneOnFilled or not self.filled) and not self.zonePlain then
     tint:SetTexture(self.zoneR, self.zoneG, self.zoneB, S("kit.slot.zone.tint"))
     tint:Show()
   else
@@ -85,12 +90,36 @@ local function zoneTint(self)
   end
 end
 
+local function previewShow(self)
+  local preview = self.preview
+  local layer = self.previewTexture
+
+  if layer then
+    if preview then
+      layer:SetTexture(preview)
+      layer:SetVertexColor(1, 1, 1)
+      layer:Show()
+    elseif preview == false and self.previewEmpty then
+      layer:SetTexture(EMPTY_TEXTURE)
+      layer:SetVertexColor(self.slotR or 1, self.slotG or 1, self.slotB or 1)
+      layer:Show()
+    else
+      layer:Hide()
+    end
+  end
+
+  local alpha = preview == nil and 1 or 0
+
+  self.icon:SetAlpha(alpha)
+  self.count:SetAlpha(alpha)
+end
+
 local function ghostShow(self)
   local ghost = self.ghostTexture
 
   if not ghost then return end
 
-  if self.ghost and not self.filled then
+  if self.ghost and (not self.filled or self.preview == false) then
     ghost:Show()
   else
     ghost:Hide()
@@ -162,12 +191,18 @@ end
 local function guildClick(self, mouse)
   if not self.slot then return end
 
-  if IsModifiedClick("CHATLINK") and self.link then
-    HandleModifiedItemClick(self.link)
-  elseif mouse == "RightButton" then
+  if self.link and HandleModifiedItemClick(self.link) then return end
+
+  if IsModifiedClick("SPLITSTACK") then
+    if not CursorHasItem() and not self.locked and self.stack and self.stack > 1 then
+      OpenStackSplitFrame(self.stack, self, "BOTTOMRIGHT", "TOPRIGHT")
+    end
+
+    return
+  end
+
+  if mouse == "RightButton" then
     AutoStoreGuildBankItem(self.bag, self.slot)
-  elseif IsModifiedClick("SPLITSTACK") and self.stack and self.stack > 1 then
-    OpenStackSplitFrame(self.stack, self, "BOTTOMRIGHT", "TOPRIGHT")
   else
     PickupGuildBankItem(self.bag, self.slot)
   end
@@ -178,6 +213,14 @@ local function newItemSlot(owner, parent, spec)
   local size = spec.size or S("kit.icon.size")
   local inset = S("kit.icon.inset")
   local template
+
+  local function overlay(self)
+    local layer = self:CreateTexture(nil, "OVERLAY")
+    layer:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -inset)
+    layer:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -inset, inset)
+    Kit.trim(layer)
+    return layer
+  end
 
   counter = counter + 1
 
@@ -191,10 +234,15 @@ local function newItemSlot(owner, parent, spec)
     icon = _G[name .. "IconTexture"]
 
     local normal = button:GetNormalTexture()
+    local highlight = button:GetHighlightTexture()
 
     if normal then
       normal:SetTexture(nil)
       normal:Hide()
+    end
+
+    if highlight then
+      highlight:SetTexture(nil)
     end
 
     for _, suffix in pairs({ "Count", "Cooldown", "Stock", "Border" }) do
@@ -209,6 +257,7 @@ local function newItemSlot(owner, parent, spec)
     icon = button:CreateTexture(nil, "ARTWORK")
     button:RegisterForClicks("AnyUp")
     button:RegisterForDrag("LeftButton")
+    button:SetScript("OnEnter", tooltip)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
 
@@ -230,17 +279,10 @@ local function newItemSlot(owner, parent, spec)
 
   instances[button] = true
 
-  button:HookScript("OnEnter", function(self)
-    self.hovered = true
-    border(self)
-  end)
-  button:HookScript("OnLeave", function(self)
-    self.hovered = false
-    border(self)
-  end)
+  button:HookScript("OnEnter", Kit.glow.on)
+  button:HookScript("OnLeave", Kit.glow.off)
 
   if mode == "guild" then
-    button:SetScript("OnEnter", tooltip)
     button:SetScript("OnClick", guildClick)
     button:SetScript("OnDragStart", function(self)
       if self.slot then PickupGuildBankItem(self.bag, self.slot) end
@@ -252,8 +294,6 @@ local function newItemSlot(owner, parent, spec)
     function button:SplitStack(amount)
       SplitGuildBankItem(self.bag, self.slot, amount)
     end
-  elseif mode == "display" then
-    button:SetScript("OnEnter", tooltip)
   end
 
   function button:SetSlot(bag, slot)
@@ -274,10 +314,12 @@ local function newItemSlot(owner, parent, spec)
     self.locked = locked and true or false
     self.quality = type(quality) == "number" and quality >= 0 and quality or nil
     self.icon:SetTexture(texture)
-    self.icon:SetVertexColor(1, 1, 1)
+    self:SetUnusable(false)
     self.icon:Show()
     self.count:SetText(type(count) == "number" and count > 1 and count or "")
     self.filled = true
+    self.preview = nil
+    previewShow(self)
     ghostShow(self)
 
     if self.quality then
@@ -291,9 +333,75 @@ local function newItemSlot(owner, parent, spec)
     return self
   end
 
+  function button:SetLock(texture, r, g, b, a)
+    if not texture then
+      if self.lockMark then
+        self.lockMark:Hide()
+      end
+
+      return self
+    end
+
+    if not self.lockMark then
+      local holder = CreateFrame("Frame", nil, self)
+      holder:SetAllPoints(self)
+      holder:SetFrameLevel(self:GetFrameLevel() + 2)
+      self.lockMark = holder:CreateTexture(nil, "OVERLAY")
+      self.lockMark:SetWidth(12)
+      self.lockMark:SetHeight(12)
+      self.lockMark:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -1, -1)
+    end
+
+    self.lockMark:SetTexture(texture)
+    self.lockMark:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
+    self.lockMark:Show()
+
+    return self
+  end
+
+  function button:SetUnusable(flag)
+    self.unusable = flag and true or nil
+
+    if flag then
+      self.icon:SetVertexColor(0.9, 0, 0)
+    else
+      self.icon:SetVertexColor(1, 1, 1)
+    end
+
+    return self
+  end
+
   function button:SetSearchMatch(match)
     self.dim = match == false
     shade(self)
+
+    return self
+  end
+
+  function button:SetMoving(flag)
+    flag = flag and true or false
+
+    if self.moving ~= flag then
+      self.moving = flag
+      shade(self)
+    end
+
+    return self
+  end
+
+  function button:SetPreview(value, showTexture)
+    if value == nil and self.preview == nil then return self end
+
+    self.previewEmpty = value == false and showTexture and true or nil
+
+    if (value or self.previewEmpty) and not self.previewTexture then
+      self.previewTexture = overlay(self)
+    end
+
+    self.preview = value
+    previewShow(self)
+    ghostShow(self)
+    border(self)
 
     return self
   end
@@ -330,9 +438,13 @@ local function newItemSlot(owner, parent, spec)
     self.locked = false
     self.quality = nil
     self.quest = false
+    self.moving = false
+    self:SetUnusable(false)
     self.count:SetText("")
     self.cooldown:Hide()
     self.filled = false
+    self.preview = nil
+    previewShow(self)
     zoneTint(self)
     ghostShow(self)
 
@@ -376,11 +488,9 @@ local function newItemSlot(owner, parent, spec)
     self.ghost = texture
 
     if texture and not self.ghostTexture then
-      self.ghostTexture = self:CreateTexture(nil, "OVERLAY")
-      self.ghostTexture:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -inset)
-      self.ghostTexture:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -inset, inset)
+      self.ghostTexture = overlay(self)
+      self.ghostTexture:SetDrawLayer("OVERLAY", 1)
       self.ghostTexture:SetAlpha(GHOST_ALPHA)
-      Kit.trim(self.ghostTexture)
     end
 
     if self.ghostTexture then
@@ -392,7 +502,8 @@ local function newItemSlot(owner, parent, spec)
     return self
   end
 
-  function button:SetZone(r, g, b, sides, pad, plain)
+  function button:SetZone(r, g, b, sides, pad, plain, onFilled)
+    self.zoneOnFilled = onFilled
     if r == nil then
       self.zoneR, self.zoneG, self.zoneB = nil, nil, nil
       self.zoneSides = nil
@@ -448,7 +559,7 @@ if type(hooksecurefunc) == "function" then
       Kit.trim(button.icon)
 
       if button.qualityEdge then
-        button.qualityEdge:SetBackdrop({ edgeFile = Bricks.media("solid"), edgeSize = S("border.size") })
+        outline(button.qualityEdge)
       end
 
       border(button)

@@ -218,7 +218,7 @@ local function newRailDisc(owner, parent, spec)
 
   box:SetScript("OnClick", function(self, mouse)
     if type(self.spec.onClick) == "function" then
-      self.spec.onClick(mouse)
+      self.spec.onClick(self, mouse)
     end
   end)
 

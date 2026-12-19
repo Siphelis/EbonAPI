@@ -4,6 +4,8 @@ local floor, min, max, abs, exp, sin, sqrt = math.floor, math.min, math.max, mat
 
 local RATE = 1 / 30
 local SLICES = 8
+local UNSEEN = 5.3
+local REACH = sqrt(UNSEEN)
 local RUNE_SLICES = 6
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
@@ -178,8 +180,6 @@ local function build(frame, kit)
   end
 
   local function grade(entry, first, second)
-    first, second = quantize(first), quantize(second)
-
     if entry.a0 ~= first or entry.a1 ~= second then
       entry.a0, entry.a1 = first, second
       entry.texture:SetGradientAlpha(entry.dir, 1, 1, 1, first, 1, 1, 1, second)
@@ -188,6 +188,45 @@ local function build(frame, kit)
   end
 
   local edges = {}
+
+  local function quench(seg)
+    if not seg.lit then return end
+
+    seg.lit = nil
+
+    for _, entry in ipairs(seg.group) do grade(entry, 0, 0) end
+  end
+
+  local function lightSegment(seg, amp, head, radius)
+    local reach = radius * REACH
+
+    if head + reach < seg.start or head - reach > seg.start + seg.length then return quench(seg) end
+
+    seg.lit = true
+
+    for edge = 0, SLICES do
+      local f = edge / SLICES
+
+      if seg.reverse then f = 1 - f end
+
+      local d = (seg.start + f * seg.length - head) / radius
+      local square = d * d
+
+      edges[edge] = square < UNSEEN and quantize(amp * exp(-square)) or 0
+    end
+
+    local group = seg.group
+    local vertical = group[1].dir == "VERTICAL"
+
+    for number = 1, SLICES do
+      if vertical then
+        grade(group[number], edges[number], edges[number - 1])
+      else
+        grade(group[number], edges[number - 1], edges[number])
+      end
+    end
+  end
+
   local clock, flash, inscribe = 0, 0, 0
   local parchAlpha = { -1, -1 }
 
@@ -217,31 +256,14 @@ local function build(frame, kit)
         end
       end
 
-      for _, seg in ipairs(path.segments) do
-        for edge = 0, SLICES do
-          local f = edge / SLICES
+      if amp > 0 then
+        path.lit = true
 
-          if seg.reverse then f = 1 - f end
+        for _, seg in ipairs(path.segments) do lightSegment(seg, amp, head, radius) end
+      elseif path.lit then
+        path.lit = nil
 
-          if amp > 0 then
-            local d = (seg.start + f * seg.length - head) / radius
-            edges[edge] = amp * exp(-d * d)
-          else
-            edges[edge] = 0
-          end
-        end
-
-        local vertical = seg.group[1].dir == "VERTICAL"
-
-        for number, entry in ipairs(seg.group) do
-          local first, second = edges[number - 1], edges[number]
-
-          if vertical then
-            grade(entry, second, first)
-          else
-            grade(entry, first, second)
-          end
-        end
+        for _, seg in ipairs(path.segments) do quench(seg) end
       end
     end
 
@@ -268,14 +290,21 @@ local function build(frame, kit)
 
     for _, group in ipairs(runes) do
       if writing then
+        group.level = nil
+
         for number, entry in ipairs(group) do
           local top = clamp(inscribe * (RUNE_SLICES + 1) - (number - 1))
           local bottom = clamp(inscribe * (RUNE_SLICES + 1) - number)
-          grade(entry, bottom, top)
+          grade(entry, quantize(bottom), quantize(top))
         end
       else
-        local uniform = min(1, runeA * 1.1)
-        for _, entry in ipairs(group) do grade(entry, uniform, uniform) end
+        local uniform = quantize(min(1, runeA * 1.1))
+
+        if group.level ~= uniform then
+          group.level = uniform
+
+          for _, entry in ipairs(group) do grade(entry, uniform, uniform) end
+        end
       end
     end
 

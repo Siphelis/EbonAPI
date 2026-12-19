@@ -3,12 +3,14 @@ EbonAPI.Affixes = {}
 
 local Affixes, Bus = EbonAPI.Affixes, EbonAPI.Bus
 
-local type, pairs, tonumber, strsplit, gsub, concat = type, pairs, tonumber, strsplit, string.gsub, table.concat
+local type, tonumber, gsub, pcall = type, tonumber, string.gsub, pcall
 local sub, match, format = string.sub, string.match, string.format
 
 local MIN_ENCHANT, CHANGE_ID, CHANGE_DELAY, OPCODE_LEARNED = 10000, "affixes-changed", 0.2, 513
+local ENCHANT_FIELD = "^[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]*)"
 
-local learnedReceived, learnedSpells, learnedFamilies, linePrefixes, bagSignature = false, nil, {}, {}, nil
+local learnedReceived, learnedSpells, learnedFamilies, linePrefixes = false, nil, {}, {}
+local bagLinks, bagCount = {}, nil
 
 local function database()
   local pe = _G.ProjectEbonhold
@@ -17,7 +19,7 @@ local function database()
   if type(db) == "table" then return db end
 end
 
-local function resolve(index, key)
+local function reference(index, key)
   local db = database()
   local ref = db and db[index] and db[index][key]
 
@@ -27,13 +29,21 @@ local function resolve(index, key)
 
   if not family then return nil end
 
+  return ref, family
+end
+
+local function resolve(index, key)
+  local ref, family = reference(index, key)
+
+  if not ref then return nil end
+
   return { familyId = ref.familyId, rank = ref.rank, family = family, entry = family.ranks and family.ranks[ref.rank] }
 end
 
 local function enchantOf(link)
   if type(link) ~= "string" then return nil end
 
-  local enchantId = tonumber((select(8, strsplit(":", link))))
+  local enchantId = tonumber(match(link, ENCHANT_FIELD))
 
   if not enchantId or enchantId < MIN_ENCHANT then return nil end
 
@@ -45,17 +55,19 @@ local function describe(link)
 
   if not enchantId then return nil end
 
-  local found = resolve("byEnchant", enchantId)
+  local ref, family = reference("byEnchant", enchantId)
 
-  if not found then return nil end
+  if not ref then return nil end
+
+  local entry = family.ranks and family.ranks[ref.rank]
 
   return {
-    familyId = found.familyId,
-    rank = found.rank,
+    familyId = ref.familyId,
+    rank = ref.rank,
     enchantId = enchantId,
-    spellId = found.entry and found.entry.spellId,
-    family = found.family,
-    entry = found.entry,
+    spellId = entry and entry.spellId,
+    family = family,
+    entry = entry,
   }
 end
 
@@ -297,8 +309,8 @@ local function prefixesFor(enchantId)
 
   local list = {}
   local sources = { entry.text }
-  local service = _G.ExtractionService
-  local display = type(service) == "table" and type(service.DisplayText) == "function" and service.DisplayText(entry)
+  local source = _G.ExtractionService
+  local display = type(source) == "table" and type(source.DisplayText) == "function" and source.DisplayText(entry)
 
   if type(display) == "string" and display ~= "" then
     sources[#sources + 1] = display
@@ -322,9 +334,9 @@ function Affixes.IsLearned(enchantId)
     return false
   end
 
-  local found = resolve("byEnchant", enchantId)
+  local ref = reference("byEnchant", enchantId)
 
-  return found ~= nil and learnedFamilies[found.familyId] == true
+  return ref ~= nil and learnedFamilies[ref.familyId] == true
 end
 
 local function matches(prefixes, current)
@@ -371,59 +383,78 @@ function Affixes.FindTooltipLine(tooltip, enchantId, hint, name)
   return nil
 end
 
-local function changed()
-  Bus.after(CHANGE_ID, CHANGE_DELAY, function()
-    EbonAPI:Emit("AFFIXES_CHANGED")
-  end)
+local function emitChanged()
+  EbonAPI:Emit("AFFIXES_CHANGED")
 end
 
-local function signature()
-  local parts = {}
+local function changed()
+  Bus.after(CHANGE_ID, CHANGE_DELAY, emitChanged)
+end
+
+local function bagsDiffer()
+  local index, differs = 0, bagCount == nil
 
   for bag = 0, 4 do
     for slot = 1, GetContainerNumSlots(bag) do
-      parts[#parts + 1] = GetContainerItemLink(bag, slot) or ""
+      index = index + 1
+
+      local link = GetContainerItemLink(bag, slot) or ""
+
+      if bagLinks[index] ~= link then
+        bagLinks[index] = link
+        differs = true
+      end
     end
   end
 
-  return concat(parts, "|")
+  for stale = index + 1, bagCount or 0 do
+    bagLinks[stale] = nil
+  end
+
+  if index ~= bagCount then differs = true end
+
+  bagCount = index
+
+  return differs
 end
 
 local function onBagUpdate()
-  local current = signature()
-
-  if current == bagSignature then return end
-
-  bagSignature = current
-  changed()
+  if bagsDiffer() then changed() end
 end
 
 Bus.on("PLAYER_EQUIPMENT_CHANGED", changed)
 Bus.on("BAG_UPDATE", onBagUpdate)
+
+local function onLearned(value)
+  learnedSpells = type(value) == "table" and value.spellIds or {}
+  learnedFamilies = {}
+
+  for index = 1, #learnedSpells do
+    local ref = reference("bySpell", learnedSpells[index])
+
+    if ref then learnedFamilies[ref.familyId] = true end
+  end
+
+  learnedReceived = true
+  changed()
+end
 
 local function subscribeLearned()
   local Decoders = EbonAPI.Decoders
 
   if not (Decoders and Decoders.subscribe) then return false end
 
-  return Decoders.subscribe(OPCODE_LEARNED, function(value)
-    learnedSpells = type(value) == "table" and value.spellIds or {}
-    learnedFamilies = {}
-    for index = 1, #learnedSpells do
-      local found = resolve("bySpell", learnedSpells[index])
-      if found then learnedFamilies[found.familyId] = true end
-    end
-    learnedReceived = true
-    changed()
-  end)
+  return Decoders.subscribe(OPCODE_LEARNED, onLearned)
+end
+
+local function retrySubscribe()
+  subscribeLearned()
 end
 
 local function onPlayerLogin()
   if subscribeLearned() then return end
 
-  Bus.after("affixes-learned-sub", 1, function()
-    subscribeLearned()
-  end)
+  Bus.after("affixes-learned-sub", 1, retrySubscribe)
 end
 
 Bus.on("PLAYER_LOGIN", onPlayerLogin, "EbonAPI.Affixes")

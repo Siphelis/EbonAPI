@@ -1029,7 +1029,6 @@ local function Build()
   end
 
   page.acbLeft, page.acbRight = left, right
-  RT.collectionsPage = page
   BuildLeft()
   BuildRight()
 end

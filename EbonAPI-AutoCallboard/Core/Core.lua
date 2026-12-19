@@ -40,13 +40,15 @@ local DEFAULTS = {
   targetName = "Callboard",
   autoClaim = false,
   autoCurrentInstanceQuest = false,
+  autoCurrentZoneQuest = false,
+  zoneAbandon = false,
   travelEnabled = true,
   travelAuto = false,
   portalFollow = false,
   portalAuto = false,
-  portalCount = true,
   questArrow = true,
   travelDefault = "auto",
+  updateHidden = "",
   showOffBoard = true,
   knownQuests = {},
   desiredQuests = {},
@@ -60,8 +62,6 @@ local DEFAULTS = {
   arrowPointUnscaled = true,
   debug = {
     enabled = false,
-    mouseWatch = false,
-    sniffer = false,
     maxLog = 120,
   },
   button = {
@@ -158,10 +158,6 @@ local function normalizeMatchText(value)
   return value
 end
 
-local function compactMatchText(value)
-  return (normalizeMatchText(value):gsub(" ", ""))
-end
-
 local function hasEnabledValue(map)
   if type(map) ~= "table" then
     return false
@@ -179,20 +175,6 @@ end
 Core.trim = trim
 Core.stripColorCodes = stripColorCodes
 Core.normalizeMatchText = normalizeMatchText
-Core.compactMatchText = compactMatchText
-
-local function appendUniqueNormalized(values, seen, value)
-  value = normalizeMatchText(value)
-
-  if value == "" or seen[value] then
-    return
-  end
-
-  seen[value] = true
-  table.insert(values, value)
-end
-
-Core.appendUniqueNormalized = appendUniqueNormalized
 
 local function count(value)
   value = math.floor(tonumber(value) or 0)
@@ -246,9 +228,9 @@ function Core.defaultState()
   return copyDefaults()
 end
 
-local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault" }
+local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault", "updateHidden" }
 local MERGE_BOOLEAN = {
-  "autoClaim", "autoCurrentInstanceQuest", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "portalCount", "questArrow", "showOffBoard",
+  "autoClaim", "autoCurrentInstanceQuest", "autoCurrentZoneQuest", "zoneAbandon", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "questArrow", "showOffBoard",
   "presetsMigrated",
   "accountListSeeded",
 }
@@ -303,7 +285,7 @@ function Core.mergeState(saved, adopt)
 
   if type(saved.debug) == "table" then
     mergeNested(saved.debug, state.debug, {
-      enabled = "boolean", mouseWatch = "boolean", sniffer = "boolean",
+      enabled = "boolean",
     })
 
     if type(saved.debug.maxLog) == "number" and saved.debug.maxLog >= 20 then
@@ -417,8 +399,6 @@ function Core.paysNothing(quest)
 end
 
 local QUEST_REWARD_FIELDS = { "ashes", "xp", "copper", "artisan", "item", "itemCount", "orbs", "shards" }
-
-Core.questRewardFields = QUEST_REWARD_FIELDS
 
 local indexedList, indexedMap, indexedCount
 
@@ -593,79 +573,8 @@ function Core.desiredQuestCount(desired)
   return total
 end
 
-function Core.categoryFilterEnabled(enabledCategories, category)
-  if type(enabledCategories) ~= "table" then
-    return false
-  end
-
-  return enabledCategories[tonumber(category) or 0] == true
-end
-
-function Core.hasEnabledCategoryFilter(enabledCategories)
-  return hasEnabledValue(enabledCategories)
-end
-
-function Core.questMatchesCategoryFilter(quest, enabledCategories)
-  if not Core.hasEnabledCategoryFilter(enabledCategories) then
-    return true
-  end
-
-  return Core.categoryFilterEnabled(enabledCategories, Core.displayCategory(quest))
-end
-
 function Core.hasDesiredQuests(desired)
   return hasEnabledValue(desired)
-end
-
-function Core.countDesiredKnownQuests(quests, desired)
-  local knownCount = 0
-  local missingCount = 0
-  local missingKeys = {}
-
-  if type(desired) ~= "table" then
-    return knownCount, missingCount, missingKeys
-  end
-
-  local present = knownQuestIndex(quests)
-
-  for key, enabled in pairs(desired) do
-    if enabled == true then
-      if present and present[key] then
-        knownCount = knownCount + 1
-      else
-        missingCount = missingCount + 1
-
-        if #(missingKeys) < 3 then
-          table.insert(missingKeys, tostring(key))
-        end
-      end
-    end
-  end
-
-  return knownCount, missingCount, missingKeys
-end
-
-function Core.questCategoryCounts(quests)
-  local counts = {}
-
-  if type(quests) ~= "table" then
-    return counts
-  end
-
-  for i = 1, #(quests) do
-    local category = Core.displayCategory(quests[i])
-    counts[category] = (counts[category] or 0) + 1
-  end
-
-  return counts
-end
-
-function Core.questInSelection(quest, selectedKeys)
-  if type(selectedKeys) ~= "table" then
-    return true
-  end
-
-  return selectedKeys[questIndexKey(quest) or ""] == true
 end
 
 local function byTitle(a, b)

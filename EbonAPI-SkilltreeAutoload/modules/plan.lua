@@ -8,6 +8,23 @@ local chainOf, chainsOfClass
 
 local EMPTY = NS.EMPTY
 
+local function Join(map, key, value)
+    local held = map[key]
+    if type(held) == "table" then
+        held[#held + 1] = value
+    else
+        map[key] = held and { held, value } or value
+    end
+end
+
+local function CountOf(held)
+    return type(held) == "table" and #held or held and 1 or 0
+end
+
+local function At(held, index)
+    return type(held) == "table" and held[index] or held
+end
+
 local function BuildGraph()
     if parentsOf then return true end
 
@@ -15,30 +32,18 @@ local function BuildGraph()
     local tree = db and db[0]
     if not (tree and tree.nodes and tree.links) then return false end
 
-    parentsOf, childrenOf, maxRankOf, nodeOf, isStartNode = {}, {}, {}, {}, {}
+    parentsOf, childrenOf, isStartNode = {}, {}, {}
+    nodeOf, maxRankOf = NS.Core.GetNodeDefs(), NS.Core.GetRankCounts()
 
     for _, node in ipairs(tree.nodes) do
-        maxRankOf[node.id] = #(node.spells or {})
-        nodeOf[node.id] = node
         if node.isStart then isStartNode[node.id] = true end
     end
 
     for _, link in ipairs(tree.links) do
         local parentId, childId = link[1], link[2]
 
-        local parents = parentsOf[childId]
-        if not parents then
-            parents = {}
-            parentsOf[childId] = parents
-        end
-        parents[#parents + 1] = parentId
-
-        local kids = childrenOf[parentId]
-        if not kids then
-            kids = {}
-            childrenOf[parentId] = kids
-        end
-        kids[#kids + 1] = childId
+        Join(parentsOf, childId, parentId)
+        Join(childrenOf, parentId, childId)
     end
 
     chainOf, chainsOfClass = {}, {}
@@ -65,7 +70,7 @@ local function BuildGraph()
                     chainOf[nodeId] = k
                     members[#members + 1] = nodeId
                     local kids = childrenOf[nodeId]
-                    for i = 1, (kids and #kids or 0) do stack[#stack + 1] = kids[i] end
+                    for i = 1, CountOf(kids) do stack[#stack + 1] = At(kids, i) end
                 end
             end
             chains[k] = members
@@ -95,8 +100,8 @@ function Plan.ComputeMissing(targets, snapshot)
 end
 
 local function PushLinked(linked, set, seen, stack)
-    for i = 1, (linked and #linked or 0) do
-        local nodeId = linked[i]
+    for i = 1, CountOf(linked) do
+        local nodeId = At(linked, i)
         if set[nodeId] and not seen[nodeId] then
             seen[nodeId] = true
             stack[#stack + 1] = nodeId
@@ -213,8 +218,8 @@ local function ClassifyNode(nodeId, snapshot)
     if not parents then return false end
 
     local unmet = 0
-    for i = 1, #parents do
-        local parentId = parents[i]
+    for i = 1, CountOf(parents) do
+        local parentId = At(parents, i)
         local parentMax = maxRankOf[parentId] or 0
 
         if parentMax == 0 then return false end
@@ -289,7 +294,6 @@ function Plan.ComputeProgressive(targets, snapshot, budgets)
         if needsSlot and classId == specClass and specRemaining > 0 and chainOf[nodeId] ~= specChain then
             deferred[#deferred + 1] = nodeId
         elseif needsSlot and (free[classId] or 0) < 1 then
-            -- aucun emplacement libre pour cette classe : le nœud reste hors du lot
         elseif cost > (remaining[currency] or 0) then
             blocked = blocked or {}
             if not blocked[currency] or cost < blocked[currency] then blocked[currency] = cost end
@@ -318,8 +322,8 @@ function Plan.ComputeProgressive(targets, snapshot, budgets)
 
             if newRank >= (maxRankOf[nodeId] or 0) then
                 local kids = childrenOf[nodeId]
-                for i = 1, (kids and #kids or 0) do
-                    local childId = kids[i]
+                for i = 1, CountOf(kids) do
+                    local childId = At(kids, i)
                     local unmet = waiting[childId]
                     if unmet then
                         unmet = unmet - 1
@@ -339,9 +343,6 @@ function Plan.ComputeProgressive(targets, snapshot, budgets)
     return chosen, spent, chosenCount, blocked
 end
 
--- Ancêtres (transitifs, nœuds de départ exclus) des nœuds de `nodeRanks` qui n'y figurent pas,
--- avec leur rang max. Renvoie nil si l'arbre n'est pas encore chargé. Sert aux presets :
--- un nœud ne s'active que si ses parents sont au rang max (ClassifyNode).
 function Plan.Ancestors(nodeRanks)
     if not BuildGraph() then return nil end
 
@@ -357,8 +358,8 @@ function Plan.Ancestors(nodeRanks)
         stack[#stack] = nil
 
         local parents = parentsOf[nodeId]
-        for i = 1, (parents and #parents or 0) do
-            local parentId = parents[i]
+        for i = 1, CountOf(parents) do
+            local parentId = At(parents, i)
             if not seen[parentId] then
                 seen[parentId] = true
                 if not isStartNode[parentId] then

@@ -11,7 +11,7 @@ local Palette = EbonAPI.Palette
 local Bricks = EbonAPI.Bricks
 
 local format, floor, ceil, max, min = string.format, math.floor, math.ceil, math.max, math.min
-local pcall, tonumber, tostring, type, ipairs, sort = pcall, tonumber, tostring, type, ipairs, table.sort
+local pcall, tostring, type, ipairs, sort = pcall, tostring, type, ipairs, table.sort
 
 local CELLS = 30
 local SLICE = 10

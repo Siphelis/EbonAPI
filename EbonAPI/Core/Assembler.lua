@@ -53,6 +53,8 @@ function Streams:add(owner, id, index, total, slice, at)
 
   local byId = self.streams[owner]
 
+  if total == 1 and type(slice) == "string" and not (byId and byId[id]) then return slice, "done" end
+
   if not byId then
     byId = {}
     self.streams[owner] = byId

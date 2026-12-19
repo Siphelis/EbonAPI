@@ -1,14 +1,10 @@
 local Core = AutoCallboardCore
 local RT = AutoCallboardRuntime
 local L = AutoCallboardLocale
-local Skin = AutoCallboardSkin
 local state = RT.state
 
 local Log = RT.Log
 
-local BUTTON_NAME = "AutoCallboardTravelButton"
-
-local button
 local suggestion
 local suggestionQuestKey
 local requestedAt
@@ -17,6 +13,7 @@ local MaybeAutoTravel
 local lastTravelCheckpoints
 local lastTravelUnlockedCount
 local lastTravelLocation
+local lastTravelDungeon
 
 local LOCATION_ALIASES = {
   tirisfalglades = "tirisfal", elwynnforest = "elwynn", redridgemountains = "redridge",
@@ -42,22 +39,6 @@ local function NormalizeLocation(value)
 
   value = value:gsub("^the", "")
   return LOCATION_ALIASES[value] or value
-end
-
-function Core.travelLocationFromText(text)
-  text = Trim(text)
-
-  if text == "" then
-    return ""
-  end
-
-  local location
-
-  for match in string.gmatch(text, "%f[%w][iI][nN]%s+([^%.]+)") do
-    location = match
-  end
-
-  return Trim(location or "")
 end
 
 function Core.travelCheckpointLocation(name)
@@ -87,15 +68,19 @@ end
 local ClientBounds
 
 local zonesByName, zonesByMap = {}, {}
-local entrancesByName = {}
-local subzonesByName = {}
 
-for name, parent in pairs(Core.travelSubzones or {}) do
-  subzonesByName[NormalizeLocation(name)] = NormalizeLocation(parent)
+local function ownerOf(groups, name)
+  local wanted = "|" .. name .. "|"
+
+  for owner, names in pairs(groups) do
+    if names:find(wanted, 1, true) then return owner end
+  end
+
+  return nil
 end
 
-for name, entrances in pairs(Core.travelEntrances or {}) do
-  entrancesByName[NormalizeLocation(name)] = entrances
+function Core.travelAreaName(areaId)
+  return areaId and ownerOf(Core.travelAreas, tostring(areaId))
 end
 
 local regionZones = {}
@@ -206,13 +191,7 @@ function RT.PlayerWorldPoint()
 end
 
 function Core.travelZoneKey(location)
-  local wanted = NormalizeLocation(location)
-
-  if wanted == "" then
-    return ""
-  end
-
-  return subzonesByName[wanted] or wanted
+  return NormalizeLocation(location)
 end
 
 local MAP_REFRESH_INTERVAL = 1
@@ -239,6 +218,65 @@ end
 
 function RT.InvalidatePlayerMap()
   mapRefreshedAt = nil
+end
+
+local POI_REFRESH_INTERVAL = 5
+local poiMap, poiRefreshedAt, poiQuest, poiPoint
+
+local function QuestMapPosition(questId)
+  local x, y = QuestPOIGetIconInfo(questId)
+  x, y = tonumber(x), tonumber(y)
+
+  if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+    return x, y
+  end
+
+  return nil
+end
+
+function RT.QuestMapPoint(questId)
+  questId = tonumber(questId)
+
+  if not questId or not QuestPOIGetIconInfo or not GetMapInfo then
+    return nil
+  end
+
+  if WorldMapFrame and WorldMapFrame:IsShown() then
+    return poiQuest == questId and poiPoint or nil
+  end
+
+  RefreshPlayerMap()
+
+  local all = EbonAPI.Ebonhold.Service("WorldMapBounds")
+  local mapName = GetMapInfo()
+  local bounds = type(all) == "table" and mapName and all[mapName]
+  poiQuest, poiPoint = questId, nil
+
+  if type(bounds) ~= "table" or type(bounds[1]) ~= "number" or type(bounds[2]) ~= "number"
+      or type(bounds[3]) ~= "number" or type(bounds[4]) ~= "number" or type(bounds[5]) ~= "number" then
+    return nil
+  end
+
+  local now = GetTime()
+
+  if QuestMapUpdateAllQuests and (poiMap ~= mapName or not poiRefreshedAt or now - poiRefreshedAt >= POI_REFRESH_INTERVAL) then
+    poiMap, poiRefreshedAt = mapName, now
+    QuestMapUpdateAllQuests()
+  end
+
+  local x, y = QuestMapPosition(questId)
+
+  if not x then
+    return nil
+  end
+
+  local north = bounds[3] + (bounds[4] - bounds[3]) * y
+  local west = bounds[1] + (bounds[2] - bounds[1]) * x
+
+  poiPoint = { x = west, y = north, zone = GetZoneText and GetZoneText() or mapName,
+    map = tostring(bounds[5]) .. ":" .. (RegionAt(bounds[5], north, west) or "") }
+
+  return poiPoint
 end
 
 function RT.GetCurrentZoneKey()
@@ -290,39 +328,31 @@ function RT.IsPlayerInTravelZone(location)
   return here == wanted
 end
 
-function Core.chooseMeetingStone(checkpoints, text)
-  if type(checkpoints) ~= "table" then
+function Core.chooseMeetingStone(checkpoints, lfg)
+  if type(checkpoints) ~= "table" or not lfg then
     return nil
   end
-
-  local haystack = NormalizeLocation(text)
-  local best, bestLength
 
   for i = 1, #(checkpoints) do
     local checkpoint = checkpoints[i]
 
     if type(checkpoint) == "table" and string.find(tostring(checkpoint.kind or ""), "^MEETINGSTONE")
-        and Core.travelCheckpointUsable(checkpoint) then
-      local name = NormalizeLocation(checkpoint.name)
-
-      if name ~= "" and string.find(haystack, name, 1, true) and (not best or string.len(name) > bestLength) then
-        best, bestLength = checkpoint, string.len(name)
-      end
+        and Core.travelCheckpointUsable(checkpoint) and EbonAPI.ClientData.DungeonNamed(checkpoint.name) == lfg then
+      return checkpoint
     end
   end
 
-  return best
+  return nil
 end
 
-function Core.chooseTravelCheckpoint(checkpoints, location, zoneOnly, poi)
+function Core.chooseTravelCheckpoint(checkpoints, location, zoneOnly, poi, lfg)
   if type(checkpoints) ~= "table" then
     return nil
   end
 
   local wanted = NormalizeLocation(location)
-  wanted = subzonesByName[wanted] or wanted
 
-  if wanted == "" then
+  if wanted == "" and not lfg then
     return nil
   end
 
@@ -338,34 +368,27 @@ function Core.chooseTravelCheckpoint(checkpoints, location, zoneOnly, poi)
     targetZone = poiZone
     zones[poiZone.mapId] = true
     anchors[1] = { x = poiY, y = poiX, map = WorldMapKey(poiZone, poiBounds[5]) }
-  elseif targetZone then
-    zones[targetZone.mapId] = true
-    local bounds = (boundsByName and boundsByName[wanted]) or targetZone.bounds
-    if bounds then
-      anchors[1] = { x = (bounds[1] + bounds[2]) / 2, y = (bounds[3] + bounds[4]) / 2,
-        map = WorldMapKey(targetZone, bounds[5]) }
-    end
   else
-    for _, checkpoint in ipairs(checkpoints) do
-      if NormalizeLocation(checkpoint.name) == wanted then
-        zones[tonumber(checkpoint.mapId) or 0] = true
-        local point = WorldPoint(checkpoint, boundsByName)
+    local dungeon = lfg and EbonAPI.ClientData.Dungeon(lfg)
+    for _, door in ipairs(dungeon and dungeon.doors or {}) do
+      local zone = door.area and zonesByMap[door.area + 1]
+      if zone then
+        zones[zone.mapId] = true
+        local point = WorldPoint({ mapId = zone.mapId, serverMapId = zone.serverMapId,
+          x = door.x, y = door.y }, boundsByName)
         if point then
           table.insert(anchors, point)
         end
       end
     end
-    if #anchors == 0 then
-      for _, entrance in ipairs(entrancesByName[wanted] or {}) do
-        local zone = zonesByName[NormalizeLocation(entrance[1])]
-        if zone then
-          zones[zone.mapId] = true
-          local point = WorldPoint({ mapId = zone.mapId, serverMapId = zone.serverMapId,
-            x = entrance[2], y = entrance[3] }, boundsByName)
-          if point then
-            table.insert(anchors, point)
-          end
-        end
+    if #anchors > 0 then
+      targetZone, wanted = nil, ""
+    elseif targetZone then
+      zones[targetZone.mapId] = true
+      local bounds = (boundsByName and boundsByName[wanted]) or targetZone.bounds
+      if bounds then
+        anchors[1] = { x = (bounds[1] + bounds[2]) / 2, y = (bounds[3] + bounds[4]) / 2,
+          map = WorldMapKey(targetZone, bounds[5]) }
       end
     end
   end
@@ -592,41 +615,7 @@ end
 local function IsInstanceContract(contract)
   local category = Core.questCategory(contract)
 
-  return category == Core.CATEGORY.DUNGEON or category == Core.CATEGORY.RAID
-end
-
-local function UpdateButton()
-  if not button then
-    return
-  end
-
-  if not suggestion then
-    button:Hide()
-    return
-  end
-
-  button:SetText(string.format(L.TRAVEL_BUTTON_FORMAT, Core.travelCheckpointLabel(suggestion)))
-  button:Show()
-end
-
-local function CreateButton()
-  if button or not RT.controlFrame then
-    return button
-  end
-
-  button = Skin.Root(Skin.MakeButton(UIParent, {
-    name = BUTTON_NAME,
-    point = { "TOPLEFT", RT.controlFrame, "BOTTOMLEFT", 0, -4 },
-    onClick = function()
-      RT.TravelToSuggestion("button")
-    end,
-    tipTitle = "TRAVEL_BUTTON_LABEL",
-    tipBody = "TRAVEL_BUTTON_TOOLTIP",
-  }))
-
-  button:Hide()
-
-  return button
+  return category == Core.CATEGORY.DUNGEON or category == Core.CATEGORY.RAID or category == Core.CATEGORY.TORMENT
 end
 
 local function AutoTravelBlocked()
@@ -695,10 +684,6 @@ function RT.ResetTravelAutoBaseline()
   autoQuestKey = ContractKey(RT.GetAcceptedTravelContract())
 end
 
-function RT.GetTravelSuggestion()
-  return suggestion
-end
-
 function RT.ClearTravelSuggestion()
   suggestion = nil
   suggestionQuestKey = nil
@@ -708,7 +693,7 @@ function RT.ClearTravelSuggestion()
   autoTarget = nil
   autoLocation = nil
   lastAcceptedQuestKey = nil
-  UpdateButton()
+  RT.ShowTravelTarget(nil)
 end
 
 local function PlayerRaceToken()
@@ -747,7 +732,7 @@ function RT.ContractWorldPoint(contract)
     return nil
   end
 
-  return { x = poi.y, y = poi.x, map = WorldMapKey(zone, bounds[5]), zone = zone.name }
+  return { x = poi.y, y = poi.x, map = WorldMapKey(zone, bounds[5]), zone = zone.name, area = poi.area }
 end
 
 function RT.NearestContractTarget()
@@ -781,13 +766,23 @@ function RT.NearestContractTarget()
   return other, otherPoint, false
 end
 
-local function ChooseFor(contract, checkpoints)
-  local location = Core.travelLocationFromText(Core.objectiveText(contract))
-  local chosen = IsInstanceContract(contract)
-      and Core.chooseMeetingStone(checkpoints, Core.questTitle(contract) .. " " .. Core.objectiveText(contract))
-      or nil
+local function ContractPlace(contract)
+  local area, lfg = EbonAPI.ClientData.PlaceIn(Core.questTitle(contract) .. " " .. Core.objectiveText(contract))
+  local poi = PoiOf(contract)
+  local zone = (poi and zonesByMap[poi.area + 1]) or (area and zonesByMap[area + 1])
 
-  chosen = chosen or Core.chooseTravelCheckpoint(checkpoints, location, true, PoiOf(contract))
+  if zone and not IsInstanceContract(contract) then
+    return zone.name
+  end
+
+  return zone and zone.name or "", lfg
+end
+
+local function ChooseFor(contract, checkpoints)
+  local location, lfg = ContractPlace(contract)
+  local chosen = IsInstanceContract(contract) and Core.chooseMeetingStone(checkpoints, lfg) or nil
+
+  chosen = chosen or Core.chooseTravelCheckpoint(checkpoints, location, true, PoiOf(contract), lfg)
 
   if chosen then
     return chosen, location, true
@@ -830,11 +825,11 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
     return nil
   end
 
-  local location = Core.travelLocationFromText(Core.objectiveText(contract))
+  local location, lfg = ContractPlace(contract)
 
   if source == "watch" and suggestionQuestKey == questKey and lastAcceptedQuestKey == acceptedKey
       and lastTravelCheckpoints == checkpoints and lastTravelUnlockedCount == unlocked
-      and lastTravelLocation == location then
+      and lastTravelLocation == location and lastTravelDungeon == lfg then
     if not skipAuto then
       MaybeAutoTravel(acceptedKey)
     end
@@ -844,6 +839,7 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
   lastTravelCheckpoints = checkpoints
   lastTravelUnlockedCount = unlocked
   lastTravelLocation = location
+  lastTravelDungeon = lfg
   lastAcceptedQuestKey = acceptedKey
 
   local chosen, _, onSite = ChooseFor(contract, checkpoints)
@@ -870,8 +866,7 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
 
   suggestion = chosen
   suggestionQuestKey = questKey
-  CreateButton()
-  UpdateButton()
+  RT.ShowTravelTarget(suggestion and Core.travelCheckpointLabel(suggestion))
   if not skipAuto then
     MaybeAutoTravel(acceptedKey)
   end
@@ -888,10 +883,6 @@ function RT.SetTravelSelection(questId)
 
   selectedQuestId = questId
   RT.RefreshTravelSuggestion("selection", true)
-end
-
-function RT.GetTravelSelection()
-  return selectedQuestId
 end
 
 function SendTravel(target, source)
@@ -1083,7 +1074,7 @@ function RT.WatchTravelSuggestion()
       RT.ClearTravelSuggestion()
     end
 
-    return 5
+    return RT.FollowPortalArrow() and 1 or 5
   end
 
   if not GetService() then

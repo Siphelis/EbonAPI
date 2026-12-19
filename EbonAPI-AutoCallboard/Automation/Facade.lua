@@ -31,16 +31,22 @@ function RT.GetWantedState(keys)
   return wanted == total and "all" or "some"
 end
 
+local offBoard = {}
+
 function RT.GetKnownOffBoard(category)
-  local known = state.knownQuests
-  local board = RT.GetBoard()
-  local list = {}
+  local known, board = state.knownQuests, RT.GetBoard()
 
   category = tonumber(category)
 
   if type(known) ~= "table" or not category then
-    return list
+    return {}, {}
   end
+
+  if offBoard.known == known and offBoard.board == board and offBoard.category == category then
+    return offBoard.list, offBoard.keys
+  end
+
+  local list, keys = {}, {}
 
   for i = 1, #(known) do
     local quest = known[i]
@@ -56,7 +62,13 @@ function RT.GetKnownOffBoard(category)
 
   table.sort(list, Core.byTitle)
 
-  return list
+  for i = 1, #(list) do
+    keys[#(keys) + 1] = Core.questIndexKey(list[i])
+  end
+
+  offBoard = { known = known, board = board, category = category, list = list, keys = keys }
+
+  return list, keys
 end
 
 function RT.LoadCollection(id)
@@ -73,14 +85,4 @@ function RT.LoadCollection(id)
   RT.LoadSelectionPreset(selection)
 
   return true
-end
-
-local PLACE_STOPS = { far = true, dead = true }
-
-function RT.CanActAtBoard()
-  if RT.GetBoardProblem() or PLACE_STOPS[RT.GetBoardStop()] then
-    return nil
-  end
-
-  return RT.GetBoardAccess()
 end

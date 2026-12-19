@@ -97,6 +97,8 @@ function FUNCTIONS:Fill(data)
 end
 
 function FUNCTIONS:Show(anchor, data)
+  self:SetFrameStrata(self.kitStrata)
+
   if anchor == nil then return self.kitShow(self) end
 
   self:Fill(data)
@@ -125,7 +127,8 @@ function TipCard.build(parent)
   end
 
   Bricks.frame(box, lower(S("widgets.tipcard.frame")), S("widgets.tipcard.fill"), S("widgets.tipcard.border"))
-  box:SetFrameStrata("TOOLTIP")
+  box.kitStrata = "TOOLTIP"
+  box:SetFrameStrata(box.kitStrata)
   box.rows = {}
   box.title = Bricks.text(box, "normal", S("widgets.tipcard.title"))
   box.title:SetJustifyH("LEFT")
@@ -139,7 +142,7 @@ end
 
 Bricks.register("tipcard", "default", TipCard.build)
 
-local ALLOWED = { kind = 1, name = 1, key = 1, id = 1, visible = 1, hidden = 1, shortcut = 1, menu = 1, tip = 1, tipTitle = 1, tipBody = 1 }
+local ALLOWED = { kind = 1, name = 1, key = 1, id = 1, visible = 1, hidden = 1, shortcut = 1, menu = 1, tip = 1, tipTitle = 1, tipBody = 1, groundAlpha = 1 }
 
 local function checkTipCard(owner, spec, level)
   for name in pairs(spec) do
@@ -147,12 +150,22 @@ local function checkTipCard(owner, spec, level)
       error(format("EbonAPI: %s: tipcard has no spec field %s", owner, tostring(name)), level + 1)
     end
   end
+
+  local ground = spec.groundAlpha
+
+  if ground ~= nil and (type(ground) ~= "number" or ground <= 0 or ground > 1) then
+    error(format('EbonAPI: %s: element "tipcard" field "groundAlpha" must be a number above 0 and up to 1 or nil', owner), level + 1)
+  end
 end
 
 Kit.addKind("tipcard", function(owner, parent, spec)
   local box = Bricks.create("tipcard", parent)
 
   box.owner, box.spec = owner, spec
+
+  if spec.groundAlpha then
+    Bricks.ground(box, spec.groundAlpha)
+  end
 
   return box
 end, checkTipCard)

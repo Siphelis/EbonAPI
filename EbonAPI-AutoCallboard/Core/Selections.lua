@@ -14,12 +14,6 @@ local function Api()
   return runtime and runtime.api or nil
 end
 
-function Core.makeProblem(name, facts)
-  local api = Api()
-
-  return api and api:Problem(name, facts) or nil
-end
-
 function Core.reportProblem(name, facts)
   local api = Api()
 
@@ -125,10 +119,6 @@ function Core.sanitizeDifficulty(value)
   end
 
   return nil
-end
-
-function Core.romanNumeral(value)
-  return EbonAPI.Numerals.roman(value)
 end
 
 function Core.difficultyLabel(tier)
@@ -520,6 +510,7 @@ function Core.copyCharacterState(entry)
 
   return {
     desiredQuests = Core.copyDesiredMap(source.desiredQuests),
+    consumedQuests = Core.copyDesiredMap(source.consumedQuests),
     activeSelectionId = tonumber(source.activeSelectionId),
     openGroupId = tonumber(source.openGroupId),
     openRouteCategory = tonumber(source.openRouteCategory),

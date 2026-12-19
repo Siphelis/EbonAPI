@@ -104,8 +104,6 @@ local function ApplyBandLabel(band, name)
     mode = "stack"
   end
 
-  RT.bandLabelResolved = mode
-
   band.label:ClearAllPoints()
 
   if mode == "rotate" or mode == "anim" then
@@ -1202,20 +1200,12 @@ function RT.BuildBrowser(spec)
     return Refresh(B)
   end
 
-  B.IsDragging = function()
-    return B.drag ~= nil
-  end
-
   B.SetOpen = function(groupId, immediate)
     return SetOpen(B, groupId, immediate)
   end
 
   B.UpdateAnimation = function()
     return UpdateAnimation(B)
-  end
-
-  B.IsAnimating = function()
-    return B.animation ~= nil
   end
 
   B.Window = function()

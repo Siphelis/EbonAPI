@@ -402,6 +402,29 @@ local function Remove(button)
   SetContent(button, nil)
 end
 
+local function TakeClick(button)
+  if not GetCursorInfo() then
+    return
+  end
+  if InCombatLockdown() then
+    RefuseInCombat()
+    return
+  end
+  button.receiving = true
+  button:SetAttribute("type", nil)
+end
+
+local function EndClick(button)
+  button:SetChecked(false)
+  if not button.receiving then
+    return
+  end
+  button.receiving = nil
+  if not Drop(button) then
+    ApplyNow(button, button.content)
+  end
+end
+
 local function CreateButton(parent, barId, index)
   local name = Buttons.FrameName(barId, index)
   local button = CreateFrame("CheckButton", name, parent, "ActionButtonTemplate, SecureActionButtonTemplate")
@@ -421,6 +444,8 @@ local function CreateButton(parent, barId, index)
 
   button:SetScript("OnDragStart", Remove)
   button:SetScript("OnReceiveDrag", Drop)
+  button:SetScript("PreClick", TakeClick)
+  button:SetScript("PostClick", EndClick)
   button:SetScript("OnEnter", Tooltip)
   button:SetScript("OnLeave", function()
     GameTooltip:Hide()

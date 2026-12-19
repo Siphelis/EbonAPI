@@ -6,10 +6,10 @@ local Lib = EbonAPI.Lib
 local Log = EbonAPI.Log
 local L = EbonAPI.L
 
-local tostring = tostring
+local type, tostring = type, tostring
 local floor, ceil, abs, max = math.floor, math.ceil, math.abs, math.max
 local format, len, sub = string.format, string.len, string.sub
-local concat, insert = table.concat, table.insert
+local concat = table.concat
 
 local COMPACT = {
   { below = 999950, divisor = 1000, format = "COMPACT_K" },
@@ -98,15 +98,15 @@ end
 
 local function amount(value, colors)
   local gold, silver, copper, negative = splitCopper(value)
-  local parts = {}
+  local text = unit(copper, "UNIT_COPPER_SHORT", colors and colors.COPPER)
 
-  if gold > 0 then insert(parts, unit(Format.number(gold), "UNIT_GOLD_SHORT", colors and colors.GOLD)) end
+  if gold > 0 or silver > 0 then
+    text = unit(silver, "UNIT_SILVER_SHORT", colors and colors.SILVER) .. " " .. text
+  end
 
-  if gold > 0 or silver > 0 then insert(parts, unit(silver, "UNIT_SILVER_SHORT", colors and colors.SILVER)) end
-
-  insert(parts, unit(copper, "UNIT_COPPER_SHORT", colors and colors.COPPER))
-
-  local text = concat(parts, " ")
+  if gold > 0 then
+    text = unit(Format.number(gold), "UNIT_GOLD_SHORT", colors and colors.GOLD) .. " " .. text
+  end
 
   return negative and "-" .. text or text
 end

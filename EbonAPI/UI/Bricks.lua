@@ -410,7 +410,7 @@ local function pose(target)
     tintFrame(target)
 
     if alpha then
-      local color = THEME.bg
+      local color = THEME[framedKeys[target][1] or "bg"] or THEME.bg
 
       Palette.unpaint(target, "SetBackdropColor")
       target:SetBackdropColor(color[1], color[2], color[3], alpha)
@@ -761,17 +761,65 @@ end
 Bricks.decorate = decorate
 
 local reads = setmetatable({}, WEAK)
+local inked = setmetatable({}, WEAK)
 local SKIP = { Button = true, CheckButton = true, EditBox = true, Slider = true }
+
+local function inkText(region)
+  local r, g, b = region:GetTextColor()
+  local key = r and r > 0.95 and g > 0.78 and g < 0.88 and b < 0.1 and "readTitle" or "readInk"
+
+  paint(region, "SetTextColor", key)
+  return key
+end
+
+local function inkLabel(button)
+  local key = inkText(button.label)
+
+  if button.outline ~= nil then
+    Bricks.labelFont(button, key)
+  end
+end
+
+local function onParchment(frame)
+  while frame do
+    if reads[frame] then
+      return true
+    end
+
+    frame = frame:GetParent()
+  end
+end
+
+local function keepInk(button)
+  if inked[button] then
+    return
+  end
+
+  local visual = button.Visual
+
+  inked[button] = true
+
+  function button:Visual()
+    visual(self)
+
+    if onParchment(self) then
+      inkLabel(self)
+    end
+  end
+end
 
 local function readInkOf(node)
   for _, region in ipairs({ node:GetRegions() }) do
     if region.GetObjectType and region:GetObjectType() == "FontString" then
-      local r, g, b = region:GetTextColor()
+      local owner = region:GetParent()
 
-      if r and r > 0.95 and g > 0.78 and g < 0.88 and b < 0.1 then
-        paint(region, "SetTextColor", "readTitle")
+      if owner and owner.label == region and inked[owner] then
+        owner:Visual()
+      elseif owner and owner.label == region and owner.Visual then
+        keepInk(owner)
+        inkLabel(owner)
       else
-        paint(region, "SetTextColor", "readInk")
+        inkText(region)
       end
     end
   end
@@ -919,6 +967,10 @@ function Bricks.apply()
 
   for frame in pairs(decorated) do
     layoutDecor(frame)
+  end
+
+  if Bricks.layoutPortraits then
+    Bricks.layoutPortraits()
   end
 
   local scale = Parameters.value(nil, "scale")
@@ -1164,6 +1216,10 @@ function Bricks.slotPool(slot)
   end)
 end
 
+local function fitLabelHeight(button)
+  button.label:SetHeight(button.bounded and S("fonts." .. (button.role or "button") .. ".size") or 0)
+end
+
 local function labelFont(button, textKey)
   local role = button.role or "button"
   local outline = S("fonts." .. role .. ".outline")
@@ -1177,6 +1233,10 @@ local function labelFont(button, textKey)
   if button.outline ~= outline then
     button.outline = outline
     Bricks.font(button.label, role, outline)
+
+    if button.bounded then
+      fitLabelHeight(button)
+    end
   end
 end
 
@@ -1275,6 +1335,8 @@ local function anchorLabel(button, bounded)
   local label, left, right = button.label, button.insetLeft, button.insetRight
 
   label:ClearAllPoints()
+  button.bounded = bounded
+  fitLabelHeight(button)
 
   if bounded then
     label:SetPoint("LEFT", button, "LEFT", left, 0)
@@ -4270,6 +4332,150 @@ function Bricks.drag(frame)
   return frame
 end
 
+local PORTRAIT_W, PORTRAIT_H = 460, 400
+local PORTRAIT_RIGHT, PORTRAIT_BOTTOM = 400, 380
+local PORTRAIT_PARTS = {
+  { -8, "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 29, 444, 365, true },
+  { -7, "_UI-Frame", 256, 128, 0, 37, 256, 17, 10, 11, 421, 17, true },
+  { -6, "_UI-Frame", 256, 128, 0, 86, 256, 37, 8, 29, 446, 37, true },
+  { -5, "UI-Frame", 128, 128, 1, 81, 14, 14, 2, 387, 14, 14 },
+  { -5, "UI-Frame", 128, 128, 17, 115, 11, 11, 445, 390, 11, 11 },
+  { -5, "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 392, 429, 9, true },
+  { -5, "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 75, 16, 312, true },
+  { -5, "!UI-Frame", 64, 256, 11, 0, 10, 256, 446, 40, 10, 350, true },
+  { -3, "UI-Frame", 128, 128, 1, 1, 78, 78, -6, -3, 78, 78, false, "ARTWORK" },
+  { -3, "UI-Frame", 128, 128, 81, 1, 33, 33, 423, 7, 33, 33 },
+  { -3, "_UI-Frame", 256, 128, 0, 56, 256, 28, 72, 7, 351, 28, true },
+  { -2, "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 68, 438, 324, true },
+  { -1, "UI-Frame", 128, 128, 81, 70, 6, 6, 12, 68, 6, 6 },
+  { -1, "UI-Frame", 128, 128, 116, 28, 6, 6, 444, 68, 6, 6 },
+  { -1, "UI-Frame", 128, 128, 89, 70, 6, 6, 12, 387, 6, 6 },
+  { -1, "UI-Frame", 128, 128, 97, 70, 6, 6, 444, 387, 6, 6 },
+  { -1, "_UI-Frame", 256, 128, 0, 11, 256, 3, 18, 68, 426, 3, true },
+  { -1, "_UI-Frame", 256, 128, 0, 1, 256, 3, 18, 390, 426, 3, true },
+  { -1, "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 74, 3, 313, true },
+  { -1, "!UI-Frame", 64, 256, 1, 0, 3, 256, 447, 74, 3, 313, true },
+}
+local portraits = {}
+
+Bricks.PORTRAIT = {
+  title = { left = 76, right = 40, y = 20 },
+  subtitle = { left = 80, right = 28, top = 37, bottom = 71 },
+  close = { size = 32, right = 16, y = 19 },
+  margin = { left = 26, top = 83, right = 24, bottom = 21 },
+}
+
+local function layoutPortrait(frame)
+  local art = frame.portraitArt
+  local decor = decorated[frame]
+  local on = frame.portraitMatter and gameArt("art.game") and true or false
+
+  if not on then
+    if art then
+      for index = 1, #art.parts do
+        art.parts[index]:Hide()
+      end
+
+      art.portrait:Hide()
+    end
+
+    if decor and decor.rim then
+      decor.rim:Show()
+    end
+
+    return
+  end
+
+  local width, height = frame:GetWidth(), frame:GetHeight()
+
+  if not width or width <= 0 or not height or height <= 0 then
+    return
+  end
+
+  local base = EbonAPI.ClientData.FRAME_ART
+
+  if not art then
+    art = { parts = {} }
+    frame.portraitArt = art
+
+    for index = 1, #PORTRAIT_PARTS do
+      local def = PORTRAIT_PARTS[index]
+
+      art.parts[index] = frame:CreateTexture(nil, def[14] or "BACKGROUND", nil, def[1])
+    end
+
+    art.portrait = frame:CreateTexture(nil, "BORDER")
+    art.portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, 0)
+    art.portrait:SetSize(61, 61)
+  end
+
+  frame:SetBackdrop(nil)
+
+  if decor and decor.rim then
+    decor.rim:Hide()
+  end
+
+  local dx, dy = width - PORTRAIT_W, height - PORTRAIT_H
+
+  for index = 1, #PORTRAIT_PARTS do
+    local def = PORTRAIT_PARTS[index]
+    local file, fileW, fileH, sx, sy = def[2], def[3], def[4], def[5], def[6]
+    local x, y, w, h, tile = def[9], def[10], def[11], def[12], def[13]
+
+    if x >= PORTRAIT_RIGHT then
+      x = x + dx
+    end
+
+    if y >= PORTRAIT_BOTTOM then
+      y = y + dy
+    end
+
+    if tile then
+      if w > 40 and h > 40 then
+        w, h = w + dx, h + dy
+      elseif w > h then
+        w = w + dx
+      else
+        h = h + dy
+      end
+    end
+
+    local left, top = max(x, 0), max(y, 0)
+    local right, bottom = min(x + w, width), min(y + h, height)
+    local part = art.parts[index]
+
+    part:ClearAllPoints()
+    part:SetTexture(base .. file, tile)
+    part:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -top)
+    part:SetSize(max(right - left, 1), max(bottom - top, 1))
+    part:SetTexCoord((sx + left - x) / fileW, (sx + right - x) / fileW,
+      (sy + top - y) / fileH, (sy + bottom - y) / fileH)
+    part:Show()
+  end
+
+  art.portrait:Show()
+
+  if frame.portraitUnit and SetPortraitTexture then
+    SetPortraitTexture(art.portrait, frame.portraitUnit)
+  end
+end
+
+function Bricks.layoutPortraits()
+  for frame in pairs(portraits) do
+    layoutPortrait(frame)
+  end
+end
+
+function Bricks.setPortraitUnit(frame, unit)
+  frame.portraitUnit = unit
+
+  local art = frame.portraitArt
+
+  if art and unit and art.portrait:IsShown() and SetPortraitTexture and UnitExists and UnitExists(unit) then
+    SetPortraitTexture(art.portrait, unit)
+  end
+end
+
 function Bricks.Container(name, matter)
   local frame = CreateFrame("Frame", name, UIParent)
 
@@ -4281,6 +4487,14 @@ function Bricks.Container(name, matter)
   Bricks.frame(frame, matter == "wood" and "wood" or "large", "bg", "border")
   frame.decor = decorate(frame)
   frame.shadow = Bricks.shadow(frame)
+
+  if matter == "portrait" then
+    frame.portraitMatter = true
+    portraits[frame] = true
+    frame:HookScript("OnSizeChanged", layoutPortrait)
+    layoutPortrait(frame)
+  end
+
   roots[frame] = true
   frame:SetScale(Parameters.value(nil, "scale"))
   frame.frontOnShow = true

@@ -41,25 +41,53 @@ for _, name in ipairs(PALETTE) do
   PALETTE_SET[name] = true
 end
 
-local LIST = {}
+local KEYS = {}
+local BY_KEY = {}
+local PLAYER = {}
+local plain, numbers, wholes, choices = {}, {}, {}, {}
+
+local function put(key, spec)
+  KEYS[#KEYS + 1] = key
+  BY_KEY[key] = spec
+end
 
 local function add(key, kind, fields)
-  local entry = fields or {}
+  if fields then
+    fields.kind = kind
 
-  entry.key, entry.kind = key, kind
-  LIST[#LIST + 1] = entry
+    if fields.player then
+      fields.key = key
+      PLAYER[#PLAYER + 1] = fields
+    end
+  else
+    fields = plain[kind] or { kind = kind }
+    plain[kind] = fields
+  end
+
+  put(key, fields)
+end
+
+local function ranged(specs, key, low, high, isWhole)
+  local name = low .. ":" .. high
+  local spec = specs[name] or { kind = "number", min = low, max = high, whole = isWhole }
+
+  specs[name] = spec
+  put(key, spec)
 end
 
 local function number(key, low, high)
-  add(key, "number", { min = low, max = high })
+  ranged(numbers, key, low, high)
 end
 
 local function whole(key, low, high)
-  add(key, "number", { min = low, max = high, whole = true })
+  ranged(wholes, key, low, high, true)
 end
 
 local function choice(key, values)
-  add(key, "choice", { values = values })
+  local spec = choices[values] or { kind = "choice", values = values }
+
+  choices[values] = spec
+  put(key, spec)
 end
 
 local function each(kind, keys)
@@ -743,6 +771,11 @@ add("kit.bar.color", "key")
 add("kit.bar.border", "key")
 whole("kit.header", 12, 60)
 whole("kit.control", 8, 60)
+add("kit.version.font", "role")
+add("kit.version.color", "key")
+number("kit.version.alpha", 0, 1)
+whole("kit.version.gap", 0, 40)
+number("kit.version.y", -20, 20)
 add("kit.search.icon", "texture")
 whole("kit.icon.size", 12, 96)
 whole("kit.icon.inset", 0, 12)
@@ -913,6 +946,39 @@ brick("board.cardHeader.brick", "cardHeader")
 brick("board.picture.brick", "picture")
 brick("board.slot.brick", "slot")
 
+whole("iconTabs.cell.size", 12, 96)
+whole("iconTabs.cell.gap", 0, 40)
+whole("iconTabs.icon.size", 8, 96)
+whole("iconTabs.small.cell.size", 12, 96)
+whole("iconTabs.small.cell.gap", 0, 40)
+whole("iconTabs.small.icon.size", 8, 96)
+number("iconTabs.disabled.tint", 0, 1)
+choice("iconTabs.mark.blend", { ADD = true, BLEND = true })
+each("texture", { "iconTabs.mark.selected.texture", "iconTabs.mark.hover.texture" })
+each("key", { "iconTabs.mark.selected.color", "iconTabs.mark.hover.color" })
+
+whole("tabRow.height", 8, 60)
+whole("tabRow.first.inset", 0, 40)
+whole("tabRow.gap", 0, 20)
+whole("tabRow.pad", 0, 40)
+whole("tabRow.edge", 1, 4)
+whole("tabRow.mark.drop", 0, 4)
+each("color", { "tabRow.frame.rest", "tabRow.frame.mark" })
+
+whole("itemCell.height", 16, 120)
+whole("itemCell.pad", 0, 20)
+whole("itemCell.icon.size", 12, 96)
+whole("itemCell.icon.gap", 0, 40)
+whole("itemCell.border.size", 1, 4)
+whole("itemCell.cost.size", 8, 48)
+whole("itemCell.cost.coin", 8, 48)
+whole("itemCell.cost.gap", 0, 20)
+whole("itemCell.cost.spacing", 0, 40)
+whole("itemCell.stock.inset", 0, 20)
+whole("itemCell.count.inset", 0, 20)
+number("itemCell.fill.alpha", 0, 1)
+add("itemCell.dimmed.color", "key")
+
 each("color", {
   "chat.prefix", "chat.text", "chat.error", "chat.warn", "chat.success", "chat.highlight", "chat.muted", "chat.gold",
   "chat.silver", "chat.copper"
@@ -944,17 +1010,9 @@ add("tree.paper.border", "key")
 whole("tree.dense.pad", 0, 20)
 whole("tree.dense.gap", 0, 20)
 whole("tree.dense.zoomMargin", 0, 40)
-whole("tree.dense.hubSize", 16, 256)
-whole("tree.dense.hubMax", 1, 40)
-number("tree.dense.hubAuraMargin", 0.5, 3)
-number("tree.dense.hubAuraOwn", 0, 1)
-number("tree.dense.hubAuraOther", 0, 1)
-number("tree.dense.hubIconScale", 0.2, 2)
-number("tree.dense.hubRingScale", 0.5, 2)
-whole("tree.dense.hubRadius", 50, 3000)
 add("tree.dense.hubKey", "key")
 each("texture", {
-  "tree.dense.centerIcon", "tree.dense.centerGlow", "tree.dense.hubAura", "tree.dense.hubRing",
+  "tree.dense.centerIcon", "tree.dense.hubRing",
   "tree.dense.nodeHaloTex", "tree.dense.normalHaloTex", "tree.dense.hubIcon", "tree.dense.currencyAsh",
   "tree.dense.currencyShard", "tree.dense.currencyEssence", "tree.dense.currencyArtisan"
 })
@@ -1055,16 +1113,12 @@ add("board.pe.toggle.open", "text")
 add("board.pe.toggle.close", "text")
 whole("board.pe.frame.margin", 0, 30)
 
-local BY_KEY = {}
 local SECTIONS = {}
 local SLOTS = {}
 local SLOT_NAMES = {}
-local PLAYER = {}
 
-for _, entry in ipairs(LIST) do
-  BY_KEY[entry.key] = entry
-
-  local key = entry.key
+for _, key in ipairs(KEYS) do
+  local entry = BY_KEY[key]
 
   for index = 1, len(key) do
     if sub(key, index, index) == "." then
@@ -1076,15 +1130,11 @@ for _, entry in ipairs(LIST) do
     SLOTS[entry.slot] = key
     SLOT_NAMES[#SLOT_NAMES + 1] = entry.slot
   end
-
-  if entry.player then
-    PLAYER[#PLAYER + 1] = entry
-  end
 end
 
 table.sort(SLOT_NAMES)
 
-Catalog.LIST = LIST
+Catalog.KEYS = KEYS
 Catalog.PALETTE = PALETTE
 Catalog.PLAYER = PLAYER
 
@@ -1112,8 +1162,8 @@ local function isAlpha(value)
   return type(value) == "number" and value >= 0 and value <= 1
 end
 
-function Catalog.problem(entry, value)
-  local name, kind = entry.key, entry.kind
+function Catalog.problem(entry, value, key)
+  local name, kind = key or entry.key, entry.kind
 
   if kind == "color" then
     if not isColor(value) then
@@ -1341,6 +1391,13 @@ local DECLARED = {
     fireravengodmount = { flying = true, color = { 1, 0.55, 0.2 }, force = 0.9, fire = 0.8, rest = 0.7477, radius = 5.826, x = -1.673, y = -0.152, shade = 0.7, wide = 0.6, flat = 0.3 },
     ragnarosmount = { color = { 1, 0.42, 0.12 }, force = 1.1, fire = 1, rest = 0.7477, radius = 4.494, x = 0.546, y = 0.046, shade = 0.7, wide = 0.6, flat = 0.3 },
     chimerafiremount = { color = { 1, 0.5, 0.18 }, force = 0.8, fire = 0.5, rest = 0.7477, radius = 7.305, x = -0.717, y = 0.028, shade = 0.95 },
+    arathilynxmount = { color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 2.39, x = -0.59, y = -0.035, shade = 0.95 },
+    cosmicdragonmount = { flying = true, color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 9.019, x = -2.252, y = -0.019, shade = 0.6, wide = 0.6, flat = 0.3 },
+    darkphoenixmount = { flying = true, color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 6.036, x = -0.646, y = 0.082, shade = 0.6, wide = 0.6, flat = 0.3 },
+    infernal2 = { color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 11.324, x = -0.601, y = 0.783, shade = 0.95 },
+    shadowelementalmount = { color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 3.601, x = -0.011, y = -0.186, shade = 0.7, wide = 0.6, flat = 0.3 },
+    voiddragonmount = { flying = true, color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 8.04, x = -1.777, y = -0.02, shade = 0.6, wide = 0.6, flat = 0.3 },
+    voiddragonmount2ethereal_king = { flying = true, color = { 1, 0.45, 0.16 }, force = 0.16, fire = 0.2, rest = 0.7477, radius = 8.04, x = -1.777, y = -0.021, shade = 0.6, wide = 0.6, flat = 0.3 },
   },
   ["living.echoLists"] = {
     {
@@ -1426,6 +1483,16 @@ local DECLARED = {
     miniView = 0.1, miniEdge = 0.65, miniHub = 0.7, hubAlpha = 0.19, hubRadius = 385,
     slideLeast = 0.05, coastHold = 0.09, coastLeast = 60, coastFade = 4.2,
     milestones = "16 26 36 47 58 69 126 203 207 217 238 245 250 256 268 284 296 307 311 314 316 334 398 421 423 432 434 436 441 444 454 457 460 599-601 616-617 704-709 711 713-714 824 861-863 1027-1032 1034 1036 1038-1046 1048 30056-30095",
+  },
+  ["stal.well"] = {
+    sublevel = -7, rate = 1 / 40, piece = 160, thread = 1, beamGlow = 9, beamCore = 3.5, stub = 190, stubSteps = 8, stubFade = 0.8,
+    gold = { 1, 0.77, 0.35, 0.3 }, coreFull = { 1, 0.94, 0.78, 0.9 }, coreDim = { 0.55, 0.59, 0.69, 0.5 },
+    threadLit = { 1, 0.93, 0.75, 0.59 }, threadDim = { 0.69, 0.73, 0.82, 0.22 }, stubLit = 0.75, stubDim = 0.41,
+    sigil = "Interface\\Spellbook\\UI-GlyphFrame-Glow", sigilRect = { 0.015625, 0.71875, 0.041015625, 0.744140625 },
+    sigilTone = { 0.30, 0.80, 0.85 }, sigilAlpha = 0.5, sigilSize = 2.5, sigilTurn = 60,
+    light = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_aura", lightLit = 18, lightDim = 13,
+    lightToneLit = { 1, 0.78, 0.43 }, lightToneDim = { 0.75, 0.78, 0.88 },
+    periodLit = 4.2, periodDim = 6.5, alphaLit = 0.85, alphaDim = 0.35, phase = 0.137,
   },
   ["stal.maxButtons"] = 300,
   ["stal.maxLinks"] = 350,

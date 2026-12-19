@@ -15,7 +15,7 @@ local reported = false
 local hooked = false
 local inSet = false
 local present = {}
-local T = ns.L
+local L = ns.L
 
 local function pe()
   local addon = _G.DragonUI
@@ -67,7 +67,7 @@ end
 local function setting(kind, id, key, labelKey, fields)
   fields.type = kind
   fields.key = ns.Buttons.FrameName(id) .. "." .. key
-  fields.label = function() return T(labelKey) end
+  fields.label = function() return L[labelKey] end
 
   return fields
 end
@@ -188,7 +188,7 @@ local function register(addon, id)
   local name = ns.Buttons.FrameName(id)
 
   if type(addon.L) == "table" then
-    rawset(addon.L, name, string.format(T("Action bar %d"), id))
+    rawset(addon.L, name, string.format(L["Action bar %d"], id))
   end
 
   local mover = addon.CreateUIFrame(frame:GetWidth() * frame:GetScale(), frame:GetHeight() * frame:GetScale(), name)
@@ -219,12 +219,12 @@ local function register(addon, id)
   })
 
   local reversedItems = {
-    { value = "normal", text = T("Normal order") },
-    { value = "reversed", text = T("Reversed order") },
+    { value = "normal", text = L["Normal order"] },
+    { value = "reversed", text = L["Reversed order"] },
   }
 
   addon.EditorSettings.Register(name, {
-    title = function() return string.format(T("Action bar %d"), id) end,
+    title = function() return string.format(L["Action bar %d"], id) end,
     settings = {
       slider(id, "scale", "Scale", 0.5, 2.0, 0.01, "%.2f"),
       slider(id, "spacing", "Spacing", 0, 20, 1, "%d"),
@@ -256,7 +256,7 @@ function Editor.UpdateAddButton()
 
   local count = ns.Bars.Count()
 
-  addCounter:SetText(string.format(T("%d / %d"), count, ns.Bars.MAX_BARS))
+  addCounter:SetText(string.format(L["%d / %d"], count, ns.Bars.MAX_BARS))
 
   if count >= ns.Bars.MAX_BARS then
     addButton:Disable()
@@ -417,7 +417,7 @@ local function buildSection()
 
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", geometry.titleX, geometry.titleY)
-  title:SetText(T("Action bars"))
+  title:SetText(L["Action bars"])
 
   local buttonHeight = panel.delete:GetHeight()
   local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -425,7 +425,7 @@ local function buildSection()
   button:SetNormalFontObject(panel.delete:GetNormalFontObject())
   button:SetDisabledFontObject(panel.delete:GetDisabledFontObject())
   button:SetHighlightFontObject(panel.delete:GetHighlightFontObject())
-  button:SetText(T("Add bar"))
+  button:SetText(L["Add bar"])
 
   local margin = panel.delete:GetWidth() - deleteText:GetStringWidth()
   local width = math.max(panel.delete:GetWidth(), button:GetFontString():GetStringWidth() + margin)

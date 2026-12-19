@@ -14,6 +14,7 @@ local STEP = 64
 local BASE = 0.06
 local HOLD = 1.4
 local STABLE = 0.13
+local SNAP = 0.002
 local IDLE = 1 / 15
 local BUSY = 1 / 30
 local RIPPLES, GLINTS, FRONTS = 24, 24, 4
@@ -37,6 +38,9 @@ local count, glintCount, cols, rows, size, width, height = 0, 0, 0, 0, 16, 1024,
 local texture, nodeX, nodeY, phaseA, phaseB, packed, grid = {}, {}, {}, {}, {}, {}, {}
 local columns = {}
 local lightR, lightG, lightB, glintNodes = {}, {}, {}, {}
+local mark, touched, lit, spare = {}, {}, {}, {}
+local stamp, touchedCount, litCount = 0, 0, 0
+local base, baseR, baseG, baseB = nil, 0, 0, 0
 local ripples, glints, fronts = {}, {}, {}
 local amb, ambTarget = { unpack(BRONZE) }, { unpack(BRONZE) }
 local stir, phase, lastAct, nextGlint = 0, 0, -9, 0
@@ -61,20 +65,24 @@ drain(ripples, RIPPLES)
 drain(glints, GLINTS)
 drain(fronts, FRONTS)
 
-local function anyOn(list, n)
-  for index = 1, n do
-    if list[index].on then return true end
-  end
-
-  return false
-end
-
 local function live()
   return S and kit.moving() and S.frame:IsVisible()
 end
 
+local function full()
+  return EbonAPI.Parameters.animationQuality() == "high"
+end
+
 local function hurry()
+  if not S.clock:IsShown() then LivingPage.wake() end
   if S.clock.rate > BUSY then S.clock.rate = BUSY end
+end
+
+local function settle(r, g, b)
+  if r == baseR and g == baseG and b == baseB then return end
+
+  baseR, baseG, baseB = r, g, b
+  base:SetVertexColor(r, g, b, 1)
 end
 
 local function paint(index, r, g, b)
@@ -82,13 +90,51 @@ local function paint(index, r, g, b)
   if g > 1 then g = 1 end
   if b > 1 then b = 1 end
 
-  local qr, qg, qb = floor(r * STEP + 0.5), floor(g * STEP + 0.5), floor(b * STEP + 0.5)
-  local key = (qr * PACK + qg) * PACK + qb
+  local qr, qg, qb = floor((r - baseR) * STEP + 0.5), floor((g - baseG) * STEP + 0.5), floor((b - baseB) * STEP + 0.5)
 
-  if key ~= packed[index] then
-    packed[index] = key
-    texture[index]:SetVertexColor(qr / STEP, qg / STEP, qb / STEP, 1)
+  if qr < 0 then qr = 0 end
+  if qg < 0 then qg = 0 end
+  if qb < 0 then qb = 0 end
+
+  local key = (qr * PACK + qg) * PACK + qb
+  local old = packed[index]
+
+  if key == old then return key end
+
+  packed[index] = key
+
+  local piece = texture[index]
+
+  if key == 0 then
+    piece:Hide()
+
+    return 0
   end
+
+  piece:SetVertexColor(qr / STEP, qg / STEP, qb / STEP, 1)
+
+  if old == 0 then piece:Show() end
+
+  return key
+end
+
+local function touch(index)
+  mark[index] = stamp
+  lightR[index], lightG[index], lightB[index] = baseR, baseG, baseB
+  touchedCount = touchedCount + 1
+  touched[touchedCount] = index
+end
+
+local function quench()
+  for at = 1, litCount do
+    local index = lit[at]
+
+    packed[index] = 0
+    texture[index]:Hide()
+    lit[at] = nil
+  end
+
+  litCount = 0
 end
 
 local function ripple(x, y, color, amp, speed, span, life, echo)
@@ -278,8 +324,7 @@ function listen.roll(delta)
 
   stir = min(1, stir + (delta < 0 and -delta or delta) * 0.004)
   phase = phase + delta * 0.004
-
-  if S.clock.rate > BUSY then S.clock.rate = BUSY end
+  hurry()
 end
 
 function listen.build(sheet)
@@ -293,14 +338,19 @@ function listen.build(sheet)
   width, height = size * (cols - 1), size * (rows - 1)
   count, glintCount = 0, 0
   columns = {}
+  base = kit.draw(sheet.fond, "EchoGlow", "ARTWORK", 0, "ADD")
+  kit.pin(sheet, base, { 0, 0, 1, 1 })
+  sheet.own[#sheet.own + 1] = base
+  baseR = nil
+  settle(BASE * BRONZE[1], BASE * BRONZE[2], BASE * BRONZE[3])
 
   local map = data.map
 
   for j = 0, rows - 1 do
     for i = 0, cols - 1 do
-      local mark = byte(map, j * cols + i + 1)
+      local cell = byte(map, j * cols + i + 1)
 
-      if mark and mark ~= 48 then
+      if cell and cell ~= 48 then
         local x, y = size * i, size * j
         local class = 1 + i % 2 + 2 * (j % 2)
         local piece = kit.draw(sheet.fond, "EchoGlow" .. class, "ARTWORK", 0, "ADD")
@@ -308,8 +358,9 @@ function listen.build(sheet)
 
         count = count + 1
         piece:SetTexCoord(x0, x1, y0, y1)
+        piece:Hide()
         kit.pin(sheet, piece, { x0, y0, x1, y1 })
-        sheet.own[#sheet.own + 1] = piece
+        packed[count] = 0
         texture[count], nodeX[count], nodeY[count] = piece, x, y
         phaseA[count] = (0.0055 * x + 0.0035 * (y + 32)) / K
         phaseB[count] = (0.0033 * x - 0.0021 * (y + 32)) / K
@@ -326,12 +377,10 @@ function listen.build(sheet)
         column[column.n] = count
         lightR[count], lightG[count], lightB[count] = 0, 0, 0
 
-        if mark == 50 then
+        if cell == 50 then
           glintCount = glintCount + 1
           glintNodes[glintCount] = count
         end
-
-        paint(count, BASE * BRONZE[1], BASE * BRONZE[2], BASE * BRONZE[3])
       end
     end
   end
@@ -350,6 +399,7 @@ function listen.close()
   drain(ripples, RIPPLES)
   drain(glints, GLINTS)
   drain(fronts, FRONTS)
+  quench()
 end
 
 local function addRipple(item, now)
@@ -388,6 +438,8 @@ local function addRipple(item, now)
           v = v * amp
 
           if v >= 0.004 then
+            if mark[index] ~= stamp then touch(index) end
+
             lightR[index], lightG[index], lightB[index] = lightR[index] + r * v, lightG[index] + g * v, lightB[index] + b * v
           end
         end
@@ -428,6 +480,8 @@ local function addFront(item, now)
 
         if d > 0 and x < from then v = v + 0.12 * exp(-d / trail) end
 
+        if mark[index] ~= stamp then touch(index) end
+
         lightR[index], lightG[index], lightB[index] = lightR[index] + r * v, lightG[index] + g * v, lightB[index] + b * v
       end
     end
@@ -459,6 +513,8 @@ local function addGlint(item, now)
 
         if d2 <= 9 * r2 then
           local v = peak * exp(-d2 / r2)
+
+          if mark[index] ~= stamp then touch(index) end
 
           lightR[index], lightG[index], lightB[index] = lightR[index] + v, lightG[index] + SPARK[2] * v, lightB[index] + SPARK[3] * v
         end
@@ -494,7 +550,7 @@ function listen.update(sheet, dt, now)
       listen.close()
       tint(amb, BRONZE)
       tint(ambTarget, BRONZE)
-      for index = 1, count do paint(index, BASE * amb[1], BASE * amb[2], BASE * amb[3]) end
+      settle(BASE * amb[1], BASE * amb[2], BASE * amb[3])
     end
 
     return true
@@ -515,52 +571,71 @@ function listen.update(sheet, dt, now)
   end
 
   local follow = 1 - exp(-dt * 2.45)
+  local settled = true
 
-  for channel = 1, 3 do amb[channel] = amb[channel] + (ambTarget[channel] - amb[channel]) * follow end
+  for channel = 1, 3 do
+    local gap = ambTarget[channel] - amb[channel]
+
+    if gap > SNAP or gap < -SNAP then
+      amb[channel] = amb[channel] + gap * follow
+      settled = false
+    else
+      amb[channel] = ambTarget[channel]
+    end
+  end
 
   stir = stir * exp(-dt * 2.45)
   phase = phase + stir * 1.2 * dt
 
   if stir < 0.004 then stir = 0 end
 
-  if not hovered and now - lastAct > HOLD and now > nextGlint and glintCount > 0 then
+  local whole = full()
+
+  if whole and not hovered and now - lastAct > HOLD and now > nextGlint and glintCount > 0 then
     spawnGlint(now)
     nextGlint = now + 0.2 + random() * 0.55
   end
 
-  local gain = 0.3 + stir * 1.6
   local ar, ag, ab = amb[1], amb[2], amb[3]
-  local t1, t2, drift = 0.85 * now, 0.55 * now, phase * 0.6
-  local calm = not (anyOn(ripples, RIPPLES) or anyOn(fronts, FRONTS) or anyOn(glints, GLINTS))
+  local gain = (whole and 0.3 or 0) + stir * 1.6
 
-  for index = 1, count do
-    local s1, s2 = sin(phaseA[index] - t1 + phase), sin(phaseB[index] + t2 - drift)
-    local a = BASE
+  settle(BASE * ar, BASE * ag, BASE * ab)
+  stamp = stamp + 1
+  touchedCount = 0
 
-    if s1 > 0 then
-      local q = s1 * s1
-      local q4 = q * q
-      local q8 = q4 * q4
+  if gain > 0 then
+    local t1, t2, drift = 0.85 * now, 0.55 * now, phase * 0.6
+    local visible = 0.5 / (STEP * max(ar, ag, ab, 0.001))
 
-      a = a + gain * 0.6 * q8 * q
-    end
+    for index = 1, count do
+      local s1, s2 = sin(phaseA[index] - t1 + phase), sin(phaseB[index] + t2 - drift)
+      local extra = 0
 
-    if s2 > 0 then
-      local q = s2 * s2
-      local q4 = q * q
-      local q8 = q4 * q4
+      if s1 > 0 then
+        local q = s1 * s1
+        local q4 = q * q
+        local q8 = q4 * q4
 
-      a = a + gain * 0.35 * q8 * q8
-    end
+        extra = gain * 0.6 * q8 * q
+      end
 
-    if calm then
-      paint(index, ar * a, ag * a, ab * a)
-    else
-      lightR[index], lightG[index], lightB[index] = ar * a, ag * a, ab * a
+      if s2 > 0 then
+        local q = s2 * s2
+        local q4 = q * q
+        local q8 = q4 * q4
+
+        extra = extra + gain * 0.35 * q8 * q8
+      end
+
+      if extra >= visible then
+        touch(index)
+        lightR[index], lightG[index], lightB[index] = baseR + ar * extra, baseG + ag * extra, baseB + ab * extra
+      end
     end
   end
 
   local busy = pending ~= nil
+  local glinting = false
 
   for index = 1, RIPPLES do
     local item = ripples[index]
@@ -577,14 +652,33 @@ function listen.update(sheet, dt, now)
   for index = 1, GLINTS do
     local item = glints[index]
 
-    if item.on then addGlint(item, now) end
+    if item.on then
+      addGlint(item, now)
+      glinting = glinting or item.on
+    end
   end
 
-  if not calm then
-    for index = 1, count do paint(index, lightR[index], lightG[index], lightB[index]) end
+  local fresh, freshCount = spare, 0
+
+  for at = 1, touchedCount do
+    local index = touched[at]
+
+    if paint(index, lightR[index], lightG[index], lightB[index]) ~= 0 then
+      freshCount = freshCount + 1
+      fresh[freshCount] = index
+    end
   end
 
+  for at = 1, litCount do
+    local index = lit[at]
+
+    if mark[index] ~= stamp then paint(index, baseR, baseG, baseB) end
+
+    lit[at] = nil
+  end
+
+  spare, lit, litCount = lit, fresh, freshCount
   sheet.clock.rate = busy and BUSY or IDLE
 
-  return false
+  return not whole and not busy and not glinting and stir == 0 and settled and litCount == 0
 end

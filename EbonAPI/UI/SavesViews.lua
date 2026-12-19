@@ -341,6 +341,7 @@ local function newCell(box, gauge)
 
   cell.name = Bricks.text(cell, fontRole, "text")
   cell.name:SetJustifyH("LEFT")
+  cell.name:SetJustifyV("MIDDLE")
 
   if cell.name.SetWordWrap then cell.name:SetWordWrap(false) end
 
@@ -486,8 +487,8 @@ local function newCell(box, gauge)
     end
 
     self.name:ClearAllPoints()
-    self.name:SetPoint("LEFT", self, "LEFT", nameLeft, 0)
-    self.name:SetPoint("RIGHT", self, "RIGHT", -(nameRight + pctSpace + extra), 0)
+    self.name:SetPoint("TOPLEFT", self, "TOPLEFT", nameLeft, 0)
+    self.name:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(nameRight + pctSpace + extra), 0)
     self.hovered = false
     self.selected = state and state.selected == item.id and true or false
     paintCell(self)

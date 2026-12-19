@@ -11,8 +11,8 @@ local remove = table.remove
 local report = Lib.report
 
 local frame = CreateFrame("Frame", "EbonAPIBusFrame")
-local handlers, core, tickers = {}, {}, {}
-local tickerCount, running = 0, false
+local handlers, core, tickers, byId = {}, {}, {}, {}
+local count, running = 0, false
 
 Bus.frame = frame
 
@@ -108,7 +108,7 @@ end
 local dispatching, dirty, onUpdate = false, false
 
 local function refreshTicker()
-  if tickerCount > 0 then
+  if count > 0 then
     if not running then
       running = true
       frame:SetScript("OnUpdate", onUpdate)
@@ -120,13 +120,22 @@ local function refreshTicker()
 end
 
 local function compact()
-  for index = tickerCount, 1, -1 do
-    if tickers[index].dead then
-      remove(tickers, index)
-      tickerCount = tickerCount - 1
+  local kept = 0
+
+  for index = 1, count do
+    local ticker = tickers[index]
+
+    if ticker.dead then
+      byId[ticker.id] = nil
+    else
+      kept = kept + 1
+      tickers[kept] = ticker
     end
   end
 
+  for index = count, kept + 1, -1 do tickers[index] = nil end
+
+  count = kept
   dirty = false
 
   refreshTicker()
@@ -135,10 +144,10 @@ end
 onUpdate = function(_, elapsed)
   dispatching = true
 
-  for index = tickerCount, 1, -1 do
+  for index = count, 1, -1 do
     local ticker = tickers[index]
 
-    if ticker and not ticker.dead then
+    if not ticker.dead then
       local left = ticker.left - elapsed
 
       if left <= 0 then
@@ -189,31 +198,31 @@ end
 local wrapper
 
 local function schedule(id, every, fn, owner, once)
-  for index = 1, tickerCount do
-    local ticker = tickers[index]
+  local ticker = byId[id]
 
-    if ticker.id == id then
-      if once or ticker.dead or ticker.every ~= every then
-        ticker.left = every
-      end
-
-      ticker.every = every
-      ticker.raw = fn
-      ticker.fn = wrapper and wrapper(id, owner, fn) or fn
-      ticker.owner = owner
-      ticker.once = once
-
-      if ticker.dead then
-        ticker.dead = nil
-        refreshTicker()
-      end
-
-      return true
+  if ticker then
+    if once or ticker.dead or ticker.every ~= every then
+      ticker.left = every
     end
+
+    ticker.every = every
+    ticker.raw = fn
+    ticker.fn = wrapper and wrapper(id, owner, fn) or fn
+    ticker.owner = owner
+    ticker.once = once
+
+    if ticker.dead then
+      ticker.dead = nil
+      refreshTicker()
+    end
+
+    return true
   end
 
-  tickerCount = tickerCount + 1
-  tickers[tickerCount] = { id = id, every = every, left = every, fn = wrapper and wrapper(id, owner, fn) or fn, raw = fn, owner = owner, once = once }
+  ticker = { id = id, every = every, left = every, fn = wrapper and wrapper(id, owner, fn) or fn, raw = fn, owner = owner, once = once }
+  count = count + 1
+  tickers[count] = ticker
+  byId[id] = ticker
 
   refreshTicker()
 
@@ -233,35 +242,36 @@ function Bus.after(id, delay, fn, owner)
 end
 
 function Bus.untick(id)
-  local removed = false
+  local ticker = byId[id]
 
-  for index = tickerCount, 1, -1 do
-    local ticker = tickers[index]
+  if not ticker or ticker.dead then return false end
 
-    if ticker.id == id and not ticker.dead then
-      removed = true
+  if dispatching then
+    ticker.dead = true
+    dirty = true
 
-      if dispatching then
-        ticker.dead = true
-        dirty = true
-      else
-        remove(tickers, index)
-        tickerCount = tickerCount - 1
-      end
+    return true
+  end
+
+  for index = count, 1, -1 do
+    if tickers[index] == ticker then
+      remove(tickers, index)
+      break
     end
   end
 
-  if removed and not dispatching then
-    refreshTicker()
-  end
+  count = count - 1
+  byId[id] = nil
 
-  return removed
+  refreshTicker()
+
+  return true
 end
 
 function Bus.wrapTickers(make)
   wrapper = make
 
-  for index = 1, tickerCount do
+  for index = 1, count do
     local ticker = tickers[index]
 
     if not ticker.dead then
@@ -274,7 +284,7 @@ end
 function Bus.tickerCount()
   local live = 0
 
-  for index = 1, tickerCount do
+  for index = 1, count do
     if not tickers[index].dead then live = live + 1 end
   end
 
@@ -286,10 +296,10 @@ function Bus.eachTicker(fn)
 
   local seen = 0
 
-  for index = 1, tickerCount do
+  for index = 1, count do
     local ticker = tickers[index]
 
-    if ticker and not ticker.dead then
+    if not ticker.dead then
       seen = seen + 1
       fn(ticker.id, ticker.owner, ticker.raw or ticker.fn)
     end
@@ -366,7 +376,7 @@ function Handle:Tick(id, every, fn)
 
   local scoped = self.addonName .. ":" .. id
 
-  Bus.tick(scoped, every, fn, self.addonName)
+  schedule(scoped, every, fn, self.addonName, nil)
   own(self, scoped)
 
   return true
@@ -391,7 +401,7 @@ function Handle:After(id, delay, fn)
 
   local scoped = self.addonName .. "/" .. id
 
-  Bus.after(scoped, delay, fn, self.addonName)
+  schedule(scoped, delay, fn, self.addonName, true)
   own(self, scoped)
 
   return true

@@ -391,8 +391,17 @@ minimapIdleAlpha = 0.45,
     muted = 0x9D9D9D,
   },
 
+  iconTabs = {
+    mark = {
+      blend = "BLEND",
+      selected = { texture = "Interface\\Buttons\\WHITE8X8", color = "selected" },
+      hover = { texture = "Interface\\Buttons\\WHITE8X8", color = "rowHover" },
+    },
+  },
+  tabRow = { frame = { rest = 0x3C3C3C, mark = 0x0078D4 } },
   kit = {
     followAbove = false,
+    version = { alpha = 1 },
     problem = { alert = { color = "bg" } },
     -- D1 (A99.T97): progress bars in the blue of the skin, edge = back key (no frame).
     progress = { color = "focus", border = "bgSoft" },

@@ -1,0 +1,22 @@
+## Interface: 30300
+## Title: EbonAPI - |cffb048f8MerchantTabs|r
+## Notes: Merchants with several menus open in a single window: each menu becomes a tab, and its items are shown right away.
+## Notes-frFR: Les marchands à plusieurs menus s'ouvrent dans une seule fenêtre : chaque menu devient un onglet et ses objets s'affichent tout de suite.
+## Notes-deDE: Händler mit mehreren Menüs in einem einzigen Fenster: Jedes Menü wird zu einem Reiter, und seine Gegenstände werden sofort angezeigt.
+## Notes-esES: Mercaderes con varios menús en una sola ventana: cada menú pasa a ser una pestaña y sus objetos se muestran al instante.
+## X-Part-Of: EbonAPI
+## Dependencies: EbonAPI
+## LoadOnDemand: 1
+## X-EbonAPI-Module: 1
+## X-EbonAPI-Name: MerchantTabs
+## SavedVariables: EbonMerchantTabsDB
+
+Init.lua
+Frames.lua
+Merchant.lua
+Session.lua
+Locales\enUS.lua
+Locales\frFR.lua
+Locales\deDE.lua
+Locales\esES.lua
+Window.lua

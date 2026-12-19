@@ -28,7 +28,7 @@ local readOnlyNoted = false
 local closedAt = 0
 local statusKey, statusArgs
 local finishedMemory = {}
-local previousReady
+local previousDone
 
 local function StatusText()
   local text = L[statusKey] or ""
@@ -98,7 +98,11 @@ local function SessionExclusions()
 end
 
 local function NothingWanted()
-  return CountDesiredQuests() == 0 and not RT.RefreshCurrentInstanceQuestTarget("status")
+  return CountDesiredQuests() == 0 and not RT.RefreshCurrentInstanceQuestTarget("status") and not RT.GetZoneTarget()
+end
+
+local function TargetSignature()
+  return tostring(RT.instanceTargetSignature) .. "|" .. tostring(RT.zoneTargetSignature)
 end
 
 local function DoneStatus()
@@ -147,14 +151,15 @@ local function ClearFinished()
   RT.TouchState()
 end
 
-local function IsBusy(board, target)
+local function IsBusy(board, target, area)
   local accepted = board.accepted
 
   for i = 1, #(accepted or {}) do
     local quest = accepted[i]
     local key = Core.questKey(quest)
 
-    if (key and state.desiredQuests[key] == true) or Core.questMatchesInstanceTarget(quest, target) then
+    if (key and state.desiredQuests[key] == true) or Core.questMatchesInstanceTarget(quest, target)
+        or (area and Core.contractZone(quest) == area) then
       return true
     end
   end
@@ -164,14 +169,15 @@ end
 
 local function NextContract(board, source)
   local target = RT.RefreshCurrentInstanceQuestTarget(source)
-  local wanted, unpaid = Core.wantedContracts(board.quests, state.desiredQuests, target, SessionExclusions())
+  local area = RT.GetZoneTarget()
+  local wanted, unpaid = Core.wantedContracts(board.quests, state.desiredQuests, target, SessionExclusions(), area)
 
   session.unpaid = unpaid[1]
-  session.target = RT.instanceTargetSignature
+  session.target = TargetSignature()
 
   local quest, release, held = Core.pickContract(wanted, function(candidate)
     return RT.FindQuestLogIndexByID(candidate.questId)
-  end, FinishedSet(), IsBusy(board, target))
+  end, FinishedSet(), IsBusy(board, target, area))
 
   local was = session.held
 
@@ -321,7 +327,7 @@ function RT.EvaluateBoard(source)
   end
 
   if session.done and source == "watch" and not RT.instanceTargetDirty
-      and session.target == RT.instanceTargetSignature then
+      and session.target == TargetSignature() then
     return false
   end
 
@@ -340,39 +346,76 @@ function RT.EvaluateBoard(source)
   return false
 end
 
-local function NoteFinished(board)
-  local current = {}
-  local ready = board and board.ready or {}
+local function ChangeWanted(keys, wanted)
+  local desired = state.desiredQuests
+  local changed = {}
 
-  for i = 1, #(ready) do
-    current[ready[i].questId] = ready[i]
+  for i = 1, #(keys) do
+    local key = keys[i]
+
+    if type(key) == "string" and key ~= "" and (desired[key] == true) ~= wanted then
+      desired[key] = wanted or nil
+      changed[#(changed) + 1] = key
+    end
   end
 
-  if board then
-    local finished = FinishedSet()
-    local changed = false
+  local entry = RT.EnsureCharacterState()
 
-    for questId, quest in pairs(previousReady or {}) do
+  if entry and entry.desiredQuests ~= desired then
+    entry.desiredQuests = desired
+  end
+
+  return changed
+end
+
+local function NoteRendered(board)
+  if not board then
+    return
+  end
+
+  local current = {}
+  local finished = FinishedSet()
+  local rendered = {}
+
+  for i = 1, #(board.quests) do
+    local quest = board.quests[i]
+    local done = tonumber(quest.done) or 0
+    local before = previousDone and previousDone[quest.questId]
+
+    current[quest.questId] = done
+
+    if before and done > before then
       local key = Core.questKey(quest)
 
-      if not current[questId] and key and not finished[key] then
+      if key then
         finished[key] = true
-        changed = true
       end
-    end
 
-    if changed then
-      RT.TouchState()
+      rendered[#(rendered) + 1] = Core.questIndexKey(quest)
     end
-
-    previousReady = current
   end
+
+  previousDone = current
+
+  if #(rendered) == 0 then
+    return
+  end
+
+  local consumed = RT.GetConsumedQuests()
+  local gone = ChangeWanted(rendered, false)
+
+  for i = 1, #(gone) do
+    consumed[gone[i]] = true
+  end
+
+  RT.TouchState()
 end
 
 function RT.OnBoardChanged()
   local board = RT.GetBoard()
 
-  NoteFinished(board)
+  NoteRendered(board)
+  RT.RefreshZoneTarget("board")
 
   if session then
     session.fresh = true
@@ -493,7 +536,7 @@ end
 function RT.OnBoardReset()
   excluded = {}
   ClearFinished()
-  previousReady = nil
+  previousDone = nil
 
   if session then
     session.asked = {}
@@ -587,6 +630,7 @@ end
 function RT.Start()
   armed = true
   stoppedByDeath = false
+  RT.RefreshZoneTarget("start")
 
   if session then
     session.stopped = nil
@@ -612,6 +656,7 @@ end
 
 function RT.Stop()
   armed = false
+  RT.RefreshZoneTarget("stop")
 
   if session then
     session.pending = nil
@@ -644,40 +689,26 @@ function RT.IsStoppedByDeath()
   return stoppedByDeath
 end
 
-function RT.GetBoardStop()
-  return session and session.stopped or nil
-end
-
 function RT.SetWantedKeys(keys, wanted)
   if type(keys) ~= "table" then
     return false
   end
 
-  local desired = state.desiredQuests
-  local changed = false
-
   wanted = wanted and true or false
 
-  for i = 1, #(keys) do
-    local key = keys[i]
+  local changed = ChangeWanted(keys, wanted)
 
-    if type(key) == "string" and key ~= "" and (desired[key] == true) ~= wanted then
-      desired[key] = wanted or nil
-      changed = true
-
-      if wanted then
-        excluded[key] = nil
-      end
-    end
-  end
-
-  if not changed then
+  if #(changed) == 0 then
     return false
   end
 
-  local entry = RT.EnsureCharacterState()
-  if entry and entry.desiredQuests ~= desired then
-    entry.desiredQuests = desired
+  if wanted then
+    local consumed = RT.GetConsumedQuests()
+
+    for i = 1, #(changed) do
+      excluded[changed[i]] = nil
+      consumed[changed[i]] = nil
+    end
   end
 
   RT.TouchState()
@@ -792,6 +823,12 @@ function RT.GetBoardStatusText()
     end
   else
     text = string.format(L.STATUS_BOARD_IDLE, CountDesiredQuests())
+  end
+
+  local zoneName = RT.GetZoneTargetName()
+
+  if zoneName then
+    text = text .. string.format(L.STATUS_BOARD_ZONE_SUFFIX, zoneName)
   end
 
   if statusKey then

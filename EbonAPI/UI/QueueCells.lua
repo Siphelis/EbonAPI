@@ -7,8 +7,8 @@ local Parameters = EbonAPI.Parameters
 local Bricks = EbonAPI.Bricks
 local QueueParts = EbonAPI.QueueParts
 
-local format, floor, ceil, max, min = string.format, math.floor, math.ceil, math.max, math.min
-local pcall, tonumber, tostring, type, ipairs = pcall, tonumber, tostring, type, ipairs
+local format, floor, ceil, max = string.format, math.floor, math.ceil, math.max
+local pcall, tonumber, tostring, ipairs = pcall, tonumber, tostring, ipairs
 
 local THEME = Palette.THEME
 local COLUMNS = 20

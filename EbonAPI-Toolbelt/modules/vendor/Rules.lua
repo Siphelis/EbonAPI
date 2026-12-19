@@ -2,9 +2,10 @@ local _, ns = ...
 
 local R = {}
 
-R.ClassIds = { 2, 4, 0, 7, 5, 3, 9, 15 }
-
+local TOMES = 100
 local DIVERS = 15
+
+R.ClassIds = { 2, 4, 0, 7, 3, 9, TOMES, DIVERS }
 
 local inClassIds = {}
 for _, id in ipairs(R.ClassIds) do
@@ -16,6 +17,10 @@ function R.Bucket(classID)
         return classID
     end
     return DIVERS
+end
+
+function R.Family(itemID, classID)
+    return R.Bucket(EbonAPI.Toolbelt.Family(itemID, classID))
 end
 
 function R.Bit(quality)
@@ -87,7 +92,7 @@ end
 function R.Chosen(entry, settings)
     settings = settings or {}
     local matrix = settings.matrix or {}
-    if R.Has(matrix[R.Bucket(entry.classID)] or 0, entry.quality) then
+    if R.Has(matrix[R.Family(entry.itemID, entry.classID)] or 0, entry.quality) then
         return true
     end
     return R.ItemChosen(entry, settings) or R.LevelChosen(entry, settings)

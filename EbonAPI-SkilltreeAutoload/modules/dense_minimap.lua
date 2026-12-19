@@ -1,10 +1,5 @@
 local NS = SkillTreeAutoLoad
 
--- Minimap de l'arbre dense (D10), portee par l'element Kit « miniview » : le cadre, le fond, le glisser, le
--- rectangle de vue (SetViewport) et son recentrage (onPan) viennent du Kit ; STAL dessine l'arbre ENTIER en
--- miniature comme la maquette : un petit carre par noeud (couleur selon son etat), les liens (1 px, allumes si les
--- deux bouts sont appris) et les hubs de classe. Dessin groupe : des TEXTURES (jamais des frames) d'un seul canevas,
--- creees une seule fois par tranches (CHUNK par image) puis seulement recolorees quand l'etat d'un noeud change.
 NS.Dense = NS.Dense or {}
 local Minimap = {}
 NS.Dense.Minimap = Minimap
@@ -12,13 +7,11 @@ NS.Dense.Minimap = Minimap
 local function Dense(name) return EbonAPI.Skins.value("tree.dense." .. name) end
 local SOLID_KEY = "media.solid"
 
-local CHUNK = 400                  -- noeuds/liens crees par image
+local CHUNK = 400
 local LEVEL_LINKS, LEVEL_NODES = "BACKGROUND", "ARTWORK"
 local STATE_TOKEN = NS.Dense.STATE_TOKEN
 local function StateKey(state) return Dense(STATE_TOKEN[state] or "stateUnknown") end
 local LEVEL_HUBS = "OVERLAY"
-
--- Adaptateurs W5 vers la vraie forme de NS.Dense.Data : Bounds = {minX,minY,maxX,maxY} (et non x0..y1) ;
 
 local function BoundsOf(b)
     if type(b) ~= "table" then return nil end
@@ -38,7 +31,6 @@ local function NewTexture(frame, layer, token, solid)
     return tex
 end
 
--- Projection carte -> minimap (y de la carte vers le haut) et inverse
 local function Project(mini, x, y)
     return mini.originX + (x - mini.x0) * mini.scale, mini.originY + (mini.y1 - y) * mini.scale
 end
@@ -47,7 +39,6 @@ local function Unproject(mini, px, py)
     return mini.x0 + (px - mini.originX) / mini.scale, mini.y1 - (py - mini.originY) / mini.scale
 end
 
--- Projection (bornes de la carte -> pixels de la minimap).
 local function BuildIndex(mini)
     local data = NS.Dense.Data
     local bounds = BoundsOf(data and data.Bounds)
@@ -73,7 +64,6 @@ local function HubTint(tex, hub)
     end
 end
 
--- Cree les reperes de hubs (une seule fois) : points aux couleurs de classe, comme la maquette.
 local function BuildHubs(mini)
     local solid = mini.solid
     local hubs = NS.Dense.Data.Hubs or {}
@@ -88,13 +78,12 @@ local function BuildHubs(mini)
     end
 end
 
--- Couleur de monnaie du noeud (meme source que le halo de survol : NS.PresetsData.currencyColor).
-local function CurrencyPaint(n)
+local function CurrencyPaint(texture, currency)
     local colors = NS.PresetsData and NS.PresetsData.currencyColor or {}
-    local hex = colors[n.currency or "ash"]
+    local hex = colors[currency or "ash"]
     local r, g, b = tostring(hex or ""):match("^(%x%x)(%x%x)(%x%x)$")
     if not r then return false end
-    n.tex:SetVertexColor(tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255)
+    texture:SetVertexColor(tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255)
     return true
 end
 
@@ -130,76 +119,78 @@ local function Frame(mini, jewels)
     end
 end
 
--- Recolore les noeuds et les liens dont l'etat a change depuis le dernier passage (rien si rien n'a change).
 local function Paint(mini)
     local snap = mini.snapshot
-    if not (mini.nodes and snap and snap.state) then return end
-    local state = snap.state
-    local nodes = mini.nodes
+    if not (mini.nodeTex and snap and snap.state) then return end
+    local state, data = snap.state, NS.Dense.Data
+    local nodes, nodeTex, nodeLook = data.Nodes, mini.nodeTex, mini.nodeLook
     local jewels = NS.Dense.Jewels.On()
     Frame(mini, jewels)
     for i = 1, mini.nodesDone do
-        local n = nodes[i]
-        local st = state[n.id] or "unknown"
-        local tone = jewels and NS.Dense.Jewels.NodeTone(NS.Dense.Data.ById[n.id], snap)
+        local node, texture = nodes[i], nodeTex[i]
+        local st = state[node.id] or "unknown"
+        local tone = jewels and NS.Dense.Jewels.NodeTone(data.ById[node.id], snap)
         if tone then
-            if tone ~= n.st then
-                n.st = tone
-                Tint(n.tex, tone)
+            if tone ~= nodeLook[i] then
+                nodeLook[i] = tone
+                Tint(texture, tone)
             end
-        elseif st ~= n.st then
-            n.st = st
-            if not CurrencyPaint(n) then EbonAPI.Palette.paint(n.tex, "SetVertexColor", StateKey(st)) end
-            n.tex:SetAlpha((st == "active" or st == "ready") and 1 or Dense("minimapIdleAlpha") or 1)
+        elseif st ~= nodeLook[i] then
+            nodeLook[i] = st
+            if not CurrencyPaint(texture, node.currency) then
+                EbonAPI.Palette.paint(texture, "SetVertexColor", StateKey(st))
+            end
+            texture:SetAlpha((st == "active" or st == "ready") and 1 or Dense("minimapIdleAlpha") or 1)
         end
     end
-    local links = mini.links
+    local links, dots, linkEnd, linkLook = data.Links, mini.dots, mini.linkEnd, mini.linkLook
+    local first = 1
     for i = 1, mini.linksDone do
-        local l = links[i]
-        local lit = state[l.a] == "active" and state[l.b] == "active"
-        if jewels and NS.Dense.Data.ById[l.a] then
-            local tone = NS.Dense.Jewels.LinkTone(l.a, l.b, snap)
-            if tone ~= l.lit then
-                l.lit = tone
-                for j = 1, #l.tex do Tint(l.tex[j], tone) end
+        local a, b, last = links[i][1], links[i][2], linkEnd[i]
+        if jewels then
+            local tone = NS.Dense.Jewels.LinkTone(a, b, snap)
+            if tone ~= linkLook[i] then
+                linkLook[i] = tone
+                for j = first, last do Tint(dots[j], tone) end
             end
-        elseif lit ~= l.lit then
-            l.lit = lit
-            local key = lit and Dense("linkLitKey") or Dense("linkKey")
-            for j = 1, #l.tex do EbonAPI.Palette.paint(l.tex[j], "SetVertexColor", key) end
+        else
+            local lit = state[a] == "active" and state[b] == "active"
+            if lit ~= linkLook[i] then
+                linkLook[i] = lit
+                local key = lit and Dense("linkLitKey") or Dense("linkKey")
+                for j = first, last do EbonAPI.Palette.paint(dots[j], "SetVertexColor", key) end
+            end
         end
+        first = last + 1
     end
 end
 
-local function NewLink(mini, link)
-    local a, b = NS.Dense.Data.ById[link.a], NS.Dense.Data.ById[link.b]
-    if not (a and b) then return nil end
+local function Dot(mini, x, y, w, h)
+    local t = mini.canvas:CreateTexture(nil, LEVEL_LINKS)
+    t:SetTexture(mini.solid)
+    EbonAPI.Palette.paint(t, "SetVertexColor", Dense("linkKey"))
+    t:SetSize(math.max(w, Dense("dotSize")), math.max(h, Dense("dotSize")))
+    t:SetPoint("CENTER", mini.canvas, "TOPLEFT", x, -y)
+    mini.dots[#mini.dots + 1] = t
+end
+
+local function DrawLink(mini, link)
+    local a, b = NS.Dense.Data.ById[link[1]], NS.Dense.Data.ById[link[2]]
     local ax, ay = Project(mini, a.x, a.y)
     local bx, by = Project(mini, b.x, b.y)
     local dx, dy = bx - ax, by - ay
-    local entry = { a = link.a, b = link.b, tex = {} }
-    local function Dot(x, y, w, h)
-        local t = mini.canvas:CreateTexture(nil, LEVEL_LINKS)
-        t:SetTexture(mini.solid)
-        EbonAPI.Palette.paint(t, "SetVertexColor", Dense("linkKey"))
-        t:SetSize(math.max(w, Dense("dotSize")), math.max(h, Dense("dotSize")))
-        t:SetPoint("CENTER", mini.canvas, "TOPLEFT", x, -y)
-        entry.tex[#entry.tex + 1] = t
-    end
     local adx, ady = math.abs(dx), math.abs(dy)
     if adx < Dense("dotMin") or ady < Dense("dotMin") then
-        Dot((ax + bx) / 2, (ay + by) / 2, adx, ady)               -- droit : un seul segment
+        Dot(mini, (ax + bx) / 2, (ay + by) / 2, adx, ady)
     else
-        local n = math.min(Dense("maxDots"), math.ceil(math.max(adx, ady) / Dense("dotStep")))   -- oblique : quelques points alignes
+        local n = math.min(Dense("maxDots"), math.ceil(math.max(adx, ady) / Dense("dotStep")))
         for k = 0, n - 1 do
             local f = (k + EbonAPI.Common.get("stal.minimapMiddle")) / n
-            Dot(ax + dx * f, ay + dy * f, Dense("dotSize"), Dense("dotSize"))
+            Dot(mini, ax + dx * f, ay + dy * f, Dense("dotSize"), Dense("dotSize"))
         end
     end
-    return entry
 end
 
--- Creation par tranches : un pilote unique, sans frame par noeud ; tout est peint a la fin de chaque tranche.
 local function Step(mini)
     local data = NS.Dense.Data
     local list, links = data.Nodes or {}, data.Links or {}
@@ -213,15 +204,15 @@ local function Step(mini)
         local px, py = Project(mini, node.x or 0, node.y or 0)
         tex:SetSize(Dense("nodePx"), Dense("nodePx"))
         tex:SetPoint("CENTER", mini.canvas, "TOPLEFT", px, -py)
-        mini.nodes[mini.nodesDone] = { id = node.id, tex = tex, currency = node.currency or "ash" }
+        mini.nodeTex[mini.nodesDone] = tex
         EbonAPI.Palette.paint(tex, "SetVertexColor", StateKey("unknown"))
-        mini.nodes[mini.nodesDone].st = "unknown"
+        mini.nodeLook[mini.nodesDone] = "unknown"
     end
     while budget > 0 and mini.linksDone < #links do
-        local entry = NewLink(mini, links[mini.linksDone + 1])
         mini.linksDone = mini.linksDone + 1
         budget = budget - 1
-        mini.links[mini.linksDone] = entry or { a = 0, b = 0, tex = {} }
+        DrawLink(mini, links[mini.linksDone])
+        mini.linkEnd[mini.linksDone] = #mini.dots
     end
     Paint(mini)
     if mini.nodesDone >= #list and mini.linksDone >= #links then
@@ -231,7 +222,8 @@ local function Step(mini)
 end
 
 local function BuildArbre(mini)
-    mini.nodes, mini.links, mini.nodesDone, mini.linksDone = {}, {}, 0, 0
+    mini.nodeTex, mini.nodeLook, mini.dots, mini.linkEnd, mini.linkLook = {}, {}, {}, {}, {}
+    mini.nodesDone, mini.linksDone = 0, 0
     mini.driver = mini.driver or CreateFrame("Frame")
     mini.driver:Show()
     mini.driver:SetScript("OnUpdate", function() Step(mini) end)
@@ -249,11 +241,9 @@ local function EnsureBuilt(mini)
     return true
 end
 
--- Cree la minimap : un element Kit « miniview » sous `parent`. Renvoie le controleur { element, Refresh, SetViewRect,
--- OnPan, Stats, PixelToMap } ; le placement se fait sur mini.element.
 function Minimap.Create(parent)
     local mini = { recalcs = 0, solid = SolidTexture() }
-    mini.tick = function() end   -- plus de recalcul (dense.lua:WrapMini garde le crochet)
+    mini.tick = function() end
     mini.Refresh = Minimap.Refresh
     mini.SetViewRect = Minimap.SetViewRect
     mini.OnPan = Minimap.OnPan
@@ -287,10 +277,9 @@ end
 
 function Minimap.Refresh(mini, snapshot)
     mini.snapshot = snapshot
-    if EnsureBuilt(mini) then Paint(mini) end   -- recolore seulement ce qui a change
+    if EnsureBuilt(mini) then Paint(mini) end
 end
 
--- Rectangle de vue (cx, cy, largeur, hauteur en unites de carte) -> SetViewport (fractions du cadre) de l'element
 function Minimap.SetViewRect(mini, cx, cy, w, h)
     if not mini.built then return end
     local l, t = Project(mini, cx - w / 2, cy + h / 2)

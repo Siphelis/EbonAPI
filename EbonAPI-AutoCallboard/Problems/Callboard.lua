@@ -1,7 +1,6 @@
 local RT = AutoCallboardRuntime
 
 RT.api:Problems("ACB", {
-  ["BOOT.DEBUG_MODULE_MISSING"] = { class = "refus" },
   ["DIFFICULTY.SERVICE_MISSING"] = { class = "echec" },
   ["DIFFICULTY.SET_REFUSED"] = { class = "echec" },
   ["DIFFICULTY.SELECTION_REFUSED"] = { class = "echec", key = "entryId" },
@@ -18,7 +17,6 @@ RT.api:Problems("ACB", {
 
 EbonAPI.Locale.register("AutoCallboard", {
   enUS = {
-    PROBLEM_BOOT_DEBUG_MODULE_MISSING = "the debug command did nothing because the debug module is not loaded. Nothing was changed; enable the debug module, then enter the command again",
     PROBLEM_DIFFICULTY_SERVICE_MISSING = "the difficulty {tier} could not be applied because the difficulty service of Project Ebonhold is not available. The difficulty is unchanged; make sure Project Ebonhold is enabled, then try again",
     PROBLEM_DIFFICULTY_SET_REFUSED = "Project Ebonhold refused to change the difficulty to {tier}. The difficulty is unchanged; check that you are resting or out of combat where the change is allowed, then try again",
     PROBLEM_DIFFICULTY_SELECTION_REFUSED = "the difficulty {tier} was not saved because the selected list was not found. Nothing was changed; refresh the lists window and choose the list again",
@@ -33,12 +31,11 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_QUESTLOG_READ_FAILED = "the quest log read failed ({error}). Quest progress may be out of date; close the map and the quest log, then try again",
   },
   frFR = {
-    PROBLEM_BOOT_DEBUG_MODULE_MISSING = "la commande de débogage n'a rien fait car le module de débogage n'est pas chargé. Rien n'a été modifié ; activez le module de débogage, puis saisissez de nouveau la commande",
     PROBLEM_DIFFICULTY_SERVICE_MISSING = "la difficulté {tier} n'a pas pu être appliquée car le service de difficulté de Project Ebonhold n'est pas disponible. La difficulté n'a pas changé ; vérifiez que Project Ebonhold est activé, puis réessayez",
     PROBLEM_DIFFICULTY_SET_REFUSED = "Project Ebonhold a refusé de passer la difficulté à {tier}. La difficulté n'a pas changé ; vérifiez que vous êtes au repos ou hors combat là où le changement est permis, puis réessayez",
     PROBLEM_DIFFICULTY_SELECTION_REFUSED = "la difficulté {tier} n'a pas été enregistrée car la liste choisie est introuvable. Rien n'a été modifié ; actualisez la fenêtre des listes et choisissez de nouveau la liste",
-    PROBLEM_BOARD_REMOTE_REFUSED = "le tableau a refusé l'opération {op} ({reason} ; contrat {questId}) alors que vous étiez loin de lui, avec la ceinture et sans fenêtre. Rien n'a été modifié ; réessayez, ou rendez-vous au tableau et ouvrez-le",
-    PROBLEM_BOARD_REMOTE_FAR = "le tableau a refusé l'opération {op} ({reason} ; contrat {questId}) à distance, avec la ceinture et sans fenêtre, car le serveur exige d'être près du tableau même avec la ceinture. Rien n'a été modifié ; approchez-vous du tableau, puis réessayez",
+    PROBLEM_BOARD_REMOTE_REFUSED = "le tableau a refusé l'opération {op} ({reason} ; contrat {questId}) alors que vous étiez loin de lui, avec la Trousse à outils et sans fenêtre. Rien n'a été modifié ; réessayez, ou rendez-vous au tableau et ouvrez-le",
+    PROBLEM_BOARD_REMOTE_FAR = "le tableau a refusé l'opération {op} ({reason} ; contrat {questId}) à distance, avec la Trousse à outils et sans fenêtre, car le serveur exige d'être près du tableau même avec la Trousse à outils. Rien n'a été modifié ; approchez-vous du tableau, puis réessayez",
     PROBLEM_ABANDON_API_MISSING = "l'abandon groupé est indisponible car le service d'abandon d'EbonAPI n'est pas chargé. Rien n'a été abandonné ; activez EbonAPI, puis réessayez ({count} quêtes)",
     PROBLEM_ABANDON_NO_SELECTION = "l'abandon n'a rien fait car aucune quête n'est sélectionnée sur le tableau. Rien n'a été abandonné ; sélectionnez une quête, puis réessayez",
     PROBLEM_ABANDON_GRAFT_LOST = "le bouton Abandonner a perdu son action après le redessin du tableau ({count} quêtes). Rien n'a été abandonné ; fermez puis rouvrez le tableau",
@@ -48,27 +45,25 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_QUESTLOG_READ_FAILED = "la lecture du journal de quêtes a échoué ({error}). L'avancement des quêtes peut être périmé ; fermez la carte et le journal de quêtes, puis réessayez",
   },
   deDE = {
-    PROBLEM_BOOT_DEBUG_MODULE_MISSING = "der Debug-Befehl hat nichts bewirkt, weil das Debug-Modul nicht geladen ist. Es wurde nichts geändert; aktivieren Sie das Debug-Modul und geben Sie den Befehl erneut ein",
     PROBLEM_DIFFICULTY_SERVICE_MISSING = "die Schwierigkeit {tier} konnte nicht angewendet werden, weil der Schwierigkeitsdienst von Project Ebonhold nicht verfügbar ist. Die Schwierigkeit ist unverändert; stellen Sie sicher, dass Project Ebonhold aktiviert ist, und versuchen Sie es erneut",
     PROBLEM_DIFFICULTY_SET_REFUSED = "Project Ebonhold hat die Änderung der Schwierigkeit auf {tier} abgelehnt. Die Schwierigkeit ist unverändert; prüfen Sie, ob Sie sich ausruhen oder außerhalb des Kampfes sind, wo die Änderung erlaubt ist, und versuchen Sie es erneut",
     PROBLEM_DIFFICULTY_SELECTION_REFUSED = "die Schwierigkeit {tier} wurde nicht gespeichert, weil die gewählte Liste nicht gefunden wurde. Es wurde nichts geändert; aktualisieren Sie das Listenfenster und wählen Sie die Liste erneut",
-    PROBLEM_BOARD_REMOTE_REFUSED = "das Board hat die Aktion {op} abgelehnt ({reason}; Auftrag {questId}), während Sie fern davon waren, mit dem Werkzeuggürtel und ohne Fenster. Nichts wurde geändert; versuchen Sie es erneut oder gehen Sie zum Board und öffnen Sie es",
-    PROBLEM_BOARD_REMOTE_FAR = "das Board hat die Aktion {op} abgelehnt ({reason}; Auftrag {questId}) aus der Ferne, mit dem Werkzeuggürtel und ohne Fenster, weil der Server verlangt, dass Sie auch mit dem Werkzeuggürtel nahe am Board sind. Nichts wurde geändert; gehen Sie zum Board und versuchen Sie es erneut",
+    PROBLEM_BOARD_REMOTE_REFUSED = "das Brett hat die Aktion {op} abgelehnt ({reason}; Auftrag {questId}), während Sie fern davon waren, mit dem Werkzeugkasten und ohne Fenster. Nichts wurde geändert; versuchen Sie es erneut oder gehen Sie zum Brett und öffnen Sie es",
+    PROBLEM_BOARD_REMOTE_FAR = "das Brett hat die Aktion {op} abgelehnt ({reason}; Auftrag {questId}) aus der Ferne, mit dem Werkzeugkasten und ohne Fenster, weil der Server verlangt, dass Sie auch mit dem Werkzeugkasten nahe am Brett sind. Nichts wurde geändert; gehen Sie zum Brett und versuchen Sie es erneut",
     PROBLEM_ABANDON_API_MISSING = "das gruppierte Abbrechen ist nicht verfügbar, weil der Abbruchdienst von EbonAPI nicht geladen ist. Es wurde nichts abgebrochen; aktivieren Sie EbonAPI und versuchen Sie es erneut ({count} Quests)",
-    PROBLEM_ABANDON_NO_SELECTION = "das Abbrechen hat nichts bewirkt, weil auf dem Board keine Quest ausgewählt ist. Es wurde nichts abgebrochen; wählen Sie eine Quest aus und versuchen Sie es erneut",
-    PROBLEM_ABANDON_GRAFT_LOST = "die Schaltfläche Abbrechen hat ihre Aktion verloren, nachdem das Board neu gezeichnet wurde ({count} Quests). Es wurde nichts abgebrochen; schließen Sie das Board und öffnen Sie es erneut",
+    PROBLEM_ABANDON_NO_SELECTION = "das Abbrechen hat nichts bewirkt, weil auf dem Brett keine Quest ausgewählt ist. Es wurde nichts abgebrochen; wählen Sie eine Quest aus und versuchen Sie es erneut",
+    PROBLEM_ABANDON_GRAFT_LOST = "die Schaltfläche Abbrechen hat ihre Aktion verloren, nachdem das Brett neu gezeichnet wurde ({count} Quests). Es wurde nichts abgebrochen; schließen Sie das Brett und öffnen Sie es erneut",
     PROBLEM_ABANDON_CANCEL_MISSING = "das gruppierte Abbrechen konnte bei Ihrem Tod nicht angehalten werden, weil der Abbruchdienst von EbonAPI nicht geladen ist. Dadurch wurde nichts geändert; das laufende gruppierte Abbrechen kann weiterlaufen",
-    PROBLEM_BOARD_ACCEPT_NO_ANSWER = "das Board hat die Annahme von {title} (Auftrag {questId}) nach {tries} Versuchen nicht beantwortet. Der Auftrag wurde für diesen Besuch zurückgestellt; schließen Sie das Board, öffnen Sie es erneut und versuchen Sie es noch einmal",
+    PROBLEM_BOARD_ACCEPT_NO_ANSWER = "das Brett hat die Annahme von {title} (Auftrag {questId}) nach {tries} Versuchen nicht beantwortet. Der Auftrag wurde für diesen Besuch zurückgestellt; schließen Sie das Brett, öffnen Sie es erneut und versuchen Sie es noch einmal",
     PROBLEM_QUESTLOG_COMPLETE_FAILED = "die Prüfung des Questlogs ist fehlgeschlagen ({error}). Abgeschlossene Quests werden eventuell nicht erkannt; schließen Sie die Karte und das Questlog und versuchen Sie es erneut",
     PROBLEM_QUESTLOG_READ_FAILED = "das Lesen des Questlogs ist fehlgeschlagen ({error}). Der Questfortschritt ist eventuell veraltet; schließen Sie die Karte und das Questlog und versuchen Sie es erneut",
   },
   esES = {
-    PROBLEM_BOOT_DEBUG_MODULE_MISSING = "el comando de depuración no hizo nada porque el módulo de depuración no está cargado. No se cambió nada; active el módulo de depuración y vuelva a introducir el comando",
     PROBLEM_DIFFICULTY_SERVICE_MISSING = "no se pudo aplicar la dificultad {tier} porque el servicio de dificultad de Project Ebonhold no está disponible. La dificultad no ha cambiado; compruebe que Project Ebonhold está activado y vuelva a intentarlo",
     PROBLEM_DIFFICULTY_SET_REFUSED = "Project Ebonhold rechazó cambiar la dificultad a {tier}. La dificultad no ha cambiado; compruebe que está descansando o fuera de combate donde se permite el cambio, y vuelva a intentarlo",
     PROBLEM_DIFFICULTY_SELECTION_REFUSED = "la dificultad {tier} no se guardó porque no se encontró la lista elegida. No se cambió nada; actualice la ventana de listas y elija de nuevo la lista",
-    PROBLEM_BOARD_REMOTE_REFUSED = "el tablón rechazó la operación {op} ({reason}; contrato {questId}) mientras estaba lejos de él, con el cinturón y sin ventana. No se cambió nada; vuelva a intentarlo o vaya al tablón y ábralo",
-    PROBLEM_BOARD_REMOTE_FAR = "el tablón rechazó la operación {op} ({reason}; contrato {questId}) a distancia, con el cinturón y sin ventana, porque el servidor exige estar cerca del tablón incluso con el cinturón. No se cambió nada; acérquese al tablón y vuelva a intentarlo",
+    PROBLEM_BOARD_REMOTE_REFUSED = "el tablón rechazó la operación {op} ({reason}; contrato {questId}) mientras estaba lejos de él, con el Estuche de herramientas y sin ventana. No se cambió nada; vuelva a intentarlo o vaya al tablón y ábralo",
+    PROBLEM_BOARD_REMOTE_FAR = "el tablón rechazó la operación {op} ({reason}; contrato {questId}) a distancia, con el Estuche de herramientas y sin ventana, porque el servidor exige estar cerca del tablón incluso con el Estuche de herramientas. No se cambió nada; acérquese al tablón y vuelva a intentarlo",
     PROBLEM_ABANDON_API_MISSING = "el abandono en grupo no está disponible porque el servicio de abandono de EbonAPI no está cargado. No se abandonó nada; active EbonAPI y vuelva a intentarlo ({count} misiones)",
     PROBLEM_ABANDON_NO_SELECTION = "el abandono no hizo nada porque no hay ninguna misión seleccionada en el tablón. No se abandonó nada; seleccione una misión y vuelva a intentarlo",
     PROBLEM_ABANDON_GRAFT_LOST = "el botón Abandonar perdió su acción después de que el tablón se redibujara ({count} misiones). No se abandonó nada; cierre y vuelva a abrir el tablón",

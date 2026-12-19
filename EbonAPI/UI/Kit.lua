@@ -29,6 +29,7 @@ local MODIFIERS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LA
 
 local KINDS = {}
 local CHECKS = {}
+local OWN_COLOR = {}
 local elements = setmetatable({}, WEAK)
 local released = setmetatable({}, WEAK)
 local proxies = {}
@@ -691,10 +692,11 @@ function makeContainer(frame, spec, direction, pad)
 end
 
 local SCROLLS = { NONE = true, VERTICAL = true, HORIZONTAL = true, BOTH = true }
-local SCROLLING = { group = true, panel = true, window = true }
+local SCROLLING = { bar = true, grid = true, group = true, panel = true, window = true }
 local CONTAINERS = { bar = true, grid = true, group = true, panel = true, window = true }
-local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true }
+local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true }
 local MENUS = { list = true, tree = true, table = true }
+local RIGHT_MENU = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, list = true, tree = true, table = true }
 local NAMED = { secure = true, icon = true }
 local FRAMES = { flat = true, small = true, large = true }
 Kit.FRAMES = FRAMES
@@ -811,7 +813,7 @@ local function checkShape(owner, kind, spec, level)
   end
 end
 
-local function checkTexts(owner, spec, level)
+local function checkTexts(owner, spec, level, ownColor)
   for _, name in ipairs({ "tip", "link" }) do
     local value = spec[name]
 
@@ -824,7 +826,7 @@ local function checkTexts(owner, spec, level)
     error(format("EbonAPI: %s: tipKey expects a string, got %s", owner, tostring(spec.tipKey)), level + 1)
   end
 
-  if spec.color ~= nil and not THEME[spec.color] then
+  if not ownColor and spec.color ~= nil and not THEME[spec.color] then
     error(format("EbonAPI: %s: color expects a palette color, got %s (known: %s)", owner, tostring(spec.color),
       concat(Palette.KEYS, ", ")), level + 1)
   end
@@ -840,7 +842,13 @@ end
 
 local function checkHandled(owner, kind, spec, level)
   for _, name in ipairs({ "onClick", "menu", "shortcut" }) do
-    if spec[name] ~= nil and not CLICKABLE[kind] and not (name == "menu" and MENUS[kind]) then
+    local handled = CLICKABLE[kind]
+
+    if name == "menu" then
+      handled = RIGHT_MENU[kind]
+    end
+
+    if spec[name] ~= nil and not handled then
       error(format('EbonAPI: %s: element "%s" does not handle %s', owner, kind, name), level + 1)
     end
   end
@@ -1083,8 +1091,8 @@ function validate(owner, kind, spec, level)
     checkAttach(owner, spec.attach, level)
   end
 
-  if kind == "window" and spec.matter ~= nil and spec.matter ~= "wood" then
-    error(format('EbonAPI: %s: element "window" field "matter" must be "wood" or nil', owner), level + 1)
+  if kind == "window" and spec.matter ~= nil and spec.matter ~= "wood" and spec.matter ~= "portrait" then
+    error(format('EbonAPI: %s: element "window" field "matter" must be "wood", "portrait" or nil', owner), level + 1)
   end
 
   if kind == "window" and spec.groundAlpha ~= nil then
@@ -1093,6 +1101,10 @@ function validate(owner, kind, spec, level)
     if type(ground) ~= "function" and (type(ground) ~= "number" or ground <= 0 or ground > 1) then
       error(format('EbonAPI: %s: element "window" field "groundAlpha" must be a number above 0 and up to 1, a function or nil', owner), level + 1)
     end
+  end
+
+  if kind == "window" and spec.version ~= nil and type(spec.version) ~= "boolean" then
+    error(format('EbonAPI: %s: element "window" field "version" must be a boolean or nil', owner), level + 1)
   end
 
   if kind == "window" and spec.subtitle ~= nil and type(spec.subtitle) ~= "string" and type(spec.subtitle) ~= "function" then
@@ -1126,7 +1138,7 @@ function validate(owner, kind, spec, level)
 
   checkScroll(owner, kind, spec, level)
   checkShape(owner, kind, spec, level)
-  checkTexts(owner, spec, level)
+  checkTexts(owner, spec, level, OWN_COLOR[kind])
   checkCallbacks(owner, spec, level)
   checkHandled(owner, kind, spec, level)
 
@@ -1260,9 +1272,10 @@ function Kit.kinds()
   return list
 end
 
-function Kit.addKind(name, build, check)
+function Kit.addKind(name, build, check, ownColor)
   KINDS[name] = build
   CHECKS[name] = check
+  OWN_COLOR[name] = ownColor
 end
 
 function Kit.setAction(button, action)
@@ -1619,7 +1632,7 @@ KINDS.input = function(owner, parent, spec)
     if hint then
       local shown = evaluate(self, self.spec.hint)
 
-      hint:SetText(shown ~= nil and tostring(shown) or "")
+      hint:SetText(shown ~= nil and localized(self.owner, tostring(shown)) or "")
 
       if self.edit:GetText() == "" and (hint:GetText() or "") ~= "" then
         hint:Show()
@@ -1818,10 +1831,39 @@ local function barKind(parent, spec, direction)
   bar.body = CreateFrame("Frame", nil, bar)
   makeContainer(bar, spec, direction, padOf(spec))
 
+  if spec.scroll and spec.scroll ~= "NONE" then
+    local pad = padOf(spec)
+
+    scrollArea(bar, bar, spec):SetPoint("TOPLEFT", bar, "TOPLEFT", pad, -pad)
+  end
+
   function bar:kitResize(width, height)
     local pad = padOf(self.spec)
 
     self.kitPad = pad
+
+    if self.kitScroll then
+      local vertical, horizontal = scrolls(self)
+      local room = barRoom()
+      local outer = self.spec.width
+        or (horizontal and S("kit.scroll.width"))
+        or (width + (vertical and room or 0) + pad * 2)
+      local inner = height + (horizontal and room or 0) + pad * 2
+
+      if vertical or self.spec.height then
+        inner = max(pad * 2 + 1, self.spec.height or S("kit.scroll.height"))
+      end
+
+      sizeBody(self, width, height, outer)
+      fitScroll(self, outer - pad * 2, inner - pad * 2, width, height)
+
+      if not self.spec.height then
+        self:SetHeight(inner)
+      end
+
+      return
+    end
+
     self.body:ClearAllPoints()
     self.body:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -pad)
     self.body:SetWidth(max(1, width))
@@ -3762,7 +3804,8 @@ local function dressBar(bar)
       end
     end
 
-    self:SetSize(origin.width, origin.height)
+    self:SetWidth(origin.width)
+    self:SetHeight(origin.height)
 
     return self
   end
@@ -4192,6 +4235,66 @@ KINDS.chart = function(owner, parent, spec)
   return frame
 end
 
+Kit.glow = {}
+
+do
+  local Glow = Kit.glow
+  local FADE = 0.5
+  local fading = {}
+  local clock
+
+  local function newGlow(cell)
+    local glow = CreateFrame("Frame", nil, cell)
+    local light = glow:CreateTexture(nil, "OVERLAY")
+
+    glow:Hide()
+    glow:SetAllPoints(cell)
+    glow:SetScript("OnHide", function() glow:SetAlpha(0) end)
+    light:SetAllPoints(glow)
+    light:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+    light:SetBlendMode("ADD")
+
+    return glow
+  end
+
+  local function fade(dt)
+    for glow, left in pairs(fading) do
+      left = left - dt
+
+      if left > 0 then
+        fading[glow] = left
+        glow:SetAlpha(left / FADE)
+      else
+        fading[glow] = nil
+        glow:Hide()
+      end
+    end
+
+    if not next(fading) then clock:Hide() end
+  end
+
+  function Glow.on(cell)
+    cell.glow = cell.glow or newGlow(cell)
+    fading[cell.glow] = nil
+    cell.glow:SetAlpha(1)
+    cell.glow:Show()
+  end
+
+  function Glow.off(cell)
+    local glow = cell.glow
+
+    if not glow or not glow:IsShown() then return end
+
+    if Parameters.animating() then
+      clock = clock or EbonAPI.LivingPage.kit.clock(UIParent, fade, 0, "glow")
+      fading[glow] = fading[glow] or FADE
+      clock:Show()
+    else
+      glow:Hide()
+    end
+  end
+end
+
 local BADGE = 14
 
 KINDS.icon = function(owner, parent, spec)
@@ -4221,7 +4324,7 @@ KINDS.icon = function(owner, parent, spec)
   button:RegisterForClicks("AnyUp")
 
   local function border(self)
-    local hovered = self.hovered and not self.quality
+    local hovered = self.hovered and not self.quality and not spec.glow
 
     paint(self, "SetBackdropBorderColor",
       hovered and S("kit.icon.hover") or (self.checkedState and S("kit.icon.checked") or S("kit.icon.border")))
@@ -4257,11 +4360,13 @@ KINDS.icon = function(owner, parent, spec)
 
   button:SetScript("OnEnter", function(self)
     self.hovered = true
-    border(self)
+
+    if spec.glow then Kit.glow.on(self) else border(self) end
   end)
   button:SetScript("OnLeave", function(self)
     self.hovered = false
-    border(self)
+
+    if spec.glow then Kit.glow.off(self) else border(self) end
   end)
 
   if secure then
@@ -5407,7 +5512,12 @@ function Kit.window(owner, id, spec)
   local drop = pad
 
   frame.kitWindow = true
+  frame.kitPortrait = spec.matter == "portrait"
   frame.body = CreateFrame("Frame", nil, frame)
+
+  function frame:SetPortraitUnit(unit)
+    Bricks.setPortraitUnit(self, unit)
+  end
 
   if header then
     local height = S("kit.header")
@@ -5441,6 +5551,22 @@ function Kit.window(owner, id, spec)
       frame.title:SetPoint(facing, head, facing, -sign * (pad + lens), frame.kitTitleDrop - lift)
     end
 
+    if spec.version then
+      local tag = Bricks.text(head, S("kit.version.font"), S("kit.version.color"))
+      local gap, y = S("kit.version.gap"), S("kit.version.y")
+
+      tag:SetText(EbonAPI.version)
+      Palette.alpha(tag, S("kit.version.alpha"))
+
+      if frame.titleCentered then
+        tag:SetPoint(facing, head, facing, -sign * (pad + lens), y - lift)
+      else
+        tag:SetPoint("BOTTOM" .. facing, frame.title, "BOTTOM" .. side, -sign * gap, y)
+      end
+
+      frame.versionTag, frame.kitVersionGap = tag, gap
+    end
+
     if spec.subtitle ~= nil then
       frame.subtitle = Bricks.text(head, "small", "heading")
       frame.subtitle:SetPoint("TOP", frame.title, "BOTTOM", 0, 0)
@@ -5450,8 +5576,12 @@ function Kit.window(owner, id, spec)
     function frame:kitTitleWidth()
       local width = self.title:GetStringWidth() or 0
 
-      if self.kitTitleDrop > 0 then
+      if self.kitTitleDrop > 0 and not (self.kitPortrait and Bricks.gameArt("art.game")) then
         width = max(width, self.subtitle:GetStringWidth() or 0)
+      end
+
+      if self.versionTag and not self.titleCentered then
+        width = width + self.kitVersionGap + (self.versionTag:GetStringWidth() or 0)
       end
 
       return width
@@ -5460,9 +5590,14 @@ function Kit.window(owner, id, spec)
     if close then
       local closeShift = (S("header.height") - S("header.close.size")) / 2 - S("header.close.y")
 
-      close:SetWidth(S("header.close.width"))
-      close:SetHeight(min(S("header.close.size"), height))
-      close:SetPoint(side, head, side, sign * (floor(pad / 2) + edge), closeShift - lift)
+      function frame:kitCloseHome()
+        close:ClearAllPoints()
+        close:SetWidth(S("header.close.width"))
+        close:SetHeight(min(S("header.close.size"), height))
+        close:SetPoint(side, head, side, sign * (floor(pad / 2) + edge), closeShift - lift)
+      end
+
+      frame:kitCloseHome()
       close:SetLabel(S("header.close.glyph"))
       close.onClick = function()
         frame:Close()
@@ -5547,6 +5682,10 @@ function Kit.window(owner, id, spec)
     function frame:kitHeadRoom()
       local room = self:kitCommandRoom()
 
+      if self.versionTag and self.titleCentered then
+        room = max(room, (self.versionTag:GetStringWidth() or 0) + pad + lens)
+      end
+
       if lens == 0 then
         return room
       end
@@ -5554,8 +5693,64 @@ function Kit.window(owner, id, spec)
       return self.titleCentered and max(room, lens + pad) or room + lens
     end
 
+    function frame:kitPortraitHead()
+      local place = Bricks.PORTRAIT
+      local on = self.kitPortrait and Bricks.gameArt("art.game") and true or false
+      local title, sub = self.title, self.subtitle
+
+      if on == (self.kitPortraitOn or false) then
+        return on
+      end
+
+      self.kitPortraitOn = on
+      self.kitTitleKey, self.kitTitleY, self.kitChainKey = nil, nil, nil
+      title:ClearAllPoints()
+      title:SetJustifyH("CENTER")
+      Bricks.font(title, "normal")
+      Bricks.paint(title, "SetTextColor", on and "title" or "heading")
+
+      if on then
+        title:SetPoint("LEFT", head, "TOPLEFT", place.title.left, -place.title.y)
+        title:SetPoint("RIGHT", head, "TOPRIGHT", -place.title.right, -place.title.y)
+      end
+
+      if sub then
+        sub:ClearAllPoints()
+        Bricks.font(sub, "small")
+        Bricks.paint(sub, "SetTextColor", on and "text" or "heading")
+        sub:SetJustifyH(on and "LEFT" or "CENTER")
+        sub:SetJustifyV("MIDDLE")
+
+        if on then
+          sub:SetPoint("TOPLEFT", head, "TOPLEFT", place.subtitle.left, -place.subtitle.top)
+          sub:SetPoint("BOTTOMRIGHT", head, "TOPRIGHT", -place.subtitle.right, -place.subtitle.bottom)
+        else
+          sub:SetPoint("TOP", title, "BOTTOM", 0, 0)
+        end
+      end
+
+      if close then
+        if on then
+          close:ClearAllPoints()
+          close:SetWidth(place.close.size)
+          close:SetHeight(place.close.size)
+          close:SetPoint("CENTER", head, "TOPRIGHT", -place.close.right, -place.close.y)
+        else
+          self:kitCloseHome()
+        end
+      end
+
+      return on
+    end
+
     function frame:kitTitleFit(width)
       local drop = self.kitTitleDrop
+
+      if self.kitPortrait and self:kitPortraitHead() then
+        self:kitChain()
+
+        return
+      end
 
       if not self.titleCentered then
         if self.kitTitleY ~= drop then
@@ -5779,14 +5974,224 @@ function Kit.window(owner, id, spec)
     end
   end)
 
+  local holes, holeWaiter, holeHooked, holeMuted, holeScreens = nil, nil, setmetatable({}, WEAK), {}, {}
+
+  local function holeRect(hole)
+    if not hole:IsVisible() then
+      return nil
+    end
+
+    local scale, rootScale = hole:GetEffectiveScale(), frame:GetEffectiveScale()
+    local left, top, right, bottom = hole:GetLeft(), hole:GetTop(), hole:GetRight(), hole:GetBottom()
+    local rootLeft, rootTop = frame:GetLeft(), frame:GetTop()
+
+    if not (left and top and right and bottom and rootLeft and rootTop and rootScale > 0) then
+      return nil
+    end
+
+    local ratio = scale / rootScale
+    local width, height = frame:GetWidth(), frame:GetHeight()
+    local x1 = max(0, min(width, left * ratio - rootLeft))
+    local x2 = max(0, min(width, right * ratio - rootLeft))
+    local y1 = max(0, min(height, rootTop - top * ratio))
+    local y2 = max(0, min(height, rootTop - bottom * ratio))
+
+    if x2 <= x1 or y2 <= y1 then
+      return nil
+    end
+
+    return { x1, y1, x2, y2 }
+  end
+
+  local function holeAxis(list, index, limit)
+    local seen, axis = {}, {}
+
+    for _, value in ipairs({ 0, limit }) do
+      seen[value] = true
+      axis[#axis + 1] = value
+    end
+
+    for _, rect in ipairs(list) do
+      for _, value in ipairs({ rect[index], rect[index + 2] }) do
+        if not seen[value] then
+          seen[value] = true
+          axis[#axis + 1] = value
+        end
+      end
+    end
+
+    sort(axis)
+
+    return axis
+  end
+
+  local function holeScreen(index)
+    local screen = holeScreens[index]
+
+    if not screen then
+      screen = CreateFrame("Frame", nil, frame)
+      screen:EnableMouse(true)
+      screen:RegisterForDrag("LeftButton")
+      screen:SetScript("OnMouseDown", function()
+        if Bricks.front then
+          Bricks.front(frame)
+        end
+      end)
+      screen:SetScript("OnDragStart", function()
+        local script = frame:GetScript("OnDragStart")
+
+        if script then
+          script(frame)
+        end
+      end)
+      screen:SetScript("OnDragStop", function()
+        local script = frame:GetScript("OnDragStop")
+
+        if script then
+          script(frame)
+        end
+      end)
+      holeScreens[index] = screen
+    end
+
+    return screen
+  end
+
+  local function holeRefresh()
+    if not holes then
+      return
+    end
+
+    local rects = {}
+
+    for _, hole in ipairs(holes) do
+      local rect = holeRect(hole)
+
+      if rect then
+        rects[#rects + 1] = rect
+      end
+    end
+
+    local width, height = frame:GetWidth(), frame:GetHeight()
+    local xs, ys = holeAxis(rects, 1, width), holeAxis(rects, 2, height)
+    local used = 0
+
+    for column = 1, #xs - 1 do
+      for row = 1, #ys - 1 do
+        local x1, x2, y1, y2 = xs[column], xs[column + 1], ys[row], ys[row + 1]
+        local midX, midY = (x1 + x2) / 2, (y1 + y2) / 2
+        local covered = false
+
+        for _, rect in ipairs(rects) do
+          if midX > rect[1] and midX < rect[3] and midY > rect[2] and midY < rect[4] then
+            covered = true
+
+            break
+          end
+        end
+
+        if not covered and x2 > x1 and y2 > y1 then
+          used = used + 1
+
+          local screen = holeScreen(used)
+
+          screen:SetFrameLevel(frame:GetFrameLevel())
+          screen:ClearAllPoints()
+          screen:SetPoint("TOPLEFT", frame, "TOPLEFT", x1, -y1)
+          screen:SetSize(x2 - x1, y2 - y1)
+          screen:Show()
+        end
+      end
+    end
+
+    for index = used + 1, #holeScreens do
+      holeScreens[index]:Hide()
+    end
+  end
+
+  local function holeSettle()
+    if not holes then
+      return
+    end
+
+    if not holeWaiter then
+      holeWaiter = CreateFrame("Frame", nil, frame)
+      holeWaiter:SetScript("OnUpdate", function(self)
+        self:Hide()
+        holeRefresh()
+      end)
+    end
+
+    holeRefresh()
+    holeWaiter:Show()
+  end
+
+  function frame:SetHoles(list)
+    for parent in pairs(holeMuted) do
+      parent:EnableMouse(true)
+      holeMuted[parent] = nil
+    end
+
+    holes = nil
+
+    for _, screen in ipairs(holeScreens) do
+      screen:Hide()
+    end
+
+    if type(list) ~= "table" or #list == 0 then
+      self:EnableMouse(true)
+
+      return self
+    end
+
+    holes = {}
+
+    for _, hole in ipairs(list) do
+      holes[#holes + 1] = hole
+
+      local parent = hole:GetParent()
+
+      while parent and parent ~= self do
+        if parent:IsMouseEnabled() then
+          parent:EnableMouse(false)
+          holeMuted[parent] = true
+        end
+
+        parent = parent:GetParent()
+      end
+
+      if not holeHooked[hole] then
+        holeHooked[hole] = true
+        hole:HookScript("OnSizeChanged", holeSettle)
+        hole:HookScript("OnShow", holeSettle)
+        hole:HookScript("OnHide", holeSettle)
+      end
+    end
+
+    self:EnableMouse(false)
+    holeSettle()
+
+    return self
+  end
+
+  frame:HookScript("OnSizeChanged", holeSettle)
+  frame:HookScript("OnShow", holeSettle)
+
   function frame:kitResize(width, height)
     local minimum = self.spec.minWidth or 0
     local top = (self.kitHeadOpen and drop or top) + (self.kitBandRoom or 0)
+    local left, right, bottom = pad, pad, pad
 
-    if self.kitAreaTop ~= top then
-      self.kitAreaTop = top
+    if self.kitPortrait and Bricks.gameArt("art.game") then
+      local margin = Bricks.PORTRAIT.margin
+
+      left, right, bottom, top = margin.left, margin.right, margin.bottom, margin.top + (self.kitBandRoom or 0)
+    end
+
+    if self.kitAreaTop ~= top or self.kitAreaLeft ~= left then
+      self.kitAreaTop, self.kitAreaLeft = top, left
       self.kitArea:ClearAllPoints()
-      self.kitArea:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -top)
+      self.kitArea:SetPoint("TOPLEFT", self, "TOPLEFT", left, -top)
     end
 
     if self.title then
@@ -5804,10 +6209,10 @@ function Kit.window(owner, id, spec)
     local room = barRoom()
     local outerWidth = self.spec.width
       or (horizontal and max(minimum, S("kit.scroll.width")))
-      or max(minimum, width + (vertical and room or 0) + pad * 2)
+      or max(minimum, width + (vertical and room or 0) + left + right)
     local outerHeight = self.spec.height
       or (vertical and S("kit.scroll.height"))
-      or (top + height + (horizontal and room or 0) + pad)
+      or (top + height + (horizontal and room or 0) + bottom)
 
     if self.title then
       self:kitTitleFit(outerWidth)
@@ -5819,7 +6224,7 @@ function Kit.window(owner, id, spec)
 
     self.body:SetWidth(max(1, width))
     self.body:SetHeight(max(1, height))
-    fitScroll(self, outerWidth - pad * 2, outerHeight - top - pad, width, height)
+    fitScroll(self, outerWidth - left - right, outerHeight - top - bottom, width, height)
 
     if self.kitShaded then
       self:Resize(outerWidth, self.head:GetHeight())
@@ -5884,7 +6289,7 @@ function Kit.window(owner, id, spec)
       local tip = evaluate(self, spec.search.hint)
 
       self.search:Refresh()
-      self.kitLoupe.tipTitle = tip ~= nil and tostring(tip) or nil
+      self.kitLoupe.tipTitle = tip ~= nil and localized(owner, tostring(tip)) or nil
 
       if shown ~= nil and not self.search.edit:HasFocus() and tostring(shown) ~= (self.search.edit:GetText() or "") then
         self.search:SetValue(shown)
@@ -6431,6 +6836,50 @@ local function buildDialog()
   return frame
 end
 
+local dockHooked = {}
+
+local function dockDialog(dock)
+  local frame = dock and dock.frame
+
+  if not frame or not frame.GetBottom then
+    if dialog.docked then
+      dialog.docked, dialog.dockFrame = nil, nil
+      dialog:ClearAllPoints()
+      dialog:SetPoint("CENTER", UIParent, "CENTER", 0, S("kit.dialog.offset"))
+    end
+
+    return
+  end
+
+  local under = dock.under or frame
+  local gap = type(dock.gap) == "number" and dock.gap or 0
+  local scale = dialog:GetEffectiveScale()
+  local frameScale = frame:GetEffectiveScale()
+  local frameBottom = (frame:GetBottom() or 0) * frameScale
+  local underBottom = (under:GetBottom() or frame:GetBottom() or 0) * under:GetEffectiveScale()
+  local drop = max(0, frameBottom - underBottom) / scale + gap
+  local room = underBottom - gap * scale - dialog:GetHeight() * scale
+
+  dialog:ClearAllPoints()
+
+  if room >= 0 then
+    dialog:SetPoint("TOP", frame, "BOTTOM", 0, -drop)
+  else
+    dialog:SetPoint("BOTTOM", frame, "TOP", 0, gap)
+  end
+
+  dialog.docked, dialog.dockFrame = true, frame
+
+  if not dockHooked[frame] then
+    dockHooked[frame] = true
+    frame:HookScript("OnHide", function(self)
+      if dialog and dialog.options and dialog.dockFrame == self then
+        Kit.closeDialog(false)
+      end
+    end)
+  end
+end
+
 function Kit.openDialog(options)
   dialog = dialog or buildDialog()
 
@@ -6721,6 +7170,20 @@ function Kit.openDialog(options)
   y = y + buttonHeight + pad
   dialog.placing = false
   dialog:Resize(width, y)
+
+  dialog.owner = options.owner
+  local ground = evaluate(dialog, options.groundAlpha)
+
+  if type(ground) ~= "number" or ground <= 0 or ground > 1 then
+    ground = nil
+  end
+
+  if ground ~= dialog.kitGround then
+    dialog.kitGround = ground
+    Bricks.ground(dialog, ground)
+  end
+
+  dockDialog(options.dock)
   dialog:Show()
 
   return dialog
@@ -7079,6 +7542,8 @@ function Handle:Dialog(spec)
     onSubmit = spec.onSubmit,
     maxLetters = spec.maxLetters,
     danger = spec.danger and true or nil,
+    groundAlpha = spec.groundAlpha,
+    dock = type(spec.dock) == "table" and spec.dock or nil,
     choices = choices,
     value = spec.value,
     onAccept = spec.onAccept,

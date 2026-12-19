@@ -115,7 +115,7 @@ local function BuildTable(parent)
             E.Refresh()
         end)
         t.hit[id] = hit
-        t.icons[id], t.rows[id] = C.TypeRow(t, id, y, ROW_H, 20, ns.L["TB_C" .. id])
+        t.icons[id], t.rows[id] = C.TypeRow(t, id, y, ROW_H, 20, EbonAPI.Toolbelt.ClassName(id))
         t.cells[id] = {}
         for q = 0, 4 do
             t.cells[id][q] = Cell(t, LABEL_W + q * COL_W, y - (ROW_H - 18) / 2)

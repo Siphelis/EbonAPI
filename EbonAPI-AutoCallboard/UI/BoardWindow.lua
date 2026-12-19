@@ -31,7 +31,9 @@ local actionHooked, actionWriting, actionGrafted, peText, peClick
 local statusShown, statusFull = "", ""
 local lastDress
 local OFF_VOLET = "acb:off"
+local offList = {}
 local offShare, offGoal
+local offLeft, offWidth, offTop = 0, 0, 0
 local offDriver
 local offWatch = 0
 
@@ -46,6 +48,7 @@ local function VoletMoving()
 
   return false
 end
+
 local redrawBoard
 
 local IsType = EbonAPI.Lib.isType
@@ -73,6 +76,36 @@ local function IsHeader(child)
   return IsType(child, "Frame")
 end
 
+local function LevelOf(quest)
+  local level = tonumber(quest.level)
+
+  if level == nil then
+    local posted = RT.GetBoardQuest(quest.questId)
+
+    level = posted and tonumber(posted.level)
+  end
+
+  if level == nil then
+    return nil
+  end
+
+  if level > 0 then
+    return level
+  end
+
+  return UnitLevel("player")
+end
+
+local function ToneOf(level)
+  local color = level and GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+
+  if type(color) ~= "table" then
+    return nil
+  end
+
+  return color.r, color.g, color.b
+end
+
 local function HeaderKeys(header)
   local board = RT.GetBoard()
   local key = header.key
@@ -93,21 +126,26 @@ local function HeaderKeys(header)
 
   category, cadence = tonumber(category), tonumber(cadence)
 
-  local keys = {}
+  local keys, top = {}, nil
 
   for _, quest in ipairs(board.quests) do
     if quest.state ~= Core.STATE.EXHAUSTED and tonumber(quest.category) == category
         and tonumber(quest.cadence) == cadence
         and (zone == nil or (EbonAPI.State.CallboardZone(quest) or "") == zone) then
       local questKey = QuestKey(quest)
+      local level = zone and LevelOf(quest)
 
       if questKey then
         keys[#(keys) + 1] = questKey
       end
+
+      if level and (not top or level > top) then
+        top = level
+      end
     end
   end
 
-  return keys
+  return keys, top
 end
 
 local function TopOf(region)
@@ -245,8 +283,6 @@ local function ToggleGroup(keys)
   if type(keys) == "table" and #(keys) > 0 then
     RT.SetWantedKeys(keys, RT.GetWantedState(keys) ~= "all")
   end
-
-  RT.RefreshBoardGraft()
 end
 
 
@@ -518,8 +554,6 @@ local function onBoxChange(element, value)
   if element.acbKey then
     RT.SetWanted(element.acbKey, value)
   end
-
-  RT.RefreshBoardGraft()
 end
 
 local function RowBox(row)
@@ -602,7 +636,7 @@ local function DecorateRow(row)
   return key
 end
 
-local function DecorateHeader(header, keys)
+local function DecorateHeader(header, keys, top)
   local box = HeaderBox(header)
   local room
 
@@ -624,6 +658,7 @@ local function DecorateHeader(header, keys)
   end
 
   RT.api:BoardHeaderInset(header, room)
+  RT.api:BoardHeaderTone(header, ToneOf(top))
 end
 
 local function DecorateTake(selected)
@@ -658,26 +693,6 @@ local function CardSub(quest)
   return text
 end
 
-local function LevelOf(quest)
-  local level = tonumber(quest.level)
-
-  if level == nil then
-    local posted = RT.GetBoardQuest(quest.questId)
-
-    level = posted and tonumber(posted.level)
-  end
-
-  if level == nil then
-    return nil
-  end
-
-  if level > 0 then
-    return level
-  end
-
-  return UnitLevel("player")
-end
-
 local function LevelTag(quest)
   local level = type(quest) == "table" and LevelOf(quest)
 
@@ -685,14 +700,13 @@ local function LevelTag(quest)
     return ""
   end
 
-  local color = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+  local r, g, b = ToneOf(level)
 
-  if type(color) ~= "table" then
+  if not r then
     return string.format("[%d] ", level)
   end
 
-  return string.format("|cff%02x%02x%02x[%d]|r ", (color.r or 1) * 255, (color.g or 1) * 255, (color.b or 1) * 255,
-    level)
+  return string.format("|cff%02x%02x%02x[%d]|r ", r * 255, g * 255, b * 255, level)
 end
 
 local function OffCard(content, index)
@@ -718,8 +732,6 @@ local function OffCard(content, index)
       if key then
         RT.SetWanted(key, checked)
       end
-
-      RT.RefreshBoardGraft()
     end,
     onClick = function(element, mouse)
       if mouse == "RightButton" then
@@ -758,7 +770,7 @@ local function OffHeader(content)
         return
       end
 
-      RT.api:BoardVoletSet(element.acbOpen and false or OFF_VOLET)
+      RT.api:BoardVoletSet(not element.acbOpen and OFF_VOLET)
     end,
   })
   own[offHeader] = true
@@ -767,6 +779,8 @@ local function OffHeader(content)
 end
 
 local function HideOffBoard()
+  offList = {}
+
   if offHeader then
     offHeader:Hide()
   end
@@ -776,18 +790,52 @@ local function HideOffBoard()
   end
 end
 
+local function HideAll()
+  for _, box in pairs(rowBoxes) do
+    box:Hide()
+  end
+
+  for _, box in pairs(headerBoxes) do
+    box:Hide()
+  end
+
+  HideOffBoard()
+
+  for _, part in pairs({ takeBox or false, statusLine or false, startButton or false }) do
+    if part then
+      part:Hide()
+    end
+  end
+
+  for row in pairs(rowBoxes) do
+    RT.api:BoardRowInset(row, PE_ROW_INSET)
+  end
+
+  for header in pairs(headerBoxes) do
+    RT.api:BoardHeaderInset(header, PE_HEADER_INSET)
+  end
+end
+
+local function Guard(fn, frame)
+  if broken then
+    return
+  end
+
+  local ok, err = pcall(fn, frame)
+
+  if not ok then
+    broken = true
+    pcall(HideAll)
+    EbonAPI.Lib.report(err, RT.api:GetName())
+  end
+end
+
 local function OffBoardList()
   if not state.showOffBoard or not RT.GetBoard() then
-    return {}
+    return {}, {}
   end
 
-  local category = ShownCategory()
-
-  if not category then
-    return {}
-  end
-
-  return RT.GetKnownOffBoard(category)
+  return RT.GetKnownOffBoard(ShownCategory())
 end
 
 local function ListBottom(frame, items)
@@ -810,114 +858,139 @@ local function ListBottom(frame, items)
   return 0
 end
 
-local function LayoutOffBoard(frame, items)
+local function OffPitch(content)
+  local gap = Bricks.value("board.row.gap") or 4
+
+  return OffCard(content, 1):GetHeight() + gap, gap
+end
+
+local function DrawOffCards(frame, fresh)
+  local content, scroll = frame.content, frame.scroll
+  local first, last, slots = 1, 0, 0
+  local pitch, gap
+
+  if offShare and offShare > 0 and #(offList) > 0 then
+    pitch, gap = OffPitch(content)
+
+    local offset, view = scroll:GetVerticalScroll() - offTop, scroll:GetHeight()
+
+    slots = math.ceil(view / pitch) + 1
+    first = math.max(1, math.floor(offset / pitch) + 1)
+    last = math.min(math.floor(#(offList) * offShare + 0.5 / pitch), math.ceil((offset + view) / pitch))
+  end
+
+  for slot = 1, math.max(slots, #(offCards)) do
+    local index = slot <= slots and first + (slot - first) % slots or nil
+
+    if index and index <= last then
+      local card, quest = OffCard(content, slot), offList[index]
+      local changed = fresh or card.acbQuest ~= quest
+
+      card.acbQuest = quest
+      card:SetWidth(offWidth)
+      card:ClearAllPoints()
+      card:SetPoint("TOPLEFT", content, "TOPLEFT", offLeft, -(offTop + (index - 1) * pitch + gap))
+
+      if changed then
+        card:Refresh()
+
+        if card.kitBox then
+          card.kitBox.tipTitle, card.kitBox.tipBody = L.BOARD_TAKE_AUTO, L.BOARD_TAKE_AUTO_TIP
+        end
+      end
+
+      card:Show()
+    elseif offCards[slot] then
+      offCards[slot]:Hide()
+    end
+  end
+end
+
+local function PlaceOffBoard(frame, items, fresh)
   local content = frame.content
   local base = ListBottom(frame, items)
-  local list = OffBoardList()
+  local reach = 0
+
+  offHeader:SetWidth(offWidth)
+  offHeader:ClearAllPoints()
+  offHeader:SetPoint("TOPLEFT", content, "TOPLEFT", offLeft, -base)
+  offHeader:Refresh()
+  offHeader:Show()
+  offTop = base + offHeader:GetHeight()
+
+  if offHeader.kitBox then
+    ShowGroup(offHeader.kitBox, offHeader.acbKeys)
+    offHeader.kitBox.tipTitle, offHeader.kitBox.tipBody = L.BOARD_GROUP_BOX, L.BOARD_GROUP_BOX_TIP
+  end
+
+  if offShare > 0 then
+    reach = #(offList) * OffPitch(content) * offShare
+  end
+
+  content:SetHeight(offTop + reach + 4)
+  DrawOffCards(frame, fresh)
+end
+
+local function SlideOffBoard(frame)
+  if #(offList) > 0 then
+    PlaceOffBoard(frame, ShownItems(frame.content), false)
+  end
+end
+
+local function StepOffBoard(self, elapsed)
+  local step = (elapsed or 0) / self.fold
+
+  if offShare < offGoal then
+    offShare = math.min(offGoal, offShare + step)
+  else
+    offShare = math.max(offGoal, offShare - step)
+  end
+
+  if offWatch > 0 then
+    offWatch = offWatch - 1
+  end
+
+  if offShare == offGoal and offWatch == 0 and not VoletMoving() then
+    self:SetScript("OnUpdate", nil)
+    redrawBoard()
+  else
+    Guard(SlideOffBoard, window)
+  end
+end
+
+local function LayoutOffBoard(frame, items)
+  local content = frame.content
+  local list, keys = OffBoardList()
 
   if #(list) == 0 then
     HideOffBoard()
-    content:SetHeight(math.max(1, base))
+    content:SetHeight(math.max(1, ListBottom(frame, items)))
     return
   end
 
   local first = items[1] and items[1].frame
-  local x = first and tonumber((select(4, first:GetPoint(1)))) or 3
-  local width = first and first:GetWidth() or (content:GetWidth() - 8)
-  local gap = Bricks.value("board.row.gap") or 4
-  local keys = {}
-
-  for i = 1, #(list) do
-    keys[i] = QuestKey(list[i])
-  end
-
   local active = RT.api:BoardVoletActive()
   local open = active == OFF_VOLET or (#(items) == 0 and active ~= false)
-  local goal = open and 1 or 0
   local fold = tonumber(Bricks.value("board.header.fold")) or 0
+  local header = OffHeader(content)
+
+  offList = list
+  offLeft = first and tonumber((select(4, first:GetPoint(1)))) or 3
+  offWidth = first and first:GetWidth() or (content:GetWidth() - 8)
+  offGoal = open and 1 or 0
 
   if offShare == nil or fold <= 0 then
-    offShare = goal
+    offShare = offGoal
   end
-
-  offGoal = goal
-
-  local header = OffHeader(content)
 
   header.acbKeys = keys
   header.acbOpen = open
-  header:SetWidth(width)
-  header:ClearAllPoints()
-  header:SetPoint("TOPLEFT", content, "TOPLEFT", x, -base)
-  header:Refresh()
-  header:Show()
-
-  if header.kitBox then
-    ShowGroup(header.kitBox, keys)
-    header.kitBox.tipTitle, header.kitBox.tipBody = L.BOARD_GROUP_BOX, L.BOARD_GROUP_BOX_TIP
-  end
-
-  local top = base + header:GetHeight()
-  local y = top
-  local cards = {}
-
-  for i = 1, #(list) do
-    local card = OffCard(content, i)
-
-    card.acbQuest = list[i]
-    card:SetWidth(width)
-    card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", content, "TOPLEFT", x, -(y + gap))
-    card:Refresh()
-
-    if card.kitBox then
-      card.kitBox.tipTitle, card.kitBox.tipBody = L.BOARD_TAKE_AUTO, L.BOARD_TAKE_AUTO_TIP
-    end
-
-    y = y + card:GetHeight() + gap
-    cards[i] = y
-  end
-
-  local reach = top + (y - top) * offShare
-
-  for i = 1, #(list) do
-    if offShare > 0 and cards[i] <= reach + 0.5 then
-      offCards[i]:Show()
-    else
-      offCards[i]:Hide()
-    end
-  end
-
-  for i = #(list) + 1, #(offCards) do
-    offCards[i]:Hide()
-  end
-
-  content:SetHeight(reach + 4)
+  PlaceOffBoard(frame, items, true)
 
   if (offShare ~= offGoal or offWatch > 0 or VoletMoving()) and fold > 0 then
     offDriver = offDriver or CreateFrame("Frame")
     offDriver.fold = fold
-    offDriver:SetScript("OnUpdate", function(self, elapsed)
-      local step = (elapsed or 0) / self.fold
-
-      if offShare < offGoal then
-        offShare = math.min(offGoal, offShare + step)
-      else
-        offShare = math.max(offGoal, offShare - step)
-      end
-
-      if offWatch > 0 then
-        offWatch = offWatch - 1
-      end
-
-      if offShare == offGoal and offWatch == 0 and not VoletMoving() then
-        self:SetScript("OnUpdate", nil)
-      end
-
-      if redrawBoard then
-        redrawBoard()
-      end
-    end)
+    offDriver:SetScript("OnUpdate", StepOffBoard)
   end
 end
 
@@ -984,35 +1057,12 @@ local function TabTip(index)
 end
 
 
-local function HideAll()
-  for _, box in pairs(rowBoxes) do
-    box:Hide()
-  end
-
-  for _, box in pairs(headerBoxes) do
-    box:Hide()
-  end
-
-  HideOffBoard()
-
-  for _, part in pairs({ takeBox or false, statusLine or false, startButton or false }) do
-    if part then
-      part:Hide()
-    end
-  end
-
-  for row in pairs(rowBoxes) do
-    RT.api:BoardRowInset(row, PE_ROW_INSET)
-  end
-
-  for header in pairs(headerBoxes) do
-    RT.api:BoardHeaderInset(header, PE_HEADER_INSET)
-  end
-end
-
 local function BuildNow(frame)
   if IsType(frame.content, "Frame") and IsType(frame.scroll, "ScrollFrame") then
     parts.list = true
+    frame.scroll:HookScript("OnVerticalScroll", function()
+      Guard(DrawOffCards, frame)
+    end)
   end
 
   local panel = frame.panel
@@ -1109,7 +1159,9 @@ local function DecorateNow(frame)
 
     for _, item in ipairs(items) do
       if item.group then
-        DecorateHeader(item.group.header, HeaderKeys(item.group.header) or item.group.keys)
+        local keys, top = HeaderKeys(item.group.header)
+
+        DecorateHeader(item.group.header, keys or item.group.keys, top)
       end
     end
 
@@ -1122,20 +1174,6 @@ local function DecorateNow(frame)
   DecorateStatus()
 
   RT.SetTravelSelection(selected and type(selected.quest) == "table" and selected.quest.questId or nil)
-end
-
-local function Guard(fn, frame)
-  if broken then
-    return
-  end
-
-  local ok, err = pcall(fn, frame)
-
-  if not ok then
-    broken = true
-    pcall(HideAll)
-    EbonAPI.Lib.report(err, RT.api:GetName())
-  end
 end
 
 local function NoteDress()
@@ -1176,7 +1214,7 @@ local function BoardLot()
   local ids, seen = { shown }, { [shown] = true }
   local category = ShownCategory()
   local board = RT.GetBoard()
-  local lists = { board and board.quests or {}, OffBoardList() }
+  local lists = { board and board.quests or {}, (OffBoardList()) }
 
   for l = 1, 2 do
     local list = lists[l]
@@ -1339,10 +1377,6 @@ function RT.RefreshBoardStatus()
   if built and not broken and window and window:IsShown() then
     Guard(DecorateStatus)
   end
-end
-
-function RT.IsBoardGraftBroken()
-  return broken
 end
 
 function RT.ToggleBoardWindow()

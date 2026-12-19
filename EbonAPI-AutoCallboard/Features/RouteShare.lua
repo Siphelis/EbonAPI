@@ -6,10 +6,6 @@ local Log = RT.Log
 local START_DELAY = 5
 local KEY_PREFIX = "r"
 
-local share = {}
-
-RT.routeShare = share
-
 function RT.GetRouteLibrary()
   local state = RT.state
 

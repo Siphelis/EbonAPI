@@ -12,12 +12,11 @@
 ## X-EbonAPI-Name: ActionBars
 ## SavedVariables: EbonAPIActionBarsDB
 
-Locales\Locale.lua
+Core.lua
 Locales\enUS.lua
 Locales\frFR.lua
 Locales\deDE.lua
 Locales\esES.lua
-Core.lua
 Buttons.lua
 Editor.lua
 Init.lua

@@ -45,8 +45,6 @@ local function checkItem(owner, item, level)
   end
 end
 
-local lineHeight = EbonAPI.Tiles.lineHeight
-
 local function place(fs, frame, inset, top, width, height)
   fs:ClearAllPoints()
   fs:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -top)

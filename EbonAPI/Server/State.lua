@@ -1,15 +1,19 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.State = {}
 local State = EbonAPI.State
+EbonAPI._state = { handlers = {} }
+local S = EbonAPI._state
 local Lib = EbonAPI.Lib
 local Bridge = EbonAPI.Bridge
 local CS, SS = EbonAPI.CS, EbonAPI.SS
 local Handle = EbonAPI.Handle
 local L = EbonAPI.L
 local Problems = EbonAPI.Problems
-local type, tonumber, pairs, next = type, tonumber, pairs, next
-local match, gmatch, format, upper, sub, find = string.match, string.gmatch, string.format, string.upper, string.sub, string.find
-local max = math.max
+local ClientData = EbonAPI.ClientData
+local type, tonumber, pairs, ipairs, next, pcall, tostring = type, tonumber, pairs, ipairs, next, pcall, tostring
+local match, gmatch, format, upper, sub, find, len = string.match, string.gmatch, string.format, string.upper, string.sub, string.find, string.len
+local concat, sort = table.concat, table.sort
+local max, floor = math.max, math.floor
 State.MAX_ASH = "18446744073709551615"
 local MAX_ASH = State.MAX_ASH
 local MAX_ASH_DIGITS = #MAX_ASH
@@ -44,11 +48,12 @@ State.RUN_FIELDS = {
 State.RUN_FIELDS_REQUIRED = 14
 local RUN_FIELDS = State.RUN_FIELDS
 local run, ash, pools, multiplier, builds, activeDesign, loadout = nil, nil, nil, 0, nil, 0, nil
-local runFields, publishedRun = {}, {}
+local runFields, publishedRun, numbers, parts = {}, {}, {}, {}
 local runBody, runDecoded, buildsBody, buildsDecoded
 local function nowMs()
   return (GetTime and GetTime()) or 0
 end
+S.nowMs = nowMs
 local DERIVED = {
   { "countCanAcceptedRezs", "acceptedRezsMax", "acceptedRezs" },
   { "countCanSelfRezs", "selfRezsMax", "selfRezs" },
@@ -98,12 +103,20 @@ function State.parseRun(body)
   derive(data)
   return data
 end
-local function readPools(texts, first)
-  if not texts[first + 5] then return nil end
-  local function pair(index)
-    return { spendable = tonumber(texts[index]), banked = tonumber(texts[index + 1]) }
+local function readPair(texts, index)
+  return { spendable = tonumber(texts[index]), banked = tonumber(texts[index + 1]) }
+end
+local function readPools(texts, first, count)
+  if count < first + 5 then return nil end
+  return { shard = readPair(texts, first), essence = readPair(texts, first + 2), artisan = readPair(texts, first + 4) }
+end
+local function readNumbers(text)
+  local count = 0
+  for number in gmatch(text, "(%d+)") do
+    count = count + 1
+    numbers[count] = number
   end
-  return { shard = pair(first), essence = pair(first + 2), artisan = pair(first + 4) }
+  return count
 end
 function State.parseBank(body)
   if type(body) ~= "string" then
@@ -120,11 +133,7 @@ function State.parseBank(body)
     reject(SS.COMMITTED_SOUL_POINTS, "out_of_range", "spendable,committed", body)
     return nil
   end
-  local texts = {}
-  for number in gmatch(body, "(%d+)") do
-    texts[#texts + 1] = number
-  end
-  return spendable, committed, readPools(texts, 3)
+  return spendable, committed, readPools(numbers, 3, readNumbers(body))
 end
 local function setPools(held)
   pools = held
@@ -219,6 +228,9 @@ function State.BuildEchoes(build)
   build.list = list
   return list
 end
+local function bySlot(a, b)
+  return (tonumber(a.slot) or 0) < (tonumber(b.slot) or 0)
+end
 function State.sortedBuilds()
   local sorted = {}
   if not builds or type(builds.slots) ~= "table" then return sorted end
@@ -227,9 +239,7 @@ function State.sortedBuilds()
       sorted[#sorted + 1] = build
     end
   end
-  table.sort(sorted, function(a, b)
-    return (tonumber(a.slot) or 0) < (tonumber(b.slot) or 0)
-  end)
+  sort(sorted, bySlot)
   return sorted
 end
 function State.activeBuild()
@@ -246,6 +256,41 @@ function State.GetActiveWishlist()
   end
   return { slot = build.slot, name = build.name, echoes = echoes }
 end
+local function fillParts(target, text)
+  local count = 0
+  for part in gmatch(text, "([^,]+)") do
+    count = count + 1
+    target[count] = part
+  end
+  return count
+end
+local function readNodes(result, chosen)
+  for index = 4, #chosen do
+    local nodeId, rank = match(chosen[index], "^(%d+):(%d+)$")
+    nodeId = tonumber(nodeId)
+    rank = tonumber(rank)
+    if nodeId and rank and rank > 0 then
+      result.nodes[nodeId] = rank
+    end
+  end
+end
+local function pickLoadout(result, loadoutsPart, selectedId)
+  local exact, fallback
+  for loadoutString in gmatch(loadoutsPart, "([^;]+)") do
+    if fillParts(parts, loadoutString) >= 3 then
+      local id = tonumber(parts[1])
+      if id then
+        result.count = result.count + 1
+        if selectedId and id == selectedId then
+          exact = exact or loadoutString
+        elseif id == 0 and not fallback then
+          fallback = loadoutString
+        end
+      end
+    end
+  end
+  return exact or fallback
+end
 function State.parseLoadouts(body)
   if type(body) ~= "string" then
     reject(SS.SEND_LOADOUTS, "not_a_string", "body", body)
@@ -257,44 +302,25 @@ function State.parseLoadouts(body)
     return nil
   end
   local result = { nodes = {}, count = 0 }
-  local texts = {}
-  for number in gmatch(globalPart, "(%d+)") do
-    texts[#texts + 1] = number
-  end
-  if not texts[10] then
+  local count = readNumbers(globalPart)
+  if count < 10 then
     reject(SS.SEND_LOADOUTS, "bad_format", "header", body)
     return nil
   end
-  local selectedId = tonumber(texts[1])
-  local spendable, committed = readAsh(texts[2]), readAsh(texts[3])
+  local selectedId = tonumber(numbers[1])
+  local spendable, committed = readAsh(numbers[2]), readAsh(numbers[3])
   if spendable and committed then
     result.spendable = spendable
     result.committed = committed
   else
     reject(SS.SEND_LOADOUTS, "out_of_range", "spendable,committed", body)
   end
-  result.pools = readPools(texts, 5)
+  result.pools = readPools(numbers, 5, count)
   if not loadoutsPart or loadoutsPart == "" then return result end
-  local exact, fallback
-  for loadoutString in gmatch(loadoutsPart, "([^;]+)") do
-    local parts = {}
-    for part in gmatch(loadoutString, "([^,]+)") do
-      parts[#parts + 1] = part
-    end
-    if #parts >= 3 then
-      local id = tonumber(parts[1])
-      if id then
-        result.count = result.count + 1
-        if selectedId and id == selectedId then
-          exact = exact or parts
-        elseif id == 0 and not fallback then
-          fallback = parts
-        end
-      end
-    end
-  end
-  local chosen = exact or fallback
-  if not chosen then return result end
+  local chosenString = pickLoadout(result, loadoutsPart, selectedId)
+  if not chosenString then return result end
+  local chosen = {}
+  fillParts(chosen, chosenString)
   local name = chosen[2]
   if type(name) ~= "string" or name == "" or match(name, "|") then
     reject(SS.SEND_LOADOUTS, "bad_name", "name", body)
@@ -302,14 +328,7 @@ function State.parseLoadouts(body)
   end
   result.id = tonumber(chosen[1])
   result.name = name
-  for index = 4, #chosen do
-    local nodeId, rank = match(chosen[index], "^(%d+):(%d+)$")
-    nodeId = tonumber(nodeId)
-    rank = tonumber(rank)
-    if nodeId and rank and rank > 0 then
-      result.nodes[nodeId] = rank
-    end
-  end
+  readNodes(result, chosen)
   return result
 end
 local function fromPublished(source)
@@ -497,15 +516,29 @@ end
 local pendingPick, pendingFacts, pickCaller, offerAt, offerBody, sentAt
 local function sinceMs(from)
   if not from then return "unknown" end
-  return math.floor((nowMs() - from) * 1000)
+  return floor((nowMs() - from) * 1000)
 end
 local function onOfferSeen(body)
   offerAt = nowMs()
   offerBody = type(body) == "string" and sub(body, 1, 200) or type(body)
 end
+local function readPerks()
+  return _G.ProjectEbonhold.Perks
+end
+local function readOrbPending()
+  return _G.ProjectEbonhold.OrbService.IsOfferPending()
+end
+local function readAutoAccept()
+  return _G.ProjectEbonholdOptionsService:GetSetting("autoAcceptLoadoutEchoes")
+end
+local function describeCard(choice)
+  return format("quality=%s,isFrozen=%s,isCarried=%s,isGuaranteed=%s,memoryRemaining=%s",
+    tostring(choice.quality), tostring(choice.isFrozen), tostring(choice.isCarried),
+    tostring(choice.isGuaranteed), tostring(choice.memoryRemaining))
+end
 local function pickContext(spellId)
   local facts = { spell = spellId, emitter = pickCaller or "PE", card = "none" }
-  local ok, perks = pcall(function() return _G.ProjectEbonhold.Perks end)
+  local ok, perks = pcall(readPerks)
   pickCaller = nil
   perks = ok and type(perks) == "table" and perks or {}
   local ids, present = {}, "no"
@@ -519,15 +552,13 @@ local function pickContext(spellId)
         if id == spellId then
           present = "yes"
           if facts.card == "none" then
-            facts.card = format("quality=%s,isFrozen=%s,isCarried=%s,isGuaranteed=%s,memoryRemaining=%s",
-              tostring(choice.quality), tostring(choice.isFrozen), tostring(choice.isCarried),
-              tostring(choice.isGuaranteed), tostring(choice.memoryRemaining))
+            facts.card = describeCard(choice)
           end
         end
       end
     end
   end
-  facts.offer = #ids > 0 and table.concat(ids, ",") or "none"
+  facts.offer = #ids > 0 and concat(ids, ",") or "none"
   facts.inOffer = present
   facts.pendingReroll = tostring(perks.pendingReroll)
   facts.pendingBanishIndex = tostring(perks.pendingBanishIndex)
@@ -536,10 +567,10 @@ local function pickContext(spellId)
   facts.offerBody = tostring(offerBody)
   local draw = perks.currentSpecDraw
   facts.specDraw = tostring(type(draw) == "table" and draw.chosen or nil)
-  local okOrb, orbOffer = pcall(function() return _G.ProjectEbonhold.OrbService.IsOfferPending() end)
+  local okOrb, orbOffer = pcall(readOrbPending)
   facts.orbOffer = okOrb and tostring(orbOffer) or "nil"
   facts.pendingRolls = tostring(perks.pendingRollsCount)
-  local okAuto, autoAccept = pcall(function() return _G.ProjectEbonholdOptionsService:GetSetting("autoAcceptLoadoutEchoes") end)
+  local okAuto, autoAccept = pcall(readAutoAccept)
   facts.peAutoAccept = okAuto and tostring(autoAccept) or "nil"
   return facts
 end
@@ -619,10 +650,195 @@ local function onPrestigeResult(body)
     reject(SS.PRESTIGE_RESULT, "bad_status", "status", body)
   end
 end
+local HANDLERS = S.handlers
+HANDLERS[1] = { SS.PLAYER_RUN_DATA, onRunData }
+HANDLERS[2] = { SS.COMMITTED_SOUL_POINTS, onBank }
+HANDLERS[3] = { SS.SOUL_POINTS_MULTIPLIER, onMultiplier }
+HANDLERS[4] = { SS.BUILD_LIST, onBuildList }
+HANDLERS[5] = { SS.BUILD_ACTIVE, onBuildActive }
+HANDLERS[6] = { SS.SEND_LOADOUTS, onLoadouts }
+HANDLERS[7] = { SS.SEND_PERK_LOADOUT_RESULT, onBuildAck }
+HANDLERS[8] = { SS.SKILL_TREE_UPDATE_SPELL_CAST_RESULT, onTreeResult }
+HANDLERS[9] = { SS.PLAYER_PERK_SELECTION_RESULT, onPickResult }
+HANDLERS[10] = { SS.PLAYER_PERK_CHOICE, onOfferSeen }
+HANDLERS[11] = { SS.FREEZE_PERK_RESULT, onFreezeResult }
+HANDLERS[12] = { SS.PRESTIGE_RESULT, onPrestigeResult }
+local wired = false
+function State.enable()
+  if wired then return false end
+  wired = true
+  for index = 1, #HANDLERS do
+    Bridge.on(HANDLERS[index][1], HANDLERS[index][2])
+  end
+  Bridge.onClient(CS.REQUEST_PLAYER_PERK_SELECTION, onPickSent)
+  Bridge.onClient(CS.REQUEST_ORB_CONSUME, onOrbSpent)
+  return true
+end
+function State.disable()
+  if not wired then return false end
+  wired = false
+  S.unwatchEchoes()
+  for index = 1, #HANDLERS do
+    Bridge.off(HANDLERS[index][1], HANDLERS[index][2])
+  end
+  Bridge.offClient(CS.REQUEST_PLAYER_PERK_SELECTION, onPickSent)
+  Bridge.offClient(CS.REQUEST_ORB_CONSUME, onOrbSpent)
+  pendingPick = nil
+  pendingFacts = nil
+  sentAt = nil
+  pickCaller = nil
+  return true
+end
+local echoSubs = {}
+local NONE = {}
+local function splitPerks(value)
+  local owned, locked = {}, {}
+  for _, perk in ipairs(value.perks or NONE) do
+    if perk.locked then
+      locked[#locked + 1] = perk
+    else
+      owned[#owned + 1] = perk
+    end
+  end
+  return { maxSlots = value.maxSlots, owned = owned, locked = locked }
+end
+local function same(value)
+  return value
+end
+local echoEvents = {
+  SEND_PLAYER_PERK_CHOICE = { event = "SERVER_OFFER", shape = same },
+  SEND_PLAYER_PERK_GRANTED = { event = "SERVER_PERKS", shape = splitPerks },
+  SEND_ORB_CHARGES = { event = "SERVER_ORBS", shape = same },
+  SEND_ECHO_DISCOVERY = { event = "SERVER_CATALOG", shape = same },
+}
+local function watchEcho(name)
+  local opcode = SS[name]
+  local spec = echoEvents[name]
+  if not opcode or not spec or echoSubs[name] or not EbonAPI.Decoders then return false end
+  local function onValue(value)
+    if type(value) == "table" then
+      EbonAPI:Emit(spec.event, Lib.copyDeep(spec.shape(value)))
+    end
+  end
+  if not EbonAPI.Decoders.subscribe(opcode, onValue) then return false end
+  echoSubs[name] = onValue
+  local current = EbonAPI.Decoders.get(opcode)
+  if current ~= nil then
+    onValue(current)
+  end
+  return true
+end
+function S.unwatchEchoes()
+  for name, fn in pairs(echoSubs) do
+    EbonAPI.Decoders.unsubscribe(SS[name], fn)
+    echoSubs[name] = nil
+  end
+end
+local function echoValue(name)
+  watchEcho(name)
+  local opcode = SS[name]
+  local value = opcode and EbonAPI.Decoders and EbonAPI.Decoders.get(opcode)
+  return type(value) == "table" and value or nil
+end
+function State.WatchEchoes()
+  for name in pairs(echoEvents) do
+    watchEcho(name)
+  end
+  return true
+end
+local function echoCopy(name)
+  local value = echoValue(name)
+  return value and Lib.copyDeep(value) or nil
+end
+function State.GetOffer()
+  return echoCopy("SEND_PLAYER_PERK_CHOICE")
+end
+local function perkPart(wantLocked)
+  local value = echoValue("SEND_PLAYER_PERK_GRANTED")
+  if not value then return nil end
+  local list = {}
+  for _, perk in ipairs(value.perks or NONE) do
+    if (perk.locked and true or false) == wantLocked then
+      list[#list + 1] = perk
+    end
+  end
+  return Lib.copyDeep({ maxSlots = value.maxSlots, perks = list })
+end
+function State.GetOwned()
+  return perkPart(false)
+end
+function State.GetLocked()
+  return perkPart(true)
+end
+function State.GetPending()
+  local value = echoValue("SEND_PLAYER_PERK_CHOICE")
+  return value and value.pendingRolls or nil
+end
+function State.GetOrbs()
+  return echoCopy("SEND_ORB_CHARGES")
+end
+function State.GetCatalog()
+  return echoCopy("SEND_ECHO_DISCOVERY")
+end
+function State.IsEchoDiscoveryReceived()
+  return echoValue("SEND_ECHO_DISCOVERY") ~= nil
+end
+function State.GetEchoDiscovery(spellId)
+  local catalog = echoValue("SEND_ECHO_DISCOVERY")
+  if not catalog then return nil end
+  local discovered = false
+  for _, entry in ipairs(catalog.entries) do
+    if entry.spellId == spellId then
+      discovered = true
+      break
+    end
+  end
+  return {
+    discovered = discovered,
+    count = catalog.counts[spellId] or 0,
+    enabled = not catalog.disabled[spellId],
+  }
+end
+function State.GetAutoAcceptLoadoutEchoes()
+  local service = Lib.safeGet(EbonAPI.Ebonhold.OptionsService)
+  if type(service) ~= "table" or type(service.GetSetting) ~= "function" then return nil end
+  local value = Lib.safeGet(service.GetSetting, service, "autoAcceptLoadoutEchoes")
+  return value and true or false
+end
+local STICKY = {
+  "SERVER_RUN_DATA",
+  "SERVER_ASH",
+  "SERVER_POOLS",
+  "SERVER_MULTIPLIER",
+  "SERVER_BUILDS",
+  "SERVER_BUILD_ACTIVE",
+  "SERVER_LOADOUT",
+  "SERVER_CALLBOARD",
+  "SERVER_OFFER",
+  "SERVER_PERKS",
+  "SERVER_ORBS",
+  "SERVER_CATALOG",
+}
+function State.reset()
+  run, ash, pools, builds, loadout = nil, nil, nil, nil, nil
+  runBody, runDecoded, buildsBody, buildsDecoded = nil, nil, nil, nil
+  multiplier = 0
+  S.resetCallboard()
+  pendingPick = nil
+  for index = 1, 8 do EbonAPI:ClearSticky(STICKY[index]) end
+  S.unwatchEchoes()
+  for index = 9, #STICKY do EbonAPI:ClearSticky(STICKY[index]) end
+end
+for index = 1, #STICKY do EbonAPI:DeclareSticky(STICKY[index]) end
+function State.GetPendingPick()
+  return pendingPick
+end
+function Handle:State()
+  return State
+end
+
 local callboard, callboardEnabled, callboardProblem, callboardWidth = nil, nil, nil, 0
 local headerFields, contractFields, resultFields = {}, {}, {}
-local len = string.len
-local ipairs, tostring = ipairs, tostring
 local CALLBOARD_CATEGORIES = {
   { id = 3, name = "Open World", icon = "Interface\\Icons\\INV_Misc_Map_01" },
   { id = 1, name = "Dungeons", icon = "Interface\\Icons\\INV_Misc_Key_04" },
@@ -880,51 +1096,12 @@ function State.CallboardCategories()
   end
   return copyCategories(CALLBOARD_CATEGORIES)
 end
-local mapAreaZone
-local memoryAccount = {}
-local function mapAreaAccount()
-  local DB = EbonAPI.DB
-  if DB.isAttached() then
-    return DB.store("EbonAPI", { account = {} }).account
-  end
-  return memoryAccount
-end
-local function mapAreaSignature()
-  local parts = {}
-  for c = 1, 4 do
-    parts[#parts + 1] = c .. ":" .. table.concat({ GetMapZones(c) }, ",")
-  end
-  return table.concat(parts, "|")
-end
-local function mapAreaZones()
-  if mapAreaZone then return mapAreaZone end
-  if WorldMapFrame and WorldMapFrame:IsShown() then return nil end
-  local account = mapAreaAccount()
-  local signature = mapAreaSignature()
-  local saved = account.mapAreaZones
-  if type(saved) == "table" and saved.signature == signature and type(saved.zones) == "table" then
-    mapAreaZone = saved.zones
-    return mapAreaZone
-  end
-  local zones = {}
-  for c = 1, 4 do
-    for i, name in ipairs({ GetMapZones(c) }) do
-      SetMapZoom(c, i)
-      zones[GetCurrentMapAreaID() - 1] = name
-    end
-  end
-  SetMapToCurrentZone()
-  account.mapAreaZones = { signature = signature, zones = zones }
-  mapAreaZone = zones
-  return zones
-end
 function State.CallboardZone(contract)
   local objectives = contract
   if type(contract) == "table" then
     objectives = contract.objectives
     local area = contract.poiArea
-    local zones = type(area) == "number" and area > 0 and mapAreaZones()
-    local name = zones and zones[area]
+    local name = type(area) == "number" and area > 0 and ClientData.ZoneName(area)
     if name then return name end
   end
   if type(objectives) ~= "string" then return nil end
@@ -961,190 +1138,8 @@ local function onCallboardResult(body)
   end
   EbonAPI:Emit("SERVER_CALLBOARD_RESULT", result)
 end
-local wired = false
-local HANDLERS = {
-  { SS.PLAYER_RUN_DATA, onRunData },
-  { SS.COMMITTED_SOUL_POINTS, onBank },
-  { SS.SOUL_POINTS_MULTIPLIER, onMultiplier },
-  { SS.BUILD_LIST, onBuildList },
-  { SS.BUILD_ACTIVE, onBuildActive },
-  { SS.SEND_LOADOUTS, onLoadouts },
-  { SS.SEND_PERK_LOADOUT_RESULT, onBuildAck },
-  { SS.SKILL_TREE_UPDATE_SPELL_CAST_RESULT, onTreeResult },
-  { SS.PLAYER_PERK_SELECTION_RESULT, onPickResult },
-  { SS.PLAYER_PERK_CHOICE, onOfferSeen },
-  { SS.FREEZE_PERK_RESULT, onFreezeResult },
-  { SS.PRESTIGE_RESULT, onPrestigeResult },
-  { SS.SEND_CALLBOARD_DATA, onCallboard },
-  { SS.SEND_CALLBOARD_RESULT, onCallboardResult },
-}
-local unwatchEchoes
-function State.enable()
-  if wired then return false end
-  wired = true
-  for index = 1, #HANDLERS do
-    Bridge.on(HANDLERS[index][1], HANDLERS[index][2])
-  end
-  Bridge.onClient(CS.REQUEST_PLAYER_PERK_SELECTION, onPickSent)
-  Bridge.onClient(CS.REQUEST_ORB_CONSUME, onOrbSpent)
-  return true
-end
-function State.disable()
-  if not wired then return false end
-  wired = false
-  unwatchEchoes()
-  for index = 1, #HANDLERS do
-    Bridge.off(HANDLERS[index][1], HANDLERS[index][2])
-  end
-  Bridge.offClient(CS.REQUEST_PLAYER_PERK_SELECTION, onPickSent)
-  Bridge.offClient(CS.REQUEST_ORB_CONSUME, onOrbSpent)
-  pendingPick = nil
-  pendingFacts = nil
-  sentAt = nil
-  pickCaller = nil
-  return true
-end
-local echoSubs = {}
-local function echoOp(name)
-  return EbonAPI.SS[name]
-end
-local function splitPerks(value)
-  local owned, locked = {}, {}
-  for _, perk in ipairs(value.perks or {}) do
-    if perk.locked then
-      locked[#locked + 1] = perk
-    else
-      owned[#owned + 1] = perk
-    end
-  end
-  return { maxSlots = value.maxSlots, owned = owned, locked = locked }
-end
-local function same(value)
-  return value
-end
-local echoEvents = {
-  SEND_PLAYER_PERK_CHOICE = { event = "SERVER_OFFER", shape = same },
-  SEND_PLAYER_PERK_GRANTED = { event = "SERVER_PERKS", shape = splitPerks },
-  SEND_ORB_CHARGES = { event = "SERVER_ORBS", shape = same },
-  SEND_ECHO_DISCOVERY = { event = "SERVER_CATALOG", shape = same },
-}
-local function watchEcho(name)
-  local opcode = echoOp(name)
-  local spec = echoEvents[name]
-  if not opcode or not spec or echoSubs[name] or not EbonAPI.Decoders then return false end
-  local function onValue(value)
-    if type(value) == "table" then
-      EbonAPI:Emit(spec.event, Lib.copyDeep(spec.shape(value)))
-    end
-  end
-  if not EbonAPI.Decoders.subscribe(opcode, onValue) then return false end
-  echoSubs[name] = onValue
-  local current = EbonAPI.Decoders.get(opcode)
-  if current ~= nil then
-    onValue(current)
-  end
-  return true
-end
-unwatchEchoes = function()
-  for name, fn in pairs(echoSubs) do
-    EbonAPI.Decoders.unsubscribe(echoOp(name), fn)
-    echoSubs[name] = nil
-  end
-end
-local function echoValue(name)
-  watchEcho(name)
-  local opcode = echoOp(name)
-  local value = opcode and EbonAPI.Decoders and EbonAPI.Decoders.get(opcode)
-  return type(value) == "table" and value or nil
-end
-function State.WatchEchoes()
-  for name in pairs(echoEvents) do
-    watchEcho(name)
-  end
-  return true
-end
-local function echoCopy(name)
-  local value = echoValue(name)
-  return value and Lib.copyDeep(value) or nil
-end
-function State.GetOffer()
-  return echoCopy("SEND_PLAYER_PERK_CHOICE")
-end
-local function perkPart(key)
-  local value = echoValue("SEND_PLAYER_PERK_GRANTED")
-  if not value then return nil end
-  local split = splitPerks(value)
-  return Lib.copyDeep({ maxSlots = split.maxSlots, perks = split[key] })
-end
-function State.GetOwned()
-  return perkPart("owned")
-end
-function State.GetLocked()
-  return perkPart("locked")
-end
-function State.GetPending()
-  local value = echoValue("SEND_PLAYER_PERK_CHOICE")
-  return value and value.pendingRolls or nil
-end
-function State.GetOrbs()
-  return echoCopy("SEND_ORB_CHARGES")
-end
-function State.GetCatalog()
-  return echoCopy("SEND_ECHO_DISCOVERY")
-end
-function State.IsEchoDiscoveryReceived()
-  return State.GetCatalog() ~= nil
-end
-function State.GetEchoDiscovery(spellId)
-  local catalog = State.GetCatalog()
-  if not catalog then return nil end
-  local discovered = false
-  for _, entry in ipairs(catalog.entries) do
-    if entry.spellId == spellId then
-      discovered = true
-      break
-    end
-  end
-  return {
-    discovered = discovered,
-    count = catalog.counts[spellId] or 0,
-    enabled = not catalog.disabled[spellId],
-  }
-end
-function State.GetAutoAcceptLoadoutEchoes()
-  local service = Lib.safeGet(EbonAPI.Ebonhold.OptionsService)
-  if type(service) ~= "table" or type(service.GetSetting) ~= "function" then return nil end
-  local value = Lib.safeGet(service.GetSetting, service, "autoAcceptLoadoutEchoes")
-  return value and true or false
-end
-local STICKY = {
-  "SERVER_RUN_DATA",
-  "SERVER_ASH",
-  "SERVER_POOLS",
-  "SERVER_MULTIPLIER",
-  "SERVER_BUILDS",
-  "SERVER_BUILD_ACTIVE",
-  "SERVER_LOADOUT",
-  "SERVER_CALLBOARD",
-  "SERVER_OFFER",
-  "SERVER_PERKS",
-  "SERVER_ORBS",
-  "SERVER_CATALOG",
-}
-function State.reset()
-  run, ash, pools, builds, loadout = nil, nil, nil, nil, nil
-  runBody, runDecoded, buildsBody, buildsDecoded = nil, nil, nil, nil
-  multiplier = 0
+function S.resetCallboard()
   callboard, callboardEnabled, callboardProblem, callboardWidth = nil, nil, nil, 0
-  pendingPick = nil
-  for index = 1, 8 do EbonAPI:ClearSticky(STICKY[index]) end
-  unwatchEchoes()
-  for index = 9, #STICKY do EbonAPI:ClearSticky(STICKY[index]) end
 end
-for index = 1, #STICKY do EbonAPI:DeclareSticky(STICKY[index]) end
-function State.GetPendingPick()
-  return pendingPick
-end
-function Handle:State()
-  return State
-end
+HANDLERS[#HANDLERS + 1] = { SS.SEND_CALLBOARD_DATA, onCallboard }
+HANDLERS[#HANDLERS + 1] = { SS.SEND_CALLBOARD_RESULT, onCallboardResult }

@@ -3,7 +3,7 @@ EbonAPI.LootCards = {}
 
 local LootCards = EbonAPI.LootCards
 
-local type, tonumber, pairs, ipairs, select, pcall, rawget = type, tonumber, pairs, ipairs, select, pcall, rawget
+local type, tonumber, ipairs, select, pcall, rawget = type, tonumber, ipairs, select, pcall, rawget
 local sort, insert = table.sort, table.insert
 local abs = math.abs
 local _G = _G

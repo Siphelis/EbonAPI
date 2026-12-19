@@ -265,7 +265,7 @@ function RT.RefreshBuildsWindow()
 end
 
 function RT.CreateBuildsWindow()
-  local anchor = RT.controlFrame and RT.controlFrame.buildsButton
+  local anchor = RT.controlFrame
   local buildsWindow = Skin.Window("AutoCallboardBuildsWindow", {
     width = BUILDS_WIDTH,
     height = BUILDS_WIDTH / 2,

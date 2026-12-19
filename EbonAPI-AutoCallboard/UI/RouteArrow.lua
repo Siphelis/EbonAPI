@@ -41,8 +41,6 @@ CurrentSkin = function()
   return Core.findArrowSkin(appearance and appearance.arrowSkin or Core.ARROW_SKIN_DEFAULT)
 end
 
-RT.CurrentArrowSkin = CurrentSkin
-
 function RT.LayoutRouteArrow()
   if not arrowFrame then
     return false
@@ -261,6 +259,8 @@ local function ClearTarget()
   if arrowFrame then
     arrowFrame:Hide()
   end
+
+  RT.ShowArrowTarget(nil)
 end
 
 function RT.ClearRouteArrowTarget()
@@ -272,18 +272,112 @@ function RT.IsQuestArrowEnabled()
   return RT.state and RT.state.questArrow and true or false
 end
 
+local SELECTION_DELAY = 0.1
+local QUEST_FRAMES = { WorldMapFrame = true, QuestLogFrame = true, QuestLogDetailFrame = true, EbonholdQuestTracker = true, WatchFrame = true }
+local QUEST_WINDOWS = { "WorldMapFrame", "QuestLogFrame", "QuestLogDetailFrame" }
+
+local portalPoint
+local chosenId, chosenTitle, clickedId
+
+local function ReadQuestLog()
+  local ids, collapsed = {}, 0
+  local selected = GetQuestLogSelection and GetQuestLogSelection() or 0
+  local selectedId, selectedTitle
+
+  for index = 1, GetNumQuestLogEntries() do
+    local title, _, _, _, isHeader, isCollapsed, _, _, questId = GetQuestLogTitle(index)
+    questId = tonumber(questId)
+
+    if isHeader then
+      if isCollapsed == 1 or isCollapsed == true then
+        collapsed = collapsed + 1
+      end
+    elseif questId and questId > 0 then
+      ids[#ids + 1] = questId
+
+      if index == selected then
+        selectedId, selectedTitle = questId, title
+      end
+    end
+  end
+
+  return ids, collapsed, selectedId, selectedTitle
+end
+
+local function Listed(ids, questId)
+  for i = 1, #ids do
+    if ids[i] == questId then
+      return true
+    end
+  end
+
+  return false
+end
+
+local function WatchSelection()
+  if not GetNumQuestLogEntries or not GetQuestLogTitle then
+    return
+  end
+
+  local ids, collapsed, id, title = ReadQuestLog()
+
+  if clickedId and clickedId == id then
+    chosenId, chosenTitle = id, title
+  elseif chosenId and collapsed == 0 and not Listed(ids, chosenId) then
+    chosenId, chosenTitle = nil, nil
+  end
+
+  clickedId = nil
+end
+
+local function ZoneLabel(point)
+  return point and (point.area and EbonAPI.ClientData.ZoneName(point.area) or point.zone)
+end
+
+local function ChosenTarget()
+  if not chosenId or not RT.IsQuestArrowEnabled() then
+    return nil
+  end
+
+  local contract = RT.GetBoardQuest(chosenId)
+  local point = contract and contract.state == Core.STATE.ACCEPTED and RT.ContractWorldPoint(contract)
+    or RT.QuestMapPoint(chosenId)
+
+  return { source = "quest", point = point, title = chosenTitle, zone = ZoneLabel(point) }
+end
+
+local function PortalTarget()
+  if not portalPoint or not RT.IsQuestArrowEnabled() then
+    return nil
+  end
+
+  return { source = "portal", point = portalPoint, title = L.ROUTE_ARROW_PORTAL, zone = ZoneLabel(portalPoint) }
+end
+
+local function ContractTarget()
+  if not RT.IsQuestArrowEnabled() then
+    return nil
+  end
+
+  local contract, point = RT.NearestContractTarget()
+
+  if not contract then
+    return nil
+  end
+
+  return { source = "quest", point = point, title = Core.questTitle(contract), zone = ZoneLabel(point) }
+end
+
 function RT.RefreshQuestArrow()
-  if target and target.source ~= "quest" then
+  WatchSelection()
+
+  if target and target.source == "route" then
     return false
   end
 
-  local contract, point
+  local wanted = ChosenTarget() or PortalTarget() or ContractTarget()
 
-  if RT.IsQuestArrowEnabled() then
-    contract, point = RT.NearestContractTarget()
-  end
-
-  if not contract then
+  if not wanted then
     if target then
       ClearTarget()
     end
@@ -291,7 +385,7 @@ function RT.RefreshQuestArrow()
     return false
   end
 
-  target = { source = "quest", point = point, title = Core.questTitle(contract), zone = point.zone, contract = contract }
+  target = wanted
   RT.CreateRouteArrow()
   RT.RefreshRouteArrowLabel()
   RT.UpdateRouteArrow(true)
@@ -305,6 +399,63 @@ function RT.WatchQuestArrow()
 
   return target and target.source == "quest" and 1 or 5
 end
+
+function RT.OfferPortalArrow(point)
+  portalPoint = point
+  RT.RefreshQuestArrow("portal")
+end
+
+function RT.HasPortalArrow()
+  return portalPoint ~= nil
+end
+
+function RT.ForgetChosenQuest()
+  chosenId, chosenTitle = nil, nil
+  RT.RefreshQuestArrow("portal")
+end
+
+local function RefreshFromSelection()
+  RT.RefreshQuestArrow("selection")
+end
+
+local function InQuestFrame(frame)
+  while frame do
+    local name = frame.GetName and frame:GetName()
+
+    if name and QUEST_FRAMES[name] then
+      return true
+    end
+
+    frame = frame.GetParent and frame:GetParent()
+  end
+
+  return false
+end
+
+local function OverQuestWindow()
+  for i = 1, #QUEST_WINDOWS do
+    local frame = _G[QUEST_WINDOWS[i]]
+
+    if frame and frame:IsVisible() and frame:IsMouseOver() then
+      return true
+    end
+  end
+
+  return false
+end
+
+hooksecurefunc("SelectQuestLogEntry", function(index)
+  local clicked = (GetMouseFocus and InQuestFrame(GetMouseFocus())) or OverQuestWindow()
+
+  if not clicked or EbonAPI.QuestLog.isAbandoning() then
+    return
+  end
+
+  local _, _, _, _, isHeader, _, _, _, questId = GetQuestLogTitle(tonumber(index) or 0)
+
+  clickedId = not isHeader and tonumber(questId) or nil
+  RT.api:After("arrowSelection", SELECTION_DELAY, RefreshFromSelection)
+end)
 
 local function StepFacts(step)
   local active = RT.GetActiveRoute and RT.GetActiveRoute()
@@ -359,23 +510,10 @@ function RT.SetRouteArrowTarget(step, action)
   return true
 end
 
-function RT.SetRouteArrowWorldTarget(point, action)
-  if type(point) ~= "table" or not point.x or not point.y or not point.map or point.map == "" then
-    return false
-  end
-
-  target = {
-    source = "portal",
-    point = point,
-    action = action,
-  }
-
-  RT.CreateRouteArrow()
-  RT.RefreshRouteArrowLabel()
-  RT.UpdateRouteArrow(true)
-  arrowFrame:Show()
-
-  return true
+local function Blind(text, yards)
+  arrowFrame.status:SetText(text)
+  RT.HideRouteArrowShape()
+  RT.ShowArrowTarget(target, yards)
 end
 
 function RT.UpdateRouteArrow(force)
@@ -384,31 +522,40 @@ function RT.UpdateRouteArrow(force)
   end
 
   if IsInInstance and IsInInstance() then
-    arrowFrame.status:SetText(L.ROUTE_ARROW_INSTANCE)
-    RT.HideRouteArrowShape()
-    return
+    return Blind(L.ROUTE_ARROW_INSTANCE)
   end
 
   local here = RT.PlayerWorldPoint()
 
   if not here then
-    arrowFrame.status:SetText(L.ROUTE_ARROW_NO_POSITION)
-    RT.HideRouteArrowShape()
-    return
+    return Blind(L.ROUTE_ARROW_NO_POSITION)
   end
 
-  local there = target.point or RT.WorldPointFor(target.map, target.x, target.y)
+  local there = target.point or (target.map and RT.WorldPointFor(target.map, target.x, target.y))
 
-  if not here or not there or here.map ~= there.map then
-    arrowFrame.status:SetText(L.ROUTE_ARROW_FAR)
-    RT.HideRouteArrowShape()
-    return
+  if not there then
+    return Blind(L.ROUTE_ARROW_NO_POINT)
+  end
+
+  if here.map ~= there.map then
+    return Blind(L.ROUTE_ARROW_FAR)
   end
 
   local bearing, distance = RT.RouteArrowBearing(here.x, here.y, there.x, there.y)
   local yards = math.floor(distance + 0.5)
   local flying = IsFlying and IsFlying() and true or false
+
+  if not flying and RT.GroundWaypoint then
+    local wx, wy = RT.GroundWaypoint(here, there)
+
+    if wx then
+      bearing = RT.RouteArrowBearing(here.x, here.y, wx, wy)
+    end
+  end
+
   local overhead = RT.IsRouteArrowOverhead(yards, flying)
+
+  RT.ShowArrowTarget(target, yards)
 
   if overhead and not flying then
     arrowFrame.status:SetText(L.ROUTE_ARROW_ARRIVED)
@@ -419,10 +566,7 @@ function RT.UpdateRouteArrow(force)
   local facing = GetPlayerFacing and GetPlayerFacing() or nil
 
   if not facing or not bearing then
-    arrowFrame.status:SetText(flying and string.format(L.ROUTE_ARROW_DESCEND, tostring(yards))
-      or L.ROUTE_ARROW_NO_FACING)
-    RT.HideRouteArrowShape()
-    return
+    return Blind(flying and string.format(L.ROUTE_ARROW_DESCEND, tostring(yards)) or L.ROUTE_ARROW_NO_FACING, yards)
   end
 
   arrowFrame.status:SetText(overhead
@@ -493,7 +637,19 @@ function RT.RefreshRouteArrowLock()
 end
 
 function RT.RefreshRouteArrowLabel()
-  if arrowFrame and target then
-    arrowFrame.label:SetText(target.source == "quest" and (target.title .. " - " .. target.zone) or target.action and Core.routeActionLine(target.action) or (target.step and Core.routeStepLine(target.step) or ""))
+  if not arrowFrame or not target then
+    return
   end
+
+  local text
+
+  if target.source == "route" then
+    text = target.action and Core.routeActionLine(target.action) or (target.step and Core.routeStepLine(target.step) or "")
+  elseif target.zone then
+    text = string.format(L.ROUTE_ARROW_PAIR_FORMAT, target.title, target.zone)
+  else
+    text = target.title
+  end
+
+  arrowFrame.label:SetText(text)
 end

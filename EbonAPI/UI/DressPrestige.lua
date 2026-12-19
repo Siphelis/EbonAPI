@@ -8,6 +8,8 @@ EbonAPI.PrestigeShared.run = function(records, key, pick)
 end
 
 local Replace = EbonAPI.Replace
+local Problems = EbonAPI.Problems
+local unframed = {}
 local saved = {}
 local tinted = {}
 local dressed = false
@@ -18,6 +20,10 @@ local lifted = {}
 local max, sqrt, tan = math.max, math.sqrt, math.tan
 local SCREEN_HEIGHT = 0.6
 local raised = 0
+
+Problems.declare("EbonAPI", "EBONAPI", {
+  ["PRESTIGE.NO_CAMERA"] = { class = "partiel", key = "model", silent = true },
+})
 
 local function value(token) return EbonAPI.Skins.value(token) end
 
@@ -164,9 +170,12 @@ local function inkTexts(frame)
 end
 
 local CAMERAS = {
+  arathilynxmount = { 0.97, 8.0767, 0, 1.5918, 0, 0, 0.6667, -0.01, 0.475 },
   bloodelffemale = { 0.9477, 3.5509, 0.0631, 0.9875, -0.3613, 0.0585, 0.94, 0, 0.429 },
   bloodelfmale = { 0.8693, 4.3965, -0.0835, 0.8622, -0.3774, -0.0827, 1.0166, -0.006, 0.237 },
   chimerafiremount = { 0.97, 10.6613, 0, 2.1323, 0, 0, 2.1323, -0.406, 0.803 },
+  cosmicdragonmount = { 0.97, 11.5136, 0.1127, 3.723, -0.1406, 0.1012, 2.3225, -0.572, 0.094 },
+  darkphoenixmount = { 0.97, 7.2614, 0.0043, 4.1815, -0.3457, -0.0045, 1.698, 0.194, 0.745 },
   draeneifemale = { 0.9477, 4.5342, -0.0184, 1.0621, 0.0336, -0.0167, 1.1574, 0, 0.394 },
   draeneimale = { 0.8799, 5.2636, -0.1067, 1.7762, 0.4872, -0.1065, 1.2779, 0.001, 0.597 },
   dwarffemale = { 1.0638, 2.6699, -0.0308, 0.92, -0.0734, -0.0355, 0.7842, -0.001, 0.265 },
@@ -177,6 +186,7 @@ local CAMERAS = {
   gnomemale = { 0.796, 2.4853, 0, 0.6426, -0.0029, 0, 0.5138, -0.004, 0.188 },
   humanfemale = { 1.0691, 2.9983, 0.0338, 0.9474, -0.3629, -0.0015, 0.8888, -0.002, 0.188 },
   humanmale = { 0.9799, 3.6585, 0.0338, 0.9227, -0.3644, 0.0291, 0.9873, -0.001, 0.337 },
+  infernal2 = { 0.97, 26.5709, -0.0575, 2.1611, 0, 0, 7.26, -0.091, 0 },
   ironjuggernautmount = { 0.97, 4.4444, 0, 1.6667, -0.0556, 0, 0.6944, -0.021, 0.666 },
   lavahorse = { 0.97, 8.0446, 0.0599, 1.4459, -0.3945, 0.0501, 1.4115, -0.002, 0.972 },
   nightelffemale = { 0.8321, 4.7887, 0.0069, 1.1504, -0.363, 0.0013, 1.0917, 0.001, 0.289 },
@@ -187,10 +197,13 @@ local CAMERAS = {
   ridingphoenix2 = { 0.97, 7.2614, 0.0043, 4.1815, -0.3457, -0.0045, 1.698, 0.194, 0.745 },
   scourgefemale = { 0.9477, 3.6632, 0, 0.8614, 0.039, 0.0013, 0.9348, -0.011, 0.214 },
   scourgemale = { 0.9556, 3.4601, -0.087, 0.8423, -0.3644, -0.0917, 0.9068, -0.011, 0.113 },
+  shadowelementalmount = { 0.97, 8.5765, -0.4977, 0.3751, 0.3098, -0.3161, 2.2678, -0.196, 0 },
   taurenfemale = { 0.9755, 3.9586, 0.0154, 1.6486, 0.0285, 0.017, 1.0657, -0.004, 0.329 },
   taurenmale = { 0.8799, 4.4317, -0.0213, 1.0861, 0.252, -0.021, 1.0086, -0.011, 0.472 },
   trollfemale = { 0.9638, 4.4476, -0.051, 1.4769, 0.0032, -0.051, 1.1991, 0.002, 0.321 },
   trollmale = { 0.7959, 5.0333, 0, 1.4785, -0.0684, 0, 1.1668, 0.006, 0.271 },
+  voiddragonmount = { 0.97, 9.7332, 0.1127, -0.4938, -0.1406, 0.1012, 2.3225, -0.813, 0 },
+  voiddragonmount2ethereal_king = { 0.97, 9.7332, 0.1127, -0.4938, -0.1406, 0.1012, 2.3225, -0.813, 0 },
 }
 
 local scenes = {}
@@ -199,6 +212,10 @@ local view = {}
 local function cameraOf(model)
   local path = model:GetModel()
   local name = type(path) == "string" and path:lower():match("([^\\/]+)%.%w+$")
+  if name and not CAMERAS[name] and not unframed[name] then
+    unframed[name] = true
+    Problems.report(Problems.new("EbonAPI", "PRESTIGE.NO_CAMERA", { model = path }))
+  end
   return name and CAMERAS[name]
 end
 
@@ -318,7 +335,83 @@ local function fitModels()
   for model in pairs(scenes) do fitModel(model) end
 end
 
+local Bus = EbonAPI.Bus
+local REDRAW_DELAY = 1
+local REDRAW_TRIES = 5
+local asked, pending, tries = {}, {}, 0
+local mountModel, dressModel
+
+local function redrawMount()
+  local creature = mountModel and mountModel.ebonapiCreature
+  if not creature or not mountModel:IsVisible() then return end
+
+  local facing = mountModel:GetFacing()
+  mountModel:ClearModel()
+  mountModel:SetCreature(creature)
+  mountModel:SetFacing(facing)
+end
+
+local function creatureSet(model, creature)
+  creature = tonumber(creature)
+  model.ebonapiCreature = creature
+
+  if creature and not asked[creature] then
+    asked[creature] = true
+    Bus.after("EbonAPI:prestige.creature", REDRAW_DELAY, redrawMount)
+  end
+end
+
+local function redrawItems()
+  if not dressModel:IsVisible() then
+    pending = {}
+    return
+  end
+
+  local left = {}
+  for _, item in ipairs(pending) do
+    if GetItemInfo(item) then dressModel:TryOn(item) else left[#left + 1] = item end
+  end
+  pending = left
+  tries = tries + 1
+
+  if #left > 0 and tries < REDRAW_TRIES then Bus.after("EbonAPI:prestige.items", REDRAW_DELAY, redrawItems) end
+end
+
+local function itemAsked(_, link)
+  local item = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+  if not item or not dressModel then return end
+
+  pending[#pending + 1] = item
+  Bus.after("EbonAPI:prestige.items", REDRAW_DELAY, redrawItems)
+end
+
+local function unitSet()
+  pending, tries = {}, 0
+end
+
+local function watchPreview()
+  local frame = _G.EbonholdPrestigeFrame
+  if mountModel or not frame then return end
+
+  for _, child in ipairs({ frame:GetChildren() }) do
+    for _, model in ipairs({ child:GetChildren() }) do
+      local kind = model:GetObjectType()
+      if kind == "PlayerModel" and not mountModel then
+        mountModel = model
+        hooksecurefunc(model, "SetCreature", creatureSet)
+      elseif kind == "DressUpModel" and not dressModel then
+        dressModel = model
+        hooksecurefunc(model, "SetUnit", unitSet)
+      end
+    end
+  end
+
+  local tip = _G.EbonholdPrestigeCacheTip
+  if tip and dressModel then hooksecurefunc(tip, "SetHyperlink", itemAsked) end
+end
+
 local function openScene(frame, preview)
+  watchPreview()
   local journal = frame:GetParent()
   local inset = cfg("prestige.sceneInset")
   local edges = cfg("prestige.previewEdges")
@@ -566,6 +659,10 @@ local function undress()
 end
 
 Replace.tab("Prestige", { dress = dress, undress = undress })
+
+Bus.onCore("PLAYER_ENTERING_WORLD", function()
+  Bus.after("EbonAPI:prestige.watch", 0.01, watchPreview)
+end)
 
 EbonAPI:On("PARAMETER_CHANGED", function(_, name)
   if name == "animationQuality" and dressed then

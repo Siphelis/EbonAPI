@@ -17,7 +17,6 @@ local view
 local levelView
 local subscribed = false
 local pending = false
-local lastIds = {}
 local lastSold = nil
 
 local function Say(text)
@@ -43,13 +42,7 @@ local function Copy(t)
     return c
 end
 
-local function ClassName(id)
-    if GetItemClassInfo then
-        local n = GetItemClassInfo(id)
-        if n then return n end
-    end
-    return ns.L["TB_C" .. id] or tostring(id)
-end
+local ClassName = EbonAPI.Toolbelt.ClassName
 
 function V.Settings()
     local P = ns.Presets
@@ -104,6 +97,16 @@ local function SellIds(ids, bag, allowOpen)
         EbonAPI.Toolbelt.SellAtMerchant(manual)
     end
     if #other > 0 then EbonAPI.Actions.SellToolbeltList(other) end
+end
+
+function V.Preview()
+    local _, count, copper = ns.VendorRules.Compute(EbonAPI.Toolbelt.BagItems(), V.Settings())
+    return count, copper
+end
+
+function V.SellNow()
+    local bag = EbonAPI.Toolbelt.BagItems()
+    SellIds((ns.VendorRules.Compute(bag, V.Settings())), bag, true)
 end
 
 function V.AutoSell()
@@ -280,9 +283,7 @@ local function Build()
         EbonAPI.Actions.RepairToolbelt()
     end)
     f.repair:SetPoint("TOPLEFT", f, "TOPLEFT", 364, -61)
-    f.sell = IconButton(f, ICON_SELL, "TB_TIP_SELL", function()
-        SellIds(lastIds, EbonAPI.Toolbelt.BagItems(), true)
-    end)
+    f.sell = IconButton(f, ICON_SELL, "TB_TIP_SELL", V.SellNow)
     f.sell:SetPoint("TOPLEFT", f, "TOPLEFT", 326, -61)
 
     f.coin = {}
@@ -361,8 +362,7 @@ function V.Refresh()
     local R = ns.VendorRules
     local s = V.Settings()
     local bag = EbonAPI.Toolbelt.BagItems()
-    local ids, count, copper = R.Compute(bag, s)
-    lastIds = ids
+    local _, count, copper = R.Compute(bag, s)
 
     local auto = EbonAPI.Toolbelt.GetAutomation()
     frame.swSell:SetChecked(Db().vendorSell and true or false)

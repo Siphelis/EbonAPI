@@ -13,11 +13,16 @@ Problems.declare("EbonAPI", "EBONAPI", {
 
 local FIELD = "X-EbonAPI-Module"
 local KEY_FIELD = "X-EbonAPI-Name"
+local RAISABLE = { "MODULE.LOAD_FAILED", "MODULE.LEGACY_ADDON" }
 
 local list = nil
 local byName, applied, outcome = {}, {}, {}
 
 local metadata = Migration.metadata
+
+local function byModuleName(a, b)
+  return a.name < b.name
+end
 
 local function discover()
   if list then return list end
@@ -36,9 +41,7 @@ local function discover()
     end
   end
 
-  sort(list, function(a, b)
-    return a.name < b.name
-  end)
+  sort(list, byModuleName)
 
   return list
 end
@@ -171,6 +174,14 @@ local function loadOne(module)
   return "MODULE.LOAD_FAILED"
 end
 
+local function parentOff(name)
+  for _, dependency in ipairs({ GetAddOnDependencies(name) }) do
+    if byName[dependency] and not Modules.isEnabled(dependency) then return true end
+  end
+
+  return false
+end
+
 function Modules.load()
   local raised = {}
 
@@ -183,7 +194,9 @@ function Modules.load()
 
     applied[name] = wanted
 
-    if wanted then
+    if wanted and parentOff(name) then
+      outcome[name] = "DEP_DISABLED"
+    elseif wanted then
       local code = loadOne(module)
 
       raised[code or true] = true
@@ -192,7 +205,7 @@ function Modules.load()
     end
   end
 
-  for _, code in ipairs({ "MODULE.LOAD_FAILED", "MODULE.LEGACY_ADDON" }) do
+  for _, code in ipairs(RAISABLE) do
     if not raised[code] then Problems.restore("EbonAPI", code) end
   end
 end

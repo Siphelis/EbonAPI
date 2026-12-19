@@ -591,10 +591,6 @@ local function tracerCoulees(S, m, W, cx, cy)
   local function prendre(e, ox, oy)
     utilise[cle(e, ox, oy)] = true
   end
-  local function ecartAngle(a, b)
-    local d = abs(a - b) % TAU
-    return d > PI and TAU - d or d
-  end
   local function sensSortant(c)
     local e, k, ox, oy, r0 = c[2], c[3], c[4], c[5], c[6]
     local meilleur, sens = 0, nil
@@ -745,7 +741,7 @@ local function tracerCoulees(S, m, W, cx, cy)
       local p = pts[j]
       pts[j] = { CX + p[1] * pxs, CY + p[2] * pxs, (o.d0 + p[3]) * pxs }
     end
-    local dd0, dd1 = pts[1][3], pts[#pts][3]
+    local dd0 = pts[1][3]
     local depart = instantDepart(dd0)
     coulees[i] = { pts = pts, depart = depart, vitesse = (DMAX - dd0) * K / max(instantDepart(DMAX) - depart, 0.001), fin = DUREE, branche = o.branche, parent = o.parent }
   end
@@ -947,7 +943,6 @@ local function rendreLave(S, E)
     end
     plan[f] = P or false
   end
-  local tetes = {}
   local n = #segs
   for i = 1, n do
     local g = segs[i]

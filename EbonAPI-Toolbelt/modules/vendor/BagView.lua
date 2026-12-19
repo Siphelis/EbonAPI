@@ -26,15 +26,7 @@ local CELL = {
     locked = { 0, 0, 0, 0.35 },
 }
 
-local function typeName(classID)
-    if GetItemClassInfo then
-        local name = GetItemClassInfo(classID)
-        if name then
-            return name
-        end
-    end
-    return ns.L["TB_C" .. classID] or tostring(classID)
-end
+local typeName = EbonAPI.Toolbelt.ClassName
 
 local function itemTexture(itemID)
     local tex
@@ -71,10 +63,19 @@ function B.Create(parent, opts)
     local lastBag, lastSettings
     local known = {}
 
+    local function itemClass(itemID)
+        local classID = known[itemID]
+        if classID == nil then
+            classID = EbonAPI.Toolbelt.ItemClass(itemID)
+            known[itemID] = classID
+        end
+        return classID
+    end
+
     local function typeItems(classID, settings)
         local list = {}
         for itemID, on in pairs(settings.items or {}) do
-            if on == true and R.Bucket(known[itemID]) == classID then
+            if on == true and R.Family(itemID, itemClass(itemID)) == classID then
                 table.insert(list, itemID)
             end
         end
@@ -280,12 +281,11 @@ function B.Create(parent, opts)
         for _, e in ipairs(bag or {}) do
             local id = e.itemID
             if id then
-                known[id] = e.classID
                 local a = byItem[id]
                 if a then
                     a.count = a.count + (e.count or 0)
                 else
-                    a = { itemID = id, count = e.count or 0, quality = e.quality or 0, classID = e.classID }
+                    a = { itemID = id, count = e.count or 0, quality = e.quality or 0 }
                     byItem[id] = a
                     table.insert(order, a)
                 end

@@ -1,8 +1,8 @@
 local _, ns = ...
 
-ns.Strings.deDE = {
-    TB_TITLE = "Werkzeugkasten",
-    TB_HELP = "Verwendung: /ebtrousse oeil",
+ns.api:Locale({
+  deDE = {
+    TB_HELP = "Verwendung: /ebtrousse oeil | marchand",
     TB_ERR_NO_PE = "ProjectEbonhold ist nicht geladen: Der Werkzeugkasten ist nicht verfügbar.",
     TB_ERR_NOT_OWNED = "Dieser Charakter besitzt dieses Werkzeug des Werkzeugkastens nicht.",
     TB_ADD = "Einstellung hinzufügen",
@@ -21,18 +21,6 @@ ns.Strings.deDE = {
     TB_Q2 = "Ungewöhnlich",
     TB_Q3 = "Selten",
     TB_Q4 = "Episch",
-    TB_C0 = "Verbrauchsgüter",
-    TB_C1 = "Behälter",
-    TB_C2 = "Waffen",
-    TB_C3 = "Edelsteine",
-    TB_C4 = "Rüstung",
-    TB_C5 = "Reagenzien",
-    TB_C6 = "Projektile",
-    TB_C7 = "Handwerkswaren",
-    TB_C9 = "Rezepte",
-    TB_C11 = "Köcher",
-    TB_C15 = "Verschiedenes",
-    TB_C16 = "Glyphen",
     TB_VENDOR_TITLE = "Händler",
     TB_SW_SELL = "Verkaufen",
     TB_SW_REPAIR = "Reparieren",
@@ -46,4 +34,5 @@ ns.Strings.deDE = {
     TB_TIP_MERCHANT = "Händler öffnen",
     TB_PENDING = "Zustand wird geladen…",
     TB_CLEAR_TYPE = "Alle entfernen",
-}
+  },
+})

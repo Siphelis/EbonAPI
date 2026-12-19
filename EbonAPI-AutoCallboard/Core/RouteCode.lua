@@ -90,8 +90,6 @@ local function Checksum(body)
   return Chars(h1 % 262144, 3)
 end
 
-Core.routeCodeChecksum = Checksum
-
 function Core.codeHash(code)
   if type(code) ~= "string" or code == "" then
     return nil
@@ -109,31 +107,6 @@ function Core.sanitizeRouteHash(value)
   end
 
   return value
-end
-
-local function HashPart(a, b, c, d, e, f)
-  a, b, c, d, e, f = BYTE_DIGIT[a], BYTE_DIGIT[b], BYTE_DIGIT[c], BYTE_DIGIT[d], BYTE_DIGIT[e], BYTE_DIGIT[f]
-
-  if not (a and b and c and d and e and f) then
-    return nil
-  end
-
-  return a + 64 * (b + 64 * (c + 64 * (d + 64 * (e + 64 * f))))
-end
-
-function Core.routeHashParts(hash)
-  if type(hash) ~= "string" or #(hash) ~= Core.ROUTE_HASH_LENGTH then
-    return nil
-  end
-
-  local b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12 = string.byte(hash, 1, 12)
-  local first, second = HashPart(b1, b2, b3, b4, b5, b6), HashPart(b7, b8, b9, b10, b11, b12)
-
-  if not first or not second then
-    return nil
-  end
-
-  return first, second
 end
 
 local function Writer()

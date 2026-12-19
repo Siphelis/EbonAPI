@@ -12,6 +12,16 @@ local function perkService()
   if type(service) == "table" then return service end
 end
 
+local function copyEntry(entry)
+  return {
+    slot = entry.slot,
+    name = entry.name,
+    echoes = Lib.copyDeep(entry.echoes),
+    verified = entry.verified,
+    missing = Lib.copyDeep(entry.missing),
+  }
+end
+
 function BuildSlots.GetServerSlots()
   local service = perkService()
 
@@ -29,13 +39,7 @@ function BuildSlots.GetServerSlots()
 
   for slot, entry in pairs(raw) do
     if type(entry) == "table" then
-      copy[slot] = {
-        slot = entry.slot,
-        name = entry.name,
-        echoes = Lib.copyDeep(entry.echoes),
-        verified = entry.verified,
-        missing = Lib.copyDeep(entry.missing),
-      }
+      copy[slot] = copyEntry(entry)
     end
   end
 
@@ -56,6 +60,8 @@ function BuildSlots.Export(loadout)
   return service.ExportEchoLoadout(loadout)
 end
 
-EbonAPI:On("SERVER_BUILDS", function()
+local function onServerBuilds()
   EbonAPI:Emit("BUILD_SLOTS_CHANGED")
-end)
+end
+
+EbonAPI:On("SERVER_BUILDS", onServerBuilds)

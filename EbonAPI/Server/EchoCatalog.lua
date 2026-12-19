@@ -6,14 +6,28 @@ local Ebonhold = EbonAPI.Ebonhold
 local Handle = EbonAPI.Handle
 local Problems = EbonAPI.Problems
 
-local type, next, pairs = type, next, pairs
+local type, next, pairs, ipairs = type, next, pairs, ipairs
+local sort = table.sort
 
 Problems.declare("EbonAPI", "EBONAPI", {
   ["ECHOES.CATALOG_MISSING"] = { class = "echec" },
 })
 
+local QUALITY_WORDS = " Common Uncommon Rare Epic Legendary "
+local LOWER_WORDS = QUALITY_WORDS:lower()
+local NAME_PREFIXES = { "tome of ", "codex of ", "scroll of ", "manual of ", "grimoire of ", "libram of ", "tablet of " }
+local CLASS_BITS = {
+  WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16,
+  DEATHKNIGHT = 32, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024,
+}
+
+local NONE = {}
 local missingOpen = false
 local lastSource = nil
+local sortedIds, sortedSource
+local groupsCache, namesCache, qualitiesCache
+local variantsSource
+local tomeItems, tomeSource
 
 function EchoCatalog.Database()
   local database = Ebonhold.PerkDatabase()
@@ -49,8 +63,10 @@ function EchoCatalog.Count()
   local database = EchoCatalog.Database()
   local count = 0
 
-  for _ in pairs(database or {}) do
-    count = count + 1
+  if database then
+    for _ in pairs(database) do
+      count = count + 1
+    end
   end
 
   return count
@@ -60,29 +76,10 @@ function Handle:EchoCatalog()
   return EchoCatalog
 end
 
-local ipairs = ipairs
-local sort = table.sort
-
-local QUALITY_SUFFIXES = {
-  " %- Common$", " %- Uncommon$", " %- Rare$", " %- Epic$", " %- Legendary$",
-}
-
-local CLASS_BITS = {
-  WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16,
-  DEATHKNIGHT = 32, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024,
-}
-
-local sortedIds, sortedSource
-local groupsCache, namesCache, qualitiesCache
-
 local function stripQuality(text)
-  for _, pattern in ipairs(QUALITY_SUFFIXES) do
-    local stripped = text:match("^(.+)" .. pattern)
+  local stripped, word = text:match("^(.+) %- (%a+)$")
 
-    if stripped then return stripped end
-  end
-
-  return text
+  return stripped and QUALITY_WORDS:find(" " .. word .. " ", 1, true) and stripped or text
 end
 
 local function idsOf(database)
@@ -102,6 +99,29 @@ local function idsOf(database)
   return sortedIds
 end
 
+function EchoCatalog.TomeEcho(itemID)
+  local database = type(itemID) == "number" and EchoCatalog.Database()
+
+  if not database then return nil end
+
+  if tomeSource ~= database then
+    local items = {}
+
+    for _, spellId in ipairs(idsOf(database)) do
+      local entry = database[spellId]
+      local item = type(entry) == "table" and entry.isTome and entry.requiredSpell
+
+      if type(item) == "number" and item > 0 and items[item] == nil then
+        items[item] = spellId
+      end
+    end
+
+    tomeItems, tomeSource = items, database
+  end
+
+  return tomeItems[itemID]
+end
+
 local function groupsOf(database)
   if groupsCache and groupsCache.source == database then
     return groupsCache
@@ -112,11 +132,14 @@ local function groupsOf(database)
   for _, spellId in ipairs(idsOf(database)) do
     local group = database[spellId].groupId
     local key = (type(group) == "number" and group > 0) and group or spellId
-    local list = members[key] or {}
+    local list = members[key]
+
+    if not list then
+      list = {}
+      members[key] = list
+    end
 
     keys[spellId] = key
-    members[key] = list
-
     list[#list + 1] = spellId
   end
 
@@ -125,12 +148,68 @@ local function groupsOf(database)
   return groupsCache
 end
 
+local function addName(names, name, spellId, data)
+  local quality = data.quality
+  local mask = data.classMask or 0
+  local existing = names[name]
+
+  if not existing then
+    existing = {
+      spellId = spellId,
+      name = name,
+      lname = name:lower(),
+      quality = quality,
+      families = data.families or NONE,
+      classMask = mask,
+      spellIds = {},
+    }
+    names[name] = existing
+  else
+    existing.classMask = bit.bor(existing.classMask, mask)
+
+    if quality > existing.quality then
+      existing.spellId = spellId
+      existing.quality = quality
+      existing.families = data.families or NONE
+    end
+  end
+
+  if not existing.spellIds[quality] then
+    existing.spellIds[quality] = spellId
+  end
+end
+
+local function qualitySet(sets, spellIds)
+  local mask = 0
+
+  for quality in pairs(spellIds) do mask = mask + 2 ^ quality end
+
+  local set = sets[mask]
+
+  if not set then
+    set = {}
+    sets[mask] = set
+
+    for quality in pairs(spellIds) do set[quality] = true end
+  end
+
+  return set
+end
+
+local function compareVariants(a, b)
+  local qa, qb = variantsSource[a].quality, variantsSource[b].quality
+
+  if qa ~= qb then return qa < qb end
+
+  return a < b
+end
+
 local function namesOf(database)
   if namesCache and namesCache.source == database then
     return namesCache
   end
 
-  local names, nameOf, variants = {}, {}, {}
+  local names, nameOf, sets = {}, {}, {}
 
   for _, spellId in ipairs(idsOf(database)) do
     local data = database[spellId]
@@ -138,54 +217,15 @@ local function namesOf(database)
 
     if type(raw) == "string" and raw ~= "" then
       local name = stripQuality(raw)
-      local quality = data.quality
-      local mask = data.classMask or 0
-      local existing = names[name]
 
       nameOf[spellId] = name
-
-      if not existing then
-        existing = {
-          spellId = spellId,
-          quality = quality,
-          qualities = {},
-          families = data.families or {},
-          classMask = mask,
-          spellIds = {},
-        }
-        names[name] = existing
-        variants[name] = {}
-      else
-        existing.classMask = bit.bor(existing.classMask, mask)
-
-        if quality > existing.quality then
-          existing.spellId = spellId
-          existing.quality = quality
-          existing.families = data.families or {}
-        end
-      end
-
-      existing.qualities[quality] = true
-
-      if not existing.spellIds[quality] then
-        existing.spellIds[quality] = spellId
-      end
-
-      variants[name][#variants[name] + 1] = spellId
+      addName(names, name, spellId, data)
     end
   end
 
-  for _, list in pairs(variants) do
-    sort(list, function(a, b)
-      local qa, qb = database[a].quality, database[b].quality
+  for _, entry in pairs(names) do entry.qualities = qualitySet(sets, entry.spellIds) end
 
-      if qa ~= qb then return qa < qb end
-
-      return a < b
-    end)
-  end
-
-  namesCache = { source = database, names = names, nameOf = nameOf, variants = variants }
+  namesCache = { source = database, names = names, nameOf = nameOf }
 
   return namesCache
 end
@@ -195,9 +235,6 @@ function EchoCatalog.StripQuality(text)
 
   return stripQuality(text)
 end
-
-local NAME_PREFIXES = { "tome of ", "codex of ", "scroll of ", "manual of ", "grimoire of ", "libram of ", "tablet of " }
-local NAME_QUALITY_SUFFIXES = { " - common", " - uncommon", " - rare", " - epic", " - legendary" }
 
 function EchoCatalog.NormalizeName(text)
   if type(text) ~= "string" then return nil, "not_a_string" end
@@ -211,14 +248,9 @@ function EchoCatalog.NormalizeName(text)
     end
   end
 
-  for _, suffix in ipairs(NAME_QUALITY_SUFFIXES) do
-    if name:sub(-#suffix) == suffix then
-      name = name:sub(1, -(#suffix + 1))
-      break
-    end
-  end
+  local stripped, word = name:match("^(.*) %- (%a+)$")
 
-  return name
+  return stripped and LOWER_WORDS:find(" " .. word .. " ", 1, true) and stripped or name
 end
 
 local function lookup(value, missing, use, extra)
@@ -329,15 +361,49 @@ function EchoCatalog.NameKey(spellId)
   return lookup(spellId, nil, nameKey)
 end
 
+local function variantsOf(cache)
+  local lists = {}
+
+  for spellId, name in pairs(cache.nameOf) do
+    local list = lists[name]
+
+    if list then list[#list + 1] = spellId else lists[name] = { spellId } end
+  end
+
+  variantsSource = cache.source
+
+  for _, list in pairs(lists) do sort(list, compareVariants) end
+
+  variantsSource = nil
+
+  return lists
+end
+
 local function variants(database, spellId)
   local cache = namesOf(database)
   local name = cache.nameOf[spellId]
 
-  return name and cache.variants[name]
+  if not name then return nil end
+
+  cache.variants = cache.variants or variantsOf(cache)
+
+  return cache.variants[name]
 end
 
 function EchoCatalog.Variants(spellId)
   return lookup(spellId, nil, variants)
+end
+
+local function compareQualities(a, b)
+  if a.name ~= b.name then
+    return a.name < b.name
+  end
+
+  if a.quality ~= b.quality then
+    return a.quality < b.quality
+  end
+
+  return a.spellId < b.spellId
 end
 
 function EchoCatalog.NameList()
@@ -352,23 +418,9 @@ function EchoCatalog.NameList()
   if not cache.list then
     local list = {}
 
-    for name, entry in pairs(cache.names) do
-      list[#list + 1] = {
-        spellId = entry.spellId,
-        name = name,
-        lname = name:lower(),
-        quality = entry.quality,
-        qualities = entry.qualities,
-        families = entry.families,
-        classMask = entry.classMask,
-        spellIds = entry.spellIds,
-      }
-    end
+    for _, entry in pairs(cache.names) do list[#list + 1] = entry end
 
-    sort(list, function(a, b)
-      return a.name < b.name
-    end)
-
+    sort(list, compareQualities)
     cache.list = list
   end
 
@@ -405,18 +457,7 @@ function EchoCatalog.QualityList()
     end
   end
 
-  sort(list, function(a, b)
-    if a.name ~= b.name then
-      return a.name < b.name
-    end
-
-    if a.quality ~= b.quality then
-      return a.quality < b.quality
-    end
-
-    return a.spellId < b.spellId
-  end)
-
+  sort(list, compareQualities)
   qualitiesCache = { source = database, list = list }
 
   return list

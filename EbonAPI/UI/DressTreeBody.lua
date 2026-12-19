@@ -16,12 +16,6 @@ local function named(name)
   return type(value) == "table" and value or nil
 end
 
-local function pathOf(region)
-  local path = region.GetTexture and region:GetTexture()
-
-  return type(path) == "string" and path:lower() or ""
-end
-
 local function hook(object, method, fn)
   if type(hooksecurefunc) == "function" and object and type(object[method]) == "function" then
     pcall(hooksecurefunc, object, method, fn)
@@ -63,8 +57,6 @@ local function dressBar(bar)
 
     EbonAPI.DressTree.reach(piece, bar)
   end
-
-  Replace.hideChrome(bar)
 end
 
 local function dressButton(native)

@@ -1,5 +1,4 @@
 local Core = AutoCallboardCore
-local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 
 local Log = RT.Log

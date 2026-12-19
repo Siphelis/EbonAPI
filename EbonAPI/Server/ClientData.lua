@@ -5,7 +5,8 @@ EbonAPI.ClientData.FRAME_ART = "Interface\\AddOns\\ProjectEbonhold\\modules\\col
 
 local ClientData, EchoCatalog, Handle = EbonAPI.ClientData, EbonAPI.EchoCatalog, EbonAPI.Handle
 
-local type, ipairs, floor = type, ipairs, math.floor
+local type, ipairs, pairs, floor = type, ipairs, pairs, math.floor
+local match, find, lower, gsub, gmatch, concat = string.match, string.find, string.lower, string.gsub, string.gmatch, table.concat
 
 local CLASS_TEXTURE = "Interface\\TargetingFrame\\UI-Classes-Circles"
 local FAMILY_ART = "Interface\\AddOns\\ProjectEbonhold\\assets\\perk_families\\"
@@ -252,6 +253,182 @@ function ClientData.Family(raw)
   if raw == nil or raw == "None" then return "No family" end
 
   return FAMILY_ALIASES[raw] or raw
+end
+
+local mapAreaZone, mapAreaFile
+local memoryAccount = {}
+
+local function mapAreaAccount()
+  local DB = EbonAPI.DB
+  if DB.isAttached() then
+    return DB.store("EbonAPI", { account = {} }).account
+  end
+  return memoryAccount
+end
+
+local function mapAreaSignature()
+  local parts = {}
+  for c = 1, 4 do
+    parts[#parts + 1] = c .. ":" .. concat({ GetMapZones(c) }, ",")
+  end
+  return concat(parts, "|")
+end
+
+local function mapAreaZones()
+  if mapAreaZone then return mapAreaZone end
+  if WorldMapFrame and WorldMapFrame:IsShown() then return nil end
+  local account = mapAreaAccount()
+  local signature = mapAreaSignature()
+  local saved = account.mapAreaZones
+  if type(saved) == "table" and saved.signature == signature and type(saved.zones) == "table" and type(saved.files) == "table" then
+    mapAreaZone, mapAreaFile = saved.zones, saved.files
+    return mapAreaZone
+  end
+  local zones, files = {}, {}
+  for c = 1, 4 do
+    for i, name in ipairs({ GetMapZones(c) }) do
+      SetMapZoom(c, i)
+      zones[GetCurrentMapAreaID() - 1] = name
+      local file = GetMapInfo()
+      if file then files[file] = name end
+    end
+  end
+  SetMapToCurrentZone()
+  account.mapAreaZones = { signature = signature, zones = zones, files = files }
+  mapAreaZone, mapAreaFile = zones, files
+  return zones
+end
+
+function ClientData.ZoneName(key)
+  if not mapAreaZones() then return nil end
+  if type(key) == "number" then return mapAreaZone[key] end
+  if type(key) == "string" then return mapAreaFile[key] end
+end
+
+local dungeonCards, dungeonNames
+
+local function dragonMap()
+  local dragon = EbonAPI.Ebonhold.Frame("DragonUI")
+  local map = dragon and dragon.WorldMap
+  return type(map) == "table" and type(map.Entrances) == "table" and map or nil
+end
+
+local function ofLocale(source, locale)
+  return type(source) == "table" and (source[locale] or (locale == "esMX" and source.esES)) or nil
+end
+
+local function nameDungeon(names, name, lfg)
+  if type(name) ~= "string" or name == "" then return end
+  names[name] = names[name] or lfg
+  local wing = match(name, "^(.-) %- ")
+  if wing then names[wing] = names[wing] or lfg end
+end
+
+local function dungeons()
+  if dungeonCards then return dungeonCards end
+  local map = dragonMap()
+  if not map then return nil end
+  local cards, names, named = {}, {}, false
+  local areas = type(map.EntranceZone) == "table" and map.EntranceZone or {}
+  for file, doors in pairs(map.Entrances) do
+    for i = 1, #doors do
+      local door = doors[i]
+      local lfg = door.lfg
+      if lfg then
+        local card = cards[lfg]
+        if not card then
+          local localized = GetLFGDungeonInfo and GetLFGDungeonInfo(lfg)
+          named = named or localized ~= nil
+          card = { lfg = lfg, name = localized or door.name, raid = door.raid == true, doors = {} }
+          cards[lfg] = card
+          nameDungeon(names, localized, lfg)
+        end
+        card.doors[#card.doors + 1] = { file = file, area = areas[file], x = door.x, y = door.y }
+        nameDungeon(names, door.header, lfg)
+        nameDungeon(names, door.name, lfg)
+      end
+    end
+  end
+  local locale = GetLocale()
+  for name, lfg in pairs(ofLocale(map.EntranceHeader, locale) or {}) do nameDungeon(names, name, lfg) end
+  for lfg, name in pairs(ofLocale(EbonAPI.DungeonNames, locale) or {}) do nameDungeon(names, name, lfg) end
+  if named then dungeonCards, dungeonNames = cards, names end
+  return cards
+end
+
+function ClientData.Dungeon(lfg)
+  local cards = type(lfg) == "number" and dungeons()
+  return cards and cards[lfg] or nil
+end
+
+function ClientData.DungeonNamed(name)
+  if type(name) ~= "string" then return nil end
+  dungeons()
+  return dungeonNames and dungeonNames[name] or nil
+end
+
+local zoneWords, dungeonWords
+local placed = {}
+
+local GERMAN_ARTICLES = { der = true, die = true, das = true, den = true, dem = true, des = true,
+  im = true, am = true, vom = true, zum = true, zur = true, beim = true, ins = true }
+
+local function word(text)
+  if GetLocale() ~= "deDE" then return (gsub(lower(text), "[^%w]", "")) end
+  local stems = {}
+  for token in gmatch(lower(text), "[^%s%p]+") do
+    if not GERMAN_ARTICLES[token] then stems[#stems + 1] = match(token, "^(.-)e?[nmrs]?$") end
+  end
+  return concat(stems)
+end
+
+local function addWord(list, name, key)
+  local short = word(name)
+  if short ~= "" then list[#list + 1] = { short, key } end
+end
+
+local function lastNamed(text, list)
+  local best, bestEnd, bestLength
+  for i = 1, #list do
+    local name = list[i][1]
+    local stop, from = nil, 1
+    while true do
+      local start, finish = find(text, name, from, true)
+      if not start then break end
+      stop, from = finish, start + 1
+    end
+    if stop and (not best or stop > bestEnd or (stop == bestEnd and #name > bestLength)) then
+      best, bestEnd, bestLength = list[i][2], stop, #name
+    end
+  end
+  return best
+end
+
+function ClientData.PlaceIn(text)
+  if type(text) ~= "string" or text == "" then return nil end
+  local hit = placed[text]
+  if hit then return hit[1], hit[2] end
+  if not zoneWords and mapAreaZones() then
+    zoneWords = {}
+    for area, name in pairs(mapAreaZone) do addWord(zoneWords, name, area) end
+  end
+  if not dungeonWords then
+    dungeons()
+    if dungeonNames then
+      dungeonWords = {}
+      for name, lfg in pairs(dungeonNames) do addWord(dungeonWords, name, lfg) end
+    end
+  end
+  local short = word(text)
+  local area = zoneWords and lastNamed(short, zoneWords)
+  local lfg = dungeonWords and lastNamed(short, dungeonWords)
+  if zoneWords and dungeonWords then placed[text] = { area, lfg } end
+  return area, lfg
+end
+
+function ClientData.DungeonHere()
+  if not IsInInstance() then return nil end
+  return select(2, ClientData.PlaceIn(GetRealZoneText())) or select(2, ClientData.PlaceIn((GetInstanceInfo())))
 end
 
 function Handle:ClientData()

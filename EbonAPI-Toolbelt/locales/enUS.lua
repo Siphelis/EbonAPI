@@ -1,8 +1,8 @@
 local _, ns = ...
 
-ns.Strings.enUS = {
-    TB_TITLE = "Toolbelt",
-    TB_HELP = "Usage: /ebtrousse oeil",
+ns.L = ns.api:Locale({
+  enUS = {
+    TB_HELP = "Usage: /ebtrousse oeil | marchand",
     TB_ERR_NO_PE = "ProjectEbonhold is not loaded: the Toolbelt is not available.",
     TB_ERR_NOT_OWNED = "This character does not own this Toolbelt tool.",
     TB_ADD = "Add a setting",
@@ -21,18 +21,6 @@ ns.Strings.enUS = {
     TB_Q2 = "Uncommon",
     TB_Q3 = "Rare",
     TB_Q4 = "Epic",
-    TB_C0 = "Consumables",
-    TB_C1 = "Containers",
-    TB_C2 = "Weapons",
-    TB_C3 = "Gems",
-    TB_C4 = "Armor",
-    TB_C5 = "Reagents",
-    TB_C6 = "Projectiles",
-    TB_C7 = "Trade Goods",
-    TB_C9 = "Recipes",
-    TB_C11 = "Quivers",
-    TB_C15 = "Miscellaneous",
-    TB_C16 = "Glyphs",
     TB_VENDOR_TITLE = "Vendor",
     TB_SW_SELL = "Sell",
     TB_SW_REPAIR = "Repair",
@@ -46,4 +34,5 @@ ns.Strings.enUS = {
     TB_TIP_MERCHANT = "Open the merchant",
     TB_PENDING = "Loading state...",
     TB_CLEAR_TYPE = "Remove all",
-}
+  },
+})

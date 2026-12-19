@@ -7,3 +7,4 @@ RT.api = EbonAPI:NewAddon("AutoCallboard", 2, 1, {
   url = "https://github.com/Siphelis/EbonAPI/releases/latest",
 })
 AutoCallboardLocale = RT.api:Locale(AutoCallboardLocales)
+AutoCallboardLocales = nil

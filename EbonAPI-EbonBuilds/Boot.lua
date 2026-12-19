@@ -1,0 +1,3 @@
+local _, ns = ...
+
+ns.api:On("READY", ns.Boot)

@@ -5,9 +5,10 @@ local QueueAmbience = {}
 EbonAPI.QueueAmbience = QueueAmbience
 
 local sqrt = math.sqrt
-local floor, min, max, sin, cos, atan2, random, abs = math.floor, math.min, math.max, math.sin, math.cos, math.atan2, math.random, math.abs
+local floor, min, max, sin, cos, random, abs = math.floor, math.min, math.max, math.sin, math.cos, math.random, math.abs
 local PI, TWO_PI = math.pi, 2 * math.pi
-local GetTime, CreateFrame, pairs = GetTime, CreateFrame, pairs
+local GetTime, pairs, type = GetTime, pairs, type
+local unpackNumbers = EbonAPI.Lib.unpackNumbers
 
 local kit = EbonAPI.LivingPage.kit
 
@@ -66,8 +67,24 @@ local function group(name)
   return entry
 end
 
+local function unpackAll(owner)
+  for key, value in pairs(owner) do
+    if type(value) == "string" then owner[key] = unpackNumbers(value) end
+  end
+end
+
+local function unpackData(Data)
+  for _, route in pairs(Data.routes) do unpackAll(route) end
+
+  unpackAll(Data.glow.sprites)
+
+  for _, spots in pairs(Data.glow.byRoute) do unpackAll(spots) end
+end
+
 local function prepare()
   local Data = EbonAPI.QueueAmbienceData
+
+  unpackData(Data)
 
   for id, route in pairs(Data.routes or EMPTY) do
     local points = route.x and #route.x or 0
@@ -197,9 +214,10 @@ local function applySprite(data, id, weightSum)
     return
   end
 
-  local sprite = data.sprites[id]
+  local sprites = data.sprites
+  local left = sprites.l[id]
 
-  if not sprite then return end
+  if not left then return end
 
   if not slot then
     local texture = state.win:CreateTexture(nil, "ARTWORK")
@@ -208,7 +226,9 @@ local function applySprite(data, id, weightSum)
     texture:Hide()
     slot = {
       texture = texture, on = false, hold = true, fit = false,
-      c = { sprite.l, sprite.t, sprite.l, sprite.b, sprite.r, sprite.t, sprite.r, sprite.b },
+      c = {
+        left, sprites.t[id], left, sprites.b[id], sprites.r[id], sprites.t[id], sprites.r[id], sprites.b[id],
+      },
     }
     spriteSlot[id] = slot
   end
@@ -220,12 +240,12 @@ local function applySprite(data, id, weightSum)
 
     if not slot.file then
       slot.file = true
-      slot.texture:SetTexture(state.dir .. data.files[sprite.a])
+      slot.texture:SetTexture(state.dir .. data.files[sprites.a[id]])
     end
 
-    local hw, hh = sprite.w * k / 2, sprite.h * k / 2
+    local hw, hh = sprites.w[id] * k / 2, sprites.h[id] * k / 2
 
-    slot.fit = put(slot.texture, slot, state.left + (sprite.x - state.ox) * k + hw, state.top + (sprite.y - state.oy) * k + hh, hw, hh, slot.c)
+    slot.fit = put(slot.texture, slot, state.left + (sprites.x[id] - state.ox) * k + hw, state.top + (sprites.y[id] - state.oy) * k + hh, hw, hh, slot.c)
   end
 
   if slot.alpha ~= a then
@@ -251,32 +271,33 @@ local function flushGlow()
 
     for index = 1, POOL do
       local route = lightR[index]
-      local ids = route and byRoute[route.key]
+      local spots = route and byRoute[route.key]
 
-      if ids then
+      if spots then
+        local ids, at = spots[1], spots[2]
         local step, u, alpha = route.step, lightU[index], lightV[index]
         local reach = REACH / step
         local lo, hi = u - reach, u + reach
-        local n = floor(#ids / 2)
+        local n = #ids
         local i = lightAt[index] or 1
 
         if i > n then i = n end
 
         if i < 1 then i = 1 end
 
-        while i > 1 and ids[i * 2 - 2] > lo do i = i - 1 end
+        while i > 1 and at[i - 1] > lo do i = i - 1 end
 
-        while i <= n and ids[i * 2] <= lo do i = i + 1 end
+        while i <= n and at[i] <= lo do i = i + 1 end
 
         lightAt[index] = i
 
         local comp = 1
         local a = i
 
-        while a <= n and ids[a * 2] <= u do a = a + 1 end
+        while a <= n and at[a] <= u do a = a + 1 end
 
         if a > 1 and a <= n then
-          local cl, cr = ids[a * 2 - 2], ids[a * 2]
+          local cl, cr = at[a - 1], at[a]
           local span = cr - cl
 
           if span > 0 then
@@ -293,12 +314,12 @@ local function flushGlow()
         alpha = alpha * comp
 
         for j = i, n do
-          local c = ids[j * 2]
+          local c = at[j]
 
           if c >= hi then break end
 
           local d = abs(c - u) * step
-          local id = ids[j * 2 - 1]
+          local id = ids[j]
 
           if stamp[id] ~= passNo then
             stamp[id] = passNo
@@ -331,9 +352,9 @@ end
 
 local function placeLight(index, route, u, alpha)
   local data = glowData()
-  local ids = data and route.key and data.byRoute[route.key]
+  local spots = data and route.key and data.byRoute[route.key]
 
-  if not ids or #ids < 2 then
+  if not spots or #spots[1] < 1 then
     hideLight(index)
     return
   end

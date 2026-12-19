@@ -1,9 +1,7 @@
 local NS = SkillTreeAutoLoad
 
 NS.L = EbonAPI.Locale.register("SkillTreeAutoLoad", { enUS = {
-    BTN_ACTIVATE = "Activate",
     MENU_NEW_GROUP = "New group",
-    BTN_MENU = "...",
     MENU_COMPACT = "Compact mode",
     MENU_PREVIEW_CAMERA = "Frame the tree on hover",
     MENU_DETAIL_DOCK = "Detail at the bottom of the panel",
@@ -18,9 +16,6 @@ NS.L = EbonAPI.Locale.register("SkillTreeAutoLoad", { enUS = {
     UNGROUPED = "Uncategorized",
     EMPTY_LIST = "No saves yet. Use the '+' button in the list to save the current state of the tree.",
 
-    ROW_PROGRESSIVE = "Progressive",
-    BTN_ON = "ON",
-    BTN_OFF = "OFF",
 
     ROW_ACTIVE = "Active",
     ROW_READ_FAILED = "Read error",

@@ -50,6 +50,10 @@ function RT.EnsureCharacterState(key)
     entry.desiredQuests = {}
   end
 
+  if type(entry.consumedQuests) ~= "table" then
+    entry.consumedQuests = {}
+  end
+
   if type(entry.echoBar) ~= "table" then
     entry.echoBar = Core.copyEchoBar(nil)
   end
@@ -65,6 +69,7 @@ function RT.SetDesiredQuests(map)
 
   if entry then
     entry.desiredQuests = copy
+    entry.consumedQuests = {}
   end
 
   RT.TouchState()
@@ -91,9 +96,15 @@ function RT.SetActiveSelectionId(id)
 
   if entry and entry.activeSelectionId ~= id then
     entry.activeSelectionId = id
+    entry.consumedQuests = {}
     RT.TouchState()
     RT.RefreshBoardGraft()
   end
+end
+
+function RT.GetConsumedQuests()
+  local entry = RT.EnsureCharacterState()
+  return entry and entry.consumedQuests or {}
 end
 
 function RT.GetOpenGroupId()

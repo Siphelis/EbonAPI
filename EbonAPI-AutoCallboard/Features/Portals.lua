@@ -136,20 +136,6 @@ local function OpenPortals()
   return service.OpenPortals()
 end
 
-local PORTAL_ICON = "Interface\\Icons\\Spell_Shadow_SummonFelGuard"
-local countButton
-local countShown
-
-local function PortalCount()
-  local portals = OpenPortals()
-
-  return portals and #portals or nil
-end
-
-local function CountText(count)
-  return string.format("|T%s:0|t %s", PORTAL_ICON, count or "-")
-end
-
 local CONTINENT_INDEX = { [1] = 1, [0] = 2, [530] = 3, [571] = 4 }
 
 local function ContinentName(portals)
@@ -169,59 +155,26 @@ local function ContinentName(portals)
   return nil
 end
 
-local function CountTip()
+function RT.PortalCount()
   local portals = OpenPortals()
-  local count = portals and #portals or nil
-  local line = L.PORTAL_COUNT_UNKNOWN
 
-  if count then
-    local name = ContinentName(portals)
-
-    if name then
-      line = string.format(L.PORTAL_COUNT_TIP_LINE, name, count)
-    else
-      line = string.format(L.PORTAL_COUNT_TIP_LINE_PLAIN, count)
-    end
-  end
-
-  GameTooltip:AddLine(line, 1, 1, 1)
-  GameTooltip:AddLine(L.PORTAL_COUNT_CLICK, 0.8, 0.8, 0.8)
+  return portals and #portals or nil
 end
 
-function RT.PortalCountButton(parent)
-  if not state.portalCount then
-    if countButton then
-      countButton:Hide()
-    end
+function RT.PortalCountLine()
+  local portals = OpenPortals()
 
-    return nil
+  if not portals then
+    return L.PORTAL_COUNT_UNKNOWN
   end
 
-  if not countButton then
-    countButton = AutoCallboardSkin.MakeButton(parent, {
-      name = "AutoCallboardPortalCount",
-      onClick = function() RT.TravelToNearestPortal("portalCount") end,
-      tipTitle = "PORTAL_COUNT_TIP_TITLE",
-      tipExtra = CountTip,
-    })
+  local name = ContinentName(portals)
+
+  if name then
+    return string.format(L.PORTAL_COUNT_TIP_LINE, name, #portals)
   end
 
-  countShown = PortalCount()
-  countButton:SetText(CountText(countShown))
-
-  return countButton
-end
-
-local function RefreshPortalCount()
-  if not state.portalCount or not countButton then
-    return
-  end
-
-  local count = PortalCount()
-
-  if count ~= countShown then
-    RT.LayoutMainToolbar()
-  end
+  return string.format(L.PORTAL_COUNT_TIP_LINE_PLAIN, #portals)
 end
 
 local function RequestPortals()
@@ -305,7 +258,7 @@ local function PortalPoint(portal)
     return nil
   end
 
-  return { x = ax, y = ay, map = tostring(row[3]) .. ":" .. (row[8] or ""), zone = row[1] }
+  return { x = ax, y = ay, map = tostring(row[3]) .. ":" .. (row[8] or ""), zone = row[1], area = row[2] - 1 }
 end
 
 local function ChooseCheckpoint(checkpoints, portal)
@@ -318,10 +271,6 @@ local function ChooseCheckpoint(checkpoints, portal)
 
   return Core.chooseTravelCheckpoint(checkpoints, row[1], false,
     { area = (tonumber(portal.area) or 0) - 1, x = point.y, y = point.x })
-end
-
-function Core.bestPortalCheckpoint(checkpoints, portal)
-  return ChooseCheckpoint(checkpoints, portal)
 end
 
 local function TeleportFor(checkpoints, portal, player)
@@ -405,14 +354,16 @@ local function PaintDrain()
     return
   end
 
-  if not arrow.status then
+  local target = RT.GetRouteArrowTarget()
+
+  if not arrow.status or not target or target.source ~= "portal" then
     return
   end
 
   local current = arrow.status:GetText() or ""
 
   if not string.find(current, text, 1, true) then
-    arrow.status:SetText(current == "" and text or (current .. " - " .. text))
+    arrow.status:SetText(current == "" and text or string.format(L.ROUTE_ARROW_PAIR_FORMAT, current, text))
   end
 end
 
@@ -470,25 +421,38 @@ local function NearestPortalTeleport(checkpoints)
 
   if not portal then
     arrowPortalId = nil
+    RT.OfferPortalArrow(nil)
     return nil
   end
 
-  local point = PortalPoint(portal)
-
-  if point then
-    local target = RT.GetRouteArrowTarget and RT.GetRouteArrowTarget()
-
-    if arrowPortalId ~= portal.id or not target or target.source ~= "portal" then
-      arrowPortalId = portal.id
-      RT.SetRouteArrowWorldTarget(point, nil)
-    end
+  if arrowPortalId ~= portal.id or not RT.HasPortalArrow() then
+    arrowPortalId = portal.id
+    RT.OfferPortalArrow(PortalPoint(portal))
   end
 
-  return TeleportFor(checkpoints, portal, player), true
+  return checkpoints and TeleportFor(checkpoints, portal, player) or nil, true
+end
+
+local function Following()
+  return state.portalFollow and RT.IsQuestArrowEnabled()
+end
+
+function RT.FollowPortalArrow()
+  if not Following() then
+    return false
+  end
+
+  if not events or not events:IsListening("UNIT_AURA") then
+    RT.WatchPortalDrain()
+  end
+
+  NearestPortalTeleport(nil)
+
+  return true
 end
 
 function RT.PortalSuggestion(checkpoints, location)
-  if not state.portalFollow then
+  if not Following() then
     return nil
   end
 
@@ -506,6 +470,10 @@ function RT.TravelToNearestPortal(source)
   local target, found
   if checkpoints then
     target, found = NearestPortalTeleport(checkpoints)
+  end
+
+  if found then
+    RT.ForgetChosenQuest()
   end
 
   if not target then
@@ -562,12 +530,6 @@ local function TryAuto()
   RT.SendTravel(target, "portal")
 end
 
-local function ArrowOnPortal()
-  local target = RT.GetRouteArrowTarget and RT.GetRouteArrowTarget()
-
-  return target ~= nil and target.source == "portal"
-end
-
 local function RetargetArrow(excludeId)
   local portals = OpenPortals()
   local player = PlayerWorldPoint()
@@ -578,22 +540,8 @@ local function RetargetArrow(excludeId)
 
   local portal = Core.nearestPortal(portals, player.x, player.y, excludeId, player.continent)
 
-  if not portal then
-    arrowPortalId = nil
-
-    if ArrowOnPortal() then
-      RT.ClearRouteArrowTarget()
-    end
-
-    return nil
-  end
-
-  local point = PortalPoint(portal)
-
-  if point then
-    arrowPortalId = portal.id
-    RT.SetRouteArrowWorldTarget(point, nil)
-  end
+  arrowPortalId = portal and portal.id
+  RT.OfferPortalArrow(portal and PortalPoint(portal))
 
   return portal
 end
@@ -601,7 +549,7 @@ end
 local function OnPortalUsed(_, id)
   local portal
 
-  if ArrowOnPortal() or state.portalFollow then
+  if RT.HasPortalArrow() or Following() then
     portal = RetargetArrow(id)
   elseif state.portalAuto then
     local portals = OpenPortals()
@@ -630,7 +578,7 @@ end
 
 local function OnEvent(event, unit)
   if event == "UNIT_AURA" then
-    if unit == "player" and state.portalFollow then
+    if unit == "player" and Following() then
       RefreshDrain()
     end
   elseif event == "PLAYER_REGEN_ENABLED" then
@@ -648,18 +596,33 @@ function RT.InitPortals()
   events = RT.NewEventRelay(OnEvent)
   RT.api:On("SERVER_PORTALS", function()
     arrowPortalId = nil
-    RefreshPortalCount()
-    if state.portalFollow then
+    RT.RefreshPanelPortals()
+    if Following() and RT.IsTravelEnabled() then
       RT.RefreshTravelSuggestion("portals", true)
-    elseif ArrowOnPortal() then
+    elseif Following() then
+      RT.FollowPortalArrow()
+    elseif RT.HasPortalArrow() then
       RetargetArrow(nil)
     end
   end)
   RT.api:On("SERVER_PORTAL_USED", OnPortalUsed)
 end
 
+function RT.OnPortalFollowChanged()
+  if Following() then
+    RT.ForgetChosenQuest()
+  else
+    arrowPortalId = nil
+    RT.OfferPortalArrow(nil)
+  end
+
+  RT.WatchPortalDrain()
+  RT.RefreshTravelSuggestion("setting", true)
+  RT.FollowPortalArrow()
+end
+
 function RT.WatchPortalDrain()
-  if state.portalFollow then
+  if Following() then
     RT.InitPortals()
     events:Listen("UNIT_AURA")
     RefreshDrain()

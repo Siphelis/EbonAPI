@@ -482,6 +482,8 @@ local function columnsOf(list, columns, width)
   return split, columnWidth, gapX
 end
 
+local DOCK_SHARE = { bottom = 1, center = 0.5 }
+
 layoutList = function(list, parent, left, top, width, skipNavGroups, pools, columns, minHeight)
   local split, columnWidth, columnGap = columnsOf(list, columns, width)
 
@@ -657,7 +659,7 @@ layoutList = function(list, parent, left, top, width, skipNavGroups, pools, colu
   local docked = {}
 
   for _, item in ipairs(rowItems(list, skipNavGroups)) do
-    if item.dock == "bottom" then
+    if DOCK_SHARE[item.dock] then
       docked[#docked + 1] = item
     else
       placeItem(item)
@@ -675,7 +677,7 @@ layoutList = function(list, parent, left, top, width, skipNavGroups, pools, colu
 
     breakRow()
 
-    local lift = (minHeight or 0) - top - y
+    local lift = floor(((minHeight or 0) - top - y) * DOCK_SHARE[docked[1].dock])
 
     if lift > 0 then
       for _, entry in ipairs(track) do

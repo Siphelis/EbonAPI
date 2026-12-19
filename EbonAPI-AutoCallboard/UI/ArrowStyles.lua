@@ -1335,12 +1335,39 @@ local function MagmatharLayout(width)
   return basin, width - basin - LAVA.gap, height
 end
 
+local function OpenCracks()
+  local packed, unpackNumbers = RT.Cracks, EbonAPI.Lib.unpackNumbers
+  local nodesX, nodesY = unpackNumbers(packed.nodesX), unpackNumbers(packed.nodesY)
+  local from, to, sizes = unpackNumbers(packed.from), unpackNumbers(packed.to), unpackNumbers(packed.sizes)
+  local xs, ys = unpackNumbers(packed.x), unpackNumbers(packed.y)
+  local nodes, edges, at = {}, {}, 0
+
+  for i = 1, #nodesX do
+    nodes[2 * i - 1], nodes[2 * i] = nodesX[i], nodesY[i]
+  end
+
+  for i = 1, #from do
+    local points = {}
+
+    for k = 1, sizes[i] do
+      points[2 * k - 1], points[2 * k] = xs[at + k], ys[at + k]
+    end
+
+    edges[i] = { from[i], to[i], points }
+    at = at + sizes[i]
+  end
+
+  RT.Cracks = nil
+
+  return nodes, edges
+end
+
 local function LavaGraph()
   if LAVA.graph then
     return LAVA.graph
   end
 
-  local nodes, edges = RT.Cracks.nodes, RT.Cracks.edges
+  local nodes, edges = OpenCracks()
   local count = #nodes / 2
   local adj, span = {}, {}
 

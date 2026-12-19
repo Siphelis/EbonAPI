@@ -2,7 +2,6 @@ local folder, ns = ...
 
 ns.NAME = "Toolbelt"
 ns.FOLDER = folder
-ns.Strings = {}
 ns.api = EbonAPI and EbonAPI:NewAddon(ns.NAME, 2, 1, { icon = "INV_Misc_Bag_08" }) or nil
 
 function ns.Present()
@@ -73,10 +72,6 @@ loader:SetScript("OnEvent", function(self, event, addonName)
     self:RegisterEvent("BAG_UPDATE")
     self:RegisterEvent("MERCHANT_SHOW")
 
-    local lang = ns.Strings[GetLocale()] or ns.Strings.enUS
-    setmetatable(lang, { __index = ns.Strings.enUS })
-    ns.L = setmetatable({}, { __index = lang })
-
     EbonAPIToolbeltCharDB = EbonAPIToolbeltCharDB or {}
 
     local tb = EbonAPI and EbonAPI.Toolbelt
@@ -93,6 +88,7 @@ loader:SetScript("OnEvent", function(self, event, addonName)
         end
         tb.SetOpener("vendor", Toggler("Vendor"))
         tb.SetOpener("loot", Toggler("Eye"))
+        tb.SetSeller({ preview = ns.Vendor.Preview, sell = ns.Vendor.SellNow })
     end
 
     SLASH_EBTROUSSE1 = "/ebtrousse"

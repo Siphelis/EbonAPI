@@ -177,7 +177,11 @@ function BOX:Fill()
     chip.id = item.id
     chip.reached = item.reached == true
     chip.label:SetText(item.text)
-    chip.check:SetShown(chip.reached)
+    if chip.reached then
+      chip.check:Show()
+    else
+      chip.check:Hide()
+    end
 
     if chip.count then
       chip.count:SetText(item.count ~= nil and EbonAPI.Format.number(item.count) or "")

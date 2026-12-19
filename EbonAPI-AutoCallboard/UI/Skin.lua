@@ -334,12 +334,15 @@ local function BuildWindow(name, opts)
   local frame = RT.api:Window(id, {
     key = opts.titleKey,
     text = opts.title,
+    header = opts.header,
+    padding = opts.padding,
     escape = not opts.noEsc,
     close = opts.close,
     move = opts.movable and "ALWAYS" or "NONE",
     buttons = opts.buttons,
     point = SavedPoint(name) or opts.point,
     matter = opts.matter,
+    version = opts.version,
     shown = false,
   })
 
@@ -467,25 +470,6 @@ local function Highlight(frame, mode)
   end
 
   overlay:Show()
-end
-
-local function BuildCheckbox(parent, opts)
-  opts = opts or {}
-
-  local box = Kit("toggle", parent, {
-    text = CurrentLabel,
-    onChange = opts.onClick and function(self, value) opts.onClick(self, value) end or nil,
-  })
-
-  function box:GetChecked()
-    return self.value and 1 or nil
-  end
-
-  function box:SetChecked(checked)
-    self:SetValue(checked and true or false)
-  end
-
-  return box
 end
 
 local blocker
@@ -838,20 +822,11 @@ AutoCallboardSkin.SetButtonSelected = SetButtonSelected
 AutoCallboardSkin.Row = BuildRow
 AutoCallboardSkin.PaintRow = PaintRow
 AutoCallboardSkin.Highlight = Highlight
-AutoCallboardSkin.Checkbox = BuildCheckbox
 AutoCallboardSkin.Dialog = ShowDialog
 AutoCallboardSkin.Menu = BuildMenu
 AutoCallboardSkin.ScrollBar = SkinScrollBar
 AutoCallboardSkin.HeadingText = SkinHeadingText
 AutoCallboardSkin.MutedText = SkinMutedText
-
-function AutoCallboardSkin.RelabelWindows()
-  for frame in pairs(windows) do
-    if frame.close then
-      frame.close.tipTitle = EbonAPI.L["UI_CLOSE"]
-    end
-  end
-end
 
 function AutoCallboardSkin.ScaleRoots(scale)
   for frame in pairs(roots) do

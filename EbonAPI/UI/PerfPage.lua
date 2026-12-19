@@ -783,10 +783,16 @@ local function buildMap(_, state)
     local total = tabsHeight() + gap + legendHeight
     if zone.contentHeight ~= total then zone:SetContentHeight(total) end
   end
+  local function caption()
+    for _, entry in ipairs(MAP_TABS) do
+      if entry.id == state.mapTab then legend.text:SetText(format(L.PERFPAGE_MAP_LEGEND, L[entry.text])) end
+    end
+  end
   tabs = Kit.create(OWNER, "tabs", zone, {
     onSelect = function(_, id)
       state.mapTab = id
       state.stale.board = true
+      if legend then caption() end
       if state.drawMap then state.drawMap() end
     end,
   })
@@ -811,7 +817,7 @@ local function buildMap(_, state)
   legend.text = Bricks.text(legend, "small", "muted")
   legend.text:SetJustifyH("LEFT")
   legend.text:SetPoint("TOPLEFT", legend, "TOPLEFT", (swatch + gap) * 3, 0)
-  legend.text:SetText(L.PERFPAGE_MAP_LEGEND)
+  caption()
   state.tabs, state.legend = tabs, legend
   zone:SetScript("OnSizeChanged", fit)
   function state.drawMap()

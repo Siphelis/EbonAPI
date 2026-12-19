@@ -268,13 +268,9 @@ EbonAPI.SS = EbonAPI.SS or {}
 EbonAPI.CS = EbonAPI.CS or {}
 
 local SS, CS = EbonAPI.SS, EbonAPI.CS
-local ssNames, csNames, ssNumbers, csNumbers = {}, {}, {}, {}
+local ssNames, csNames
 
-local function fill(pe, names, numbers, out, aliases)
-  for name, opcode in pairs(pe) do
-    numbers[name] = opcode
-    if not names[opcode] or name < names[opcode] then names[opcode] = name end
-  end
+local function fill(pe, out, aliases)
   for name in pairs(out) do out[name] = nil end
   for name, opcode in pairs(pe) do out[name] = opcode end
   for alias, target in pairs(aliases) do
@@ -283,63 +279,85 @@ local function fill(pe, names, numbers, out, aliases)
 end
 
 local function rebuild()
-  ssNames, csNames, ssNumbers, csNumbers = {}, {}, {}, {}
-  fill(PE_SS, ssNames, ssNumbers, SS, Opcodes.ALIASES.SS)
-  fill(PE_CS, csNames, csNumbers, CS, Opcodes.ALIASES.CS)
+  ssNames, csNames = nil, nil
+  fill(PE_SS, SS, Opcodes.ALIASES.SS)
+  fill(PE_CS, CS, Opcodes.ALIASES.CS)
 end
 
-function Opcodes.nameSS(opcode) return ssNames[opcode] end
-function Opcodes.nameCS(opcode) return csNames[opcode] end
-function Opcodes.numberSS(name) return ssNumbers[name] end
-function Opcodes.numberCS(name) return csNumbers[name] end
+local function invert(pe)
+  local names = {}
+  for name, opcode in pairs(pe) do
+    if not names[opcode] or name < names[opcode] then names[opcode] = name end
+  end
+  return names
+end
+
+local function nameTables()
+  if not ssNames then ssNames, csNames = invert(PE_SS), invert(PE_CS) end
+  return ssNames, csNames
+end
+
+local function merge(from, into)
+  if type(from) ~= "table" then return end
+  for name, opcode in pairs(from) do
+    if type(name) == "string" and type(opcode) == "number" then into[name] = opcode end
+  end
+end
+
+function Opcodes.nameSS(opcode) return (nameTables())[opcode] end
+function Opcodes.nameCS(opcode) return select(2, nameTables())[opcode] end
+function Opcodes.numberSS(name) return PE_SS[name] end
+function Opcodes.numberCS(name) return PE_CS[name] end
 
 function Opcodes.sync()
   local pe = rawget(_G, "ProjectEbonhold")
   if type(pe) ~= "table" then return false end
-  for _, pair in ipairs({ { pe.SS, PE_SS }, { pe.CS, PE_CS } }) do
-    if type(pair[1]) == "table" then
-      for name, opcode in pairs(pair[1]) do
-        if type(name) == "string" and type(opcode) == "number" then pair[2][name] = opcode end
-      end
-    end
-  end
+  merge(pe.SS, PE_SS)
+  merge(pe.CS, PE_CS)
   rebuild()
   return true
 end
 
 function Opcodes.describe(opcode)
-  local name = ssNames[opcode] or csNames[opcode]
+  local ss, cs = nameTables()
+  local name = ss[opcode] or cs[opcode]
   if name then return name .. " (" .. tostring(opcode) .. ")" end
   return "opcode " .. tostring(opcode)
 end
 
-function Opcodes.rows()
-  local rows = {}
-  for _, entry in ipairs({ { "ss", ssNames }, { "cs", csNames } }) do
-    local codes = {}
-    for opcode in pairs(entry[2]) do codes[#codes + 1] = opcode end
-    table.sort(codes)
-    for index = 1, #codes do
-      rows[#rows + 1] = { dir = entry[1], code = codes[index], name = entry[2][codes[index]] }
-    end
+local function appendRows(rows, dir, names)
+  local codes = {}
+  for opcode in pairs(names) do codes[#codes + 1] = opcode end
+  table.sort(codes)
+  for index = 1, #codes do
+    rows[#rows + 1] = { dir = dir, code = codes[index], name = names[codes[index]] }
   end
+end
+
+function Opcodes.rows()
+  local ss, cs = nameTables()
+  local rows = {}
+  appendRows(rows, "ss", ss)
+  appendRows(rows, "cs", cs)
   return rows
 end
 
 function Opcodes.list()
+  local rows = Opcodes.rows()
   local lines = {}
-  for _, row in ipairs(Opcodes.rows()) do
-    lines[#lines + 1] = (row.dir == "ss" and "  S>C  " or "  C>S  ") .. row.code .. "  " .. row.name
+  for index = 1, #rows do
+    local row = rows[index]
+    lines[index] = (row.dir == "ss" and "  S>C  " or "  C>S  ") .. row.code .. "  " .. row.name
   end
   return table.concat(lines, "\n")
 end
 
 function Opcodes.counts()
-  local ss, cs = 0, 0
-  for _ in pairs(ssNames) do ss = ss + 1 end
-  for _ in pairs(csNames) do cs = cs + 1 end
-  return ss, cs
+  local ss, cs = nameTables()
+  local nss, ncs = 0, 0
+  for _ in pairs(ss) do nss = nss + 1 end
+  for _ in pairs(cs) do ncs = ncs + 1 end
+  return nss, ncs
 end
 
-rebuild()
-Opcodes.sync()
+if not Opcodes.sync() then rebuild() end

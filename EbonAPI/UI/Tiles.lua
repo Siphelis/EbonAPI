@@ -107,7 +107,7 @@ local function setTexts(tile, item)
 end
 
 local MARKERS = {
-  ok = { texture = "Interface\Buttons\UI-CheckBox-Check", color = "success", scale = 1 },
+  ok = { texture = "Interface\\Buttons\\UI-CheckBox-Check", color = "success", scale = 1 },
   warn = { media = "warning", color = "caution", scale = 1 },
   bad = { media = "error", color = "danger", scale = 1 },
   info = { media = "circle", color = "muted", scale = 0.5 },

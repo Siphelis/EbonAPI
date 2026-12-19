@@ -12,7 +12,7 @@ RT.api:Problems("ACB", {
   ["SELECTION.DIFFICULTY_INVALID"] = { class = "reparation" },
   ["SELECTION.QUEST_KEY_INVALID"] = { class = "bug" },
   ["API.BAD_ARGUMENT"] = { class = "rejet" },
-  ["UPDATE.OPEN_LINK_FAILED"] = { class = "partiel" },
+  ["UPDATE.OPEN_LINK_FAILED"] = { class = "echec" },
 })
 
 EbonAPI.Locale.register("AutoCallboard", {
@@ -28,7 +28,7 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "the difficulty {value} is outside {min} to {max}, so no difficulty was kept",
     PROBLEM_SELECTION_QUEST_KEY_INVALID = "the quest key {key} is not valid, so the list was not changed",
     PROBLEM_API_BAD_ARGUMENT = "the zone {areaId} or the quest type {questType} is not valid, so no quest was returned",
-    PROBLEM_UPDATE_OPEN_LINK_FAILED = "the link {url} could not be opened, so the about page is shown instead",
+    PROBLEM_UPDATE_OPEN_LINK_FAILED = "the link {url} could not be opened, so the update page was not shown",
   },
   frFR = {
     PROBLEM_ROUTE_CATEGORY_INVALID = "la catégorie {category} n'existe pas, la route n'a donc pas été créée",
@@ -42,7 +42,7 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "la difficulté {value} est hors de {min} à {max}, aucune difficulté n'a donc été conservée",
     PROBLEM_SELECTION_QUEST_KEY_INVALID = "la clé de quête {key} n'est pas valide, la liste n'a donc pas été modifiée",
     PROBLEM_API_BAD_ARGUMENT = "la zone {areaId} ou le type de quête {questType} n'est pas valide, aucune quête n'a donc été renvoyée",
-    PROBLEM_UPDATE_OPEN_LINK_FAILED = "le lien {url} n'a pas pu être ouvert, la page À propos est donc affichée à la place",
+    PROBLEM_UPDATE_OPEN_LINK_FAILED = "le lien {url} n'a pas pu être ouvert, la page de mise à jour n'a donc pas été affichée",
   },
   deDE = {
     PROBLEM_ROUTE_CATEGORY_INVALID = "die Kategorie {category} existiert nicht, daher wurde die Route nicht erstellt",
@@ -56,7 +56,7 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "die Schwierigkeit {value} liegt nicht zwischen {min} und {max}, daher wurde keine Schwierigkeit behalten",
     PROBLEM_SELECTION_QUEST_KEY_INVALID = "der Questschlüssel {key} ist ungültig, daher wurde die Liste nicht geändert",
     PROBLEM_API_BAD_ARGUMENT = "die Zone {areaId} oder der Questtyp {questType} ist ungültig, daher wurde keine Quest zurückgegeben",
-    PROBLEM_UPDATE_OPEN_LINK_FAILED = "der Link {url} konnte nicht geöffnet werden, daher wird stattdessen die Seite Info angezeigt",
+    PROBLEM_UPDATE_OPEN_LINK_FAILED = "der Link {url} konnte nicht geöffnet werden, daher wurde die Update-Seite nicht angezeigt",
   },
   esES = {
     PROBLEM_ROUTE_CATEGORY_INVALID = "la categoría {category} no existe, por lo que no se creó la ruta",
@@ -70,6 +70,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "la dificultad {value} está fuera de {min} a {max}, por lo que no se conservó ninguna dificultad",
     PROBLEM_SELECTION_QUEST_KEY_INVALID = "la clave de misión {key} no es válida, por lo que no se modificó la lista",
     PROBLEM_API_BAD_ARGUMENT = "la zona {areaId} o el tipo de misión {questType} no es válido, por lo que no se devolvió ninguna misión",
-    PROBLEM_UPDATE_OPEN_LINK_FAILED = "no se pudo abrir el enlace {url}, por lo que se muestra la página Acerca de",
+    PROBLEM_UPDATE_OPEN_LINK_FAILED = "no se pudo abrir el enlace {url}, así que no se mostró la página de actualización",
   },
 })

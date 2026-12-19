@@ -73,17 +73,13 @@ function Core.GetNodeDefs()
     return GetNodeDefs()
 end
 
+function Core.GetRankCounts()
+    return GetNodeDefs() and spellCountById
+end
+
 function Core.GetClassIds()
     if not GetNodeDefs() then return EMPTY end
     return classIds
-end
-
-function Core.TreeScroll()
-    return EbonAPI.Ebonhold.Frame("skillTreeScroll")
-end
-
-function Core.TreeCanvas()
-    return EbonAPI.Ebonhold.Frame("skillTreeCanvas")
 end
 
 function Core.NodeButton(nodeId)
@@ -115,8 +111,6 @@ local function WarnMultiChoice(node)
     Lapse("TREE.MULTICHOICE_IGNORED", { node = node.name or node.id })
 end
 
--- Bouton lisible d'un noeud (non locked ; infini : badge visible), sinon nil.
--- Renvoie aussi le badge pour un noeud infini.
 local function LiveButton(node)
     local btn = GetNodeButton(node.id)
     if not btn or btn.state == "locked" then return nil end
@@ -246,11 +240,6 @@ function Core.GetBudgets()
     return budgets
 end
 
-function Core.GetAvailableSoulAshes()
-    local budgets = Core.GetBudgets()
-    return budgets and budgets.ash
-end
-
 local function UnreadableBudget(sum, budgets)
     if not budgets then return true end
     for currency, amount in pairs(sum or {}) do
@@ -355,19 +344,6 @@ function Core.ClassName(classId)
     local hub = hubs and hubs[classId]
     if not hub then return tostring(classId) end
     return (hub.token and NS.L["CLASS_" .. hub.token]) or hub.name or tostring(classId)
-end
-
-function Core.ClassNeeds(nodeRanks, snapshot)
-    local defs = GetNodeDefs()
-    local needs = {}
-    if not defs then return needs end
-    snapshot = snapshot or Core.GetTreeSnapshot() or EMPTY
-    for nodeId, rank in pairs(nodeRanks or EMPTY) do
-        local node = defs[nodeId]
-        local classId = node and node.classId
-        if classId and (snapshot[nodeId] or 0) < rank then needs[classId] = (needs[classId] or 0) + 1 end
-    end
-    return needs
 end
 
 function Core.ClassFits(needs, freeSlots)
@@ -550,9 +526,6 @@ local function UnplacedNodes(defs, target, after, saveNodeRanks, before)
     return list
 end
 
--- Pose les nœuds infinis par le vrai OnClick du bouton natif, un clic par rang manquant.
--- wanted = { [nodeId] = rang visé }. Un rang qui ne progresse plus après un clic (ressource épuisée) arrête
--- ce nœud sans erreur ; bouton ou OnClick absent = IMPORT.UNAVAILABLE ; erreur du clic = IMPORT.CRASHED.
 function Core.ApplyInfiniteNodes(wanted)
     local defs = GetNodeDefs()
     if not defs then return Fail("TREE.NOT_READY", { detail = "the talent database is not loaded" }) end
@@ -652,8 +625,6 @@ function Core.ApplyBuild(saveNodeRanks)
     MergeInto(target, before, defs)
     MergeInto(target, saveNodeRanks, defs)
 
-    -- Les nœuds infinis dépassent 255 : le code d'import (un octet par rang) ne peut pas les porter.
-    -- Ils sont posés par les clics du bouton natif, après l'import des nœuds normaux.
     local normal, infinite, infiniteCount, normalCount = {}, {}, 0, 0
     for nodeId, rank in pairs(target) do
         local node = defs[nodeId]
@@ -709,8 +680,6 @@ function Core.ApplyBuild(saveNodeRanks)
     local after, afterWhy = Core.GetTreeSnapshot()
     if not after then return Fail("TREE.NOT_READY", { detail = afterWhy }) end
 
-    -- Complétude : les nœuds normaux seulement. Un infini resté sous son rang visé (ressource épuisée)
-    -- n'est pas une faute : il garde le rang que la ressource a permis, comme un achat partiel.
     local remainingCost, remaining = Core.ComputeActivationPlan(normal, after)
     if not remainingCost or remaining > 0 then
         local list = UnplacedNodes(defs, normal, after, saveNodeRanks or {}, before)

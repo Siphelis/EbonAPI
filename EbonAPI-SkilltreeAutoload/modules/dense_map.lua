@@ -28,8 +28,6 @@ local function Dense(name) return EbonAPI.Skins.value("tree.dense." .. name) end
 -- Plafonds D8 (surplus non affiche, jamais cree au-dela)
 -- Liens
 -- Glisser, recentrage
--- Centre de chaque arbre de classe (PE skillTree_classes.lua:251-318) : aura (class_aura, couleur du theme, 0,45 pour
--- la classe du joueur, 0,16 sinon, rayon = noeud le plus loin x 1,25), icone ronde et anneau dore, a l'echelle du zoom.
 
 -- Jetons de palette par etat (D12/D13)
 -- Cles par etat : jetons tree.dense.state* (lus a l'usage ; "unknown" = adaptateur W5, dense_state.lua STATE_UNKNOWN)
@@ -77,8 +75,6 @@ local function Call(fn, ...)
     if not ok then Fail(err) end
 end
 
-local HexToRGB = NS.HexToRGB
-
 local function Cursor(frame)
     local x, y = GetCursorPosition()
     local scale = frame:GetEffectiveScale()
@@ -97,6 +93,11 @@ local function ViewSize(self)
     if not w or w < 10 then w = Common.get("stal.defaultWidth") end
     if not h or h < 10 then h = Common.get("stal.defaultHeight") end
     return w, h
+end
+
+function Methods:Budget(value)
+    local w, h = ViewSize(self)
+    return floor(value * max(1, w * h / (Common.get("stal.defaultWidth") * Common.get("stal.defaultHeight"))))
 end
 
 local function ClampCenter(cx, cy)
@@ -130,7 +131,6 @@ local function ApplyFont(fs)
     end
 end
 
--- Bouton de noeud (cree une fois, jamais plus de MAX_BUTTONS)
 local function NewButton(self)
     local btn = CreateFrame("Button", nil, self.layers.nodes)
     btn:RegisterForClicks("AnyUp")
@@ -284,32 +284,15 @@ local function Keep(list, shown, count, keyOf, wanted)
     end
 end
 
--- Place un lien (droit : WHITE8x8 ; incline : link_line + TexCoord a 8 valeurs, comme PE)
-local function PlaceLink(self, tex, x1, y1, x2, y2, lit, a, b)
+local function Segment(self, tex, x1, y1, x2, y2, w, path, factor)
     local dx, dy = x2 - x1, -(y2 - y1)
     local len = sqrt(dx * dx + dy * dy)
+    local tolerance = Common.get("stal.linkAxisTolerance")
     if len < Common.get("stal.linkMinLength") then return false end
-    local w = lit and Dense("linkLitPx") or Dense("linkPx")
-    local path, factor
-    tex:ClearAllPoints()
-    tex:SetPoint("CENTER", self.content, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
-    if a and tex.key == Edge(a, b) and tex.keyRev == self.rev and tex.keyZoom == self.zoom then
-        tex.ends = { x1, y1, x2, y2 }
-        return true
-    end
-    tex.key = a and Edge(a, b) or nil
-    tex.keyRev, tex.keyZoom = self.rev, self.zoom
-    if a then
-        w, path, factor = NS.Dense.Jewels.Link(tex, a, b, self.snap or {}, self.zoom)
-        tex.ends = { x1, y1, x2, y2 }
-    else
-        tex.child, tex.lit, tex.tone = nil, nil, nil
-        PaintKey(tex, lit and Dense("mapLinkLitKey") or Dense("linkKey"))
-    end
-    if not path and (abs(dy) < Common.get("stal.linkAxisTolerance") or abs(dx) < Common.get("stal.linkAxisTolerance")) then
+    if not path and (abs(dy) < tolerance or abs(dx) < tolerance) then
         tex:SetTexture(Dense("linkTexStraight"))
         tex:SetTexCoord(0, 1, 0, 1)
-        if abs(dy) < Common.get("stal.linkAxisTolerance") then tex:SetSize(len, w) else tex:SetSize(w, len) end
+        if abs(dy) < tolerance then tex:SetSize(len, w) else tex:SetSize(w, len) end
         return true
     end
     if self.tiltedMissing and not path then return false end
@@ -331,35 +314,200 @@ local function PlaceLink(self, tex, x1, y1, x2, y2, lit, a, b)
     return true
 end
 
+local function PlaceLink(self, tex, x1, y1, x2, y2, lit, a, b)
+    local dx, dy = x2 - x1, y2 - y1
+    if sqrt(dx * dx + dy * dy) < Common.get("stal.linkMinLength") then return false end
+    local w = lit and Dense("linkLitPx") or Dense("linkPx")
+    local path, factor
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", self.content, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
+    if a and tex.key == Edge(a, b) and tex.keyRev == self.rev and tex.keyZoom == self.zoom then
+        tex.ends = { x1, y1, x2, y2 }
+        return true
+    end
+    tex.key = a and Edge(a, b) or nil
+    tex.keyRev, tex.keyZoom = self.rev, self.zoom
+    if a then
+        w, path, factor = NS.Dense.Jewels.Link(tex, a, b, self.snap or {}, self.zoom)
+        tex.ends = { x1, y1, x2, y2 }
+    else
+        tex.child, tex.lit, tex.tone = nil, nil, nil
+        PaintKey(tex, lit and Dense("mapLinkLitKey") or Dense("linkKey"))
+    end
+    return Segment(self, tex, x1, y1, x2, y2, w, path, factor)
+end
+
+local function Turn(tex, rect, angle)
+    local cu, cv, hu, hv = (rect[1] + rect[2]) / 2, (rect[3] + rect[4]) / 2, (rect[2] - rect[1]) / 2, (rect[4] - rect[3]) / 2
+    local c, s = math.cos(angle), math.sin(angle)
+    tex:SetTexCoord(cu + (s - c) * hu, cv - (s + c) * hv, cu - (c + s) * hu, cv + (c - s) * hv,
+        cu + (c + s) * hu, cv + (s - c) * hv, cu + (c - s) * hu, cv + (s + c) * hv)
+end
+
+local function Tint(tex, tone, alpha)
+    tex:SetVertexColor(tone[1], tone[2], tone[3], alpha or tone[4] or 1)
+end
+
+local function WellPoint(well, x, y)
+    return well.halfW + (x - well.lx) * well.k, well.halfH - (y - well.ly) * well.k
+end
+
+local function WellTrace(self, spec)
+    local tex = self.content:CreateTexture(nil, "BACKGROUND")
+    tex:SetDrawLayer("BACKGROUND", spec.sublevel)
+    tex:Hide()
+    return tex
+end
+
+local function WellGlow(self, path)
+    local tex = self.layers.hubs:CreateTexture(nil, "BORDER")
+    tex:SetTexture(path)
+    tex:SetBlendMode("ADD")
+    tex:Hide()
+    return tex
+end
+
+local function AnimateWell(self)
+    local well, spec, now = self.well, Common.get("stal.well"), GetTime()
+    if not (well and well.full) then return end
+    Turn(well.sigil, spec.sigilRect, now / spec.sigilTurn % 1 * 2 * math.pi)
+    for _, t in ipairs(well.threads) do
+        local p = (now / (t.lit and spec.periodLit or spec.periodDim) + t.phase) % 1
+        local sx, sy = WellPoint(well, t.x1 + (t.x2 - t.x1) * p, t.y1 + (t.y2 - t.y1) * p)
+        t.light:ClearAllPoints()
+        t.light:SetPoint("CENTER", self.content, "TOPLEFT", sx, -sy)
+        t.light:SetAlpha((t.lit and spec.alphaLit or spec.alphaDim) * math.sin(math.pi * p))
+        t.light:Show()
+    end
+end
+
+local function Stretch(self, spec, count, step, span)
+    local list = {}
+    for i = 1, count do
+        list[i] = { from = min(1, step * (i - 1) / span), to = min(1, step * i / span), tex = WellTrace(self, spec) }
+    end
+    return list
+end
+
+local function BuildWell(self)
+    local x, y, radius, inner = EbonAPI.Ebonhold.SoulAshWell()
+    if not x then return nil end
+    local unit = EbonAPI.Ebonhold.SkillTreeUnit()
+    local spec, Data = Common.get("stal.well"), NS.Dense.Data
+    local well = { x = x, y = y, radius = radius, unit = unit, beams = {}, threads = {} }
+    for _, id in ipairs(inner) do
+        local node = Data.ById[id]
+        local len = node and sqrt((node.x - x) ^ 2 + (node.y - y) ^ 2) or 0
+        if len > radius then
+            well.beams[#well.beams + 1] = { x1 = x + (node.x - x) / len * radius, y1 = y + (node.y - y) / len * radius,
+                x2 = node.x, y2 = node.y, glow = WellTrace(self, spec), core = WellTrace(self, spec) }
+        end
+    end
+    for _, hub in ipairs(Data.Hubs or {}) do
+        local len = sqrt((hub.x - x) ^ 2 + (hub.y - y) ^ 2)
+        if len > radius then
+            local span, r, g, b = len - radius, NS.HexToRGB(hub.color)
+            local t = { classId = hub.classId, x1 = x + (hub.x - x) / len * radius, y1 = y + (hub.y - y) / len * radius,
+                x2 = hub.x, y2 = hub.y, tone = { r or 1, g or 1, b or 1 }, phase = hub.classId * spec.phase % 1,
+                light = WellGlow(self, spec.light) }
+            local count = max(1, math.ceil(span * unit / spec.piece))
+            t.pieces = Stretch(self, spec, count, span / count, span)
+            t.stub = Stretch(self, spec, spec.stubSteps, spec.stub / spec.stubSteps, span)
+            well.threads[#well.threads + 1] = t
+        end
+    end
+    well.sigil = WellGlow(self, spec.sigil)
+    well.sigil:SetTexCoord(unpack(spec.sigilRect))
+    Tint(well.sigil, spec.sigilTone)
+    well.sigil:SetAlpha(spec.sigilAlpha)
+    well.clock = EbonAPI.LivingPage.kit.clock(self.layers.hubs, function() AnimateWell(self) end, spec.rate, "STALTreeWellClock")
+    well.clock:Hide()
+    self.well = well
+    return well
+end
+
+local function PaintWell(well, spec)
+    local Ebonhold = EbonAPI.Ebonhold
+    local full = Ebonhold.SoulAshWellFull()
+    if full ~= well.full then
+        well.full = full
+        for _, beam in ipairs(well.beams) do
+            Tint(beam.glow, spec.gold)
+            Tint(beam.core, full and spec.coreFull or spec.coreDim)
+        end
+        if full then
+            well.sigil:Show()
+            well.clock:Show()
+        else
+            well.sigil:Hide()
+            well.clock:Hide()
+        end
+    end
+    for _, t in ipairs(well.threads) do
+        local lit = full and Ebonhold.ClassMaxed(t.classId)
+        if lit ~= t.lit then
+            t.lit = lit
+            for _, part in ipairs(t.pieces) do Tint(part.tex, lit and spec.threadLit or spec.threadDim) end
+            for i, part in ipairs(t.stub) do
+                Tint(part.tex, t.tone, (lit and spec.stubLit or spec.stubDim) * (1 - (i - 1) / #t.stub) ^ spec.stubFade)
+            end
+            Tint(t.light, lit and spec.lightToneLit or spec.lightToneDim)
+        end
+        if not full then t.light:Hide() end
+    end
+end
+
+local function PlaceTrace(self, well, tex, ax, ay, bx, by, w, shown)
+    if not shown or max(ax, bx) < well.x0 or min(ax, bx) > well.x1 or max(ay, by) < well.y0 or min(ay, by) > well.y1 then
+        tex:Hide()
+        return
+    end
+    local x1, y1 = WellPoint(well, ax, ay)
+    local x2, y2 = WellPoint(well, bx, by)
+    tex:ClearAllPoints()
+    tex:SetPoint("CENTER", self.content, "TOPLEFT", (x1 + x2) / 2, -(y1 + y2) / 2)
+    if Segment(self, tex, x1, y1, x2, y2, w) then tex:Show() else tex:Hide() end
+end
+
+local function PlaceParts(self, well, t, list, w)
+    local dx, dy = t.x2 - t.x1, t.y2 - t.y1
+    for _, part in ipairs(list) do
+        PlaceTrace(self, well, part.tex, t.x1 + dx * part.from, t.y1 + dy * part.from, t.x1 + dx * part.to, t.y1 + dy * part.to, w, true)
+    end
+end
+
+function Methods:LayoutWell(halfW, halfH, k, lx, ly, x0, y0, x1, y1)
+    local well = self.well or BuildWell(self)
+    if not well then return end
+    local spec, scale = Common.get("stal.well"), k / well.unit
+    well.halfW, well.halfH, well.lx, well.ly, well.k = halfW, halfH, lx, ly, k
+    well.x0, well.y0, well.x1, well.y1 = x0, y0, x1, y1
+    PaintWell(well, spec)
+    local wx, wy = WellPoint(well, well.x, well.y)
+    EbonAPI.Ebonhold.LendSoulAshWell(self.layers.hubs, wx, wy, scale, self.content:GetFrameLevel() + 2, self.press, self.release)
+    local size = well.radius * 2 * spec.sigilSize * k
+    well.sigil:ClearAllPoints()
+    well.sigil:SetPoint("CENTER", self.content, "TOPLEFT", wx, -wy)
+    well.sigil:SetSize(size, size)
+    for _, beam in ipairs(well.beams) do
+        PlaceTrace(self, well, beam.glow, beam.x1, beam.y1, beam.x2, beam.y2, spec.beamGlow * scale, well.full)
+        PlaceTrace(self, well, beam.core, beam.x1, beam.y1, beam.x2, beam.y2, spec.beamCore * scale, true)
+    end
+    local thread = max(1, spec.thread * scale)
+    for _, t in ipairs(well.threads) do
+        PlaceParts(self, well, t, t.pieces, thread)
+        PlaceParts(self, well, t, t.stub, thread)
+        local light = (t.lit and spec.lightLit or spec.lightDim) * scale
+        t.light:SetSize(light, light)
+    end
+end
+
 -- Selection plafonnee : si n depasse cap, un element sur n/cap (repartition uniforme)
 local function Pick(list, i, n, cap)
     if n <= cap then return list[i] end
     return list[floor((i - 1) * n / cap) + 1]
 end
 
--- Rayon d'une constellation en unites de donnees : noeud de la classe le plus loin de son centre (calcule une fois).
-local function HubRadius(hub)
-    if hub.radius then return hub.radius end
-    local r = 0
-    local nodes = NS.Dense.Data.Nodes or {}
-    for i = 1, #nodes do
-        local n = nodes[i]
-        if n.classId == hub.classId then
-            local dx, dy = (n.x or 0) - hub.x, (n.y or 0) - hub.y
-            local d = sqrt(dx * dx + dy * dy)
-            if d > r then r = d end
-        end
-    end
-    hub.radius = r > 0 and r or Dense("hubRadius")
-    return hub.radius
-end
-
-local function OwnToken()
-    local _, token = UnitClass("player")
-    return token
-end
-
--- Aura (sous les liens, sur content) + icone et anneau (couche hubs, sous les boutons de noeuds).
 local function LayoutCenter(self)
     local pan = self.pan
     if pan then return pan.x, pan.y, pan.spanX, pan.spanY end
@@ -372,47 +520,20 @@ end
 
 function Methods:Bound(x, y) return ClampCenter(x, y) end
 
-function Methods:LayoutHubs(vw, vh, k, z)
-    local hubs = NS.Dense.Data and NS.Dense.Data.Hubs or {}
-    local pool = self.hubPieces
-    local own = OwnToken()
-    local halfW, halfH = vw / 2, vh / 2
+function Methods:LayoutHubs(vw, vh, k)
+    local Ebonhold, pool = EbonAPI.Ebonhold, self.hubPieces
+    local unit, jewels = Ebonhold.SkillTreeUnit(), NS.Dense.Jewels.On()
     local lx, ly = LayoutCenter(self)
-    local shown = min(#hubs, Dense("hubMax"))
-    for i = 1, shown do
-        local hub = hubs[i]
-        local piece = pool[i]
-        local sx, sy = halfW + (hub.x - lx) * k, halfH - (hub.y - ly) * k
-        local size = Dense("hubSize") * Dense("hubIconScale") * z
-        if sx + size > 0 and sx - size < vw and sy + size > 0 and sy - size < vh and size >= 4 then
-            if not piece then
-                piece = {}
-                piece.icon = self.layers.hubs:CreateTexture(nil, "ARTWORK")
-                piece.icon:SetTexture(Dense("hubIcon"))
-                piece.ring = self.layers.hubs:CreateTexture(nil, "OVERLAY")
-                piece.ring:SetTexture(Dense("hubRing"))
-                local coords = (_G.CLASS_BUTTONS and _G.CLASS_BUTTONS[hub.token])
-                    or (_G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[hub.token])
-                if coords then piece.icon:SetTexCoord(unpack(coords)) end
-                pool[i] = piece
-            end
-            piece.icon:SetSize(size, size)
-            piece.icon:ClearAllPoints()
-            piece.icon:SetPoint("CENTER", self.content, "TOPLEFT", sx, -sy)
-            piece.ring:SetSize(size * Dense("hubRingScale"), size * Dense("hubRingScale"))
-            piece.ring:ClearAllPoints()
-            piece.ring:SetPoint("CENTER", piece.icon, "CENTER", 0, 0)
-            piece.icon:Show()
-            piece.ring:Show()
-            if NS.Dense.Jewels.On() then
-                NS.Dense.Jewels.Hub(self, piece, hub, sx, sy, Common.get("stal.jewels").hubRadius * k)
-            elseif piece.halo then
-                piece.halo:Hide()
-            end
-        elseif piece then
-            piece.icon:Hide()
-            piece.ring:Hide()
-            if piece.halo then piece.halo:Hide() end
+    local base = self.content:GetFrameLevel() + 2
+    for i, hub in ipairs(NS.Dense.Data and NS.Dense.Data.Hubs or {}) do
+        local sx, sy = vw / 2 + (hub.x - lx) * k, vh / 2 - (hub.y - ly) * k
+        local piece = pool[i] or {}
+        pool[i] = piece
+        if unit then Ebonhold.LendClassHub(hub.classId, self.layers.hubs, sx, sy, k / unit, base, self.press, self.release) end
+        if jewels then
+            NS.Dense.Jewels.Hub(self, piece, hub, sx, sy, Common.get("stal.jewels").hubRadius * k)
+        elseif piece.halo then
+            piece.halo:Hide()
         end
     end
 end
@@ -450,7 +571,8 @@ function Methods:Layout()
     local hx, hy = (vw / 2 + Dense("viewMargin")) / k + spanX, (vh / 2 + Dense("viewMargin")) / k + spanY
     local x0, y0, x1, y1 = cx - hx, cy - hy, cx + hx, cy + hy
     local halfW, halfH = vw / 2, vh / 2
-    self:LayoutHubs(vw, vh, k, z)
+    self:LayoutHubs(vw, vh, k)
+    self:LayoutWell(halfW, halfH, k, cx, cy, x0, y0, x1, y1)
 
     -- noeuds en vue (grille)
     local ids = Data.Grid:Query(x0, y0, x1, y1) or {}
@@ -474,20 +596,11 @@ function Methods:Layout()
         NS.Dense.Jewels.NoGems(self)
     end
     local n = #ids
-    local cap = jewels and Common.get("stal.jewels").buttons or Common.get("stal.maxButtons")
+    local cap = self:Budget(jewels and Common.get("stal.jewels").buttons or Common.get("stal.maxButtons"))
     local count = min(n, cap)
     local size = max(Dense("nodeMinPx"), Dense("nodeSize") * z)
     local showText = z >= Dense("textMinZoom")
     local pool = self.buttons
-    if n > 0 and not self.primed then
-        -- Reserve complete au premier rendu : le panoramique ne cree ensuite aucune frame (plafond MAX_BUTTONS)
-        self.primed = true
-        for i = #pool + 1, Common.get("stal.maxButtons") do
-            local btn = NewButton(self)
-            btn:Hide()
-            pool[i] = btn
-        end
-    end
     for i = #pool + 1, count do
         local btn = NewButton(self)
         btn:Hide()
@@ -529,7 +642,7 @@ function Methods:Layout()
     local ln = #links
     local tex, used = self.linkTex, 0
     local rank = snap.rank or {}
-    local most = jewels and Common.get("stal.jewels").links or Common.get("stal.maxLinks")
+    local most = self:Budget(jewels and Common.get("stal.jewels").links or Common.get("stal.maxLinks"))
     if jewels then
         local total = min(ln, most)
         for i = #tex + 1, total do
@@ -818,13 +931,6 @@ function Methods:OnNodeClick(fn) self.clickFn = fn end
 function Methods:OnView(fn) self.viewFns[#self.viewFns + 1] = fn end
 -- Ajout hors contrat : l'asset link_line de PE est absent -> liens inclines non dessines.
 function Methods:SetTiltedMissing(flag) self.tiltedMissing = flag and true or false; self.laid = nil; self:Layout() end
-function Methods:TiltedMissing() return self.tiltedMissing end
-
-function Methods:Restyle()
-    self.laid = nil
-    for _, btn in ipairs(self.buttons) do ApplyFont(btn.rank); btn.fillKind = nil end
-end
-
 -- Molette : meme echelle de crans, meme cale et meme point fixe que la vue normale (NS.View.WheelZoom) ; le point de
 -- donnees sous le curseur reste dessous, en avant comme en arriere.
 function Methods:Wheel(delta)
@@ -927,6 +1033,8 @@ function Methods:Destroy()
     self.wheelFrame:SetScript("OnUpdate", nil)
     self.view:Hide()
     self.hoverFn, self.clickFn, self.snap, self.marks, self.viewFns = nil, nil, nil, nil, {}
+    if self.well then self.well.clock:Hide() end
+    EbonAPI.Ebonhold.ReturnSkillTreePieces()
 end
 
 local LAYERS = { "linkShelves", "hubs", "gems", "nodes", "effects" }
@@ -942,6 +1050,8 @@ function Map.Create(parent)
     self.anim = CreateFrame("Frame", nil, view)
     self.wheelFrame, self.wheelNotches = CreateFrame("Frame", nil, view), 0
     self.onWheel = function() self:WheelStep() end
+    self.press = function(button) self:BeginDrag(button) end
+    self.release = function(button) self:EndDrag(button) end
     self.hubPieces = {}
     self.layers = {}
     for _, name in ipairs(LAYERS) do
@@ -953,8 +1063,8 @@ function Map.Create(parent)
     self.nodesShown, self.linksShown, self.rev = 0, 0, 0
     self.zoom, self.cx, self.cy = Dense("defaultZoom"), 0, 0
     view:SetScript("OnMouseWheel", function(_, delta) self:Wheel(delta) end)
-    view:SetScript("OnMouseDown", function(_, button) self:BeginDrag(button) end)
-    view:SetScript("OnMouseUp", function(_, button) self:EndDrag(button) end)
+    view:SetScript("OnMouseDown", function(_, button) self.press(button) end)
+    view:SetScript("OnMouseUp", function(_, button) self.release(button) end)
     view:SetScript("OnSizeChanged", function() self:Layout() end)
     -- Entree de la souris sur la vue : la surface a pu etre remontee depuis le dernier Layout.
     view:HookScript("OnEnter", function() self:SyncButtonLevels() end)

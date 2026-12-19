@@ -1,7 +1,7 @@
 local Core = AutoCallboardCore or {}
 AutoCallboardCore = Core
 
-local type, tonumber, tostring, pairs, ipairs = type, tonumber, tostring, pairs, ipairs
+local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
 local string, table, math = string, table, math
 
 local function Api()
@@ -28,7 +28,6 @@ Core.MAX_LIBRARY_ENTRIES = 10000
 
 local FACTIONS = { Horde = "H", Alliance = "A" }
 local FACTION_CODES = { H = "Horde", A = "Alliance" }
-local DIGEST_MOD = 281474976710656
 
 local shelf = setmetatable({}, { __mode = "k" })
 
@@ -56,8 +55,6 @@ local function Disturb(entries, total)
 
   slot.total = total
   slot.counts = nil
-  slot.digests = nil
-  slot.buckets = nil
 end
 
 function Core.dayNumber(year, month, day)
@@ -223,27 +220,6 @@ function Core.mergeLibraryEntry(library, hash, entry, today)
   return result
 end
 
-function Core.mergeLibraryEntries(library, items, today)
-  local changed, count, full = 0, nil, nil
-
-  for _, item in ipairs(items or {}) do
-    local result, problem
-
-    result, count, problem = MergeInto(library, item.hash, item.entry, today, count)
-    full = full or problem
-
-    if result then
-      changed = changed + 1
-    end
-  end
-
-  if full then
-    Core.report(full)
-  end
-
-  return changed
-end
-
 function Core.purgeRouteLibrary(library, today, held)
   local removed = 0
 
@@ -274,87 +250,6 @@ function Core.libraryBucket(hash)
   local digit = Core.ROUTE_CODE_DIGIT[string.sub(tostring(hash), 1, 1)] or 0
 
   return digit % Core.ROUTE_LIBRARY_BUCKETS
-end
-
-local function DigestChars(value, count)
-  local alphabet = Core.ROUTE_CODE_ALPHABET
-  local out = {}
-
-  for i = 1, count do
-    local digit = value % 64
-    out[i] = string.sub(alphabet, digit + 1, digit + 1)
-    value = (value - digit) / 64
-  end
-
-  return table.concat(out)
-end
-
-local function SumDigests(library, slotOf, count)
-  local first, second = {}, {}
-
-  for slot = 1, count do
-    first[slot], second[slot] = 0, 0
-  end
-
-  for hash, entry in pairs(type(library) == "table" and library.entries or {}) do
-    local slot = slotOf(hash, entry)
-
-    if slot then
-      local a, b = Core.routeHashParts(hash)
-      first[slot] = (first[slot] + (a or 0)) % DIGEST_MOD
-      second[slot] = (second[slot] + (b or 0)) % DIGEST_MOD
-    end
-  end
-
-  local digests = {}
-
-  for slot = 1, count do
-    digests[slot] = DigestChars(first[slot] % 16777216, 4) .. DigestChars(second[slot] % 16777216, 4)
-  end
-
-  return digests
-end
-
-function Core.libraryDigests(library)
-  local slot = Shelf(type(library) == "table" and library.entries)
-
-  if slot and slot.digests then
-    return slot.digests
-  end
-
-  local digests = SumDigests(library, function(_, entry)
-    return entry.category
-  end, Core.routeCategoryCount())
-
-  if slot then
-    slot.digests = digests
-  end
-
-  return digests
-end
-
-function Core.libraryBucketDigests(library, category)
-  local slot = Shelf(type(library) == "table" and library.entries)
-
-  if slot then
-    slot.buckets = slot.buckets or {}
-
-    if slot.buckets[category] then
-      return slot.buckets[category]
-    end
-  end
-
-  local digests = SumDigests(library, function(hash, entry)
-    if entry.category == category then
-      return Core.libraryBucket(hash) + 1
-    end
-  end, Core.ROUTE_LIBRARY_BUCKETS)
-
-  if slot then
-    slot.buckets[category] = digests
-  end
-
-  return digests
 end
 
 function Core.libraryEntriesIn(library, category, buckets)

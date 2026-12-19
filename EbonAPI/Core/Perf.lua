@@ -511,7 +511,6 @@ function Perf.snapshot(opts)
 
   local readMemory = GetAddOnMemoryUsage ~= nil
   local fresh = memRefAt == nil
-  local memWindow = memRefAt and t - memRefAt or 0
 
   local attach = fillAttach()
 

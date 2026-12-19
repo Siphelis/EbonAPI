@@ -4,7 +4,7 @@ local QuestLog = EbonAPI.QuestLog
 local Lib = EbonAPI.Lib
 local Bus = EbonAPI.Bus
 local Handle = EbonAPI.Handle
-local type, pairs, ipairs, next, pcall, tostring = type, pairs, ipairs, next, pcall, tostring
+local type, pairs, ipairs, next, pcall, tostring, select = type, pairs, ipairs, next, pcall, tostring, select
 local sort = table.sort
 local WAIT_ID = "EbonAPI.QuestLog.wait"
 local Problems = EbonAPI.Problems
@@ -18,6 +18,7 @@ Problems.declare("EbonAPI", "EBONAPI", {
 local checked, expected, turnedIn = {}, {}, {}
 local run = nil
 QuestLog.last, QuestLog.count, QuestLog.reading, QuestLog.dialog, QuestLog.onChange = nil, nil, false, nil, nil
+local readFlags, readCollapsed, readHeaders = {}, {}, {}
 local function changed()
   local fn = QuestLog.onChange
   if type(fn) == "function" then Lib.safeCall(fn) end
@@ -46,22 +47,60 @@ local function reselect(questID)
   local index = questID and indexOf(questID)
   if index then SelectQuestLogEntry(index) end
 end
-local function expandCollapsed()
-  local collapsed = {}
+local function scanHeaders(flags, list)
+  local rank, n = 0, 0
   for index = 1, (total()) do
     local _, _, _, _, isHeader, isCollapsed = GetQuestLogTitle(index)
-    if isHeader and isCollapsed then
-      collapsed[#collapsed + 1] = index
+    if isHeader then
+      rank = rank + 1
+      if flags then flags[rank] = isCollapsed and true or false end
+      if isCollapsed then
+        n = n + 1
+        if list then list[n] = index end
+      end
     end
   end
-  for position = #collapsed, 1, -1 do
-    ExpandQuestHeader(collapsed[position])
+  if flags then
+    for position = #flags, rank + 1, -1 do
+      flags[position] = nil
+    end
+  end
+  return n
+end
+local function expandFrom(list, n)
+  for position = n, 1, -1 do
+    ExpandQuestHeader(list[position])
   end
 end
-local function readOpen()
+local function expandCollapsed()
+  local list = {}
+  expandFrom(list, scanHeaders(nil, list))
+end
+local function collapseFrom(flags, list, n)
+  for position = n, 1, -1 do
+    if flags[position] then CollapseQuestHeader(list[position]) end
+  end
+end
+local function recollapse(flags)
+  local headers, n = {}, 0
+  for index = 1, (total()) do
+    local _, _, _, _, isHeader = GetQuestLogTitle(index)
+    if isHeader then
+      n = n + 1
+      headers[n] = index
+    end
+  end
+  collapseFrom(flags, headers, n)
+end
+local function collapsedRanks()
+  local flags = {}
+  scanHeaders(flags, nil)
+  return flags
+end
+local function readOpen(headers)
   local categories = {}
   local current = { rank = 0, title = "", collapsed = false, quests = {} }
-  local rank = 0
+  local rank, n = 0, 0
   for index = 1, (total()) do
     local title, level, _, _, isHeader, _, isComplete, isDaily, questID = GetQuestLogTitle(index)
     if isHeader then
@@ -69,6 +108,8 @@ local function readOpen()
         categories[#categories + 1] = current
       end
       rank = rank + 1
+      n = n + 1
+      headers[n] = index
       current = { rank = rank, title = title or "", collapsed = false, quests = {} }
     elseif questID then
       current.quests[#current.quests + 1] = {
@@ -83,59 +124,38 @@ local function readOpen()
   if current.rank > 0 or #current.quests > 0 then
     categories[#categories + 1] = current
   end
+  return categories, n
+end
+local function readPass()
+  local selected = selectedID()
+  expandFrom(readCollapsed, scanHeaders(readFlags, readCollapsed))
+  local categories, headerCount = readOpen(readHeaders)
+  for _, category in ipairs(categories) do
+    category.collapsed = readFlags[category.rank] or false
+  end
+  collapseFrom(readFlags, readHeaders, headerCount)
+  reselect(selected)
   return categories
-end
-local function collapsedRanks()
-  local wasCollapsed, rank = {}, 0
-  for index = 1, (total()) do
-    local _, _, _, _, isHeader, isCollapsed = GetQuestLogTitle(index)
-    if isHeader then
-      rank = rank + 1
-      wasCollapsed[rank] = isCollapsed and true or false
-    end
-  end
-  return wasCollapsed
-end
-local function recollapse(wasCollapsed)
-  local headers = {}
-  for index = 1, (total()) do
-    local _, _, _, _, isHeader = GetQuestLogTitle(index)
-    if isHeader then
-      headers[#headers + 1] = index
-    end
-  end
-  for position = #headers, 1, -1 do
-    if wasCollapsed[position] then CollapseQuestHeader(headers[position]) end
-  end
 end
 function QuestLog.read()
   if QuestLog.reading then return QuestLog.last or {} end
   QuestLog.reading = true
-  local ok, result = pcall(function()
-    local selected = selectedID()
-    local wasCollapsed = collapsedRanks()
-    expandCollapsed()
-    local categories = readOpen()
-    for _, category in ipairs(categories) do
-      category.collapsed = wasCollapsed[category.rank] or false
-    end
-    recollapse(wasCollapsed)
-    reselect(selected)
-    return categories
-  end)
+  local ok, result = pcall(readPass)
   if not ok then
     QuestLog.reading = false
     Problems.bug("EbonAPI", "questlog.read", tostring(result))
     return QuestLog.last or {}
   end
-  local present = {}
-  for _, category in ipairs(result) do
-    for _, quest in ipairs(category.quests) do
-      present[quest.questID] = true
+  if next(checked) then
+    local present = {}
+    for _, category in ipairs(result) do
+      for _, quest in ipairs(category.quests) do
+        present[quest.questID] = true
+      end
     end
-  end
-  for questID in pairs(checked) do
-    if not present[questID] then checked[questID] = nil end
+    for questID in pairs(checked) do
+      if not present[questID] then checked[questID] = nil end
+    end
   end
   QuestLog.last = result
   QuestLog.reading = false
@@ -192,6 +212,9 @@ function QuestLog.progress()
   if not run then return nil end
   return run.pos, #run.ids
 end
+local function descending(a, b)
+  return a > b
+end
 local function collapseAgain(r)
   local headerOf, current = {}, nil
   for index = 1, (total()) do
@@ -215,13 +238,16 @@ local function collapseAgain(r)
       end
     end
   end
-  sort(targets, function(a, b) return a > b end)
+  sort(targets, descending)
   for _, header in ipairs(targets) do
     CollapseQuestHeader(header)
   end
 end
+local function requestBoard()
+  EbonAPI.Actions.RequestCallboard()
+end
 local function updateBoard()
-  Lib.safeCall(function() EbonAPI.Actions.RequestCallboard() end)
+  Lib.safeCall(requestBoard)
 end
 local function signal(code, facts)
   Problems.report(Problems.new("EbonAPI", code, facts))
@@ -230,19 +256,12 @@ local function refuse(reason)
   signal(reason == "busy" and "QUESTLOG.ABANDON_BUSY" or "QUESTLOG.ABANDON_EMPTY")
   return false, reason
 end
-local function hasCollapsed(ranks)
-  for _, collapsed in pairs(ranks) do
-    if collapsed then return true end
-  end
-  return false
-end
 local function stillListed(questID, entry, force)
   if indexOf(questID) then return true end
-  local wasCollapsed = collapsedRanks()
-  if not hasCollapsed(wasCollapsed) then return false end
+  if scanHeaders(nil, nil) == 0 then return false end
   local entries, quests = total()
-  local signature = entries .. ":" .. quests
-  if not force and entry.hidden == signature then return nil end
+  if not force and entry.hiddenEntries == entries and entry.hiddenQuests == quests then return nil end
+  local wasCollapsed = collapsedRanks()
   local wasReading = QuestLog.reading
   QuestLog.reading = true
   local selected = selectedID()
@@ -257,7 +276,7 @@ local function stillListed(questID, entry, force)
     Problems.bug("EbonAPI", "questlog.presence", tostring(found))
     return nil
   end
-  if found then entry.hidden = signature end
+  if found then entry.hiddenEntries, entry.hiddenQuests = entries, quests end
   return found
 end
 local function finish()
@@ -312,15 +331,21 @@ local function resolve(questID, gone)
     changed()
   end
 end
+local function checkWaiting(questID)
+  local entry = expected[questID]
+  if entry and stillListed(questID, entry, false) == false then resolve(questID, true) end
+end
 onLogUpdate = function()
   if QuestLog.reading then return end
-  local pending = {}
+  local first = next(expected)
+  if first == nil then return end
+  if next(expected, first) == nil then return checkWaiting(first) end
+  local waiting = {}
   for questID in pairs(expected) do
-    pending[#pending + 1] = questID
+    waiting[#waiting + 1] = questID
   end
-  for _, questID in ipairs(pending) do
-    local entry = expected[questID]
-    if entry and stillListed(questID, entry, false) == false then resolve(questID, true) end
+  for _, questID in ipairs(waiting) do
+    checkWaiting(questID)
   end
 end
 local function expire(questID)
@@ -409,11 +434,11 @@ local function start(ids, titles)
   local collapsed = {}
   for _, category in ipairs(categories) do
     if category.collapsed then
-      local ids = {}
+      local questIds = {}
       for _, quest in ipairs(category.quests) do
-        ids[#ids + 1] = quest.questID
+        questIds[#questIds + 1] = quest.questID
       end
-      collapsed[#collapsed + 1] = ids
+      collapsed[#collapsed + 1] = questIds
     end
   end
   run = { ids = ids, titles = titles, pos = 0, abandoned = {}, failed = {}, selected = selected, collapsed = collapsed }

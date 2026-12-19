@@ -1,8 +1,8 @@
 local _, ns = ...
 
-ns.Strings.esES = {
-    TB_TITLE = "Caja de herramientas",
-    TB_HELP = "Uso: /ebtrousse oeil",
+ns.api:Locale({
+  esES = {
+    TB_HELP = "Uso: /ebtrousse oeil | marchand",
     TB_ERR_NO_PE = "ProjectEbonhold no está cargado: la Caja de herramientas no está disponible.",
     TB_ERR_NOT_OWNED = "Este personaje no posee esta herramienta de la Caja de herramientas.",
     TB_ADD = "Añadir un ajuste",
@@ -16,23 +16,11 @@ ns.Strings.esES = {
     TB_EYE_SW_DESTROY = "Destruir",
     TB_EYE_HEAD_MIN = "Clic: calidad mínima recogida",
     TB_EYE_HEAD_DESTROY = "Clic derecho: destruir hasta esta calidad",
-    TB_Q0 = "Basura",
+    TB_Q0 = "Pobre",
     TB_Q1 = "Común",
     TB_Q2 = "Poco común",
     TB_Q3 = "Raro",
     TB_Q4 = "Épico",
-    TB_C0 = "Consumibles",
-    TB_C1 = "Contenedores",
-    TB_C2 = "Armas",
-    TB_C3 = "Gemas",
-    TB_C4 = "Armaduras",
-    TB_C5 = "Componentes",
-    TB_C6 = "Proyectiles",
-    TB_C7 = "Artesanía",
-    TB_C9 = "Recetas",
-    TB_C11 = "Carcajs",
-    TB_C15 = "Varios",
-    TB_C16 = "Glifos",
     TB_VENDOR_TITLE = "Vendedor",
     TB_SW_SELL = "Vender",
     TB_SW_REPAIR = "Reparar",
@@ -46,4 +34,5 @@ ns.Strings.esES = {
     TB_TIP_MERCHANT = "Abrir el vendedor",
     TB_PENDING = "Cargando el estado…",
     TB_CLEAR_TYPE = "Quitar todo",
-}
+  },
+})

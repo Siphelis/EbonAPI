@@ -10,7 +10,7 @@ local Problems = EbonAPI.Problems
 local Bus = EbonAPI.Bus
 local Lib = EbonAPI.Lib
 
-local type, tostring, pcall, pairs, select = type, tostring, pcall, pairs, select
+local type, tostring, pcall, pairs = type, tostring, pcall, pairs
 local sort, remove, concat = table.sort, table.remove, table.concat
 local gsub, sub = string.gsub, string.sub
 

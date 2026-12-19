@@ -47,10 +47,10 @@ local function Graph()
         for id = tonumber(from), tonumber(to) or tonumber(from) do marked[id] = true end
     end
     for _, link in ipairs(data.Links) do
-        near[link.a] = near[link.a] or {}
-        near[link.b] = near[link.b] or {}
-        table.insert(near[link.a], link.b)
-        table.insert(near[link.b], link.a)
+        near[link[1]] = near[link[1]] or {}
+        near[link[2]] = near[link[2]] or {}
+        table.insert(near[link[1]], link[2])
+        table.insert(near[link[2]], link[1])
     end
     local queue, head = {}, 1
     local function Walk()
@@ -560,7 +560,7 @@ function Jewels.Slide(self, x, y)
     if not Jewels.On() then return end
     local part = 1
     if not Jewels.Far(self.zoom) then
-        part = min(1, (sqrt(0.9 * Spec().buttons / max(1, self.calm or self.nodesShown)) - 1))
+        part = min(1, (sqrt(0.9 * self:Budget(Spec().buttons) / max(1, self.calm or self.nodesShown)) - 1))
         if part < Spec().slideLeast then return end
     end
     local pan = self.pan

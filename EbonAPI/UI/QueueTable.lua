@@ -561,7 +561,7 @@ function QueueTable.people(parent, opts)
 
   local function paintRow(row, data, index, maxSent, sig)
     local Parts = parts()
-    local style, gap, radius = styleOf()
+    local style, _, radius = styleOf()
     local waiting, queued, sent, failed = number(data.waiting), number(data.queued), number(data.sent), number(data.failed)
     local avg, peak = number(data.avg), number(data.max)
     local lastText = data.last ~= nil and Parts.ago(data.last) or DOT
@@ -658,7 +658,7 @@ function QueueTable.people(parent, opts)
 
   function frame:SetDests(dests)
     self.dests = type(dests) == "table" and dests or {}
-    local counts, names, order = {}, {}, {}
+    local counts, order = {}, {}
 
     for i = 1, #self.dests do
       local data = self.dests[i]

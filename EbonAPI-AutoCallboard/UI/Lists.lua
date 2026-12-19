@@ -26,12 +26,29 @@ function RT.LoadSelectionPreset(entry)
   RT.SetActiveSelectionId(entry.id)
 
   RT.ApplyListDifficulty(entry.difficulty, "collection loaded " .. tostring(entry.name))
+  RT.RefreshZoneTarget("collection")
   RT.EvaluateBoard("list")
   Refresh()
 end
 
 function RT.IsSelectionActive(entry)
   return entry ~= nil and entry.id ~= nil and RT.GetActiveSelectionId() == entry.id
+end
+
+local function CheckedFor(entry)
+  local checked = Core.copyDesiredMap(state.desiredQuests)
+
+  if RT.IsSelectionActive(entry) then
+    local consumed = RT.GetConsumedQuests()
+
+    for key, value in pairs(entry.desiredQuests or {}) do
+      if value == true and consumed[key] then
+        checked[key] = true
+      end
+    end
+  end
+
+  return checked
 end
 
 function RT.IsSelectionDifficultyLocked(entry)
@@ -57,7 +74,7 @@ function RT.CollectionState(entry)
     return nil
   end
 
-  return Core.sameDesiredMap(state.desiredQuests, entry.desiredQuests) and "loaded" or "modified"
+  return Core.sameDesiredMap(CheckedFor(entry), entry.desiredQuests) and "loaded" or "modified"
 end
 
 function RT.IsSelectionUnsaved()
@@ -65,7 +82,7 @@ function RT.IsSelectionUnsaved()
   local loaded = Core.findSelection(profile, RT.GetActiveSelectionId())
 
   if loaded then
-    return not Core.sameDesiredMap(state.desiredQuests, loaded.desiredQuests), loaded
+    return not Core.sameDesiredMap(CheckedFor(loaded), loaded.desiredQuests), loaded
   end
 
   if Core.desiredQuestCount(state.desiredQuests) == 0 then
@@ -159,7 +176,7 @@ function RT.RequestOverwriteSelection(entry)
     acceptText = L.BUTTON_OKAY,
     cancelText = L.BUTTON_CANCEL,
     onAccept = function()
-      local nextProfile, ok = Core.updateSelectionContent(AccountProfile(), entry.id, state.desiredQuests)
+      local nextProfile, ok = Core.updateSelectionContent(AccountProfile(), entry.id, CheckedFor(entry))
       if not ok then
         Core.report(Core.problem("LIST.SELECTION_CHANGE_REFUSED", { list = entry and entry.name or "?", reason = "not_found", action = "overwrite" }))
         return

@@ -27,6 +27,7 @@ local NEIGHBOR_CLASSES = { bug = true, echec = true, partiel = true, panne = tru
 local RANK = { refus = 2, echec = 2, partiel = 3, bug = 4, reparation = 5 }
 local LUA_ERROR = "EBONAPI.LUA.ERROR"
 local catalogs = {}
+local unexpanded = 0
 local prefixes = {}
 local defs = {}
 local requirements = {}
@@ -338,6 +339,39 @@ local function suffix(n)
   end
   return text
 end
+local function expand(list)
+  local raw = list.raw
+  if not raw then return end
+  list.raw = nil
+  unexpanded = unexpanded - 1
+  for index = 1, list.rawn, 6 do
+    local name = raw[index]
+    local code = list.prefix .. "." .. name
+    local def = {
+      addon = list.addon, name = name, code = code, class = raw[index + 1], key = raw[index + 2] or nil,
+      entry = raw[index + 3] or nil, quiet = raw[index + 4] or nil, silent = raw[index + 5] or nil,
+    }
+    list.names[name] = def
+    defs[code] = def
+  end
+end
+local function defByCode(code)
+  local def = defs[code]
+  if def == nil and unexpanded > 0 then
+    for _, list in pairs(catalogs) do
+      expand(list)
+    end
+    def = defs[code]
+  end
+  return def
+end
+local function defNamed(addon, name, level)
+  local list = catalogs[addon]
+  if list then expand(list) end
+  local def = list and list.names[name]
+  if not def then error('EbonAPI: ' .. tostring(addon) .. ': unknown problem code "' .. tostring(name) .. '"', level) end
+  return def
+end
 function Problems.declare(addon, prefix, catalogue, level, options)
   level = level or 2
   if type(prefix) ~= "string" or not match(prefix, "^[A-Z]+$") then
@@ -394,28 +428,29 @@ function Problems.declare(addon, prefix, catalogue, level, options)
     end
   end
   if not list then
-    list = { prefix = given, wanted = prefix, names = {} }
+    list = { addon = addon, prefix = given, wanted = prefix, names = {} }
     catalogs[addon] = list
     if given ~= prefix then Log.trace("prefix_taken", nil, addon, prefix .. " -> " .. given) end
   end
   prefixes[given] = addon
-  for name, spec in pairs(catalogue) do
-    local def = {
-      addon = addon, name = name, code = given .. "." .. name, class = spec.class, key = spec.key,
-      entry = spec.entry and true or nil, quiet = spec.quiet and true or nil, silent = spec.silent and true or nil,
-      textKey = "PROBLEM_" .. gsub(name, "%.", "_"),
-    }
-    list.names[name] = def
-    defs[def.code] = def
+  local raw = list.raw
+  if not raw then
+    raw = {}
+    list.raw = raw
+    list.rawn = 0
+    unexpanded = unexpanded + 1
   end
+  local at = list.rawn
+  for name, spec in pairs(catalogue) do
+    raw[at + 1], raw[at + 2], raw[at + 3] = name, spec.class, spec.key or false
+    raw[at + 4], raw[at + 5], raw[at + 6] = spec.entry and true or false, spec.quiet and true or false, spec.silent and true or false
+    at = at + 6
+  end
+  list.rawn = at
 end
 local function make(addon, name, facts, cause, limit, level)
   local def = name
-  if type(name) ~= "table" then
-    local list = catalogs[addon]
-    def = list and list.names[name]
-    if not def then error('EbonAPI: ' .. tostring(addon) .. ': unknown problem code "' .. tostring(name) .. '"', level or 2) end
-  end
+  if type(name) ~= "table" then def = defNamed(addon, name, (level or 2) + 1) end
   if type(cause) == "string" then
     cause = { code = LUA_ERROR, addon = "EbonAPI", facts = { message = sub(cause, 1, FACT_LIMIT) } }
   end
@@ -427,7 +462,7 @@ local function make(addon, name, facts, cause, limit, level)
   }
 end
 function Problems.make(addon, code, facts, cause)
-  return make(addon, defs[code] or code, facts, cause, nil, 2)
+  return make(addon, defByCode(code) or code, facts, cause, nil, 2)
 end
 function Problems.new(addon, name, facts, cause, level)
   return make(addon, name, facts, cause, nil, level or 2)
@@ -463,11 +498,19 @@ local function plain(problem)
   if #keys == 0 then return tostring(problem.code) end
   return tostring(problem.code) .. " " .. concat(keys, " ")
 end
+local function textKeyOf(def)
+  local key = def.textKey
+  if not key then
+    key = "PROBLEM_" .. gsub(def.name, "%.", "_")
+    def.textKey = key
+  end
+  return key
+end
 render = function(problem, level)
-  local def = defs[problem.code]
+  local def = defByCode(problem.code)
   local Locale = EbonAPI.Locale
   local strings = def and Locale and Locale.get(def.addon)
-  local template = strings and strings[def.textKey]
+  local template = strings and strings[textKeyOf(def)]
   if type(template) ~= "string" then
     local owner = def and def.addon or problem.addon
     local id = tostring(owner) .. SEP .. tostring(problem.code)
@@ -497,8 +540,8 @@ function Problems.route(problem)
   elseif class == "bug" then
     return problem.guarded and "block" or "quiet"
   elseif class == "reparation" then
-    local lost = tonumber(problem.facts and problem.facts.lost)
-    return lost and lost > 0 and "block" or nil
+    local count = tonumber(problem.facts and problem.facts.lost)
+    return count and count > 0 and "block" or nil
   end
   return nil
 end
@@ -516,7 +559,7 @@ function Problems.flushEarly()
   end
 end
 function Problems.show(problem)
-  local def = defs[problem.code]
+  local def = defByCode(problem.code)
   if def and (def.silent or (def.quiet and not Problems.networkShown())) then return end
   local route = Problems.route(problem)
   if route == "line" then
@@ -547,43 +590,40 @@ function Problems.open(addon, key)
   Problems.opened = { addon = addon, key = key }
   EbonAPI:Emit("PROBLEM_OPEN", addon, key)
 end
-local function sortedFacts(facts)
+local DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+local out, outCount = {}, 0
+local function add(text)
+  outCount = outCount + 1
+  out[outCount] = text
+end
+local function addFacts(facts)
   local keys = {}
   for key in pairs(facts or {}) do
     keys[#keys + 1] = tostring(key)
   end
   sort(keys)
-  return keys
+  for _, key in ipairs(keys) do
+    add("  " .. key .. " = " .. tostring(facts[key]))
+  end
 end
 function Problems.copyText(entry)
-  local out = {}
-  local n = 0
-  local stamp = "%Y-%m-%d %H:%M:%S"
-  local function add(text)
-    n = n + 1
-    out[n] = text
-  end
-  local function lines(title, facts, indent)
-    for _, key in ipairs(sortedFacts(facts)) do
-      add(indent .. title .. key .. " = " .. tostring(facts[key]))
-    end
-  end
+  out, outCount = {}, 0
   local addon = tostring(entry.addon)
-  local versions = entry.versions or {}
+  local entryVersions = entry.versions or {}
   local first = entry.first or entry.at
   local last = entry.last or entry.at
-  add("EbonAPI " .. tostring(versions.ebonapi or EbonAPI.version) .. " | " .. tostring(entry.realm or (GetRealmName and GetRealmName()) or "?") .. " | " .. date(stamp, time()))
-  add("Addon: " .. addon .. " " .. tostring(versions.addon or versionOf(entry.addon) or "?"))
+  add("EbonAPI " .. tostring(entryVersions.ebonapi or EbonAPI.version) .. " | " .. tostring(entry.realm or (GetRealmName and GetRealmName()) or "?") .. " | " .. date(DATE_FORMAT, time()))
+  add("Addon: " .. addon .. " " .. tostring(entryVersions.addon or versionOf(entry.addon) or "?"))
   add("Code: " .. tostring(entry.code) .. " (" .. tostring(entry.class) .. ")")
-  add("Count: " .. tostring(entry.count or 1) .. " | first: " .. (first and date(stamp, first) or "?") .. " | last: " .. (last and date(stamp, last) or "?"))
+  add("Count: " .. tostring(entry.count or 1) .. " | first: " .. (first and date(DATE_FORMAT, first) or "?") .. " | last: " .. (last and date(DATE_FORMAT, last) or "?"))
   if entry.facts and next(entry.facts) then
     add("Facts:")
-    lines("", entry.facts, "  ")
+    addFacts(entry.facts)
   end
   local cause = entry.cause
   if cause then
     add("Cause: " .. Problems.text(cause) .. " (" .. tostring(cause.code) .. ")")
-    lines("", cause.facts, "  ")
+    addFacts(cause.facts)
   end
   if entry.where then add("Where: " .. tostring(entry.where)) end
   if entry.class == "bug" and entry.stack and entry.stack ~= "" then
@@ -614,7 +654,9 @@ function Problems.copyText(entry)
     end
     add("Loaded addons: " .. concat(names, ", "))
   end
-  return concat(out, string.char(10))
+  local text = concat(out, char(10))
+  out, outCount = {}, 0
+  return text
 end
 local function process(problem)
   local class = problem.class
@@ -622,7 +664,7 @@ local function process(problem)
     local Catch = EbonAPI.Catch
     if Catch and Catch.neighbors then problem.neighbors = Catch.neighbors(problem.at) end
   end
-  local def = defs[problem.code]
+  local def = defByCode(problem.code)
   if class == "rejet" then
     submit(opReject, problem)
   elseif ENTRY_CLASSES[class] or (def and def.entry) then
@@ -651,7 +693,9 @@ function Problems.degrade(problem)
   return run(problem)
 end
 function Problems.restore(addon, name, level)
-  local code = make(addon, name, nil, nil, nil, (level or 2) + 1).code
+  local def = name
+  if type(name) ~= "table" then def = defNamed(addon, name, (level or 2) + 1) end
+  local code = def.code
   if submit(opRestore, addon, code) then EbonAPI:Emit("PROBLEM_CLOSED", addon, code) end
 end
 function Problems.reject(addon, name, facts, level)
@@ -670,7 +714,7 @@ local function guardError(message)
 end
 function Problems.bug(addon, step, message, stack, at, triggered, guarded)
   local where = Problems.where(message)
-  local problem = make(addon, defs[LUA_ERROR], { step = step or where or "lua", message = message, triggered = triggered })
+  local problem = make(addon, defByCode(LUA_ERROR), { step = step or where or "lua", message = message, triggered = triggered })
   problem.where = where
   problem.guarded = guarded
   problem.stack = stack
@@ -688,38 +732,41 @@ local guardDepth = 0
 local guardFns = {}
 local guardArgs = {}
 local function guardCall()
-  local depth = guardDepth
-  local args = guardArgs[depth]
-  return guardFns[depth](unpack(args, 1, args.n))
+  local level = guardDepth
+  local args = guardArgs[level]
+  return guardFns[level](unpack(args, 1, args.n))
 end
-local function guardDone(addon, step, depth, count, ok, ...)
-  local args = guardArgs[depth]
+local function guardDone(addon, step, level, count, ok, ...)
+  local args = guardArgs[level]
   for index = 1, count do
     args[index] = nil
   end
-  guardFns[depth] = nil
-  guardDepth = depth - 1
+  guardFns[level] = nil
+  guardDepth = level - 1
   return finish(addon, step, ok, ...)
 end
 function Problems.guard(addon, step, fn, ...)
   local count = select("#", ...)
   if count == 0 then return finish(addon, step, xpcall(fn, guardError)) end
-  local depth = guardDepth + 1
-  local args = guardArgs[depth]
+  local level = guardDepth + 1
+  local args = guardArgs[level]
   if not args then
     args = {}
-    guardArgs[depth] = args
+    guardArgs[level] = args
   end
   for index = 1, count do
     args[index] = (select(index, ...))
   end
   args.n = count
-  guardFns[depth] = fn
-  guardDepth = depth
-  return guardDone(addon, step, depth, count, xpcall(guardCall, guardError))
+  guardFns[level] = fn
+  guardDepth = level
+  return guardDone(addon, step, level, count, xpcall(guardCall, guardError))
 end
 function Problems.requires(addon)
   return requirements[addon]
+end
+local function byFirst(a, b)
+  return a.first < b.first
 end
 function Problems.active(addon)
   local list = {}
@@ -728,9 +775,7 @@ function Problems.active(addon)
       list[#list + 1] = entry
     end
   end
-  sort(list, function(a, b)
-    return a.first < b.first
-  end)
+  sort(list, byFirst)
   return list
 end
 function Problems.summary(addon, piece)
@@ -742,8 +787,6 @@ function Problems.summary(addon, piece)
       if grave then
         severe = true
         graves = graves + 1
-      end
-      if grave then
         if not latestSevere or (entry.last or 0) > (latestSevere.last or 0) then latestSevere = entry end
       elseif not latest or (entry.last or 0) > (latest.last or 0) then
         latest = entry

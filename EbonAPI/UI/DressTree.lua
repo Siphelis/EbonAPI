@@ -11,8 +11,8 @@ local Handle = EbonAPI.Handle
 local Dress = EbonAPI.Dress
 local Frame = Ebonhold.Frame
 
-local type, pairs, ipairs, select, pcall, unpack = type, pairs, ipairs, select, pcall, unpack
-local setmetatable, getmetatable = setmetatable, getmetatable
+local type, pairs, ipairs, select, pcall = type, pairs, ipairs, select, pcall
+local setmetatable = setmetatable
 local abs, max, min = math.abs, math.max, math.min
 
 local S = Skins.value
@@ -37,8 +37,6 @@ local titleHooked = false
 local journalOn = false
 local overlays = {}
 local followed = {}
-
-local list = Dress.list
 
 local GET, SET = {}, {}
 
@@ -346,6 +344,33 @@ function DressTree.liftBottom()
   if bottomFrame and bottomFill and bottomFill:IsShown() then DressTree.liftChildren(bottomFrame, bottomFrame:GetFrameLevel() + 1) end
 end
 
+local tiled = setmetatable({}, { __mode = "k" })
+local copies = {}
+
+local function bottomTiles(bar)
+  local native = DressTree.artPath("ashTree") ~= nil
+  local count = 0
+  for _, region in ipairs({ bar:GetRegions() }) do
+    keepOrHide(region, native)
+    if native and bottomFill and region:GetObjectType() == "Texture" then
+      count = count + 1
+      local copy = copies[count]
+      if not copy then
+        copy = bottomFill:CreateTexture(nil, "BACKGROUND")
+        copies[count] = copy
+      end
+      copy:SetTexture(region:GetTexture())
+      copy:SetTexCoord(region:GetTexCoord())
+      copy:ClearAllPoints()
+      copy:SetAllPoints(region)
+      copy[region:IsShown() and "Show" or "Hide"](copy)
+    end
+  end
+  for index = count + 1, #copies do
+    copies[index]:Hide()
+  end
+end
+
 function dressBottom(bar, search)
   local searchShown = search and not searchHidden()
   local docked = bar and searchShown and bottomClaimed() and searchAfter ~= nil
@@ -399,7 +424,13 @@ function dressBottom(bar, search)
     searchPiece:SetFrameLevel(max(0, docked and (bottomFrame:GetFrameLevel() + S("tree.stack.levelStep")) or search:GetFrameLevel()))
   end
   if bar then
-    hideRegions(bar)
+    bottomTiles(bar)
+    if not tiled[bar] then
+      tiled[bar] = true
+      bar:HookScript("OnSizeChanged", function(self)
+        if applied then Dress.guard(OWNER, bottomTiles, self) end
+      end)
+    end
     for _, child in ipairs({ bar:GetChildren() }) do
       if child ~= search and child ~= DressTree.searchPiece then keepOrHide(child, keep) end
     end
@@ -603,6 +634,7 @@ local function placeTitle(native)
 end
 
 local function ours(frame)
+  if frame.dressPiece then return true end
   local fname = frame.GetName and frame:GetName()
   return fname and (fname:find("^EbonAPI") or fname:find("^STAL")) and true or false
 end
@@ -851,7 +883,7 @@ end
 
 function dressPortrait(journal)
   local icon = journal.portrait
-  local width, height, point, x, y = portraitGeometry(journal)
+  local width, _, point, x, y = portraitGeometry(journal)
   local ix = S("tree.journal.iconLeft")
   if icon and icon.GetPoint then
     local _, _, _, px = icon:GetPoint(1)
@@ -927,6 +959,10 @@ function crossPlace()
   native:ClearAllPoints()
   native:SetPoint(left and "LEFT" or "RIGHT", jhead, left and "TOPLEFT" or "TOPRIGHT", left and edge or -edge, y)
 end
+end
+
+local function maximized()
+  return tree ~= nil and tree:IsShown() and Ebonhold.SkillTreeMaximized()
 end
 
 local stackHook, tilesApply
@@ -1181,6 +1217,17 @@ function DressTree.artSides()
   return nil
 end
 
+function DressTree.artGrowth()
+  local journal, normal = Frame("CollectionsJournal"), S("tree.journal.height")
+  if not (maximized() and journal and normal and DressTree.artTop()) then return 1 end
+  local top, bottom = pageArt:GetTop(), pageArt:GetBottom()
+  if not bottom then return 1 end
+  local art = (top - bottom) * pageArt:GetEffectiveScale()
+  local gained = (journal:GetHeight() - normal) * journal:GetEffectiveScale()
+  if gained <= 0 or art <= gained then return 1 end
+  return art / (art - gained)
+end
+
 local CROWN_LIFT = 60
 
 local function crownText()
@@ -1358,6 +1405,7 @@ end
 
 local function panelSync(journal)
   if panelOrigin == nil then panelOrigin = journal:GetAttribute(PANEL_WIDTH) or false end
+  if maximized() then return end
   local width = journal:GetWidth()
   if panelOrigin and width and width > 0 then panelDeclare(journal, width + 2 * (journal:GetAttribute(PANEL_OFFSET) or 0)) end
 end
@@ -1417,7 +1465,7 @@ end
 
 local function unify(journal)
   local H = S("tree.journal.height")
-  if not H then return end
+  if not H or maximized() then return end
   journal:SetHeight(H)
   for _, rang in ipairs(EMBEDDED) do
     local f = rawget(_G, rang[1])
@@ -1461,9 +1509,10 @@ function dressSurface(offset)
   surface:SetPoint("BOTTOMLEFT", bottomFrame, "TOPLEFT", 0, 0)
   surface:SetPoint("BOTTOMRIGHT", bottomFrame, "TOPRIGHT", 0, 0)
   stage:ClearAllPoints()
-  local low, base = bottomFrame:GetBottom(), tree:GetBottom()
+  local bar = Frame("skillTreeBottomBar")
   stage:SetPoint("TOPLEFT", tree, "TOPLEFT", 0, offset)
-  stage:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", 0, (low and base) and max(0, low - base) or 0)
+  stage:SetPoint("TOPRIGHT", tree, "TOPRIGHT", 0, offset)
+  stage:SetPoint("BOTTOM", (bar and bar:GetParent() ~= tree) and tree or bottomFrame, "BOTTOM", 0, 0)
 end
 end
 
@@ -1636,9 +1685,7 @@ if type(hooksecurefunc) == "function" and type(rawget(_G, "UpdateUIPanelPosition
     local journal = Frame("CollectionsJournal")
     local adopted = jhead and (jhead.adoptOrigin or jnav.adoptOrigin or jfoot.adoptOrigin or (journal and journal.adoptOrigin))
     if adopted and journalShown() then Dress.guard(OWNER, tilesApply) end
-    local skill = rawget(_G, "skillTreeFrame")
-    local maximized = skill and skill:IsShown() and ProjectEbonholdDB and ProjectEbonholdDB.skillTreeMaximized
-    if journal and journal.adoptOrigin and journalShown() and not maximized and EbonAPI.Windows.keep then EbonAPI.Windows.keep(journal) end
+    if journal and journal.adoptOrigin and journalShown() and not maximized() and EbonAPI.Windows.keep then EbonAPI.Windows.keep(journal) end
   end)
 end
 

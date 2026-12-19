@@ -39,21 +39,29 @@ end
 
 local function Curve()
     local spec = Spec()
+    local grow = EbonAPI.DressTree.artGrowth()
     local width, height = host:GetWidth(), host:GetHeight()
     local mini, top = chrome.miniDocked, host:GetTop()
     local last = height * spec.floor
     if mini and mini:GetTop() and top then
-        last = min(last, top - mini:GetTop() * mini:GetEffectiveScale() / host:GetEffectiveScale() - spec.size)
+        last = min(last, top - mini:GetTop() * mini:GetEffectiveScale() / host:GetEffectiveScale() - spec.size * grow)
     end
     local first = height * spec.roof
-    local rows = max(2, floor((last - first) / spec.pitch) + 1)
-    return { first = first, last = last, rows = rows, pitch = (last - first) / (rows - 1), scale = width / spec.width, height = height }
+    local rows = max(2, floor((last - first) / (spec.pitch * grow)) + 1)
+    return { first = first, last = last, rows = rows, pitch = (last - first) / (rows - 1), scale = width / spec.width, height = height, grow = grow }
 end
 
 local function Most(curve) return max(0, ceil(#entries / 2) - curve.rows) end
 
+local function Grow(region, grow)
+    if region.grow == grow then return end
+    region.grow = grow
+    region:SetScale(grow)
+end
+
 local function Place(region, curve, y, dx)
-    region:SetPoint("CENTER", host, "TOPLEFT", Axis(y, curve.height) * curve.scale + dx, -y)
+    local own = region.grow or 1
+    region:SetPoint("CENTER", host, "TOPLEFT", (Axis(y, curve.height) * curve.scale + dx) / own, -y / own)
 end
 
 local function Arrange()
@@ -69,21 +77,28 @@ local function Arrange()
         if alpha < 0.05 then
             seal:Hide()
         else
-            Place(seal, curve, curve.first + row * curve.pitch, index % 2 == 1 and -spec.side or spec.side)
+            Grow(seal, curve.grow)
+            Place(seal, curve, curve.first + row * curve.pitch, (index % 2 == 1 and -spec.side or spec.side) * curve.grow)
             seal:SetAlpha(alpha)
             seal:Show()
         end
     end
     for index, dot in ipairs(dots) do
         if most > 0 then
-            Place(dot, curve, curve.first + (curve.last - curve.first) * (index - 1) / (#dots - 1), spec.rail)
+            if dot.size ~= spec.dot * curve.grow then
+                dot.size = spec.dot * curve.grow
+                dot:SetWidth(dot.size)
+                dot:SetHeight(dot.size)
+            end
+            Place(dot, curve, curve.first + (curve.last - curve.first) * (index - 1) / (#dots - 1), spec.rail * curve.grow)
             dot:Show()
         else
             dot:Hide()
         end
     end
     if most > 0 then
-        Place(bead, curve, curve.first + (curve.last - curve.first) * offset / most, spec.rail)
+        Grow(bead, curve.grow)
+        Place(bead, curve, curve.first + (curve.last - curve.first) * offset / most, spec.rail * curve.grow)
         bead:Show()
     else
         bead:Hide()
@@ -311,8 +326,8 @@ function Seals.Layout(strata)
     host:Show()
     local spec, curve = Spec(), Curve()
     catch:ClearAllPoints()
-    catch:SetPoint("TOPLEFT", host, "TOPLEFT", spec.left * curve.scale, -(curve.first - spec.size))
-    catch:SetPoint("BOTTOMRIGHT", host, "TOPLEFT", spec.right * curve.scale, -(curve.last + spec.size))
+    catch:SetPoint("TOPLEFT", host, "TOPLEFT", spec.left * curve.scale, -(curve.first - spec.size * curve.grow))
+    catch:SetPoint("BOTTOMRIGHT", host, "TOPLEFT", spec.right * curve.scale, -(curve.last + spec.size * curve.grow))
     Seals.Paint()
 end
 

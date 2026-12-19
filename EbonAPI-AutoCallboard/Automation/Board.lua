@@ -46,10 +46,6 @@ function RT.IsBoardEnabled()
   return boardEnabled
 end
 
-function RT.GetBoardRevision()
-  return revision
-end
-
 function RT.GetBoardQuest(questId)
   return board and board.byId[tonumber(questId) or 0] or nil
 end

@@ -170,6 +170,7 @@ Dress.same = same
 
 local memory = {}
 local order = {}
+local tones = setmetatable({}, WEAK)
 
 local function capture(region, ...)
   local kept = memory[region]
@@ -618,20 +619,27 @@ local function recode(text)
   end))
 end
 
-local function recodeText(text)
+local function sourceOf(text)
   local value = text:GetText()
   local kept = memory[text]
   local entry = kept and kept.text
 
-  if not value then return end
+  if value and entry and entry.done and value == entry.mine and type(entry.orig) == "string" then return entry.orig end
 
-  local source = value
+  return value
+end
 
-  if entry and entry.done and value == entry.mine and type(entry.orig) == "string" then source = entry.orig end
+local function recodeText(text)
+  local source = sourceOf(text)
 
-  local coded = recode(source)
+  if not source then return end
 
-  if coded ~= value then set(text, "text", coded) end
+  local coded = dressed and recode(source) or source
+  local tone = tones[text]
+
+  if tone and tone.label == source then coded = tone.code .. coded .. "|r" end
+
+  if coded ~= text:GetText() then set(text, "text", coded) end
 end
 
 local function hide(region)
@@ -1769,6 +1777,32 @@ function Dress.inset(row, inset)
   return true
 end
 
+local function channel(value)
+  return type(value) == "number" and value >= 0 and value <= 1
+end
+
+function Dress.headerTone(header, r, g, b)
+  local frame = frameOf(FRAME)
+
+  if not frame or not (isType(header, "Frame") or isType(header, "Button"))
+      or markOf(header) ~= "header"
+      or header:GetParent() ~= frame.content
+      or (r ~= nil and not (channel(r) and channel(g) and channel(b))) then
+    return false
+  end
+
+  local text = header.text
+  local label = sourceOf(text)
+
+  if not label then return false end
+
+  tones[text] = r and { label = label, code = format("|cff%02x%02x%02x", r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5) } or nil
+  recodeText(text)
+  EbonAPI.BoardPin.touched(header)
+
+  return true
+end
+
 function Dress.headerInset(header, inset)
   local frame = frameOf(FRAME)
 
@@ -1873,6 +1907,7 @@ local function host(kind, frame)
 
   if not tile then
     tile = CreateFrame("Frame", nil, frame)
+    tile.dressPiece = true
     tile:EnableMouse(true)
     Bricks.frame(tile, STYLES[S("board.frame")], S("board.color"), S("board.border"))
     Bricks.decorate(tile)
@@ -2612,4 +2647,5 @@ for _, target in ipairs({ EbonAPI, Handle }) do
   function target:BoardDress() return Dress.state() end
   function target:BoardRowInset(row, inset) return Dress.inset(row, inset) end
   function target:BoardHeaderInset(header, inset) return Dress.headerInset(header, inset) end
+  function target:BoardHeaderTone(header, r, g, b) return Dress.headerTone(header, r, g, b) end
 end

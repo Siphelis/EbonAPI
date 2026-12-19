@@ -1,5 +1,14 @@
 local _, ns = ...
 
+local L = ns.L
+
+for bar = 1, ns.Bars.MAX_BARS do
+  _G["BINDING_HEADER_EBONAPIACTIONBARS_" .. bar] = string.format(L["Action bar %d"], bar)
+  for slot = 1, ns.Bars.SLOT_COUNT do
+    _G["BINDING_NAME_CLICK " .. ns.Buttons.FrameName(bar, slot) .. ":LeftButton"] = string.format(L["Action bar %d, button %d"], bar, slot)
+  end
+end
+
 local function buildAll()
   local bars = ns.Bars.GetData().bars
 

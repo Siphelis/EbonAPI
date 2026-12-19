@@ -1,8 +1,8 @@
 local _, ns = ...
 
-ns.Strings.frFR = {
-    TB_TITLE = "Trousse à outils",
-    TB_HELP = "Usage : /ebtrousse oeil",
+ns.api:Locale({
+  frFR = {
+    TB_HELP = "Utilisation : /ebtrousse oeil | marchand",
     TB_ERR_NO_PE = "ProjectEbonhold n'est pas chargé : la Trousse à outils n'est pas disponible.",
     TB_ERR_NOT_OWNED = "Ce personnage ne possède pas cet outil de la Trousse à outils.",
     TB_ADD = "Ajouter un réglage",
@@ -21,18 +21,6 @@ ns.Strings.frFR = {
     TB_Q2 = "Inhabituel",
     TB_Q3 = "Rare",
     TB_Q4 = "Épique",
-    TB_C0 = "Consommables",
-    TB_C1 = "Contenants",
-    TB_C2 = "Armes",
-    TB_C3 = "Gemmes",
-    TB_C4 = "Armures",
-    TB_C5 = "Composants",
-    TB_C6 = "Projectiles",
-    TB_C7 = "Artisanat",
-    TB_C9 = "Recettes",
-    TB_C11 = "Carquois",
-    TB_C15 = "Divers",
-    TB_C16 = "Glyphes",
     TB_VENDOR_TITLE = "Marchand",
     TB_SW_SELL = "Vendre",
     TB_SW_REPAIR = "Réparer",
@@ -46,4 +34,5 @@ ns.Strings.frFR = {
     TB_TIP_MERCHANT = "Ouvrir le marchand",
     TB_PENDING = "Chargement de l'état…",
     TB_CLEAR_TYPE = "Tout retirer",
-}
+  },
+})

@@ -284,7 +284,7 @@ function Chrome.Create(parent, bottom)
     local dress = EbonAPI.DressTree
     if dress and type(dress.setSearchAfter) == "function" then pcall(dress.setSearchAfter, apply) end
 
-    local tip = Make("tipcard", frame, {})
+    local tip = Make("tipcard", frame, { groundAlpha = 1 })
     chrome.tip = tip
 
     function chrome:SetBalances(list)

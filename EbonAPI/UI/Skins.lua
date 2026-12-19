@@ -65,7 +65,7 @@ local function read(skin, source, prefix, problems)
       local entry = Catalog.entry(path)
 
       if entry then
-        local reason = Catalog.problem(entry, value)
+        local reason = Catalog.problem(entry, value, path)
 
         if reason then
           reject(problems, path, reason)
@@ -229,8 +229,6 @@ local function valueIn(chain, key)
   return nil
 end
 
--- Once, at PLAYER_LOGIN and before the modules load: a chosen skin that is not installed is reported here.
--- Azeroth applies meanwhile; the skin is applied as soon as it registers (RegisterSkin calls resolve).
 function Skins.checkInstalled()
   local saved = account() and account().skin
 
@@ -239,6 +237,25 @@ function Skins.checkInstalled()
     Log.trace("skin", "EbonAPI", "skin " .. tostring(saved) .. " is not installed, " .. DEFAULT .. " applies")
     Problems.degrade(Problems.new("EbonAPI", "SKIN.FALLBACK", { skin = tostring(saved) }))
   end
+end
+
+local function discover()
+  if discovered then
+    return discovered
+  end
+
+  discovered = {}
+
+  for index = 1, GetNumAddOns() do
+    local folder = GetAddOnInfo(index)
+    local name = folder and Migration.metadata(folder, "X-EbonAPI-Skin")
+
+    if name and name ~= DEFAULT then
+      discovered[name] = folder
+    end
+  end
+
+  return discovered
 end
 
 function Skins.loadChosen()
@@ -263,7 +280,6 @@ function Skins.resolve()
   local saved = account() and account().skin
   local name = Skins.chosen()
 
-  -- A chosen skin not yet installed (ADDON_LOADED) applies Azeroth silently: no degrade, no trace.
   if fallen and (saved == nil or name == saved) then
     fallen = nil
     Problems.restore("EbonAPI", "SKIN.FALLBACK")
@@ -271,10 +287,18 @@ function Skins.resolve()
 
   local chain = chainOf(name, true)
 
-  resolved, origins, references, bricks = {}, {}, {}, {}
+  resolved, origins, references, bricks = chain[1].values, {}, {}, {}
 
-  for _, entry in ipairs(Catalog.LIST) do
-    resolved[entry.key], origins[entry.key] = valueIn(chain, entry.key)
+  if chain[2] then
+    resolved = {}
+
+    for _, key in ipairs(Catalog.KEYS) do
+      local value, owner = valueIn(chain, key)
+
+      resolved[key] = value
+
+      if owner ~= DEFAULT then origins[key] = owner end
+    end
   end
 
   for _, key in ipairs(Catalog.PALETTE) do
@@ -317,7 +341,7 @@ end
 function Skins.origin(key)
   applied()
 
-  return origins[key]
+  return origins[key] or (resolved[key] ~= nil and DEFAULT or nil)
 end
 
 function Skins.default(key)
@@ -346,25 +370,6 @@ end
 
 function Skins.isRegistered(name)
   return registered[name] ~= nil
-end
-
-local function discover()
-  if discovered then
-    return discovered
-  end
-
-  discovered = {}
-
-  for index = 1, GetNumAddOns() do
-    local folder = GetAddOnInfo(index)
-    local name = folder and Migration.metadata(folder, "X-EbonAPI-Skin")
-
-    if name and name ~= DEFAULT then
-      discovered[name] = folder
-    end
-  end
-
-  return discovered
 end
 
 local function known(name)

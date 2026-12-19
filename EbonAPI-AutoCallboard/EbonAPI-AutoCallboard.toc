@@ -19,7 +19,6 @@ Locales\esES.lua
 Language\Locale.lua
 Core\Core.lua
 Core\Appearance.lua
-Core\Commands.lua
 Core\Container.lua
 Core\Selections.lua
 Core\Routes.lua
@@ -40,7 +39,6 @@ Automation\Callboard.lua
 Automation\Board.lua
 Features\Share.lua
 Automation\Accept.lua
-UI\Help.lua
 Automation\Difficulty.lua
 Automation\Facade.lua
 Features\Builds.lua
@@ -52,7 +50,6 @@ UI\ControlFrame.lua
 UI\Settings.lua
 AutoCallboard.lua
 Problems\Callboard.lua
-Problems\Roll.lua
 Problems\Core.lua
 Problems\RouteCode.lua
 Problems\Routes.lua

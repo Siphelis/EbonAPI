@@ -223,8 +223,6 @@ local function GossipStride(values, count)
   return count
 end
 
-RT.RouteGossipStride = GossipStride
-
 local function packReturns(...)
   return select("#", ...), { ... }
 end

@@ -4,16 +4,18 @@ EbonAPI.JournalPilot = {}
 local JournalPilot = EbonAPI.JournalPilot
 local Problems = EbonAPI.Problems
 
-local type, pcall, tonumber = type, pcall, tonumber
+local type, pcall, tonumber, pairs, ipairs = type, pcall, tonumber, pairs, ipairs
+local find, match, gmatch = string.find, string.match, string.gmatch
 
 Problems.declare("EbonAPI", "EBONAPI", {
   ["JOURNAL.FILTER_ERROR"] = { class = "echec", key = "spellId" },
 })
 
 local preview, filter, originalDesign, originalGranted, originalLocked, originalAvailable, buildLine, slotsLine, previewBuild
-local previewWrapped, filterWrapped, buildWrapped, orbWrapped, designTraceWrapped = false, false, false, false, false
+local previewWrapped, filterWrapped, buildWrapped, orbWrapped = false, false, false, false
 local CURRENT_LINE = "echo_journal%.lua:%d+: in "
 local DEFINED_AT = "in function <[^>]-echo_journal%.lua:(%d+)>"
+local BUILD_DEFINED_AT = CURRENT_LINE .. "function <[^>]-echo_journal%.lua:(%d+)>"
 
 local function perkService()
   local root = ProjectEbonhold
@@ -34,7 +36,7 @@ end
 local function callerIsJournal()
   if type(debugstack) ~= "function" then return false end
   local trace = debugstack(3, 1, 0)
-  return type(trace) == "string" and string.find(trace, CURRENT_LINE) ~= nil
+  return type(trace) == "string" and find(trace, CURRENT_LINE) ~= nil
 end
 
 local function wrapDesign()
@@ -65,8 +67,7 @@ local function wrapAvailable()
 end
 
 local function foreignPreview()
-  if previewBuild ~= nil then return true end
-  return preview ~= nil
+  return previewBuild ~= nil or preview ~= nil
 end
 
 local function ownedForReal(spellId)
@@ -137,8 +138,8 @@ end
 
 local function fromLine(trace, wanted)
   if wanted == nil or type(trace) ~= "string" then return false end
-  if not string.find(trace, CURRENT_LINE) then return false end
-  for line in string.gmatch(trace, DEFINED_AT) do
+  if not find(trace, CURRENT_LINE) then return false end
+  for line in gmatch(trace, DEFINED_AT) do
     if tonumber(line) == wanted then return true end
   end
   return false
@@ -159,20 +160,12 @@ local function buildLocked(build)
   return locked
 end
 
-local function fromBuildItems(trace)
-  return fromLine(trace, buildLine)
-end
-
-local function fromSlotsRow(trace)
-  return previewBuild ~= nil and fromLine(trace, slotsLine)
-end
-
 local function wrapPerkGetter(original, fromBuild)
   return function(...)
     if not foreignPreview() or type(debugstack) ~= "function" then return original(...) end
     local trace = debugstack(2, 1, 0)
-    local items = fromBuildItems(trace)
-    if not items and not fromSlotsRow(trace) then return original(...) end
+    local items = fromLine(trace, buildLine)
+    if not items and not (previewBuild ~= nil and fromLine(trace, slotsLine)) then return original(...) end
     local built = fromBuild(items)
     if built == nil then return original(...) end
     return built
@@ -189,7 +182,7 @@ local function wrapDiscovered(original)
     if buildLine == nil and type(debugstack) == "function" then
       local trace = debugstack(2, 1, 0)
       if type(trace) == "string" then
-        local line = string.match(trace, "echo_journal%.lua:%d+: in function <[^>]-echo_journal%.lua:(%d+)>")
+        local line = match(trace, BUILD_DEFINED_AT)
         if line ~= nil then
           buildLine = tonumber(line)
           learned = true
@@ -205,7 +198,7 @@ local function wrapSlotsLearner(original)
     if slotsLine == nil and type(debugstack) == "function" then
       local trace = debugstack(2, 1, 0)
       if type(trace) == "string" then
-        local line = string.match(trace, DEFINED_AT)
+        local line = match(trace, DEFINED_AT)
         if line ~= nil then slotsLine = tonumber(line) end
       end
     end

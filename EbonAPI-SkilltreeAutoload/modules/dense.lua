@@ -66,6 +66,7 @@ local function RestorePE()
         ui.root:Hide()
         pcall(ui.chrome.HideTip, ui.chrome)
     end
+    EbonAPI.Ebonhold.ReturnSkillTreePieces()
 end
 
 -- Quitte l'écran dense. « hide » (fenêtre fermée) et toute raison non collante : retour à off ; « erreur » et
@@ -210,6 +211,7 @@ local function BuildPieces(root, built, surface, bottom)
     hud:SetAllPoints(surface)
     local Children
     local function Layer(frame, strata)
+        strata = frame.kitStrata or strata
         if frame:GetFrameStrata() ~= strata then frame:SetFrameStrata(strata) end
         Children(strata, frame:GetChildren())
     end
@@ -415,13 +417,7 @@ function Dense.Enable()
     local ok, res = pcall(function() Subscribe(); return EnableCore() end)
     enabling = false
     if not ok then
-        -- Écran dense caché et PE rendu AVANT toute remise à zéro, quel que soit le mode atteint.
-        local scroll = Scroll()
-        if scroll then scroll:Show() end
-        if ui then
-            pcall(ui.root.Hide, ui.root)
-            pcall(ui.chrome.HideTip, ui.chrome)
-        end
+        pcall(RestorePE)
         Fail(res)
         if ui and not ui.snap then ui = nil end   -- construction à moitié faite : on repart de zéro à la prochaine tentative
         return false

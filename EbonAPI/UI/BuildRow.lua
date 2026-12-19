@@ -7,7 +7,7 @@ local Kit = EbonAPI.Kit
 local Palette = EbonAPI.Palette
 
 local format, max, floor = string.format, math.max, math.floor
-local ipairs, pairs, type, tostring, tonumber = ipairs, pairs, type, tostring, tonumber
+local pairs, type, tostring, tonumber = pairs, type, tostring, tonumber
 
 local HEIGHT, DISC, ECHO, GAP, SLOTS = 50, 32, 22, 4, 6
 local DEFAULT_WIDTH = 1200

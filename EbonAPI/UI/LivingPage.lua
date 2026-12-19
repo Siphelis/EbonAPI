@@ -5,7 +5,7 @@ local LivingPage = {}
 EbonAPI.LivingPage = LivingPage
 
 local ipairs, pairs, type, rawget, _G = ipairs, pairs, type, rawget, _G
-local min, max, abs, exp, sin, cos, random, floor = math.min, math.max, math.abs, math.exp, math.sin, math.cos, math.random, math.floor
+local min, max, abs, exp, sin, cos, random = math.min, math.max, math.abs, math.exp, math.sin, math.cos, math.random
 local GetTime = GetTime
 
 local sheets = {}
@@ -293,13 +293,18 @@ local function shade(sheet, anchor, spec, front)
   if not texture then
     texture = keep(sheet, draw(front or sheet.fond, "Shade", "OVERLAY", 3))
     sheet.shades[anchor] = texture
+    anchor:HookScript("OnShow", function()
+      if sheets[active] == sheet then texture:Show() end
+    end)
+    anchor:HookScript("OnHide", function() texture:Hide() end)
   end
 
   texture:ClearAllPoints()
   texture:SetPoint("CENTER", anchor, "CENTER", 0, spec.y or 0)
   texture:SetSize(spec.width, spec.height)
   texture:SetAlpha(spec.alpha)
-  texture:Show()
+
+  if anchor:IsShown() then texture:Show() else texture:Hide() end
 end
 
 local function buildPrestige(sheet)

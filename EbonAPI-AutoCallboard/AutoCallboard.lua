@@ -4,15 +4,11 @@ local Core = AutoCallboardCore
 local RT = AutoCallboardRuntime
 
 local frame = CreateFrame("Frame")
-RT.eventFrame = frame
 RT.api:Track("Scheduler", frame)
 local characterProfileKey
 local state = RT.state
 
 local Log = RT.Log
-
-RT.controlCollapsedWidth = 404
-RT.controlCollapsedHeight = 44
 
 function RT.FlushQuestStateBackup()
   EbonAPIAutoCallboardQuestDB = nil
@@ -63,25 +59,31 @@ function RT.SetField(field, value)
   state[field] = value
   CommitStateChange()
 
-  if field == "targetName" then
-    RT.SetCallboardButtonText(value)
-  elseif field == "travelEnabled" then
+  if field == "travelEnabled" then
     RT.OnTravelEnabledChanged()
+    RT.LayoutPanel()
   elseif field == "travelAuto" then
     RT.OnTravelAutoChanged()
   elseif field == "questArrow" then
+    RT.OnPortalFollowChanged()
     RT.RefreshQuestArrow("setting")
+    RT.LayoutPanel()
   elseif field == "travelDefault" then
     RT.RefreshTravelSuggestion("setting", true)
   elseif field == "portalFollow" then
-    RT.RefreshTravelSuggestion("setting", true)
-  elseif field == "portalCount" then
-    RT.LayoutMainToolbar()
+    RT.OnPortalFollowChanged()
+    RT.RefreshPanel()
   elseif field == "autoCurrentInstanceQuest" then
     RT.currentInstanceQuestSignature = nil
 
     RT.InvalidateInstanceTarget()
     RT.RefreshCurrentInstanceQuestTarget("setting")
+  elseif field == "autoCurrentZoneQuest" then
+    RT.OnZoneMaybeChanged("setting")
+  end
+
+  if field == "autoCurrentInstanceQuest" or field == "autoCurrentZoneQuest" or field == "zoneAbandon" then
+    RT.RefreshPanel()
   end
 end
 
@@ -97,7 +99,10 @@ local TASKS = {
   { fn = function() return RT.WatchTravelSuggestion() end, every = 1 },
   { fn = function() return RT.WatchQuestArrow() end, every = 1 },
   { fn = function() return RT.ProcessRoutePlayback() end, every = 0.35 },
-  { fn = function() RT.RefreshBoardStatus() end, every = 1 },
+  { fn = function()
+    RT.RefreshBoardStatus()
+    RT.RefreshPanelStatus()
+  end, every = 1 },
 }
 
 RT.api:Tick("overlays", 0.5, RT.SyncOverlayFrameLevels)
@@ -189,10 +194,10 @@ local function CreateInterface()
     return
   end
 
-  RT.CreateCallboardButton()
+  RT.CreatePanel()
   RT.CreateMinimapButton()
   RT.ApplyEchoBar()
-  RT.InitSettingsAccess()
+  RT.RegisterOptions()
   RT.RestoreRouteWindow()
 end
 
@@ -338,6 +343,11 @@ EVENTS.ZONE_CHANGED_NEW_AREA = function()
   RT.InvalidatePlayerMap()
   RT.LayoutRouteArrow()
   RT.RefreshQuestArrow("ZONE_CHANGED_NEW_AREA")
+  RT.OnZoneMaybeChanged("zone")
+end
+
+EVENTS.PLAYER_CONTROL_GAINED = function()
+  RT.OnZoneMaybeChanged("landed")
 end
 
 EVENTS.PLAYER_ENTERING_WORLD = EVENTS.ZONE_CHANGED_NEW_AREA
@@ -350,6 +360,7 @@ EVENTS.ZONE_CHANGED_INDOORS = EVENTS.ZONE_CHANGED
 
 EVENTS.PLAYER_DEAD = function()
   RT.StopByDeath()
+  RT.LoadCollection(nil)
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
@@ -374,4 +385,5 @@ events:Listen("ZONE_CHANGED_NEW_AREA")
 events:Listen("PLAYER_ENTERING_WORLD")
 events:Listen("ZONE_CHANGED")
 events:Listen("PLAYER_DEAD")
+events:Listen("PLAYER_CONTROL_GAINED")
 pcall(events.Listen, events, "ZONE_CHANGED_INDOORS")

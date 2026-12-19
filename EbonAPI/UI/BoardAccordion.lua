@@ -11,7 +11,7 @@ local Ebonhold = EbonAPI.Ebonhold
 local Handle = EbonAPI.Handle
 
 local type, ipairs, pairs, pcall, setmetatable, tostring, error = type, ipairs, pairs, pcall, setmetatable, tostring, error
-local min, floor = math.min, math.floor
+local min = math.min
 local format, match = string.format, string.match
 local sort = table.sort
 

@@ -1,12 +1,8 @@
 local NS = SkillTreeAutoLoad
-
--- Presets livrés avec STAL : lecture seule, présentés comme des sauvegardes (voir NS.PresetsData).
 local Presets = {}
 NS.Presets = Presets
 
 local PREFIX = "preset:"
-
--- Les données sont lues à l'appel : l'ordre de chargement de presetsdata.lua ne compte pas.
 local function Source()
     return NS.PresetsData or { groups = {}, presets = {} }
 end
@@ -41,27 +37,29 @@ function Presets.Groups()
     end
     return groups
 end
-
--- Nœuds du preset + ses ancêtres au rang max (un nœud ne s'active que si ses parents sont au
--- rang max). Calcul au premier appel, quand la TalentDatabase est là ; mis en cache par preset.
 local closed = {}
+
+local function OwnRanks(preset)
+    local unpackNumbers = EbonAPI.Lib.unpackNumbers
+    local ids, ranks, own = unpackNumbers(preset.nodes), unpackNumbers(preset.ranks), {}
+    for i = 1, #ids do own[ids[i]] = ranks[i] end
+    return own
+end
 
 local function ClosedRanks(preset)
     local cached = closed[preset.id]
     if not cached then
-        local ranks = {}
-        for nodeId, rank in pairs(preset.nodes) do ranks[nodeId] = rank end
-        local added, count = NS.Plan.Ancestors(preset.nodes)
+        local own, ranks = OwnRanks(preset), {}
+        for nodeId, rank in pairs(own) do ranks[nodeId] = rank end
+        local added, count = NS.Plan.Ancestors(own)
         if added then
             for nodeId, rank in pairs(added) do ranks[nodeId] = rank end
             cached = { ranks = ranks, extra = count }
             closed[preset.id] = cached
         else
-            return ranks, 0 -- arbre pas encore chargé : on réessaie au prochain appel
+            return ranks, 0
         end
     end
-
-    -- Copie : l'appelant ne peut modifier ni la donnée livrée ni le cache.
     local copy = {}
     for nodeId, rank in pairs(cached.ranks) do copy[nodeId] = rank end
     return copy, cached.extra
@@ -98,8 +96,6 @@ function Presets.SetProgressive(presetId, enabled)
     NS.Data.SetPresetMode(preset.id, enabled)
     return true
 end
-
--- Même clé de monnaie que Cost.RankCost ; le nœud vient des définitions de Core.
 function Presets.NodeCurrency(nodeId)
     local defs = NS.Core.GetNodeDefs()
     local node = defs and defs[nodeId]

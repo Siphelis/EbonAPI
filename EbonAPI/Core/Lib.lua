@@ -296,7 +296,7 @@ function Lib.splitUtf8(body, budget, into)
   return into, count
 end
 
-local LZW_PIECE, LZW_OUT, LZW_JOIN = 512, 510, 66
+local LZW_PIECE, LZW_OUT = 512, 510
 local lzwAlpha, lzwDigit, lzwTwo, lzwChar = {}, {}, {}, {}
 local lzwBuf, lzwParts, lzwHead, lzwSib, lzwByte, lzwEntry = {}, {}, {}, {}, {}, nil
 local lzwNo, lzwNp = 0, 0
@@ -423,6 +423,31 @@ local function lzwEmit(code)
     lzwBits = lzwBits - 8
     lzwPut(low)
   end
+end
+
+function Lib.unpackNumbers(text)
+  local list, count = {}, 0
+  local divisor = 10 ^ byte(text, 1) / 10 ^ 48
+  local total, coded, weight = 0, 0, 1
+
+  for index = 2, len(text) do
+    local code = byte(text, index)
+
+    code = code - (code < 92 and 35 or 36)
+
+    if code < 45 then
+      coded = coded + code * weight
+      total = total + (coded % 2 == 0 and coded / 2 or -(coded + 1) / 2)
+      count = count + 1
+      list[count] = total / divisor
+      coded, weight = 0, 1
+    else
+      coded = coded + (code - 45) * weight
+      weight = weight * 45
+    end
+  end
+
+  return list, count
 end
 
 function Lib.lzwPack(text)

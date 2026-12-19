@@ -1,0 +1,30 @@
+## Interface: 30300
+## Title: EbonAPI - |cffb048f8EbonVault|r
+## Notes: Unified bags, bank, keyring and guild bank windows for EbonAPI.
+## Notes-frFR: Fenêtres unifiées des sacs, de la banque, du trousseau et de la banque de guilde pour EbonAPI.
+## Notes-deDE: Einheitliche Fenster für Taschen, Bank, Schlüsselbund und Gildenbank in EbonAPI.
+## Notes-esES: Ventanas unificadas de bolsas, banco, llavero y banco de hermandad para EbonAPI.
+## X-Part-Of: EbonAPI
+## Dependencies: EbonAPI
+## LoadOnDemand: 1
+## X-EbonAPI-Module: 1
+## X-EbonAPI-Name: EbonVault
+## SavedVariables: EbonVaultDB
+
+Init.lua
+locales\Core.lua
+locales\Frame.lua
+locales\Options.lua
+locales\Vault.lua
+locales\Guild.lua
+Search.lua
+Bags.lua
+Hooks.lua
+VaultRow.lua
+Vault.lua
+ExtVault.lua
+Frame.lua
+GuildSelection.lua
+GuildLog.lua
+GuildBank.lua
+Options.lua

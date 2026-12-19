@@ -1,4 +1,3 @@
-local ADDON_NAME = ...
 local Core = AutoCallboardCore
 local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime

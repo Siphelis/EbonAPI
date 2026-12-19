@@ -30,8 +30,6 @@ local PLAY_TIP = { tipTitle = "ROUTE_BUTTON_PLAY", tipBody = "ROUTE_BUTTON_PLAY_
 local PLAY_STOP_TIP = { tipTitle = "ROUTE_BUTTON_PLAY_STOP", tipBody = "ROUTE_BUTTON_PLAY_STOP_TOOLTIP" }
 local SKIP_TIP = { tipTitle = "ROUTE_BUTTON_SKIP", tipBody = "ROUTE_BUTTON_SKIP_TOOLTIP" }
 
-RT.ROUTE_ICONS = { record = ICON_RECORD, play = ICON_PLAY, skip = ICON_SKIP, stop = ICON_STOP, loop = ICON_LOOP }
-
 local routeWindow
 local rows = {}
 local rowList

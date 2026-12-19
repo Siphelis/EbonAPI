@@ -17,8 +17,10 @@ local function clock()
   return (type(time) == "function" and time()) or 0
 end
 
+local DEFAULTS = { character = { session = 0 } }
+
 local function scope()
-  return DB.store("EbonAPI", { character = { session = 0 } }).char
+  return DB.store("EbonAPI", DEFAULTS).char
 end
 
 function Session.begin()

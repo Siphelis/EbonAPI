@@ -4,13 +4,17 @@ EbonAPI.Toolbelt = {}
 local Toolbelt = EbonAPI.Toolbelt
 local Lib = EbonAPI.Lib
 
-local type, tonumber, pairs = type, tonumber, pairs
+local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
 local GetContainerNumSlots, GetContainerItemInfo = GetContainerNumSlots, GetContainerItemInfo
 local GetContainerItemID, GetItemInfo = GetContainerItemID, GetItemInfo
 local GetAuctionItemClasses = GetAuctionItemClasses
 
-local CLASS_IDS = { 2, 4, 1, 0, 16, 7, 6, 11, 9, 3, 15 }
-local classByName, questName
+local QUEST, TOMES, MISC = 12, 100, 15
+local CLASS_IDS = { 2, 4, 1, 0, 16, 7, 6, 11, 9, 3, MISC, QUEST }
+local FAMILIES = { 2, 4, 0, 7, 3, 9, TOMES, QUEST, MISC }
+local classByName
+local isFamily = {}
+for _, classID in pairs(FAMILIES) do isFamily[classID] = true end
 
 local function peLoaded()
   return EbonAPI.Ebonhold.Service("ToolbeltService") ~= nil
@@ -29,8 +33,32 @@ local function classTable()
   for index, classID in pairs(CLASS_IDS) do
     if names[index] then classByName[names[index]] = classID end
   end
-  questName = names[12]
   return classByName
+end
+
+local function classOf(itemType)
+  return classTable()[itemType] or MISC
+end
+
+function Toolbelt.ItemClass(item)
+  if item == nil then return nil end
+  local _, _, _, _, _, itemType = GetItemInfo(item)
+  if not itemType then return nil end
+  return classOf(itemType)
+end
+
+function Toolbelt.Families()
+  return FAMILIES
+end
+
+function Toolbelt.Family(itemID, classID)
+  if EbonAPI.EchoCatalog.TomeEcho(itemID) then return TOMES end
+  if classID == nil then classID = Toolbelt.ItemClass(itemID) end
+  return isFamily[classID] and classID or MISC
+end
+
+function Toolbelt.ClassName(classID)
+  return EbonAPI.L["ITEM_CLASS_" .. classID] or tostring(classID)
 end
 
 function Toolbelt.Owned(tool)
@@ -55,7 +83,7 @@ end
 function Toolbelt.BagItems()
   local items = {}
   if type(GetContainerNumSlots) ~= "function" then return items end
-  local classes, byId = classTable(), {}
+  local byId = {}
 
   for bag = 0, 4 do
     for slot = 1, (GetContainerNumSlots(bag) or 0) do
@@ -68,10 +96,11 @@ function Toolbelt.BagItems()
         else
           local _, _, quality, level, _, itemType, _, _, equipLoc, _, price = GetItemInfo(itemID)
           if quality and quality < 5 and price and price > 0 then
+            local classID = classOf(itemType)
             entry = {
               itemID = itemID, count = count or 1, quality = quality,
-              classID = classes[itemType] or 15, price = price,
-              quest = itemType == questName,
+              classID = classID, price = price,
+              quest = classID == QUEST,
               level = level, equipLoc = equipLoc,
             }
             byId[itemID] = entry
@@ -148,6 +177,46 @@ function Toolbelt.SetOpener(tool, fn)
   if tool ~= ANVIL and not PANELS[tool] then return end
   openers[tool] = type(fn) == "function" and fn or nil
   if tool == ANVIL then attachAnvil() else attach(tool) end
+end
+
+function Toolbelt.Toggle(tool)
+  if not PANELS[tool] then return false end
+  local opener = openers[tool]
+  if opener then return (pcall(opener)) end
+  local panel = _G[PANELS[tool]]
+  if type(panel) ~= "table" or type(panel.IsShown) ~= "function" then return false end
+  if panel:IsShown() then panel:Hide() else panel:Show() end
+  return true
+end
+
+local seller
+
+function Toolbelt.SetSeller(spec)
+  if spec ~= nil and (type(spec) ~= "table" or type(spec.preview) ~= "function" or type(spec.sell) ~= "function") then
+    error("EbonAPI.Toolbelt.SetSeller expects { preview = function, sell = function } or nil", 2)
+  end
+  seller = spec
+end
+
+function Toolbelt.EbonholdSellPreview()
+  local fn = EbonAPI.Ebonhold.ServiceFunction("ToolbeltService", "GetSellPreview")
+  if not fn then return nil end
+  local count, copper = fn()
+  return tonumber(count) or 0, tonumber(copper) or 0
+end
+
+function Toolbelt.EbonholdSell()
+  return EbonAPI.Actions.SellToolbeltItems()
+end
+
+function Toolbelt.SellPreview()
+  if seller then return seller.preview() end
+  return Toolbelt.EbonholdSellPreview()
+end
+
+function Toolbelt.Sell()
+  if seller then return seller.sell() end
+  return Toolbelt.EbonholdSell()
 end
 
 if type(CreateFrame) == "function" then

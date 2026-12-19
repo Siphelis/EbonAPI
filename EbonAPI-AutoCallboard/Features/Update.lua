@@ -1,34 +1,28 @@
 local RT = AutoCallboardRuntime
 
-RT.updateUrl = "https://github.com/Siphelis/autocallboard/releases/latest"
-RT.licenseUrl = "https://github.com/Siphelis/autocallboard/blob/main/LICENSE"
-
-local function RefreshNotice()
-  RT.RefreshUpdateNotice()
-end
-
 function RT.GetAvailableUpdate()
   return RT.api:AvailableUpdate()
 end
 
 function RT.OpenUpdatePage()
-  if RT.OpenLink(RT.updateUrl) then
+  local url = RT.api:Link()
+
+  if RT.OpenLink(url) then
     return true
   end
 
-  RT.api:Report(RT.api:Problem("UPDATE.OPEN_LINK_FAILED", { url = RT.updateUrl }))
-  RT.ShowAddonHelp("about")
+  RT.api:Report(RT.api:Problem("UPDATE.OPEN_LINK_FAILED", { url = url }))
 
   return false
 end
 
 local function OnUpdateAvailable(_, name)
   if name == "AutoCallboard" and RT.api:IsReady() then
-    RefreshNotice()
+    RT.RefreshUpdateNotice()
   end
 end
 
 function RT.InitVersionWatch()
   RT.api:On("UPDATE_AVAILABLE", OnUpdateAvailable)
-  RT.api:On("READY", RefreshNotice)
+  RT.api:On("READY", function() RT.RefreshUpdateNotice() end)
 end

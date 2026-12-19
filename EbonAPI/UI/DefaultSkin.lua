@@ -426,6 +426,27 @@ EbonAPI:RegisterSkin("Azeroth", {
   gamemenu = { gap = 1 },
   art = { game = true, parchment = true },
 
+  iconTabs = {
+    cell = { size = 40, gap = 1 },
+    icon = { size = 32 },
+    small = { cell = { size = 28, gap = 2 }, icon = { size = 22 } },
+    disabled = { tint = 0.6 },
+    mark = {
+      blend = "ADD",
+      selected = { texture = "Interface\\QuestFrame\\UI-QuestLogTitleHighlight", color = "selected" },
+      hover = { texture = "Interface\\QuestFrame\\UI-QuestLogTitleHighlight", color = "selected" },
+    },
+  },
+  tabRow = {
+    height = 22, first = { inset = 4 }, gap = 2, pad = 12, edge = 1,
+    mark = { drop = 1 },
+    frame = { rest = 0x595959, mark = 0xE6BF4D },
+  },
+  itemCell = {
+    height = 48, pad = 5, icon = { size = 36, gap = 8 }, border = { size = 1 }, cost = { size = 20, coin = 14, gap = 4, spacing = 8 },
+    stock = { inset = 2 }, count = { inset = 2 }, fill = { alpha = 0.85 }, dimmed = { color = "danger" },
+  },
+
   nav = {
     width = 175,
     inset = 10,
@@ -649,10 +670,8 @@ EbonAPI:RegisterSkin("Azeroth", {
       tabs = { "Echoes", "SkillTree", "Transmog", "Mounts", "Companions", "Prestige" },
     },
     dense = {
-      pad = 4, gap = 4, zoomMargin = 8, hubSize = 96, minimapIdleAlpha = 1,
-      hubMax = 12, hubAuraMargin = 1.25, hubAuraOwn = 0.45, hubAuraOther = 0.16,
-      hubIconScale = 0.94, hubRingScale = 1.12, hubRadius = 400, hubKey = "heading",
-      centerIcon = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01", centerGlow = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", hubAura = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_aura", hubRing = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring",
+      pad = 4, gap = 4, zoomMargin = 8, minimapIdleAlpha = 1, hubKey = "heading",
+      centerIcon = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01", hubRing = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring",
       hubIcon = "Interface\\TargetingFrame\\UI-Classes-Circles", currencyAsh = "Interface\\Icons\\inv_soulash", currencyShard = "Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost", currencyEssence = "Interface\\Icons\\inv_misc_supersoulash",
       currencyArtisan = "Interface\\Icons\\ability_argus_soulbombdebufflarge", nodePx = 2, hubPx = 4, maxDots = 8,
       dotStep = 3, dotMin = 1.5, linkKey = "borderDim", linkLitKey = "success",
@@ -687,6 +706,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     bar = { color = "card", border = "borderDim" },
     header = 30,
     control = 22,
+    version = { font = "small", color = "muted", alpha = 0.85, gap = 6, y = 0 },
     search = { icon = "Interface\\Common\\UI-Searchbox-Icon" },
     icon = {
       size = 32, inset = 2, trim = 0.08,

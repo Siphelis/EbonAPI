@@ -31,8 +31,6 @@ local SKINS = {
     path = [[SPELLS\HOLIDAYS\Valentines_CupidsArrow_Missle.m2]], scale = 22.5, facing = MODEL_HALF_TURN, pivot = -0.2, span = 1.974 },
 }
 
-Core.arrowSkins = SKINS
-
 function Core.arrowSkinCount()
   return #(SKINS)
 end

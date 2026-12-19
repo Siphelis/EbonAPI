@@ -176,10 +176,6 @@ function Bridge.GetServerNodes()
     return serverNodes
 end
 
-function Bridge.GetServerPools()
-    return serverPools
-end
-
 function Bridge.GetServerBalance()
     return serverSpendable, serverCommitted
 end

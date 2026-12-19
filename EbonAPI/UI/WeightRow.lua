@@ -1,7 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.WeightRow = {}
 
-local WeightRow = EbonAPI.WeightRow
 local Bricks, Kit = EbonAPI.Bricks, EbonAPI.Kit
 
 local format, max, min, floor = string.format, math.max, math.min, math.floor

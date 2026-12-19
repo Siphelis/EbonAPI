@@ -530,7 +530,7 @@ function QueueGroups.build(parent, opts)
 
   local function paintFlow(self, line, item, st, width)
     local f = line.flow or makeFlow(line)
-    local fl, gr = item.flow, item.g
+    local fl = item.flow
     local row = fl.row
     local isHot = hot(self, item)
     local waitLevel = QP.level(fl.age, QP.LIMITS.wait)

@@ -14,36 +14,30 @@ local ALIASES = {
 
 Locale.BASE_LANGUAGE = BASE_LANGUAGE
 
-local registries = {}
 local tables = {}
+local untranslated = {}
 local activeLanguage = BASE_LANGUAGE
 
-local function fill(owner)
-  local registry = registries[owner]
-  local L = tables[owner]
+local function mergeActive(owner, entries)
+  local L, missing = tables[owner], untranslated[owner]
 
-  if not registry or not L then return end
-
-  for key in pairs(L) do
-    L[key] = nil
+  for key, value in pairs(entries) do
+    L[key] = value
+    missing[key] = nil
   end
+end
 
-  for i = 1, activeLanguage ~= BASE_LANGUAGE and 2 or 1 do
-    local source = registry[i == 1 and BASE_LANGUAGE or activeLanguage]
+local function mergeBase(owner, entries)
+  local L, missing = tables[owner], untranslated[owner]
 
-    if type(source) == "table" then
-      for key, value in pairs(source) do
-        L[key] = value
-      end
+  for key, value in pairs(entries) do
+    if L[key] == nil or missing[key] then
+      L[key] = value
+      missing[key] = true
     end
   end
 end
 
-local function fillAll()
-  for owner in pairs(registries) do
-    fill(owner)
-  end
-end
 function Locale.register(owner, translations)
   if type(owner) ~= "string" then
     error("EbonAPI: Locale.register expects an addon name, got " .. type(owner), 2)
@@ -54,30 +48,16 @@ function Locale.register(owner, translations)
       .. type(translations), 2)
   end
 
-  local registry = registries[owner]
-
-  if not registry then
-    registry = {}
-    registries[owner] = registry
+  if not tables[owner] then
     tables[owner] = {}
+    untranslated[owner] = {}
   end
 
-  for code, entries in pairs(translations) do
-    if type(entries) == "table" then
-      local existing = registry[code]
+  local translated, base = translations[activeLanguage], translations[BASE_LANGUAGE]
 
-      if type(existing) ~= "table" then
-        existing = {}
-        registry[code] = existing
-      end
+  if type(translated) == "table" then mergeActive(owner, translated) end
 
-      for key, value in pairs(entries) do
-        existing[key] = value
-      end
-    end
-  end
-
-  fill(owner)
+  if activeLanguage ~= BASE_LANGUAGE and type(base) == "table" then mergeBase(owner, base) end
 
   return tables[owner]
 end
@@ -88,22 +68,6 @@ end
 
 function Locale.current()
   return activeLanguage
-end
-
-local function isAvailable(code)
-  for _, registry in pairs(registries) do
-    if registry[code] then return true end
-  end
-
-  return false
-end
-
-local function canonical(code)
-  if type(code) ~= "string" or isAvailable(code) then
-    return code
-  end
-
-  return ALIASES[code] or code
 end
 
 function EbonAPI:GetLanguage()
@@ -126,16 +90,15 @@ function Locale.bind(owner, widget, key)
   return widget
 end
 
-Locale.register("EbonAPI", EbonAPILocales or {})
+local shipped = EbonAPILocales or {}
+local clientLanguage = GetLocale and GetLocale() or BASE_LANGUAGE
 
-local clientLanguage = canonical(GetLocale and GetLocale() or BASE_LANGUAGE)
+if shipped[clientLanguage] == nil then clientLanguage = ALIASES[clientLanguage] or clientLanguage end
 
-if isAvailable(clientLanguage) then
-  activeLanguage = clientLanguage
-  fillAll()
-end
+if shipped[clientLanguage] then activeLanguage = clientLanguage end
 
-EbonAPI.L = tables["EbonAPI"]
+EbonAPI.L = Locale.register("EbonAPI", shipped)
+EbonAPILocales = nil
 
 function Handle:Locale(translations)
   return Locale.register(self.addonName, translations)

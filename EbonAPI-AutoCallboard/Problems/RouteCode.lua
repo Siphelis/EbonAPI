@@ -19,9 +19,6 @@ RT.api:Problems("ACB", {
   ["LIBRARY.REJECTED"] = { class = "rejet", key = "reason" },
   ["LIBRARY.FULL"] = { class = "echec" },
   ["LIBRARY.REPAIRED"] = { class = "reparation", key = "field" },
-  ["QUESTCODE.EMPTY"] = { class = "echec" },
-  ["QUESTCODE.NO_MARKER"] = { class = "echec" },
-  ["QUESTCODE.LINES_SKIPPED"] = { class = "partiel" },
   ["QUESTCODE.KEY_MISSING"] = { class = "rejet" },
 })
 
@@ -45,9 +42,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_LIBRARY_REJECTED = "a route library entry was refused (reason: {reason}): \"{sample}\". The entry was ignored.",
     PROBLEM_LIBRARY_FULL = "the route library is full ({entries} entries, limit {limit}): the new route was not added to the known routes.",
     PROBLEM_LIBRARY_REPAIRED = "the route library was repaired: {after} of {before} entries were kept, the others were invalid or beyond the limit and were removed.",
-    PROBLEM_QUESTCODE_EMPTY = "nothing was imported: the text is empty ({length} characters). Paste the exported list of quests.",
-    PROBLEM_QUESTCODE_NO_MARKER = "nothing was imported: the text is not an exported list of quests. It has {lines} lines and starts with \"{first}\". Paste the whole text from the export, including its first line.",
-    PROBLEM_QUESTCODE_LINES_SKIPPED = "{skipped} lines were not imported: {fields} had too few fields and {invalid} had no usable quest. The first one is line {line}. The other lines were imported.",
     PROBLEM_QUESTCODE_KEY_MISSING = "the quest \"{title}\" was not merged into the known quests: it has no identifier and no usable title.",
   },
   frFR = {
@@ -69,9 +63,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_LIBRARY_REJECTED = "une entrée de la bibliothèque de parcours a été refusée (motif : {reason}) : « {sample} ». L'entrée a été ignorée.",
     PROBLEM_LIBRARY_FULL = "la bibliothèque de parcours est pleine ({entries} entrées, limite {limit}) : le nouveau parcours n'a pas été ajouté aux parcours connus.",
     PROBLEM_LIBRARY_REPAIRED = "la bibliothèque de parcours a été réparée : {after} entrées sur {before} ont été gardées, les autres étaient invalides ou au-delà de la limite et ont été retirées.",
-    PROBLEM_QUESTCODE_EMPTY = "rien n'a été importé : le texte est vide ({length} caractères). Collez la liste de quêtes exportée.",
-    PROBLEM_QUESTCODE_NO_MARKER = "rien n'a été importé : le texte n'est pas une liste de quêtes exportée. Il compte {lines} lignes et commence par « {first} ». Collez le texte entier de l'export, première ligne comprise.",
-    PROBLEM_QUESTCODE_LINES_SKIPPED = "{skipped} lignes n'ont pas été importées : {fields} avaient trop peu de champs et {invalid} ne contenaient aucune quête utilisable. La première est la ligne {line}. Les autres lignes ont été importées.",
     PROBLEM_QUESTCODE_KEY_MISSING = "la quête « {title} » n'a pas été fusionnée dans les quêtes connues : elle n'a ni identifiant ni titre utilisable.",
   },
   deDE = {
@@ -93,9 +84,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_LIBRARY_REJECTED = "Ein Eintrag der Routenbibliothek wurde abgelehnt (Grund: {reason}): \"{sample}\". Der Eintrag wurde ignoriert.",
     PROBLEM_LIBRARY_FULL = "Die Routenbibliothek ist voll ({entries} Einträge, Grenzwert {limit}): Die neue Route wurde den bekannten Routen nicht hinzugefügt.",
     PROBLEM_LIBRARY_REPAIRED = "Die Routenbibliothek wurde repariert: {after} von {before} Einträgen wurden behalten, die anderen waren ungültig oder über dem Grenzwert und wurden entfernt.",
-    PROBLEM_QUESTCODE_EMPTY = "Es wurde nichts importiert: Der Text ist leer ({length} Zeichen). Fügen Sie die exportierte Questliste ein.",
-    PROBLEM_QUESTCODE_NO_MARKER = "Es wurde nichts importiert: Der Text ist keine exportierte Questliste. Er hat {lines} Zeilen und beginnt mit \"{first}\". Fügen Sie den ganzen Text des Exports ein, einschließlich der ersten Zeile.",
-    PROBLEM_QUESTCODE_LINES_SKIPPED = "{skipped} Zeilen wurden nicht importiert: {fields} hatten zu wenige Felder und {invalid} enthielten keine verwendbare Quest. Die erste ist Zeile {line}. Die anderen Zeilen wurden importiert.",
     PROBLEM_QUESTCODE_KEY_MISSING = "Die Quest \"{title}\" wurde nicht in die bekannten Quests übernommen: Sie hat weder eine Kennung noch einen verwendbaren Titel.",
   },
   esES = {
@@ -117,9 +105,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_LIBRARY_REJECTED = "Se rechazó una entrada de la biblioteca de rutas (motivo: {reason}): \"{sample}\". La entrada se ignoró.",
     PROBLEM_LIBRARY_FULL = "La biblioteca de rutas está llena ({entries} entradas, límite {limit}): la nueva ruta no se añadió a las rutas conocidas.",
     PROBLEM_LIBRARY_REPAIRED = "Se reparó la biblioteca de rutas: se conservaron {after} de {before} entradas, las demás eran inválidas o superaban el límite y se quitaron.",
-    PROBLEM_QUESTCODE_EMPTY = "No se importó nada: el texto está vacío ({length} caracteres). Pegue la lista de misiones exportada.",
-    PROBLEM_QUESTCODE_NO_MARKER = "No se importó nada: el texto no es una lista de misiones exportada. Tiene {lines} líneas y empieza por \"{first}\". Pegue el texto entero de la exportación, con su primera línea.",
-    PROBLEM_QUESTCODE_LINES_SKIPPED = "No se importaron {skipped} líneas: {fields} tenían muy pocos campos y {invalid} no contenían ninguna misión utilizable. La primera es la línea {line}. Las demás líneas se importaron.",
     PROBLEM_QUESTCODE_KEY_MISSING = "La misión \"{title}\" no se fusionó con las misiones conocidas: no tiene identificador ni título utilizable.",
   },
 })

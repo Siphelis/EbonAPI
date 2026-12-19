@@ -1,7 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.EchoTile = {}
 
-local EchoTile = EbonAPI.EchoTile
 local Bricks = EbonAPI.Bricks
 local Kit = EbonAPI.Kit
 local Palette = EbonAPI.Palette

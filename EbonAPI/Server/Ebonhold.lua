@@ -654,6 +654,207 @@ function Ebonhold.TalentDatabase()
   return nil, lack("TalentDatabase")
 end
 
+local RING_SLACK = 1.1
+local well, lent = {}, {}
+
+local function canvasUnit()
+  local tree = service("SkillTree")
+  local toCanvas = tree and tree.ToCanvas
+
+  if type(toCanvas) ~= "function" then return nil end
+
+  local x0, y0 = toCanvas(0, 0)
+  local x1 = toCanvas(1, 0)
+  local _, y1 = toCanvas(0, 1)
+
+  if x1 == x0 or y1 == y0 then return nil end
+
+  return x1 - x0, y1 - y0
+end
+
+local function wellTiers()
+  local tree = service("SkillTree")
+  local tiers = tree and tree.InfiniteTiers
+
+  if type(tiers) == "table" and type(tiers.CENTRE) == "table" then return tiers end
+end
+
+local function wellShape()
+  local body = Ebonhold.Frame("skillTreeSoulAshWell")
+  local tiers, db = wellTiers(), Ebonhold.TalentDatabase()
+  local unit, rise = canvasUnit()
+
+  if not (body and tiers and db and unit) then return nil end
+
+  if well.body == body then return well end
+
+  local _, _, _, left, top = body:GetPoint(1)
+  local ring, x, y = {}
+
+  if not top then return nil end
+
+  for _, node in ipairs(db[0].nodes) do
+    if tiers.CENTRE[node.id] then
+      local button = not x and Ebonhold.Frame("skillTreeNode" .. node.id)
+
+      ring[#ring + 1] = node
+
+      if button and button._cx and button._cy then
+        x, y = node.x + (left - button._cx) / unit, node.y + (top - button._cy) / rise
+      end
+    end
+  end
+
+  if not x then return nil end
+
+  local near, inner = math.huge, {}
+
+  local function reach(node) return math.sqrt((node.x - x) ^ 2 + (node.y - y) ^ 2) end
+
+  for _, node in ipairs(ring) do
+    near = math.min(near, reach(node))
+  end
+
+  for _, node in ipairs(ring) do
+    if reach(node) <= near * RING_SLACK then inner[#inner + 1] = node.id end
+  end
+
+  well.body, well.x, well.y, well.radius, well.inner = body, x, y, body:GetWidth() / 2 / unit, inner
+
+  return well
+end
+
+local function descend(frame, root, list)
+  for _, child in ipairs({ frame:GetChildren() }) do
+    list[child] = child:GetFrameLevel() - root
+    descend(child, root, list)
+  end
+
+  return list
+end
+
+local function settle(piece, base)
+  piece.frame:SetFrameLevel(base)
+
+  for child, offset in pairs(piece.children) do
+    child:SetFrameLevel(base + offset)
+  end
+end
+
+local function forward(piece, field)
+  return function(_, button)
+    if piece.out and piece[field] then piece[field](button) end
+  end
+end
+
+local function hookMouse(piece, frame)
+  if piece.hooked[frame] then return end
+
+  piece.hooked[frame] = true
+  frame:HookScript("OnMouseDown", piece.down)
+  frame:HookScript("OnMouseUp", piece.up)
+end
+
+local function lend(frame, parent, x, y, scale, base, press, release)
+  local piece = lent[frame]
+
+  if not piece then
+    piece = { frame = frame, hooked = {} }
+    piece.down, piece.up = forward(piece, "press"), forward(piece, "release")
+    lent[frame] = piece
+  end
+
+  if not piece.out then
+    local home = frame:GetParent()
+    local point, anchor, relative, left, top = frame:GetPoint(1)
+
+    piece.children = descend(frame, frame:GetFrameLevel(), {})
+    piece.home = { parent = home, point = point, anchor = anchor, relative = relative, left = left, top = top,
+      rise = frame:GetFrameLevel() - home:GetFrameLevel(), strata = frame:GetFrameStrata(), scale = frame:GetScale() }
+    piece.out = true
+    hookMouse(piece, frame)
+
+    for child in pairs(piece.children) do
+      hookMouse(piece, child)
+    end
+  end
+
+  if frame:GetParent() ~= parent then
+    frame:SetParent(parent)
+    frame:SetFrameStrata(parent:GetFrameStrata())
+  end
+
+  piece.press, piece.release = press, release
+  frame:SetScale(scale)
+  frame:ClearAllPoints()
+  frame:SetPoint("CENTER", parent, "TOPLEFT", x / scale, -y / scale)
+  settle(piece, base)
+
+  return true
+end
+
+function Ebonhold.SkillTreeUnit()
+  local unit = canvasUnit()
+
+  if not unit then return nil, lack("SkillTree.ToCanvas") end
+
+  return unit
+end
+
+function Ebonhold.SkillTreeMaximized()
+  local db = rawget(_G, "ProjectEbonholdDB")
+
+  return type(db) == "table" and db.skillTreeMaximized and true or false
+end
+
+function Ebonhold.SoulAshWell()
+  local shape = wellShape()
+
+  if not shape then return nil, lack("skillTreeSoulAshWell") end
+
+  return shape.x, shape.y, shape.radius, shape.inner
+end
+
+function Ebonhold.SoulAshWellFull()
+  local sigil = well.body and well.body.sigil
+
+  return type(sigil) == "table" and sigil:IsShown() and true or false
+end
+
+function Ebonhold.ClassMaxed(classId)
+  local tiers = wellTiers()
+
+  return tiers and type(tiers.ClassMaxed) == "function" and tiers.ClassMaxed(classId) and true or false
+end
+
+function Ebonhold.LendSoulAshWell(parent, x, y, scale, base, press, release)
+  local shape = wellShape()
+
+  return shape and lend(shape.body, parent, x, y, scale, base, press, release) or false
+end
+
+function Ebonhold.LendClassHub(classId, parent, x, y, scale, base, press, release)
+  local hub = Ebonhold.Frame("skillTreeClassHub" .. classId)
+
+  return hub and lend(hub, parent, x, y, scale, base, press, release) or false
+end
+
+function Ebonhold.ReturnSkillTreePieces()
+  for frame, piece in pairs(lent) do
+    if piece.out then
+      local home = piece.home
+
+      piece.out, piece.press, piece.release = false, nil, nil
+      frame:SetParent(home.parent)
+      frame:SetFrameStrata(home.strata)
+      frame:SetScale(home.scale)
+      frame:ClearAllPoints()
+      frame:SetPoint(home.point, home.anchor, home.relative, home.left, home.top)
+      settle(piece, home.parent:GetFrameLevel() + home.rise)
+    end
+  end
+end
+
 function Ebonhold.Utils()
   local utils = _G.utils
 

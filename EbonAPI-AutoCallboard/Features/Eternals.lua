@@ -2,7 +2,6 @@ local Core = AutoCallboardCore
 local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 local Error = RT.Error
-local Log = RT.Log
 
 local BUTTON_NAME = "AutoCallboardEternalButton"
 local DEFAULT_BINDING = "CTRL-W"
@@ -315,12 +314,6 @@ local function MatchSpell(spellName, spellID)
   end
 
   return nil
-end
-
-function RT.RefreshEternalLabels()
-  if pending and button then
-    button:SetText(string.format(L.ETERNALS_BUTTON_STATUS, GetBinding(), EntryLabel(pending.entry), pending.step))
-  end
 end
 
 local function FindQuestInLog(questID, title, preferredIndex)

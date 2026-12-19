@@ -93,7 +93,9 @@ local function check(option, path, seen, has)
   end
 
   if option.dock ~= nil then
-    if option.dock ~= "bottom" then return mistyped(where, "dock", option.dock, '"bottom"') end
+    if option.dock ~= "bottom" and option.dock ~= "center" then
+      return mistyped(where, "dock", option.dock, '"bottom" or "center"')
+    end
 
     if kind == "group" then return where .. " (group) cannot have a dock" end
   end

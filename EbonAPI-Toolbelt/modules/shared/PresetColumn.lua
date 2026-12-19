@@ -7,13 +7,11 @@ C.WIDTH = 48
 C.HEIGHT = 284
 C.ICON = 36
 C.PITCH = 40
-C.VISIBLE = 5
 C.LEFT_X = 12
 C.TOP_Y = 96
 C.LIST_TOP = 104
 C.LIST_BOTTOM = 300
 C.SEP_TOP = 68
-C.SEP_BOTTOM = 380
 C.ADD_TOP = 340
 
 C.CLASS_ICON = {
@@ -29,6 +27,7 @@ C.CLASS_ICON = {
     [11] = "Interface\\Icons\\INV_Misc_Quiver_03",
     [5] = "Interface\\Icons\\INV_Misc_Dust_02",
     [15] = "Interface\\Icons\\INV_Misc_Gear_01",
+    [100] = "Interface\\Icons\\inv_10_inscription2_book2_color3",
 }
 
 local TOP = C.LIST_TOP - C.TOP_Y
@@ -43,7 +42,6 @@ local SEP_Y = C.SEP_TOP - C.TOP_Y
 local SWITCH = "Interface\\AddOns\\EbonAPI-Toolbelt\\media\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FLAT = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
-local ROUND = { bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } }
 local counter = 0
 local windows = {}
 
@@ -76,7 +74,7 @@ local FRAME_PARTS = {
 
 local function Frame(f, icon)
     for i = 1, #FRAME_PARTS do
-        local level, file, fileW, fileH, sx, sy, sw, sh, x, y, w, h, tile, layer = unpack(FRAME_PARTS[i])
+        local level, file, fileW, fileH, sx, sy, _, _, x, y, w, h, tile, layer = unpack(FRAME_PARTS[i])
         local left, top = math.max(x, 0), math.max(y, 0)
         local right, bottom = math.min(x + w, FRAME_W), math.min(y + h, FRAME_H)
         local part = f:CreateTexture(nil, layer or "BACKGROUND", nil, level)
@@ -261,44 +259,6 @@ function C.TypeRow(t, id, y, rowH, iconSize, text)
     return icon, fs
 end
 
-local SEGMENT = { commun = { 255, 255, 255 }, mediocre = { 157, 157, 157 }, inhabituel = { 30, 255, 0 }, rare = { 0, 112, 221 }, epique = { 163, 53, 238 } }
-
-function C.Segment(parent, x, y, w, h, color, label, quality)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(w, h)
-    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local fill = SEGMENT[quality or "commun"]
-    Plate(b, FLAT, fill, 1, BLACK)
-    local t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    t:SetPoint("CENTER", b, "CENTER", 0, 0)
-    if label then t:SetText(label) end
-    b.label = t
-    local function Tint()
-        local q = quality or "commun"
-        if not b.checked then
-            t:SetTextColor(0.6, 0.6, 0.6)
-            t:SetShadowOffset(1, -1)
-        elseif q == "rare" or q == "epique" then
-            t:SetTextColor(1, 1, 1)
-            t:SetShadowOffset(1, -1)
-        else
-            t:SetTextColor(0.08, 0.08, 0.08)
-            t:SetShadowOffset(0, 0)
-        end
-    end
-    b.checked = true
-    Tint()
-    function b:SetChecked(v)
-        self.checked = v and true or false
-        Plate(self, FLAT, fill, self.checked and 1 or 46 / 255, BLACK)
-        Tint()
-    end
-    function b:GetChecked()
-        return self.checked
-    end
-    return b
-end
-
 local TAB_EDGE = {
     bgFile = "Interface\\Buttons\\WHITE8X8",
     edgeFile = "Interface\\Buttons\\WHITE8X8",
@@ -322,27 +282,6 @@ function C.Tab(parent, w, h, x, y)
     b:SetBackdrop(TAB_EDGE)
     C.TabLook(b, false)
     return b
-end
-
-function C.Token(parent, x, y, w, label, onClick)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(w, 22)
-    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    Plate(b, ROUND, { 41, 33, 18 }, 1, GOLD_FILL)
-    local t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    t:SetPoint("CENTER", b, "CENTER", 0, 0)
-    if label then t:SetText(label) end
-    b.label = t
-    if onClick then b:SetScript("OnClick", onClick) end
-    return b
-end
-
-function C.DangerZone(parent, x, y)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(368, 74)
-    f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    Plate(f, ROUND, { 208, 48, 48 }, 26 / 255, { 208, 48, 48 }, 178 / 255)
-    return f
 end
 
 function C.EditPreset(name, icon, onAccept)

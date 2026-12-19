@@ -164,35 +164,6 @@ function Parameters.setStatusShown(name, value)
   return true
 end
 
-local function toggle(key, title, off)
-  local setter, getter = "set" .. title, "Get" .. title
-
-  Parameters[key] = function()
-    if not held() then return not off end
-
-    if off then return store.account[key] == true end
-
-    return store.account[key] ~= false
-  end
-
-  Parameters[setter] = function(value)
-    if not held() then return false end
-
-    local shown = value and true or false
-
-    if Parameters[key]() == shown then return false end
-
-    store.account[key] = shown
-    EbonAPI:Emit("PARAMETER_CHANGED", key, shown)
-
-    return true
-  end
-
-  local function get(_) return Parameters[key]() end
-
-  EbonAPI[getter], Handle[getter] = get, get
-end
-
 local QUALITIES = { off = 0, low = 0.5, normal = 1, high = 1 }
 
 function Parameters.animationQuality()

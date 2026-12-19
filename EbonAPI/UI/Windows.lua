@@ -7,7 +7,7 @@ local Skins = EbonAPI.Skins
 local DB = EbonAPI.DB
 local Catalog = EbonAPI.Catalog
 
-local type, ipairs, pairs, abs, max, select = type, ipairs, pairs, math.abs, math.max, select
+local type, ipairs, pairs, abs, max, min, select = type, ipairs, pairs, math.abs, math.max, math.min, select
 
 local S = Skins.value
 
@@ -149,6 +149,8 @@ local function highest(frame, top)
   return top
 end
 
+local LEVEL_ROOF, LEVEL_SPARE = 127, 32
+
 local function above(frame)
   local strata, top = frame:GetFrameStrata(), -1
 
@@ -158,7 +160,11 @@ local function above(frame)
     end
   end
 
-  if top >= frame:GetFrameLevel() then EbonAPI.Kit.relevel(frame, top + 1) end
+  local level = frame:GetFrameLevel()
+  local roof = max(1, LEVEL_ROOF - (highest(frame, level) - level) - LEVEL_SPARE)
+  local target = min(max(level, top + 1), roof)
+
+  if target ~= level then EbonAPI.Kit.relevel(frame, target) end
 end
 
 local function raise(frame)
