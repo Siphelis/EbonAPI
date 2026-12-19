@@ -226,6 +226,7 @@ This uses ProjectEbonhold's own sender and its own opcode names. It returns `tru
 | `Ebonhold.IsHooked(path, key)` | same path and key | `true` or `false` | never |
 | `Ebonhold.Service(name)` | the name of an entry of `ProjectEbonhold` | that entry when it is a table, else `nil` | never |
 | `Ebonhold.PlayerPosition()` | | a new table `{ north, west, serverMap, source }`, or `nil` and a table `{ tried, indoors }` when no path gives the position (`tried` is a list of stable codes, not text) | never |
+| `Ebonhold.WorldPoint(file, x, y)` | `file`: a map file (`"Hellfire"`, `"Dalaran1"`); `x`, `y`: a position on that map, 0 to 1 | three values, `north, west, serverMap`, in the same world coordinates as `PlayerPosition`, or `nil` when `WorldMapBounds` does not know the map | never |
 | `Ebonhold.SendToServer(name, body)` | opcode name, string | `true`, or `false` and a problem object (`SERVER.NO_SEND`, `PE.MISSING`, `PE.CALL_FAILED`) | never |
 | `Ebonhold.RequestLoadout()` | | `true` when the request was made, otherwise `false` and a problem object (`PE.MISSING` or `PE.CALL_FAILED`) | never |
 | `Ebonhold.OpenPortals()` | | nil before the first list, else the array { id, map, area, x, y } of the open portals, and the continent map | never |

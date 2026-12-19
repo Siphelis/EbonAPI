@@ -99,6 +99,20 @@ The **Extraction** column lists the pieces in your bags whose affix you can lear
 
 You can then engrave a learned affix on a worn piece with **Engrave**, which shows the affix **Before** and **After** and its cost. Refusals are shown in words, for example `Only rare or better pieces can be engraved.`, `Affix not learned.`, `Not enough gold.` or `You are too far from the Enchanted Anvil. Move closer, then try again.`. Other pages tell more about the calls: [Actions: collections](../reference/actions-collections.md#extractaffix).
 
+## Affixes and tomes on the world map
+
+The filter menu of the world map gets two switches, **Show Affixes** and **Show Tomes**. Each place shows one icon with the number of affixes or tomes found there; tomes carry a small book. Click the icon to open or close the fan, and point at an icon to read where it drops. A dungeon or raid is shown at its entrance.
+
+- **Affixes** come from the loot recorded by the players who run EbonAPI. The place shown is the one where the affix dropped most often. When several zones have the same chance, the one closest to your character is shown.
+- **Tomes** show only the ones your character has not learned and can use. The source is the boss named by the game's dungeon journal. Otherwise it is the creature, or failing that the zone, where players most often looted the tome, as shared by the EbonTomeHunter addon. EbonBuilds only reads that data.
+
+The map also opens from the lists, on the zone of what you click. The icon then grows and shrinks three times, and the fan opens when the place holds several affixes or tomes.
+
+- **A tome**: left-click it in the catalog of the Echoes window. The click keeps its other use while you pick a permanent Echo, while you edit a wishlist, or on an Echo you own while an orb is armed.
+- **An affix**: left-click it in the Affixes tab, with no equipment slot selected. With a slot selected, the click opens the engraving.
+
+What you clicked stays on the map until you close it, even when the tome is already learned or its switch is off. In combat, the game does not let an addon open the map; if it is already open, it changes zone.
+
 ## Import and export
 
 **Export** gives a text for one build; **Import** reads it back, and also reads an `EBH1` composition copied from the game's Echoes window.

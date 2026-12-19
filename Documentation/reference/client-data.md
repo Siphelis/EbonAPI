@@ -101,6 +101,7 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 | `Dungeon(lfg)` | `lfg`: an LFG number | The dungeon card, or `nil`. *Shared* |
 | `DungeonNamed(name)` | `name`: a name of the dungeon, exactly | Its LFG number, or `nil` |
 | `DungeonHere()` | none | The LFG number of the instance the player stands in, or `nil` |
+| `OpenMap(file)` | `file`: a map file, with its floor number when it has one (`"Hellfire"`, `"Dalaran1"`) | `true` once the world map is open on that zone. `false` when the file is not a zone of the game. `false` and the message of the client (`ERR_NOT_IN_COMBAT`) in combat while the map is closed: the client then forbids opening it. An open map changes zone in combat too |
 | `PlaceIn(text)` | `text`: any text, a contract's title and objectives | Two values, `area, lfg`: the last zone and the last dungeon the text names, each `nil` when none |
 
 ### Family(raw)

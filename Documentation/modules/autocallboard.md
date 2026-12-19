@@ -35,6 +35,13 @@ Through the Toolbelt, the server may still refuse from a distance. Each refusal 
 
 When a session opens, AutoCallboard first waits for a fresh board from the server, 3 seconds at most, so it never works from an old one.
 
+The server sends a board only when it is asked for one, and the contracts of a board depend on your level. AutoCallboard therefore asks for a new board by itself, with no window open:
+
+- when you click **Start**; the status line says that the board is being read;
+- when you are back to life after a death, and when your level drops (an accepted death puts you back to level 1, in your starting zone). The session at the board starts over too. After a death, **Start** stays off until you click it.
+
+Until the new board arrives, nothing is taken from the old one. Without an answer, AutoCallboard asks again every 3 seconds, 5 times in all.
+
 ### Taking contracts
 
 After **Start**, AutoCallboard takes the wanted contracts that the board offers and that are not in your quest log yet:
@@ -145,7 +152,13 @@ The collections made before ProjectEbonhold 37 name the old objectives (ids 6006
 
 **Quest travel button** shows a button, **Travel to the contract** (`Travel: <contract>` once a contract is chosen), that takes you to the contract selected in the Hero's Call Board window, else the contract in progress, the last one taken first. It picks the meeting stone of its dungeon or raid (a Torment contract too), else the checkpoint nearest its exact camp (`poiArea` and its coordinates, read by number when ProjectEbonhold knows that map), else the checkpoint nearest the entrance of its dungeon, else a checkpoint in or near its zone, among the ones you unlocked. The dungeon and the zone are read from the contract's title and objectives by EbonAPI, in the four languages of the game (see [Client data: places and dungeons](../guides/client-data.md#places-and-dungeons)). When its own place is not unlocked, it leads to your **Default destination**: Automatic (Dalaran, else your race's capital) or a capital you pick. If the checkpoint service is not there, the button says so: "The checkpoint service is not available."
 
-**Travel automatically** needs the travel button turned on. It teleports you as soon as a new contract is taken, without asking, when its place is unlocked. It never goes to a capital (so never to the default destination), never in combat and never while dead.
+**Travel automatically** needs the travel button turned on. It teleports you as soon as a new contract is taken, without asking, when its place is unlocked. It never goes to a capital (so never to the default destination), never in combat and never while dead. It does not move you when you are already in the zone of the contract, or inside its dungeon or raid: that contract is then settled, and leaving the dungeon does not send you back to its meeting stone. Your zone is read by its map number, never by its name. While the world map is open, or while your position is not known yet, AutoCallboard waits: it decides once the map is closed.
+
+### The arrow
+
+The arrow follows, in this order: the next step of a route being played back, the quest you chose, an open Demon Portal, then the nearest contract you hold.
+
+You choose a quest by clicking it: its line or its badge in the quest list of the map, its pin on the map, its title in the tracker on screen (in combat too), or its line in the game's old quest log. Only these clicks count: an addon that reads the quest log, such as the nameplates, never changes your choice. The choice is kept when the map closes, and ends when the quest leaves your log or when you point the arrow back at the portals. A quest the game gives no position for in this zone shows "No map point in this zone".
 
 ## Routes
 
