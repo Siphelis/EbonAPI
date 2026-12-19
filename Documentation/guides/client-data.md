@@ -1,6 +1,6 @@
 # 🎨 Client data
 
-Get the classes, the specializations, the echo qualities and the echo families of the game from EbonAPI, with their names, colors and icons, with no table of your own to write.
+Get the classes, the specializations, the echo qualities and the echo families of the game from EbonAPI, with their names, colors and icons, and recognize the zones and the dungeons named in a text in the four languages of the game, with no table of your own to write.
 
 ## What it does
 
@@ -10,6 +10,7 @@ Addons that show echoes always need the same small facts: the ten classes with t
 - **3 specializations** per class, in the order of the talent tabs: 30 in all.
 - **5 qualities**, from 0 (Common) to 4 (Legendary).
 - **7 families**: Tank, Survivability, Healer, Caster, Melee, Ranged and No family.
+- **Zones and dungeons**: every zone of the world map by its number, and the 74 dungeons and raids whose entrance ProjectEbonhold draws, by their LFG number. See [Places and dungeons](#places-and-dungeons).
 
 !!! note "Echo qualities have one palette"
     The color of a quality is the color ProjectEbonhold uses to draw an echo: Common `ffffff`, 1 `19ff19`, 2 `0066ff`, 3 `cc66ff`, 4 `ff8000`. The colors of game items (for example the purple of an Epic item) are not given by this service.
@@ -76,11 +77,40 @@ api:Debug(Data.Family("Caster DPS")) -- Caster
 | `Quality(q)` | one quality card (`q` is 0 to 4), or `nil` |
 | `Families()` | the 7 family cards, in display order |
 | `Family(raw)` | the clean key of a family |
+| `ZoneName(key)` | the name of a zone in the language of the game, from its `WorldMapAreaId` or its map file, or `nil` |
+| `Dungeon(lfg)` | one dungeon card, or `nil` |
+| `DungeonNamed(name)` | the LFG number of a dungeon from one of its names, or `nil` |
+| `DungeonHere()` | the LFG number of the dungeon you stand in, or `nil` |
+| `PlaceIn(text)` | the zone and the dungeon a text names: `area, lfg`, each one or both `nil` |
 | `FRAME_ART` | not a function: the folder of the ProjectEbonhold frame art (a text ending with a backslash) |
 
 `Family(raw)` never returns `nil`. `nil` or `"None"` gives `"No family"`. `"Caster DPS"`, `"Melee DPS"` and `"Ranged DPS"` give `"Caster"`, `"Melee"` and `"Ranged"`. Any other value comes back unchanged.
 
 The fields of each card are in the [reference](../reference/client-data.md).
+
+## Places and dungeons
+
+Use numeric identifiers to compare places across locales. A zone is identified by its `WorldMapAreaId`; a contract stores it in `poiArea`, while `GetCurrentMapAreaID()` returns that value plus 1. A dungeon is identified by its LFG number from `LFGDungeons.dbc`.
+
+`ZoneName` reads localized zone names from the client's world map lists. EbonAPI caches those names in account data and rebuilds the cache when the map-list signature changes. A dungeon card uses the client's LFG name when available, with names from ProjectEbonhold's world-map entrances as aliases and fallbacks. `EbonAPI.DungeonNames[locale][lfg]` adds localized instance names used in contracts; the table is generated from `Map.dbc` for `frFR`, `deDE` and `esES`.
+
+**`PlaceIn(text)`** removes spaces and punctuation and lowercases the text before matching the localized zone and dungeon names. It does not translate names. It returns the last matching zone and the last matching dungeon separately; within each set, the match that ends latest in the text wins, with the longest match winning ties. For example, in "Kill Vazruden in Hellfire Citadel: Ramparts", the dungeon matches LFG number 136 and no zone is returned. For German text, it also ignores the articles and contractions `der`, `die`, `das`, `den`, `dem`, `des`, `im`, `am`, `vom`, `zum`, `zur`, `beim` and `ins`, and the endings `-e`, `-n`, `-m`, `-r`, `-s`, `-en`, `-em`, `-er` and `-es`. Thus, "in den Sturmgipfeln" matches "Die Sturmgipfel". Results are cached by input text.
+
+**`DungeonHere()`** returns `nil` outside an instance. Inside one, it searches `GetRealZoneText()` first, then the instance name from `GetInstanceInfo()`, using `PlaceIn`.
+
+```lua
+local Data = api:ClientData()
+
+local area, lfg = Data.PlaceIn(contract.title .. " " .. contract.objectives)
+local zone = area and Data.ZoneName(area)        -- "Hellfire Peninsula", "Péninsule des Flammes infernales"...
+local card = lfg and Data.Dungeon(lfg)
+if card then
+  local door = card.doors[1]                     -- door.area, door.x, door.y
+end
+if Data.DungeonHere() == lfg then
+  -- inside the dungeon of the contract
+end
+```
 
 ## Recipes
 
@@ -122,6 +152,9 @@ A text such as `"Druid - Feral Combat"` is not a role. `Family()` gives it back 
 - The icon of a family is `nil` for No family.
 - The service does not give item colors, only the palette of the echoes.
 - Only the 10 classes and the 30 specializations listed above exist. There is no list of the talents.
+- The zones are `nil` while the world map is open, until it closes: reading them moves the map.
+- The dungeons are known once ProjectEbonhold's world map is loaded, and kept once the client gives their LFG names, a moment after login. Before that, `Dungeon(lfg)` gives the English name and the other dungeon functions give `nil`.
+- A text in English on a client in another language (a contract the server did not translate) is recognized by its dungeon, not by its zone: the client gives the zone names in its own language only.
 
 ## See also
 

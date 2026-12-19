@@ -133,7 +133,8 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: color expects a palette color, got red (known: bg, bgSoft, ...)` | give `color` the name of a palette color; the message lists all 34 |
 | `EbonAPI: MyAddon: badge expects take, daily, active, dailyActive or ready, got x` | give a `card` a `badge` of one of the five values, a function that returns one, or `nil` for none; see [Elements: card](elements.md#card) |
 | `EbonAPI: MyAddon: onClick expects a function, got 5` | every field that starts with `on` and a capital letter, and `preClick`, is a function |
-| `EbonAPI: MyAddon: element "heading" does not handle onClick` | `onClick`, `menu` and `shortcut` belong to `button`, `secure`, `icon`, `slot` and `handle`; `menu` also to `list`, `tree` and `table` |
+| `EbonAPI: MyAddon: element "heading" does not handle onClick` | `onClick` and `shortcut` belong to `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`; `menu` to `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `list`, `tree` and `table`. On an `echoTile`, an `itemCell` or a `railDisc`, open the menu from `onClick` with `api:OpenMenu(items)` |
+| `EbonAPI: MyAddon: element "echoTile" does not handle menu` | an `echoTile`, `itemCell`, `railDisc`, `emblem` or `tabs` has no `menu` field; on the first three, open the menu from `onClick` when `mouseButton` is `"RightButton"`, with `api:OpenMenu(items)` |
 | `EbonAPI: MyAddon: shortcut expects an id of letters, digits or _, got my key` | give `shortcut` letters, digits and `_` only, or `false` |
 | `EbonAPI: MyAddon: shortcut expects a target, the shortcut name of the element it binds, got nil` | give a `shortcut` element the `target` it binds, as a non-empty string |
 | `EbonAPI: MyAddon: name expects a frame name of letters, digits or _, got my name` | name a `secure` or `icon` element with letters, digits and `_` only |
@@ -166,7 +167,11 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: inline expects true or false, got x` | pass `true` or `false` |
 | `EbonAPI: MyAddon: bubble expects a function, got x` | pass a function |
 | `EbonAPI: MyAddon: maxRows expects a whole number of at least 1, got 0` | give `maxRows` a whole number from 1 up |
-| `EbonAPI: MyAddon: element "window" field "matter" must be "wood" or nil` | give `matter` the text `"wood"`, or leave it out |
+| `EbonAPI: MyAddon: element "window" field "matter" must be "wood", "portrait" or nil` | give `matter` the text `"wood"` or `"portrait"`, or leave it out |
+| `EbonAPI: MyAddon: element "window" field "groundAlpha" must be a number above 0 and up to 1, a function or nil` | give `groundAlpha` a number such as `0.8`, or a function that returns one, or leave it out |
+| `EbonAPI: MyAddon: element "window" field "version" must be a boolean or nil` | give `version` `true` or `false`, or leave it out |
+| `EbonAPI: MyAddon: element "window" field "subtitle" must be a string, a function or nil` | give `subtitle` a text, or a function that returns it |
+| `EbonAPI: MyAddon: element "window" field "search" must be a table with an onInput function, an optional get function and an optional hint string or function, or nil` | give `search` a table that holds at least `onInput = function(window, text) end`; `get` must be a function and `hint` a text or a function |
 | `EbonAPI: MyAddon: attach expects a table, got string` | pass `attach` as a table; the messages for `attach.frame`, `attach.anchor` and `attach.ancestor` (expect a frame), `attach.side` (`LEFT` or `RIGHT`), `attach.inside` (a boolean), `attach.gap` and `attach.insets.<name>` (numbers) and `attach.insets` (a table) follow the same shape |
 | `EbonAPI: MyAddon: api:Dialog content expects a function, got string` | give `content` a function that fills the dialog |
 | `EbonAPI: MyAddon: api:BoardTab expects a table, got string` | pass the tab's fields as a table |

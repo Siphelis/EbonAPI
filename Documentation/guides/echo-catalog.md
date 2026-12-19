@@ -50,7 +50,7 @@ local priestSpell = Catalog.GroupSpell(88, "PRIEST") -- 200003
 
 **Invalidation by identity.** Each derived table remembers the PE table it was built from. When `ProjectEbonhold.PerkDatabase` is another table (PE reloaded its data), the next call builds again. The check compares the table itself, not its number of entries: if you add an entry *inside* PE's table without replacing it, the derived tables do not notice. Entries of the database (`Entry`, `Count`) always read the live table.
 
-**Source missing.** When PE is absent, or its table is `nil` or empty, the lookups return `nil, "source_missing"` and EbonAPI reports the problem `ECHOES.CATALOG_MISSING` (class `echec`). It is reported once per episode, however many calls fail, and restored when the source comes back. Four functions answer differently when the source is missing: `Count()` returns `0`, `Entry()` returns `nil` without a reason, `GroupKey(spellId)` returns the spell id with the reason, and `HasGroup(spellId)` returns `false` with the reason. A wrong argument (not a number, or not a string for `StripQuality` and `NormalizeName`) never reports a problem.
+**Source missing.** When PE is absent, or its table is `nil` or empty, the lookups return `nil, "source_missing"` and EbonAPI reports the problem `ECHOES.CATALOG_MISSING` (class `echec`). It is reported once per episode, however many calls fail, and restored when the source comes back. Five functions answer differently when the source is missing: `Count()` returns `0`, `Entry()` and `TomeEcho()` return `nil` without a reason, `GroupKey(spellId)` returns the spell id with the reason, and `HasGroup(spellId)` returns `false` with the reason. A wrong argument (not a number, or not a string for `StripQuality` and `NormalizeName`) never reports a problem.
 
 ```lua
 local Catalog = api:EchoCatalog()
@@ -69,6 +69,7 @@ end
 | `Database()` | PE's table, `[spellId] = entry` |
 | `Entry(spellId)` | one entry, or `nil` |
 | `Count()` | the number of entries |
+| `TomeEcho(itemID)` | the echo a Tome of Echo item unlocks, or `nil` |
 | `StripQuality(text)` | the text without " - Common", " - Uncommon", " - Rare", " - Epic" or " - Legendary" at its end |
 | `NormalizeName(text)` | a name in lower case, without its prefix ("tome of ", "scroll of ", ...) and with one quality suffix (common, uncommon, rare, epic, legendary) removed at the end of the name, in any letter case |
 | `BaseName(spellId)` | the echo name without its quality suffix |

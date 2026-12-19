@@ -61,6 +61,32 @@ sequenceDiagram
 - Keep the op short: the longer your addon name and op, the less room is left for the body.
 - The addon name is always your handle's own name. You cannot send under another name.
 
+## Wire format
+
+On the channel, each line has this form:
+
+```
+EA1:<addon>:<op>:<number>/<part>/<total>:<coded body>
+```
+
+- `EA1` is the tag, as before.
+- `<number>` identifies the message. `<part>` is the position of this line in the message, starting at 1, and `<total>` is the number of lines the message takes.
+- The separator between `<number>` and `<part>` is `/`. Players on the older version wrote a dot there; see [Older versions](#older-versions).
+
+The transport codes the body before it cuts it into lines: each `.` becomes `!0` and each `!` becomes `!1`. The whole body is coded at once, so no line of this format contains a dot. The receiver decodes the whole body after its parts are put together, and your function gets the text exactly as you wrote it. The coding is transparent: `Say` and `OnChannel` work with plain text, dots and exclamation marks included.
+
+Each source `.` or `!` becomes a two-byte token (`!0` or `!1`). That adds one byte to the encoded body relative to the original character and counts toward the body limit; it can also require another packet when the encoded body crosses a packet boundary (see [Limits](../reference/limits.md)). A `!` that is not followed by `0` or `1`, or that ends the body, makes the body invalid: it is not delivered, and it counts as a `code` rejection.
+
+**Reason for encoding.** Some chat filters scan channel messages for URL patterns. EbonAPI payloads can be long strings without spaces; escaping dots keeps literal dots out of the transmitted payloads.
+
+**Channel filter.** EbonAPI registers a `CHAT_MSG_CHANNEL` filter and keeps it first in the filter list. It returns `true` for messages from the EbonAPI channel, recognized by channel number or name, so they are suppressed from chat display. EbonAPI restores the filter's first position while the channel is enabled and removes it when the channel is disabled.
+
+### Older versions
+
+Clients that use the old dot-separated header cannot read the new slash-separated data format. To tell them a newer version exists, EbonAPI relays its version list in the old format: `EA1:EbonAPI:V:<number>.1/1:~~,<versions>`, with the body not coded. The mark `~~,` identifies a relay sent by this version. A relay from an older client carries the mark `~,`; EbonAPI takes it as a relay and passes it on, without reading the versions it contains.
+
+A relay is scheduled when EbonAPI receives a version list in the old format. It leaves at most once every 10 minutes, as one old-format line, or as several old-format parts when the line is longer than 255 bytes. Old-format lines are never delivered to `OnChannel` listeners and never counted as rejections.
+
 ## API
 
 | Method | Arguments | Returns | Raises when |

@@ -8,7 +8,7 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 | [Palette](#palette) | 41 |
 | [Contrast](#contrast) | 7 |
 | [Fonts](#fonts) | 16 |
-| [Media](#media) | 23 |
+| [Media](#media) | 24 |
 | [Borders](#borders) | 26 |
 | [Window](#window) | 31 |
 | [Windows](#windows) | 11 |
@@ -19,9 +19,9 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 | [Column](#column) | 45 |
 | [Page](#page) | 47 |
 | [Controls](#controls) | 384 |
-| [Kit](#kit) | 158 |
+| [Kit](#kit) | 200 |
 | [Board](#board) | 77 |
-| [Skill tree and journal](#skill-tree-and-journal) | 129 |
+| [Skill tree and journal](#skill-tree-and-journal) | 119 |
 
 ## Player settings
 
@@ -149,13 +149,14 @@ The textures EbonAPI draws with, such as the plain texture of fills, the arrow o
 | `media.ring` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Ring"` |
 | `media.rosace` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Rosace\\"` |
 | `media.icons` | the icon sheet a skin can replace: a 128×128 image, 8×8 cells of 16 px, same cell order as the default sheet (cell 0 at top left) | `"Interface\\AddOns\\EbonAPI\\Media\\Icons"` |
-| `media.skin.echoes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Echoes"` |
+| `media.skin.echoes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\EchoLeather"` |
 | `media.skin.affixes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Affixes"` |
 | `media.skin.playerBuilds` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\PlayerBuilds"` |
 | `media.skin.ashTree` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\AshTree"` |
 | `media.skin.prestige` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Prestige"` |
 | `media.skin.living` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\"` |
 | `media.skin.settings` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Settings"` |
+| `media.skin.queue` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Queue"` |
 
 ## Borders
 
@@ -910,6 +911,12 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.bar.border` | palette name | `"borderDim"` |
 | `kit.header` | whole number, 12 to 60 | `30` |
 | `kit.control` | whole number, 8 to 60 | `22` |
+| `kit.version.font` | `small`, `normal`, `large` or `button` | `"small"` |
+| `kit.version.color` | palette name | `"muted"` |
+| `kit.version.alpha` | number, 0 to 1 | `0.85` |
+| `kit.version.gap` | whole number, 0 to 40 | `6` |
+| `kit.version.y` | number, -20 to 20 | `0` |
+| `kit.search.icon` | texture path, or `""` for none | `"Interface\\Common\\UI-Searchbox-Icon"` |
 | `kit.icon.size` | whole number, 12 to 96 | `32` |
 | `kit.icon.inset` | whole number, 0 to 12 | `2` |
 | `kit.icon.trim` | number, 0 to 0.2 | `0.08` |
@@ -935,6 +942,9 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.progress.border` | palette name | `"borderDim"` |
 | `kit.row` | whole number, 10 to 60 | `20` |
 | `kit.slot` | whole number, 10 to 80 | `24` |
+| `kit.slot.zone.tint` | number, 0 to 1 | `0.3` |
+| `kit.slot.zone.edge` | whole number, 1 to 6 | `1` |
+| `kit.swatch.size` | whole number, 4 to 40 | `10` |
 | `kit.indent` | whole number, 0 to 60 | `12` |
 | `kit.list` | whole number, 40 to 800 | `200` |
 | `kit.collection.color` | palette name | `"bgSoft"` |
@@ -1038,6 +1048,56 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.combatAlpha` | number, 0 to 1 | `0.3` |
 | `kit.animation` | number, 0 to 2 | `0.15` |
 | `kit.rescale.delay` | number, 0 to 1 | `0.01` |
+
+`kit.slot.zone.tint` and `kit.slot.zone.edge` draw the zones of [item slots](elements.md#itemslot), set by `SetZone`. `tint` is the opacity of the zone color laid over an empty slot: 0 shows no color, 1 hides the slot under it. `edge` is the thickness, in pixels, of the lines drawn along the sides of the zone. `kit.slot` itself is the height of the [slot](elements.md#slot) element, not of item slots.
+
+`kit.version.*` is EbonAPI's version number, shown after the title of a window created with `version = true`: its font, its color, its opacity, the room in pixels between it and the title (`gap`), and how many pixels it moves up or down (`y`). `kit.search.icon` is the magnifier that opens the search box of a window created with a `search` field. `kit.swatch.size` is the size of a [swatch](elements.md#swatch) that has no `size` field.
+
+### Tabs and item rows
+
+The [iconTabs](elements.md#icontabs), [tabRow](elements.md#tabrow) and [itemCell](elements.md#itemcell) elements.
+
+| Parameter | Accepts | Default |
+| --- | --- | --- |
+| `iconTabs.cell.size` | whole number, 12 to 96 | `40` |
+| `iconTabs.cell.gap` | whole number, 0 to 40 | `1` |
+| `iconTabs.icon.size` | whole number, 8 to 96 | `32` |
+| `iconTabs.small.cell.size` | whole number, 12 to 96 | `28` |
+| `iconTabs.small.cell.gap` | whole number, 0 to 40 | `2` |
+| `iconTabs.small.icon.size` | whole number, 8 to 96 | `22` |
+| `iconTabs.disabled.tint` | number, 0 to 1 | `0.6` |
+| `iconTabs.mark.blend` | `ADD`, `BLEND` | `"ADD"` |
+| `iconTabs.mark.selected.texture` | texture path, or `""` for none | `"Interface\\QuestFrame\\UI-QuestLogTitleHighlight"` |
+| `iconTabs.mark.hover.texture` | texture path, or `""` for none | `"Interface\\QuestFrame\\UI-QuestLogTitleHighlight"` |
+| `iconTabs.mark.selected.color` | palette name | `"selected"` |
+| `iconTabs.mark.hover.color` | palette name | `"selected"` |
+| `tabRow.height` | whole number, 8 to 60 | `22` |
+| `tabRow.first.inset` | whole number, 0 to 40 | `4` |
+| `tabRow.gap` | whole number, 0 to 20 | `2` |
+| `tabRow.pad` | whole number, 0 to 40 | `12` |
+| `tabRow.edge` | whole number, 1 to 4 | `1` |
+| `tabRow.mark.drop` | whole number, 0 to 4 | `1` |
+| `tabRow.frame.rest` | color `0xRRGGBB` | `0x595959` |
+| `tabRow.frame.mark` | color `0xRRGGBB` | `0xE6BF4D` |
+| `itemCell.height` | whole number, 16 to 120 | `48` |
+| `itemCell.pad` | whole number, 0 to 20 | `5` |
+| `itemCell.icon.size` | whole number, 12 to 96 | `36` |
+| `itemCell.icon.gap` | whole number, 0 to 40 | `8` |
+| `itemCell.border.size` | whole number, 1 to 4 | `1` |
+| `itemCell.cost.size` | whole number, 8 to 48 | `20` |
+| `itemCell.cost.coin` | whole number, 8 to 48 | `14` |
+| `itemCell.cost.gap` | whole number, 0 to 20 | `4` |
+| `itemCell.cost.spacing` | whole number, 0 to 40 | `8` |
+| `itemCell.stock.inset` | whole number, 0 to 20 | `2` |
+| `itemCell.count.inset` | whole number, 0 to 20 | `2` |
+| `itemCell.fill.alpha` | number, 0 to 1 | `0.85` |
+| `itemCell.dimmed.color` | palette name | `"danger"` |
+
+**iconTabs.** `cell.size` is the side of a tab, `cell.gap` the room between two tabs and `icon.size` the side of the icon in a tab. The `small.*` values replace them for `size = "small"`. `disabled.tint` is how bright the icon of a disabled tab stays: 1 keeps it, 0 makes it black. `mark.*` is the light behind the selected tab and behind the tab under the mouse: its picture, its color, and how it mixes with what is under it (`ADD` brightens, `BLEND` paints over). Its opacity is `nav.tab.glow.selected` and `nav.tab.glow.hover`, in [Column](#column).
+
+**tabRow.** `height` is the height of the row. `first.inset` is the room before the first tab, `gap` the room between two tabs and `pad` the room on each side of a tab's text. `edge` is the thickness of the lines around each tab. `mark.drop` is how many pixels the selected tab drops onto the line. The lines of a tab take `frame.rest`, those of the selected tab `frame.mark`, and those of the tab under the mouse the `buttonBorder` color. The line under the row is `borderDim` and the selected tab is filled with `card`.
+
+**itemCell.** `height` is the height of the row and `pad` the room inside its border. `icon.size` is the side of the dark box of the icon, and `icon.gap` the room between that box and the name. `border.size` is the thickness of the border of the row, of the icon box and of the cost frames. `cost.size` is the side of a cost's framed icon, `cost.coin` the side of the icon of a `plain` cost, `cost.gap` the room between an amount and its icon, and `cost.spacing` the room between two costs. `stock.inset` and `count.inset` are the room between a corner of the icon and the stock or the count. `fill.alpha` is the opacity of the row's background, in the `card` color. `dimmed.color` tints the icon of a `dimmed` item.
 
 ## Board
 
@@ -1208,19 +1268,9 @@ The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) 
 | `tree.dense.zoomStep` | number, 1.01 to 2 | `1.12` |
 | `tree.dense.defaultZoom` | number, 0.05 to 5 | `0.6` |
 | `tree.dense.textMinZoom` | number, 0 to 5 | `0.45` |
-| `tree.dense.hubSize` | whole number, 16 to 256 | `96` |
-| `tree.dense.hubMax` | whole number, 1 to 40 | `12` |
-| `tree.dense.hubAuraMargin` | number, 0.5 to 3 | `1.25` |
-| `tree.dense.hubAuraOwn` | number, 0 to 1 | `0.45` |
-| `tree.dense.hubAuraOther` | number, 0 to 1 | `0.16` |
-| `tree.dense.hubIconScale` | number, 0.2 to 2 | `0.94` |
-| `tree.dense.hubRingScale` | number, 0.5 to 2 | `1.12` |
-| `tree.dense.hubRadius` | whole number, 50 to 3000 | `400` |
 | `tree.dense.hubKey` | palette key | `"heading"` |
 | `tree.dense.hubPx` | whole number, 1 to 16 | `4` |
 | `tree.dense.centerIcon` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01"` |
-| `tree.dense.centerGlow` | texture path | `"Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"` |
-| `tree.dense.hubAura` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_aura"` |
 | `tree.dense.hubRing` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring"` |
 | `tree.dense.hubIcon` | texture path | `"Interface\\TargetingFrame\\UI-Classes-Circles"` |
 | `tree.dense.nodeHaloTex` | texture path | `"Interface\\Buttons\\WHITE8x8"` |

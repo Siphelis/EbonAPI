@@ -27,6 +27,10 @@ Whatever the build, the automation first banishes the echoes that are not for yo
 
 The **Logbook** keeps one session per run. Switching to another live loadout, at any level, closes the session and opens a new one: each loadout has its own echoes and charges. The switch counts neither as a finished run nor as a reset one, and highlighting a wishlist starts no session. Loadouts belong to a character: logging in on another character of the account leaves the session as it is. An offer paid with an orb is left to you (see below), so the Logbook records nothing for it.
 
+The **Community matrix** calculates an inclusion score from builds of your class. It averages each player's builds, then weights them by how closely their echoes match the echoes you own in the current run. When data is sparse, it smooths the score toward the class average, scaled by echo quality. The current matrix score is `3 × inclusion rate − 5 × ban-vote rate`. Ban votes are included only when at least three players have supplied a ban list. The automation uses this score when the matrix is selected.
+
+Echo stars rank matrix scores for playable echoes that appear in class builds, divided into five equal percentile bands. A ban-vote rate of at least 50% gives an echo zero stars. Otherwise, an echo for your specialization or reserved to your class and the family of your specialization role gets five stars. Build stars rank the average matrix score of the build's echoes against the builds included for that class.
+
 EbonBuilds reads the classes of an echo as the game does: an echo the game opens to no class gets no rating, and it is left out of the echo list of each class and of the echoes a build still misses.
 
 What the automation never does:

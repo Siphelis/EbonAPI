@@ -76,6 +76,15 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 | `key` | string | The family key |
 | `icon` | string or `nil` | The icon of the family, `nil` for No family |
 
+## Dungeon card
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `lfg` | number | The LFG number of the dungeon (`LFGDungeons.dbc`) |
+| `name` | string | Its LFG name in the language of the game; the English name of its entrance until the client gives it |
+| `raid` | boolean | `true` for a raid |
+| `doors` | list | Its entrances: `{ file, area, x, y }`, the map file, its `WorldMapAreaId`, and the position on that map, 0 to 1 |
+
 ## Functions
 
 | Function | Parameters | Returns |
@@ -88,6 +97,11 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 | `Quality(q)` | `q`: a whole number from 0 to 4 | The quality card, or `nil` for any other value (5, -1, 2.5, a text, `nil`). *Shared* |
 | `Families()` | none | A list of the 7 family cards, in this order: Tank, Survivability, Healer, Caster, Melee, Ranged, No family. *Shared* |
 | `Family(raw)` | `raw`: a family text, or `nil` | The clean key (see below) |
+| `ZoneName(key)` | `key`: a `WorldMapAreaId` (number) or a map file (string, `"Hellfire"`) | The name of the zone in the language of the game, or `nil` when unknown, or while the world map is open |
+| `Dungeon(lfg)` | `lfg`: an LFG number | The dungeon card, or `nil`. *Shared* |
+| `DungeonNamed(name)` | `name`: a name of the dungeon, exactly | Its LFG number, or `nil` |
+| `DungeonHere()` | none | The LFG number of the instance the player stands in, or `nil` |
+| `PlaceIn(text)` | `text`: any text, a contract's title and objectives | Two values, `area, lfg`: the last zone and the last dungeon the text names, each `nil` when none |
 
 ### Family(raw)
 
@@ -106,6 +120,8 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 
 `FRAME_ART` (string): the folder of the ProjectEbonhold frame art, ending with a backslash. Add a file name to get a texture path.
 
+`EbonAPI.DungeonNames` (table): `[locale][lfg]`, the names of the instances (`Map.dbc`) that the LFG names do not contain, for `frFR`, `deDE` and `esES`. Generated from the client data by `Data/Client/outils/generer_noms_donjons.py`; do not edit it.
+
 ### Examples
 
 ```lua
@@ -120,6 +136,9 @@ Data.Spec("DRUID", 4)                -- nil
 Data.Family("Melee DPS")             -- "Melee"
 Data.Family(nil)                     -- "No family"
 #Data.Families()                     -- 7
+Data.ZoneName(465)                   -- "Hellfire Peninsula" (enUS)
+Data.PlaceIn("Kill Vazruden in Hellfire Citadel: Ramparts") -- nil, 136
+Data.Dungeon(136).doors[1].area      -- 465
 ```
 
 ## See also

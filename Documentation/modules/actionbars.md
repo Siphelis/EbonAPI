@@ -25,7 +25,7 @@ The button shows the icon, the item count, the cooldown, and a tint when you can
 
 ## Filling and emptying buttons
 
-- **Fill a button**: pick up something with the mouse, then drop it on the button. If the button was full, the old content stays on your mouse cursor.
+- **Fill a button**: pick up something with the mouse, then drop it on the button or click the button with it, as on the game's own bars. If the button was full, the old content stays on your mouse cursor. A click never leaves a button highlighted.
 - **Empty a button**: drag its content away. If the game's **Lock Action Bars** option is on, hold the pick-up key (Shift by default) while you drag.
 - **Empty buttons** are hidden. They show while the spellbook is open, while you drag something, when the game's **Always Show Action Bars** option is on, and during Edit Mode.
 

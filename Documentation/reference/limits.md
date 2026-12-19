@@ -103,7 +103,7 @@ The opcodes are listed in the [Server guide](../guides/server.md#opcodes).
 
 | | Limit |
 | --- | --- |
-| Packets per body | 16 |
+| Packets per body | 16. A `.` or a `!` in the body counts as 2 bytes, as the body is sent coded |
 | Body | about 3,600 bytes with short names; the error message gives the exact figure. It cannot contain `\|` |
 | Reassembly | 30 seconds without a new part |
 | First join of the channel | when the client restores it, else 30 seconds after login |

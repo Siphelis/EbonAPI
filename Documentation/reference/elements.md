@@ -1,6 +1,6 @@
 # Elements
 
-The 56 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu`, `shortcut` and `link` are listed there apart, for `button`, `secure`, `icon`, `slot`, `handle` and `card`), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
+The 61 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu` and `shortcut` are listed there apart: 13 kinds take `onClick` and `shortcut`, `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`; the first 8 of them also take `menu`; `link` works on every kind), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
 
 Sizes marked "the skin's" come from the player's skin; the value given is the one of the default skin. A **unit** is the skin's `page.unit`, 170 pixels by default.
 
@@ -105,10 +105,11 @@ A square icon, with a count, a cooldown and a checked state. With `spell`, `item
 | `count` | | a text or number in the lower right corner; `nil` clears it |
 | `checked` | | `true` highlights the border, `false` removes the highlight; a function that returns `nil` removes it too |
 | `cooldown` | | `{ start, duration }`, as `GetSpellCooldown` returns them; `{ 0, 0 }` hides it; a function that returns `nil` hides it too |
+| `glow` | `false` | `true` shows the game's blue glow under the mouse instead of changing the border color: at once, then a fade when the mouse leaves; a checked icon keeps its border color |
 
 A fixed `checked` or `cooldown` is read at the first refresh only; after that, `SetCheckedState` and `SetCooldown` decide. A function is read again at every refresh.
 
-The border changes color when the mouse is over the icon and when it is checked.
+The border changes color when the mouse is over the icon, unless `glow` is set, and when it is checked.
 
 | Method | Returns | Effect |
 | --- | --- | --- |
@@ -191,6 +192,8 @@ A text field with a title.
 | `lines` | a number of lines above 1: the field becomes multi-line and scrolls |
 | `get`, `value` | the text |
 | `onChange` | `function(element, text)` |
+| `onInput` | `function(element, text)`, with the whole text, each time the player changes it |
+| `hint` | the grey text shown while the field is empty, or a function that returns it; it is looked up in the translations of your addon and shown as it is when there is none |
 | `width` | one unit by default |
 
 A one-line field calls `onChange` on **Enter**; **Esc** puts the previous text back. A multi-line field calls it when it loses the focus; **Enter** goes to the next line. `onChange` is not called when the text did not change.
@@ -307,12 +310,14 @@ tabs:AddTab("builds", { key = "BUILDS" })
 
 | Method | Returns | Effect |
 | --- | --- | --- |
-| `element:AddTab(id, fields)` | the page, a container | adds a tab; `id` is a string or a number, and one already used raises `AddTab id "x" is already used`; `fields` takes `text` or `key` for its label (the id by default), `hidden` (`true`, `false` or a function) and the fields of a container, `width` and `height` included |
+| `element:AddTab(id, fields)` | the page, a container | adds a tab; `id` is a string or a number, and one already used raises `AddTab id "x" is already used`; `fields` takes `text` or `key` for its label (the id by default), `hidden` (`true`, `false` or a function), `disabled` (`true` or a function: its button is greyed and ignores clicks), `tip` (a text, or a function that returns it) or `tipKey` (a translation key) for the tooltip of its button, `marked` (`true` or a function: its button is lit even when the tab is not shown) and the fields of a container, `width` and `height` included |
 | `element:Select(id)` | the element | shows that tab; an unknown id does nothing; during combat, if the tabs hold a secure element, it waits for the end of the fight |
 | `element:Selected()` | the id | the id of the tab shown, `nil` without tabs |
 | `element:StripHeight()` | the height | the height of the row of buttons, all its lines included |
 
 `onSelect(element, id)` is called every time a tab is chosen, by the player or by `Select`, even when it is already shown. The first tab added is shown first. A tab with `hidden` shows neither its button nor its page, and `Select` cannot choose it; `hidden` is read again at every `AddTab`, `Select` and refresh. With `wrap = true` and a numeric `width`, buttons that do not fit on one line go onto the next line and the pages start under the whole strip; without `wrap`, the buttons stay on a single line.
+
+With `manual = true`, the tabs show no page: a click on a tab calls `onClick(element, id)` and selects nothing, and a button is lit only while its `marked` is true. Use it for a row of buttons that looks like tabs.
 
 ## Collections
 
@@ -886,7 +891,7 @@ A round button for a rail, 60 by 60 pixels: a disc in the color of a class with 
 | `initials` | | the text under the disc, or a function that returns it |
 | `active` | `false` | `true`, or a function that returns it, draws the gold ring |
 | `free` | `false` | `true`, or a function that returns it, draws the disc empty; it wins over `active` |
-| `onClick` | | `function()`, with no argument, on a click |
+| `onClick` | | `function(element, mouseButton)` on a click, `"LeftButton"` or `"RightButton"` |
 
 | State | Look |
 | --- | --- |
@@ -1020,7 +1025,11 @@ A box with a label, a big value, a line under it, and an optional gauge, for a f
 
 ### tipcard
 
-A floating card with a title, a text and lines of two columns. You fill and show it yourself; it takes no field (any unknown field raises `tipcard has no spec field x`) (TipCard.lua:150).
+A floating card with a title, a text and lines of two columns. You fill and show it yourself; its only field is `groundAlpha` (any unknown field raises `tipcard has no spec field x`) (TipCard.lua:158).
+
+| Field | Type | Effect |
+| --- | --- | --- |
+| `groundAlpha` | number above 0 and up to 1, or nil | replaces the background of the frame by a plain fill of the `widgets.tipcard.fill` colour at that opacity (`1` is opaque); without it the card keeps the background of its frame, which is see-through under the game art of Azeroth |
 
 | Method | Effect |
 | --- | --- |
@@ -1134,6 +1143,196 @@ Methods: `element:SetActive(on)`, `element:Refresh()`. Skins add a provider with
 
 Two pieces the board of Dress builds for itself (Dress.lua:951, 2762): a travel icon on a board button (`SetPicture(path, trim, grey)`) and the paper background of the detail pane. They take no field. Do not use them in your own windows.
 
+### itemSlot
+
+A square slot that shows one item of your bags, your bank or the guild bank: its icon, its count, a border in the color of its quality and its cooldown (ItemSlot.lua:211). EbonVault draws its bags with it. It takes the skin's `kit.icon.*` values: `size`, `inset` (room between the border and the icon), `trim`, `color` (the fill) and `border`.
+
+`mode` decides what the slot does:
+
+| `mode` | What the slot does |
+| --- | --- |
+| `"container"` | A real slot of the game's bags. The game handles the clicks, the drag, using the item, selling it at a vendor and the tooltip, as in its own bags. `SetSlot(bag, slot)` says which slot it is. |
+| `"guild"` | A slot of the guild bank. `SetSlot(tab, slot)` says which one. Left click or drag picks the item up, and dropping an item on the slot puts it there. Right click moves the item to your bags, a modified click (such as Shift + click to link it in the chat) works as in the game, and the split key (Shift by default) opens the game's split window on a stack. The tooltip is the game's guild bank tooltip. |
+| `"display"`, or any other text | It only shows the item. Clicks do nothing: add your own scripts. The tooltip shows the `link` given to `SetItem`, once `SetSlot` has been called. |
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `mode` | `"container"` | see above |
+| `bag` | `0` | in `"container"` mode, the bag of the slot when you create it; give `-1` for the main slots of the bank, which then use the game's bank button |
+| `size` | the skin's `kit.icon.size`, 32 | width and height |
+
+These three fields are not checked: a `mode` that is not `"container"` or `"guild"` gives a `"display"` slot.
+
+Every method returns the element.
+
+| Method | Effect |
+| --- | --- |
+| `element:SetSlot(bag, slot)` | the slot it stands for: a bag and a slot number of your bags (`0` is the backpack, `-1` the bank), or a tab and a slot of the guild bank |
+| `element:SetItem(texture, count, locked, quality, link)` | shows an item: its icon, its count when above 1, a grey icon while `locked` is `true`, and a border in the color of `quality` (a number, 0 for Poor and up). `link` is the item link: the tooltip of a `"display"` slot, the modified clicks of a `"guild"` slot and `UpdateCooldown` use it. It also ends `SetPreview` and `SetUnusable`. |
+| `element:SetEmpty(showTexture)` | shows an empty slot. `true` draws the game's picture of an empty bag slot, in the color of `SetSlotColor`; otherwise the slot is blank. It clears the item, its count, `locked`, quality, quest marks, `SetMoving`, red tint, cooldown and preview. The mark of `SetLock`, the fade of `SetSearchMatch`, the ghost and the zone stay. |
+| `element:SetQuest(isQuest, starter)` | `isQuest` `true` draws a gold border in place of the quality border. `starter` `true` adds the game's yellow `!` at the top left, for an item that starts a quest. |
+| `element:SetLock(texture, r, g, b, a)` | a small 12-pixel mark in the top right corner, such as a padlock. The color is optional, each value from 0 to 1, white by default. `nil` hides it. |
+| `element:SetUnusable(flag)` | `true` tints the icon red, like the game does for an item you cannot use |
+| `element:SetSearchMatch(match)` | `false` fades the slot (40% opacity) and greys its icon, for an item that does not match a search; `true` or `nil` shows it normally |
+| `element:SetMoving(flag)` | `true` greys the icon, for an item on its way to another slot |
+| `element:SetBorderAlpha(alpha)` | opacity of the quality and quest border, from 0 to 1 (1 by default) |
+| `element:SetSlotColor(r, g, b)` | color of the empty slot picture, such as the color of a special bag |
+| `element:UpdateCooldown()` | reads the cooldown of the item in its bag slot and shows it on the icon. A `"guild"` slot, or a slot without `SetSlot` or without a `link`, shows none. |
+| `element:SetPreview(value, showTexture)` | shows what the slot would hold, without touching the item; see below |
+| `element:SetGhost(texture)` | a faint picture of the item that belongs in an empty slot; see below |
+| `element:SetZone(r, g, b, sides, pad, plain, onFilled)` | colors the slot as part of a group of slots; see below |
+
+In `"guild"` mode, the game's split window calls `element:SplitStack(amount)`, which splits the stack in the guild bank.
+
+**`SetPreview(value, showTexture)`** shows, in place of the item, what the slot would hold, without touching the item. Use it to show where items will go before you move them. While a preview is on, the real icon, the count and the quality or quest border are hidden.
+
+- `value` is a texture path: the slot shows that picture.
+- `value` is `false`: the slot looks empty. With `showTexture` `true`, it shows the empty bag slot picture in the color of `SetSlotColor`; otherwise it is blank. The ghost of `SetGhost` shows too, even when an item is in the slot.
+- `value` is `nil`: the preview ends and the item comes back.
+
+`SetItem` and `SetEmpty` also end the preview.
+
+**`SetGhost(texture)`** draws a faint picture (35% opacity) of an item in the slot while the slot is empty, or while `SetPreview(false)` shows it empty. It disappears when an item is in the slot. Use it to show which item belongs in a slot. The ghost stays through `SetItem` and `SetEmpty`: `SetGhost(nil)` removes it.
+
+**`SetZone(r, g, b, sides, pad, plain, onFilled)`** marks the slot as part of a zone, a group of slots that belong together. `r`, `g` and `b` are the color, each from 0 to 1. `nil` for `r` removes the zone.
+
+- The color covers the slot at the opacity of the skin's `kit.slot.zone.tint` (0.3 by default), only while the slot is empty. `onFilled` `true` keeps it over an item too. `plain` `true` draws no color over the slot, only the lines.
+- `sides` is a table such as `{ top = true, left = true }`. Each side set to `true` gets a line in the zone color, fully opaque and `kit.slot.zone.edge` pixels thick (1 by default), just outside the slot. Without `sides`, there is no line.
+- `pad` is the room in pixels between the slot and its lines, 0 by default. The lines also grow by `pad` at each end: with slots `2 × pad` apart, the lines of neighboring slots join.
+- Give lines only to the outer sides of the slots at the edge of the group: the group then gets one frame around it.
+- The tint is read again at each `SetItem`, `SetEmpty` and `SetZone`, the line thickness only at `SetZone`. After the player changes skin, call `SetZone` again.
+
+```lua
+local slot = api:Create("itemSlot", myFrame, { mode = "display" })
+local texture, count, locked, quality = GetContainerItemInfo(0, 1)
+
+slot:SetPoint("TOPLEFT", myFrame, "TOPLEFT", 8, -8)
+slot:SetSlot(0, 1)
+
+if texture then
+  slot:SetItem(texture, count, locked, quality, GetContainerItemLink(0, 1))
+else
+  slot:SetEmpty(true)
+end
+
+slot:SetZone(0.2, 0.6, 1, { top = true, left = true }, 1)
+```
+
+### itemCell
+
+A row for one item, like a line of a vendor's list: the icon in a dark box, the name, and the costs at the bottom right (ItemCell.lua:178). EbonAPI-MerchantTabs draws its vendor window with it. The row is `itemCell.height` pixels high (48 by default): give it its width with `width`. Its border turns to the `heading` color while the mouse is over the row or over one of its costs.
+
+| Field | Effect |
+| --- | --- |
+| `onClick` | `function(element, mouseButton)` after a left or right click on the row or on one of its costs |
+| `onDrag` | `function(element)` when the player starts to drag the row with the left button |
+| `onEnter`, `onLeave` | `function(element)` when the mouse enters or leaves the row |
+| `onCostEnter`, `onCostLeave` | `function(element, frame, cost)` when the mouse enters or leaves a cost. `frame` is the cost's frame, to anchor a tooltip; `cost` is the table you gave in `costs`. Without `onCostEnter`, the costs do not take the mouse. |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetItem(info)` | the element | shows an item, from the table `info` below |
+| `element:Clear()` | the element | empties the row, like `SetItem(nil)` |
+
+Every field of `info` is optional:
+
+| Field | Effect |
+| --- | --- |
+| `texture` | the icon; without it, the box stays empty |
+| `name` | the name, on one line; a name too long is cut |
+| `color` | `{ r, g, b }`, each value from 0 to 1: the color of the name. Without it, the name takes the `heading` color. |
+| `count` | a number shown at the bottom right of the icon when it is above 1 |
+| `stock` | a text or a number shown at the top left of the icon, such as how many the vendor has left |
+| `dimmed` | `true` tints the icon with the skin's `itemCell.dimmed.color` (`danger` by default), for example for an item you cannot use |
+| `costs` | a list of `{ texture = path, amount = text or number, plain = true or nil }`, shown in that order at the bottom right. Each cost shows its amount, then its icon in a small frame. A `plain` cost, such as a gold, silver or copper coin, has its icon at the skin's `itemCell.cost.coin` size, without frame, and never takes the mouse. You can add your own fields to a cost: `onCostEnter` gets the same table. |
+
+```lua
+local row = api:Create("itemCell", myFrame, {
+  width = 240,
+  onClick = function(element, mouseButton)
+    print(mouseButton)
+  end,
+})
+
+row:SetPoint("TOPLEFT", myFrame, "TOPLEFT", 8, -8)
+row:SetItem({
+  texture = "Interface\\Icons\\INV_Misc_QuestionMark",
+  name = "Mystery box",
+  count = 5,
+  costs = { { texture = "Interface\\MoneyFrame\\UI-GoldIcon", amount = 2, plain = true } },
+})
+```
+
+### iconTabs
+
+A column of square tabs, one icon each, from top to bottom (IconTabs.lua:255). The selected tab and the tab under the mouse light up. The column is as wide as one tab.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `size` | | `"small"` takes the skin's `iconTabs.small.*` sizes; without it, the `iconTabs.*` sizes |
+| `onSelect` | | `function(element, id)` after a click on a tab that is not disabled; the tab is already selected |
+| `onHot` | | `function(element, id)` when the mouse enters a tab, and with `id` `nil` when it leaves |
+| `passive` | `false` | `true`: the tabs do not take the mouse, so the frame under them keeps it. They follow the mouse themselves and answer only while it is over the game world or over a frame that does not take the mouse. Pressing the left button over a tab selects it. |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetTabs(list)` | the element | builds the tabs, in order. Each entry is `{ id = any value, icon = texture path, tip = text, disabled = true or nil }`. `tip` shows in a tooltip. |
+| `element:Select(id)` | the element | selects the tab with this `id`, without calling `onSelect`; `nil` selects none |
+| `element:Selected()` | id | the `id` of the selected tab, or `nil` |
+| `element:Hot()` | id | the `id` of the tab under the mouse, or `nil` |
+| `element:SetDisabled(disabled)` | the element | `true` disables every tab |
+| `element:SetRoom(height)` | the element | the most height the column may take. When the tabs need more, they shrink, with their icons, to fit. `nil` removes the limit. |
+
+A disabled tab cannot be selected. Its icon turns grey and darker, by the skin's `iconTabs.disabled.tint`.
+
+### tabRow
+
+A row of text tabs on a line, like the tabs at the top of a window (TabRow.lua:212). The selected tab is filled and drops onto the line. The row is `tabRow.height` pixels high (22 by default). A row that is not anchored yet takes the width of its parent: once you anchor it, set its width with `SetWidth`. When the tabs do not fit, the widest ones shrink to share the room and their text is cut; their tooltip then shows `tip`, or the full text.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `onSelect` | | `function(element, id)` after a click on a tab that is not disabled; the tab is already selected |
+| `onHot` | | `function(element, id)` when the mouse enters a tab, and with `id` `nil` when it leaves |
+| `passive` | `false` | as for [iconTabs](#icontabs) |
+
+| Method | Returns | Effect |
+| --- | --- | --- |
+| `element:SetTabs(list)` | the element | builds the tabs, in order. Each entry is `{ id = any value, text = text, tip = text, disabled = true or nil }`. `tip` shows in a tooltip when it is not the same as `text`. |
+| `element:Select(id)` | the element | selects the tab with this `id`, without calling `onSelect`; `nil` selects none |
+| `element:Selected()` | id | the `id` of the selected tab, or `nil` |
+| `element:Hot()` | id | the `id` of the tab under the mouse, or `nil` |
+| `element:SetDisabled(disabled)` | the element | `true` disables every tab |
+
+A disabled tab cannot be selected and its text is greyed.
+
+```lua
+local tabs = api:Create("tabRow", myFrame, {
+  onSelect = function(element, id)
+    print(id)
+  end,
+})
+
+tabs:SetPoint("TOPLEFT", myFrame, "TOPLEFT", 8, -8)
+tabs:SetWidth(300)
+tabs:SetTabs({
+  { id = "buy", text = "Buy" },
+  { id = "sell", text = "Sell" },
+  { id = "repair", text = "Repair", disabled = true },
+})
+tabs:Select("buy")
+```
+
+### swatch
+
+A small square filled with one color (Swatch.lua:10).
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `color` | white | `{ r, g, b }` with each value from 0 to 1, or a function that returns `r, g, b`, called again at each refresh. Here `color` is not a palette name. Anything else raises `EbonAPI: MyAddon: swatch color expects a function returning r, g, b or { r, g, b } from 0 to 1, got x`. |
+| `size` | the skin's `kit.swatch.size`, 10 | width and height |
+
+`element:SetColor(r, g, b)` paints the square and returns the element; a missing value counts as 0. With a `color` field, the next refresh puts that color back.
+
 ## Marks
 
 Two services draw a small animated mark on a button you already have. They are not Kit kinds: you call them on `EbonAPI`. Each one draws only when the player's skin has a provider for it. Without one, `set` returns `false` and nothing is drawn. Skins add a provider with `register(skinName, { build = function(mark) ... end })`; a `skinName` that is not a text, or a provider without a `build` function, raises `EbonAPI: BuildMark.register: Azeroth: provider expects a table with a build function` (a bad name raises `EbonAPI: BuildMark.register: skinName expects a non empty text`; the messages start with `EchoMark.` for the other service).
@@ -1167,7 +1366,7 @@ Marks an Echo button as wanted or dropped. A dropped Echo is also dimmed.
 | `EbonAPI.EchoMark.role(button)` | returns the current role, or `nil` |
 | `EbonAPI.EchoMark.available()` | `true` when the active skin has a provider |
 
-Any other `role` raises `EbonAPI: EchoMark.set: role expects want, drop or nil, got maybe`. The mark moves only while the `huntAnimation` parameter is not `false`; otherwise it shows still.
+Any other `role` raises `EbonAPI: EchoMark.set: role expects want, drop or nil, got maybe`. The mark moves only while the `animationQuality` parameter is not `"off"`; otherwise it shows still.
 
 ```lua
 local EchoMark = EbonAPI.EchoMark
@@ -1178,7 +1377,7 @@ EchoMark.set(tile, nil)
 
 ## Living services
 
-`EbonAPI.LivingPage` and `EbonAPI.LivingTree` are services, not Kit kinds: you do not create them with `Add`. They draw the living background of the Dress pages (an animated scene behind the page, in paper style). They draw only when the `prestigeAnimation` parameter is on (the tree: `backgroundAnimations`); otherwise the scene stays still.
+`EbonAPI.LivingPage` and `EbonAPI.LivingTree` are services, not Kit kinds: you do not create them with `Add`. They draw the living background of the Dress pages (an animated scene behind the page, in paper style). They draw only while the `animationQuality` parameter is not `"off"` (`"low"`, `"normal"`, `"high"` set the frame rate and particle count); otherwise the scene stays still. On the Echoes page, `"low"` and `"normal"` move the light only after you point at, click, search, filter or scroll, and the page is still at rest; only `"high"` keeps light drifting along the threads at rest.
 
 ### EbonAPI.LivingPage
 

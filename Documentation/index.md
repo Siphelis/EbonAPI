@@ -66,7 +66,7 @@ Every service hangs off the handle returned by `EbonAPI:NewAddon`. Use only the 
 | 🌍 Localization | One language for every addon, English fallback, self-refreshing widgets | [Localization](guides/localization.md) |
 | 🔌 Connection | Your icon and project link, your card in the EbonAPI window, links opened for the player | [Connecting your addon](guides/connection.md) |
 | 🪟 Interface | Your settings in the EbonAPI window, shared appearance parameters for your own | [Interface](guides/interface.md) |
-| 🧱 Kit | Windows and 56 elements for your own interface, dialogs, menus, notifications, shortcuts | [Kit](guides/kit.md) |
+| 🧱 Kit | Windows and 61 elements for your own interface, dialogs, menus, notifications, shortcuts | [Kit](guides/kit.md) |
 | 🧭 Minimap button | A button around the minimap that the player places, groups or hides | [Minimap button](guides/minimap.md) |
 | 📜 Quest log | Several quests abandoned at once from the game's quest log, after one confirmation; quests read, checked and abandoned by number | [Quest log](guides/quest-log.md) |
 | 🎨 Skins | The whole look of the interface, and of ProjectEbonhold's Hero's Call Board, chosen by the player, written in a Lua file | [Skins](guides/skins.md) |
@@ -91,7 +91,7 @@ Every service hangs off the handle returned by `EbonAPI:NewAddon`. Use only the 
 | [Reference index](reference/index.md) | All reference pages, including the actions, decoders and echo catalog pages |
 | [Handle](reference/handle.md) | Every method of the handle, grouped by service |
 | [Events catalog](reference/events.md) | Every event, its arguments, and whether it is sticky |
-| [Elements](reference/elements.md) | The 56 elements of the Kit, their fields and methods |
+| [Elements](reference/elements.md) | The 61 elements of the Kit, their fields and methods |
 | [Skin parameters](reference/skin-parameters.md) | Every parameter a skin can set |
 | [Modules](reference/modules.md) | `EbonAPI.State`, `EbonAPI.Ebonhold`, `EbonAPI.Profile`, `EbonAPI.Format`, `EbonAPI.Lib`, opcodes, constants |
 | [Server data](reference/server-data.md) | `EbonAPI.Character`, `EbonAPI.Affixes` and `EbonAPI.BuildSlots`: character stats, item affixes, server build slots |

@@ -179,7 +179,8 @@ Options can share a line, and a page or a box can be split into two columns. `la
   posY = { type = "range", order = 5, row = "pos", name = function() return L.POS_Y end, min = 0, max = 100, step = 1 },
   ```
 
-- `dock = "bottom"`, on an option other than a group: the option leaves the flow and sits at the foot of the page, after the other options, with the usual gap of the skin below it. When the page is shorter than the window, the space between the content and the docked options stays empty; when it is taller (scrolling), they simply follow the content, without overlap. Docked options keep their `order`; consecutive ones with the same `row` and the same `dock` share a line, so `dock` works with `row`. In a page with `columns`, the docked options of each column follow that column. Any other value, or a group with `dock`, is rejected.
+- `dock = "bottom"`, on an option other than a group: the option leaves the flow and sits at the foot of the page, after the other options, with the usual gap of the skin below it. When the page is shorter than the window, the space between the content and the docked options stays empty; when it is taller (scrolling), they simply follow the content, without overlap. Docked options keep their `order`; consecutive ones with the same `row` and the same `dock` share a line, so `dock` works with `row`. In a page with `columns`, the docked options of each column follow that column.
+- `dock = "center"`: the same, but the docked options sit in the middle of the room left below the other options, with as much empty space above them as below. A page that mixes both values places all its docked options as the first one asks. Any other value, or a group with `dock`, is rejected.
 - `indent`, a positive whole number, on an option or a group: the option is moved right by that many levels, so a setting that depends on a toggle sits under it. A level is the skin parameter `page.indent` (pixels, 18 by default); the option, and its inline description, lose that width. It works in a column, in an inline group and in a `row` (each option of the line carries its own). Without `indent`, nothing changes. A page or a tab ignores it.
 
   ```lua
@@ -225,7 +226,7 @@ Here `columns` on a page or a group means the number of columns, 1 or 2. It is n
 
 `api:SetParameter` does not send `PARAMETER_CHANGED`: repaint yourself after you call it.
 
-The event also fires for a few EbonAPI display switches that are not parameters (such as `showFps` or `huntAnimation`). Ignore a name you do not know, or read the parameters again with `api:GetParameters()`.
+The event also fires for a few EbonAPI display switches that are not parameters (such as `showFps`). Ignore a name you do not know, or read the parameters again with `api:GetParameters()`.
 
 ## Limits
 

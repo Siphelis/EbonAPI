@@ -53,9 +53,16 @@ All of these are on `EbonAPI.Toolbelt`.
 | `Toolbelt.Durability()` | Your equipment durability in percent, or `nil`. |
 | `Toolbelt.RepairCost()` | What a repair costs, in copper, or `nil`. |
 | `Toolbelt.BagItems()` | A list of what you carry that can be sold. Each entry has `itemID`, `count`, `quality`, `classID`, `price` and `quest`. |
+| `Toolbelt.ItemClass(item)` | The class number of an item, from its id or link, whether you carry it or not: the same number as `classID` in `BagItems`. A class the auction house does not list counts as 15 (Miscellaneous). `nil` while the game has not loaded the item yet. |
+| `Toolbelt.Family(itemID, classID)` | The family an item belongs to: 2 Weapons, 4 Armor, 0 Consumables, 7 Trade Goods, 3 Gems, 9 Recipes, 100 Echo Tomes, 12 Quest Items, and 15 Miscellaneous for everything else. `classID` is optional: pass the one `ItemClass` already gave you to save a lookup. |
+| `Toolbelt.Families()` | The family numbers in display order: `{ 2, 4, 0, 7, 3, 9, 100, 12, 15 }`. |
+| `Toolbelt.ClassName(classID)` | The name of a class or family in the player's language, such as "Weapons" or "Quest Items". |
 | `Toolbelt.GetAutomation()` | `{ sell = true/false, repair = true/false }`, the two automations, or `nil`. |
 | `Toolbelt.SellAtMerchant(itemIDs)` | Sells a list of item ids at a merchant. It opens the merchant for you if none is open. Returns `true` if it started, `false` if the list was empty or had no valid id. |
 | `Toolbelt.SetOpener(tool, fn)` | Replaces the game's panel for `"vendor"`, `"loot"` or `"anvil"` with your function. Pass `nil` to remove it. |
+| `Toolbelt.EbonholdSellPreview()` | What a sale by the player's own ProjectEbonhold sell options ("Junk Selling": greys, qualities and types, Alt-click lists, "Sell EVERYTHING") would sell: item count and copper, or `nil` without ProjectEbonhold. A seller set by another addon is ignored. |
+| `Toolbelt.EbonholdSell()` | Sells by those same options, anywhere, through [SellToolbeltItems](../reference/actions-collections.md#selltoolbeltitems). Use it with `EbonholdSellPreview` so what you show is what is sold. |
+| `Toolbelt.Toggle(tool)` | Opens the window of `"vendor"` or `"loot"`, or closes it if it is already open: the window set with `SetOpener` if there is one, the game's own panel if not. Returns `true` if it did, `false` for any other tool or when there is no window to show. |
 
 `Owned` answers `nil` (not `false`) when ProjectEbonhold is not loaded or has not yet sent your toolbelt state. Test with `== true` when you only care about a yes:
 
