@@ -51,6 +51,7 @@ pe\Offer.lua
 pe\Journal.lua
 pe\JournalMarks.lua
 ui\Widgets.lua
+ui\AutomationSwitch.lua
 ui\Stars.lua
 ui\Toast.lua
 ui\Shell.lua

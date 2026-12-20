@@ -6,9 +6,10 @@ ns.Auto = Auto
 local EMPTY = {}
 local REFERENCE_OFFER_SIZE = 3
 local SPEC_NOTE_BONUS = 3
-local QUALITY_BONUS = { [0] = 0, [1] = 0.5, [2] = 1.0, [3] = 1.5 }
+local GOOD_STARS, POOR_STARS, BAD_STARS, UNRATED_STARS = 4, 2, 1, 3
+local SUITED_MAX = 1
+local WISH_FIRST, WISH_HUNTED, WISH_BUILD = 5, 3, 1
 local LockedSlots = ns.Owned.LockedSlots
-local band = bit.band
 local floor, random = math.floor, math.random
 local GetSpellInfo = GetSpellInfo
 
@@ -18,20 +19,18 @@ local count = 0
 local listed = 0
 local unknownIds, unknownWhy = {}, {}
 
-local settings, matrixMode, peak, runData, pendingFreezes
+local settings, matrixMode, peak, runData, pendingFreezes, draw, playedSpec
 
 local cachedPeak, peakBuilds, peakActive, peakRun, peakMatrix
 
-local function currentPeak()
+local function currentPeak(build, class, spec)
     local gen, matrix = ns.gen, ns.Matrix.Version()
     if cachedPeak and peakBuilds == gen.builds and peakActive == gen.active
         and peakRun == gen.run and peakMatrix == matrix then
         return cachedPeak
     end
-    local build = ns.Builds.GetActive()
-    if not build then return 1 end
-    local _, score = ns.Scoring.ComputePeak(build.class, build.settings or ns.Builds.DefaultSettings(),
-        build.echoWeights or EMPTY, build.spec)
+    local _, score = ns.Scoring.ComputePeak(class, build.settings or ns.Builds.DefaultSettings(),
+        build.echoWeights or EMPTY, spec)
     cachedPeak = (score and score > 0) and score or 1
     peakBuilds, peakActive, peakRun, peakMatrix = gen.builds, gen.active, gen.run, matrix
     return cachedPeak
@@ -51,7 +50,25 @@ local function isProtected(data, whitelist)
     return false
 end
 
-function Auto.Score(build, choices, run, pending, frozen)
+local function wishOf(spellId)
+    local target = ns.Target
+    if target.Avoids(spellId) then return 0 end
+    local wants = ns.Owned.TargetWants(spellId)
+    local exact = wants == "exact" and 1 or 0
+    if wants and target.IsFirst(spellId) then return WISH_FIRST + exact end
+    if ns.Owned.HuntWants(spellId) then return WISH_HUNTED + exact end
+    return wants and WISH_BUILD + exact or 0
+end
+
+local function hasRole(data, role)
+    local families = role and data.families or EMPTY
+    for i = 1, #families do
+        if families[i] == role then return true end
+    end
+    return false
+end
+
+function Auto.Score(build, choices, run, pending, frozen, drawn)
     local buildSettings = build.settings or ns.Builds.DefaultSettings()
     local weights = build.echoWeights or EMPTY
     local classToken = build.class or ns.Class()
@@ -116,6 +133,8 @@ function Auto.Score(build, choices, run, pending, frozen)
     settings = buildSettings
     runData = run
     pendingFreezes = pending
+    draw = drawn or EMPTY
+    playedSpec = Weights.PlayedSpec()
 
     matrixMode = buildSettings.scoreSource ~= "weights"
     if matrixMode then
@@ -125,47 +144,42 @@ function Auto.Score(build, choices, run, pending, frozen)
         end
     end
 
-    peak = currentPeak()
+    peak = currentPeak(build, classToken, spec)
 
     if matrixMode then
         local factor = buildSettings.matrixWeightFactor or 1
         for i = 1, count do
             local s = scored[i]
             local share = s.score / peak
+            local bonus = s.ownSpec and SPEC_NOTE_BONUS or nil
             if share > 1 then share = 1 elseif share < -1 then share = -1 end
-            s.score = (s.matrixScore or 0) + (QUALITY_BONUS[s.quality] or 0) + share * factor
-                + (s.ownSpec and SPEC_NOTE_BONUS or 0)
+            s.score = (s.matrixScore or 0) + share * factor + (bonus or 0)
+            s.stars = ns.Rating.Stars(s.spellId, class, bonus) or UNRATED_STARS
         end
     end
 
     local banList = buildSettings.echoBanList or EMPTY
     local whitelist = buildSettings.banishFamilyWhitelist or EMPTY
     local lockedList = build.lockedEchoes or EMPTY
-    local classBit = class and catalog.ClassBit(class)
-    local target = ns.Target
-    local hasTarget = target.Get()
     local lockedSlots = LockedSlots()
+    local card = playedSpec and EbonAPI.ClientData.Spec(class, playedSpec)
+    local role = card and card.role
     for i = 1, count do
         local s = scored[i]
         local spellId = s.spellId
         s.isBanned = banList[spellId] and true or false
-        local mask = s.data.classMask or 0
-        local off = false
-        if mask ~= 0 and classBit and band(mask, classBit) == 0 then
-            off = true
-        elseif matrixMode and (s.weight or 0) <= 0 then
-            off = Matrix.RawRate(spellId, class) == 0
-        end
+        local off = not ns.Rating.Playable(s.data, class)
+            or (matrixMode and (s.weight or 0) <= 0 and Matrix.RawRate(spellId, class) == 0)
         s.isOffClass = off
+        if off then s.stars = 0 end
+        s.spec = Weights.EchoSpec(spellId)
+        s.hasRole = hasRole(s.data, role)
         s.isProtected = isProtected(s.data, whitelist)
-        s.isSecured = (s.frozen or s.carried or s.memory or frozen[s.index]) and true or false
+        s.isFrozen = (s.frozen or frozen[s.index]) and true or false
+        s.isSecured = (s.isFrozen or s.carried or s.memory) and true or false
         s.isLocked = false
-        s.isWanted = false
-        s.isAvoided = false
-        if hasTarget then
-            s.isAvoided = target.Avoids(spellId) and true or false
-            s.isWanted = not s.isAvoided and target.Wants(spellId) and true or false
-        end
+        s.isAvoided = ns.Target.Avoids(spellId)
+        s.wish = wishOf(spellId)
         for j = 1, lockedSlots do
             if lockedList[j] and lockedList[j] == spellId then
                 s.isLocked = true
@@ -191,134 +205,148 @@ local function pick(action, card)
     return true
 end
 
-local function takeLocked()
-    for i = 1, count do
-        if scored[i].isLocked then
-            return pick("Select (Locked)", scored[i])
-        end
-    end
-    return false
+local function left(total, used)
+    return runData and (runData[total] or 0) - (runData[used] or 0) or 0
 end
 
-local function wantedBefore(a, b)
+local function lockedCard()
+    for i = 1, count do
+        if scored[i].isLocked then return scored[i] end
+    end
+    return nil
+end
+
+local function before(a, b)
+    if a.wish ~= b.wish then return a.wish > b.wish end
     local qa, qb = a.quality or 0, b.quality or 0
-    if qa ~= qb then return qa > qb end
+    if a.wish > 0 and qa ~= qb then return qa > qb end
     if a.score ~= b.score then return a.score > b.score end
     return a.index < b.index
 end
 
-local function takeWanted()
-    local best, wanted
-    wanted = 0
+local function wantedCard()
+    local best
     for i = 1, count do
         local s = scored[i]
-        if s.isWanted then
-            wanted = wanted + 1
-            if not best or wantedBefore(s, best) then best = s end
-        end
+        if s.wish > 0 and (not best or before(s, best)) then best = s end
     end
-    if not best then return false end
-    if wanted >= 2 and runData
-        and (runData.totalFreezes or 0) - (runData.usedFreezes or 0) - pendingFreezes > 0 then
-        local worst
-        for i = 1, count do
-            local s = scored[i]
-            if s.isWanted and s ~= best and not s.isSecured and (not worst or wantedBefore(worst, s)) then
-                worst = s
-            end
-        end
-        if worst and pick("Freeze", worst) then return true end
-    end
-    return pick("Select (Target)", best)
+    return best
 end
 
-local function qualifies(s, pass, banList, threshold)
+local function worthFreezing(s)
+    if s.wish > 0 then return true end
+    if s.isAvoided or s.isBanned or s.isOffClass then return false end
+    if not matrixMode then return s.score > floor(peak * settings.autoFreezePct / 100) end
+    local above = settings.matrixFreezeAbove
+    if above then return s.score > above end
+    return s.stars >= GOOD_STARS
+end
+
+local function tryFreeze(chosen)
+    if draw.last or left("totalFreezes", "usedFreezes") - pendingFreezes <= 0 then return false end
+    local second
+    for i = 1, count do
+        local s = scored[i]
+        if s.isFrozen then return false end
+        if s ~= chosen and not s.isSecured and worthFreezing(s) and (not second or before(s, second)) then
+            second = s
+        end
+    end
+    return second ~= nil and pick("Freeze", second)
+end
+
+local function bestStars()
+    local best = 0
+    for i = 1, count do
+        if scored[i].stars > best then best = scored[i].stars end
+    end
+    return best
+end
+
+local function banishLowest(test, value)
+    if not runData or (runData.remainingBanishes or 0) <= 0 then return false end
+    passToken = passToken + 1
+    while true do
+        local lowest
+        for i = 1, count do
+            local s = scored[i]
+            if s.tried ~= passToken and not s.isSecured and not s.isProtected
+                and test(s, value) and (not lowest or s.score < lowest.score) then
+                lowest = s
+            end
+        end
+        if not lowest then return false end
+        lowest.tried = passToken
+        if lowest.wish == 0 and pick("Banish", lowest) then return true end
+    end
+end
+
+local function unwanted(s, pass)
     if pass == 1 then return s.isAvoided end
-    if pass == 2 then return banList[s.spellId] end
-    if pass == 3 then return s.isOffClass end
+    if pass == 2 then return s.isBanned end
+    return s.isOffClass
+end
+
+local function below(s, threshold)
     return s.score < threshold
 end
 
-local function tryBanish()
-    if not runData or (runData.remainingBanishes or 0) <= 0 then return false end
-    local banList = settings.echoBanList or EMPTY
-    for pass = 1, 4 do
-        local threshold
-        if pass == 4 then
-            if matrixMode then
-                threshold = settings.matrixBanishBelow or -1
-            else
-                threshold = floor(peak * settings.autoBanishPct / 100)
-            end
-        end
-        passToken = passToken + 1
-        while true do
-            local lowest
-            for i = 1, count do
-                local s = scored[i]
-                if s.tried ~= passToken and not s.isSecured and not s.isProtected
-                    and qualifies(s, pass, banList, threshold) and (not lowest or s.score < lowest.score) then
-                    lowest = s
-                end
-            end
-            if not lowest then break end
-            lowest.tried = passToken
-            if not lowest.isWanted and pick("Banish", lowest) then return true end
-        end
+local function starless(s)
+    return s.stars <= BAD_STARS
+end
+
+local function tryBanishUnwanted()
+    for pass = 1, 3 do
+        if banishLowest(unwanted, pass) then return true end
     end
     return false
 end
 
-local function tryReroll()
-    if not runData or (runData.totalRerolls or 0) - (runData.usedRerolls or 0) <= 0 then return false end
-    for i = 1, count do
-        if scored[i].isWanted then return false end
-    end
-    local guardThreshold
-    if matrixMode then
-        guardThreshold = settings.matrixRerollGuard or 1.5
-    else
-        guardThreshold = floor(peak * (settings.rerollGuardPct or 90) / 100)
-    end
-    for i = 1, count do
-        if scored[i].score >= guardThreshold then return false end
-    end
-    local trigger
-    if matrixMode then
-        local best = scored[1].score
-        for i = 2, count do
-            if scored[i].score > best then best = scored[i].score end
-        end
-        trigger = not (best >= (settings.matrixRerollBelow or 0.5))
-    else
-        local sum = 0
-        for i = 1, count do sum = sum + scored[i].score end
-        trigger = sum * REFERENCE_OFFER_SIZE / count < peak * settings.autoRerollPct / 100
-    end
-    if not trigger then return false end
-    return pick("Reroll", nil)
+local function tryBanishPoor()
+    if not matrixMode then return banishLowest(below, floor(peak * settings.autoBanishPct / 100)) end
+    if settings.matrixBanishBelow then return banishLowest(below, settings.matrixBanishBelow) end
+    return bestStars() <= POOR_STARS and banishLowest(starless)
 end
 
-local function tryFreeze()
-    if not runData or (runData.totalFreezes or 0) - (runData.usedFreezes or 0) - pendingFreezes <= 0 then
-        return false
-    end
-    local threshold
+local function guarded()
+    local guard
     if matrixMode then
-        threshold = settings.matrixFreezeAbove or 1.5
+        guard = settings.matrixRerollGuard
     else
-        threshold = floor(peak * settings.autoFreezePct / 100)
+        guard = floor(peak * (settings.rerollGuardPct or 90) / 100)
     end
-    local above, lowest = 0, nil
+    if not guard then return false end
     for i = 1, count do
-        local s = scored[i]
-        if not s.isSecured and s.score > threshold then
-            above = above + 1
-            if not lowest or s.score < lowest.score then lowest = s end
-        end
+        if scored[i].score >= guard then return true end
     end
-    if above < 2 then return false end
-    return pick("Freeze", lowest)
+    return false
+end
+
+local function poorDraw()
+    if not matrixMode then
+        local sum = 0
+        for i = 1, count do sum = sum + scored[i].score end
+        return sum * REFERENCE_OFFER_SIZE / count < peak * settings.autoRerollPct / 100
+    end
+    if settings.matrixRerollBelow then
+        for i = 1, count do
+            if scored[i].score >= settings.matrixRerollBelow then return false end
+        end
+        return true
+    end
+    local suited = 0
+    for i = 1, count do
+        if scored[i].hasRole then suited = suited + 1 end
+    end
+    return suited <= SUITED_MAX and bestStars() <= POOR_STARS
+end
+
+local function tryReroll()
+    if draw.orb or left("totalRerolls", "usedRerolls") <= 0 then return false end
+    for i = 1, count do
+        if scored[i].isSecured or scored[i].wish > 0 then return false end
+    end
+    return not guarded() and poorDraw() and pick("Reroll", nil)
 end
 
 local function eligible(s, level, banList, hasUnavoided)
@@ -335,7 +363,7 @@ local function outranks(card, other)
     return other.isSecured
 end
 
-local function trySelect()
+local function choose()
     local banList = settings.echoBanList or EMPTY
     local hasUnavoided = false
     for i = 1, count do
@@ -360,7 +388,7 @@ local function trySelect()
     elseif all > 0 then
         level, total = 3, all
     else
-        return false
+        return nil
     end
     local chosen
     if nonBanned == 0 and settings.echoBanAllMode == "random" then
@@ -380,7 +408,7 @@ local function trySelect()
             end
         end
     end
-    return pick("Select", chosen)
+    return chosen
 end
 
 local function memoryCard()
@@ -393,10 +421,35 @@ end
 
 local function memoryGood(s)
     if s.isBanned then return false end
-    if matrixMode then
-        return s.score >= (settings.matrixRerollBelow or 0.5)
+    if s.wish > 0 then return true end
+    if not matrixMode then return s.score * REFERENCE_OFFER_SIZE >= peak * settings.autoRerollPct / 100 end
+    if settings.matrixRerollBelow then return s.score >= settings.matrixRerollBelow end
+    return s.stars > POOR_STARS
+end
+
+local function specCard()
+    local best
+    for i = 1, count do
+        local s = scored[i]
+        if s.spec ~= nil and s.spec == playedSpec and not s.isOffClass and (not best or before(s, best)) then best = s end
     end
-    return s.score * REFERENCE_OFFER_SIZE >= peak * settings.autoRerollPct / 100
+    return best
+end
+
+local function decideOpening()
+    local wanted = wantedCard()
+    if wanted then return pick("Select (Target)", wanted) end
+    local card = specCard()
+    return card ~= nil and pick("Select (Spec)", card)
+end
+
+local function decideDraw()
+    local chosen, action = lockedCard(), "Select (Locked)"
+    if not chosen then chosen, action = wantedCard(), "Select (Target)" end
+    if chosen then return tryFreeze(chosen) or pick(action, chosen) end
+    if tryBanishUnwanted() or tryReroll() or tryBanishPoor() then return true end
+    chosen = choose()
+    return chosen ~= nil and (tryFreeze(chosen) or pick("Select", chosen))
 end
 
 function Auto.Decide(skipped)
@@ -409,8 +462,10 @@ function Auto.Decide(skipped)
         else
             pick("Memory declined", nil)
         end
+    elseif draw.opening then
+        decideOpening()
     else
-        local _ = takeLocked() or takeWanted() or tryBanish() or tryReroll() or tryFreeze() or trySelect()
+        decideDraw()
     end
     if not pickedAction then return nil end
     if pickedCard then return pickedAction, pickedCard.index, pickedCard.spellId end

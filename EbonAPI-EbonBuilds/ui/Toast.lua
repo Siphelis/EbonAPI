@@ -12,7 +12,9 @@ local TOAST_GAP = 4
 local TOAST_TOP = 20
 local TEXT_W = TOAST_W - TOAST_PAD * 2
 local TIMER = "Toast"
-local LINES = { "header", "echo", "footer" }
+local ROW_H = 22
+local BUTTON_W = 110
+local LINES = { "header", "echo" }
 local LOOKS = { header = { size = "medium", color = "heading" } }
 local NO_RUN = {}
 local ACTION_COLORS = {
@@ -27,7 +29,8 @@ local wipe = wipe
 local queue = {}
 local parts = {}
 local shown = { header = "", echo = "", footer = "" }
-local frame
+local off = false
+local frame, showNext
 
 local function left(run, granted, used)
     return (run[granted] or 0) - (run[used] or 0)
@@ -43,12 +46,19 @@ local function duration()
     return ns.db.account.settings.toastDuration or 3
 end
 
-local function showNext()
+local function display()
+    frame:Refresh()
+    frame:Show()
+    api:After(TIMER, duration(), showNext)
+end
+
+function showNext()
     if #queue == 0 then
         api:CancelAfter(TIMER)
         frame:Hide()
         return
     end
+    off = false
     local entry = table.remove(queue, 1)
     local action, target, count = entry[1], entry[2], entry[3]
     local color = ACTION_COLORS[action:match("^(%a+)") or action] or "|cffffffff"
@@ -64,9 +74,16 @@ local function showNext()
     shown.header = color .. format(L.TOAST_AUTOMATION, ns.ActionName(action)) .. "|r"
     shown.echo = concat(parts)
     shown.footer = footer()
-    frame:Refresh()
-    frame:Show()
-    api:After(TIMER, duration(), showNext)
+    display()
+end
+
+local function showOff()
+    off = true
+    local panel = EbonAPI.Ebonhold.PerkFrame()
+    shown.header = L.TOAST_OFF
+    shown.echo = panel and panel:IsShown() and "" or L.TOAST_OFF_HINT
+    shown.footer = ""
+    display()
 end
 
 local function pause()
@@ -85,6 +102,19 @@ local function lineEmpty(element)
     return shown[element._line] == ""
 end
 
+local function hold(element)
+    element:HookScript("OnEnter", pause)
+    element:HookScript("OnLeave", resume)
+end
+
+local function buttonText()
+    return off and L.TOAST_ENABLE or L.TOAST_DISABLE
+end
+
+local function switch()
+    ns.Settings.SetAutomation(off)
+end
+
 local function build()
     local f = ns.Widgets.Kit("bar", UIParent, {
         frame = "SMALL", layout = "VERTICAL", spacing = TOAST_GAP, padding = TOAST_PAD, width = TOAST_W,
@@ -95,8 +125,7 @@ local function build()
     f:Hide()
     f:EnableMouse(true)
     f:SetScript("OnMouseDown", showNext)
-    f:SetScript("OnEnter", pause)
-    f:SetScript("OnLeave", resume)
+    hold(f)
     for _, name in ipairs(LINES) do
         local look = LOOKS[name]
         local element = f:Add("text", {
@@ -106,6 +135,13 @@ local function build()
         element._line = name
         element.text:SetJustifyH("CENTER")
     end
+    local row = f:Add("bar", { layout = "NONE", width = TEXT_W, height = ROW_H })
+    local charges = row:Add("text", { width = TEXT_W - BUTTON_W - TOAST_PAD, text = lineText })
+    charges._line = "footer"
+    charges:SetPoint("LEFT", row, "LEFT", 0, 0)
+    local button = ns.Widgets.Kit("button", row, { text = buttonText, height = ROW_H, minWidth = BUTTON_W, onClick = switch })
+    button:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    hold(button)
     return f
 end
 
@@ -125,6 +161,13 @@ local function onAuto(_, action, targetIndex)
     if not frame:IsShown() then showNext() end
 end
 
+local function onSetting(_, key)
+    if key ~= "automation" or not (frame and frame:IsShown()) then return end
+    wipe(queue)
+    if ns.Settings.AutomationOn() then showNext() else showOff() end
+end
+
 ns.Start("Toast", function()
     ns.Watch("auto", onAuto)
+    ns.Watch("settings", onSetting)
 end)

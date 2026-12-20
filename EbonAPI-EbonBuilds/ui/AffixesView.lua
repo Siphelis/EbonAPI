@@ -423,7 +423,7 @@ local function acquireHeading(index)
     return heading
 end
 
-local function paintVisible()
+local paintVisible = ns.Lowered(function()
     local top = view.scrollY
     local bottom = top + view.gridH
     local child, tiles, headings = view.child, view.tiles, view.headings
@@ -480,7 +480,7 @@ local function paintVisible()
     for index = headsUsed + 1, #headings do
         headings[index]:Hide()
     end
-end
+end)
 
 local function nextLine(y, h, text, group, first, count)
     lineCount = lineCount + 1
@@ -653,7 +653,7 @@ local function markButton(button)
     EbonAPI.SelectMark.set(button, true, GetItemQualityColor(button.quality or 1))
 end
 
-local function refreshWorn(withModel)
+local refreshWorn = ns.Lowered(function(withModel)
     if view.pieceBox then view.pieceBox:Hide() end
     local rows = view.slotRows
     for index = 1, #rows do
@@ -667,7 +667,7 @@ local function refreshWorn(withModel)
     if withModel and view.model:IsShown() then
         view.model:SetUnit("player")
     end
-end
+end)
 
 local function layoutWorn(height)
     local size = max(8, min(WORN_ICON_MAX, floor((height - WORN_ROWS * WORN_GAP) / (WORN_ROWS + 1))))
@@ -771,7 +771,7 @@ local function updateSelection()
     end
 end
 
-local function update(resetScroll)
+local update = ns.Lowered(function(resetScroll)
     if not EbonAPI.Affixes then return end
     layout()
     if not view.gridH then return end
@@ -800,7 +800,7 @@ local function update(resetScroll)
     setScroll(resetScroll and 0 or view.scrollY)
     paintVisible()
     ns.AffixBag.Refresh()
-end
+end)
 
 local function onFilter()
     ns.AffixEngrave.onFilterChanged()
@@ -826,7 +826,7 @@ local function hideTooltip()
     if view.pieceBox then view.pieceBox:Hide() end
 end
 
-local function pieceBox()
+local pieceBox = ns.Lowered(function()
     local box = view.pieceBox
     if box then return box end
     box = CreateFrame("Frame", nil, view.panel)
@@ -843,7 +843,7 @@ local function pieceBox()
     box:Hide()
     view.pieceBox = box
     return box
-end
+end)
 
 local function pieceRow(box, index)
     local row = box.rows[index]

@@ -72,15 +72,16 @@ local function byName(a, b)
     return a.name < b.name
 end
 
-function Wishes.Has(spellId)
-    if not spellId then return false end
-    local source = database()
-    if not source then return false end
+function Wishes.Floor(spellId)
+    local source = spellId and database()
+    if not source then return nil end
     sync(source)
-    local floor = valid[keyOf(spellId)]
-    if not floor then return false end
-    local data = source[spellId]
-    return ((data and data.quality) or 0) >= floor
+    return valid[keyOf(spellId)]
+end
+
+function Wishes.Has(spellId)
+    local floor = Wishes.Floor(spellId)
+    return floor ~= nil and qualityOf(spellId) >= floor
 end
 
 function Wishes.Count()

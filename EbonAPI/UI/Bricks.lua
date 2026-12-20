@@ -2765,6 +2765,7 @@ end
 local MENU_MARGIN_ROWS = 1
 local MENU_RANGE_EDITS = 4
 local MENU_MIN_ROWS = 8
+local MENU_ABOVE = 20
 
 local menuLooks = setmetatable({}, { __mode = "k" })
 
@@ -3031,6 +3032,7 @@ function Bricks.openMenu(anchor, items, current, onPick)
   menu:SetHeight(y + padding)
   menu:ClearAllPoints()
   menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -S("widgets.menu.offset"))
+  Bricks.under(menu, anchor:GetFrameStrata() == menu:GetFrameStrata() and anchor:GetFrameLevel() + MENU_ABOVE or 0)
   menu:Show()
 end
 

@@ -15,10 +15,10 @@ local WEIGHT_THRESHOLDS = {
     { key = "autoFreezePct", label = "prio.auto.freezeAbove", min = 0, max = 100, step = 1 },
 }
 local MATRIX_THRESHOLDS = {
-    { key = "matrixBanishBelow", label = "prio.auto.banBelow", absolute = true, min = -5, max = 0, step = 0.1 },
-    { key = "matrixRerollBelow", label = "prio.auto.rerollBelow", absolute = true, min = -5, max = 3, step = 0.1 },
-    { key = "matrixRerollGuard", label = "prio.auto.rerollGuard", absolute = true, min = -5, max = 3, step = 0.1 },
-    { key = "matrixFreezeAbove", label = "prio.auto.freezeAbove", absolute = true, min = -5, max = 3, step = 0.1 },
+    { key = "matrixBanishBelow", label = "prio.auto.banBelow", absolute = true, stars = 2, min = -5, max = 8, step = 0.1 },
+    { key = "matrixRerollBelow", label = "prio.auto.rerollBelow", absolute = true, stars = 3, min = -5, max = 8, step = 0.1 },
+    { key = "matrixRerollGuard", label = "prio.auto.rerollGuard", absolute = true, stars = 3, min = -5, max = 8, step = 0.1 },
+    { key = "matrixFreezeAbove", label = "prio.auto.freezeAbove", absolute = true, stars = 4, min = -5, max = 8, step = 0.1 },
     { key = "matrixWeightFactor", label = "prio.auto.weightFactor", absolute = true, min = 0, max = 3, step = 0.1 },
 }
 local FAMILIES = { "Tank", "Healer", "Melee", "Ranged", "Caster", "Survivability" }
@@ -55,29 +55,8 @@ local function target()
     return State.Build() or ns.Builds.GetActive()
 end
 
-function Tab.AutomationAvailable()
+function Tab.SouvenirsAvailable()
     return target() ~= nil
-end
-
-function Tab.AutomationOn()
-    local build = target()
-    return build and build.automationEnabled and true or false
-end
-
-function Tab.SetAutomationOn(value)
-    local build = target()
-    if not build then return end
-    local wanted = value and true or false
-    if (build.automationEnabled and true or false) ~= wanted then
-        local oldId = build.id
-        local wasSelected = State.State().buildId == oldId
-        ns.Settings.ToggleAutomation(build)
-        local saved = ns.Builds.Save(oldId, { automationEnabled = build.automationEnabled })
-        if wasSelected and saved and saved.id ~= oldId then
-            State.SelectBuild(saved.id)
-        end
-    end
-    State.Changed()
 end
 
 function Tab.SouvenirsOn()
@@ -140,12 +119,28 @@ local function thresholdGet(element)
     local entry = element.spec.entry
     local build = State.Build()
     if not build or not ns.Settings.Settings(build) then return entry.min end
-    return ns.Settings.ThresholdValue(entry, build)
+    return ns.Settings.ThresholdValue(entry, build) or ns.Rating.Floor(build.class or ns.Class(), entry.stars) or entry.min
 end
 
 local function thresholdSet(element, value)
     local build = State.Build()
-    if build then ns.Settings.SetThreshold(element.spec.entry, value, build) end
+    if not build then return end
+    ns.Settings.SetThreshold(element.spec.entry, value, build)
+    root:Refresh()
+end
+
+local function advisedText() return tx("prio.auto.advised") end
+
+local function advisedOff()
+    local build = State.Build()
+    return not build or not ns.Settings.ThresholdsSet(MATRIX_THRESHOLDS, build)
+end
+
+local function useAdvised()
+    local build = State.Build()
+    if not build then return end
+    ns.Settings.ClearThresholds(MATRIX_THRESHOLDS, build)
+    root:Refresh()
 end
 
 local function refresh()
@@ -166,6 +161,9 @@ local function refresh()
                 get = thresholdGet,
                 onChange = thresholdSet,
             })
+        end
+        if kind == "matrix" then
+            thresholds:Add("button", { text = advisedText, width = innerWidth, disabled = advisedOff, onClick = useAdvised })
         end
     end
     root:Refresh()

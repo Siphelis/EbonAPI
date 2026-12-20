@@ -28,6 +28,11 @@ function Draw.ShowNative(...)
     runAfter("Show", ...)
 end
 
+function Draw.HideNative()
+    local ui = EbonAPI.Ebonhold.PerkUI()
+    if ui and ui.Hide then ui.Hide() end
+end
+
 local function show(original, ...)
     nativeShow = original
     local choices = ...

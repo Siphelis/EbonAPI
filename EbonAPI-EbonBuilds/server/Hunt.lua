@@ -511,6 +511,7 @@ local function huntTick(offer)
 
     local found = findWanted(offer)
     state.foundId = found and found.spellId or nil
+    state.foundOffer = found and offer or nil
     ns.Changed("hunt", "state")
     if found then
         huntStop("HUNT_FOUND", coloredName(found.spellId, found.quality), found.spellId)
@@ -591,6 +592,7 @@ local function toggleGuard()
     if state.armed then
         disarm()
         ns.Changed("hunt", "close")
+        ns.Changed("hunt", "guard")
         return
     end
     state.armed = true
@@ -601,6 +603,7 @@ local function toggleGuard()
     end
     notifyHunt()
     refresh()
+    ns.Changed("hunt", "guard")
 end
 
 local function onDrawShow()
@@ -649,9 +652,14 @@ function Hunt.IsHunting()
     return (state.armed or state.active) and true or false
 end
 
+function Hunt.HoldsDraw()
+    if state.active or (state.armed and wantedCount() > 0) then return true end
+    return state.foundOffer ~= nil and state.foundOffer == choices()
+end
+
 function Hunt.Kept(spellId)
     if wanted(spellId) then return true end
-    return ns.Target.Contains(spellId) and true or false
+    return ns.Owned.TargetKeeps(spellId)
 end
 
 function Hunt.RoleOf(spellId)

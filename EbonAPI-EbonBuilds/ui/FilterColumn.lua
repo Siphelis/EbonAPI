@@ -482,9 +482,9 @@ function FilterColumn.Create(parent, groups, onChange, side)
         for i = 1, #cancels do cancels[i]() end
     end
 
-    function column.Refresh()
+    column.Refresh = ns.Lowered(function()
         for i = 1, #refreshers do refreshers[i]() end
-    end
+    end)
 
     function column.Reset()
         cancelAll()

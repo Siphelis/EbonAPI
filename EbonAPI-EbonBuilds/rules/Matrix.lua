@@ -16,8 +16,10 @@ local MIN_BUILDS = 3
 local MIN_PEOPLE = 1
 local MIN_BAN_PEOPLE = 3
 local WIDE_FROM = 204096
+local SPEC_PEOPLE = 5
+local SPECS = ns.K.SPECS
 local PRIOR = 3
-local BASE = { [0] = 1.0, [1] = 1.5, [2] = 2.0, [3] = 2.5, [4] = 3.0 }
+local RARITY = { [0] = 1.0, [1] = 1.5, [2] = 2.0, [3] = 2.5, [4] = 3.0 }
 local RUN_HALF = 5
 
 local NOBODY = { sum = {}, people = 0, builds = 0 }
@@ -28,14 +30,16 @@ api:DB({
     },
 })
 
-local ownGen = 0
+local ownGen, specGen = 0, 0
+local lastSpec, catalog
 local lastBuilds, lastClass
 local noRunReported
 
 local ownCache, wideCache, wideKnown = {}, {}, {}
 local corpora, known, statsCache, banCache = {}, {}, {}, {}
 
-local crowd, nameA, nameB = {}, {}, {}
+local crowds = { [0] = {}, {}, {}, {} }
+local nameA, nameB = {}, {}
 local mark, pass = {}, 0
 local before, now
 
@@ -71,7 +75,7 @@ local function repair()
     end
 end
 
-local function count(name, ids)
+local function tally(crowd, name, ids)
     local person = crowd[name]
     if not person then
         person = { builds = 0, hits = {} }
@@ -89,9 +93,12 @@ local function count(name, ids)
     end
 end
 
-local function poll(walk, class, visit)
-    wipe(crowd)
-    walk(class, visit)
+local function count(name, ids, spec)
+    tally(crowds[0], name, ids)
+    if spec and spec > 0 then tally(crowds[spec], name, ids) end
+end
+
+local function total(crowd)
     local sum, people, builds = {}, 0, 0
     for _, person in pairs(crowd) do
         people = people + 1
@@ -102,6 +109,37 @@ local function poll(walk, class, visit)
     end
     wipe(crowd)
     return { sum = sum, people = people, builds = builds }
+end
+
+local function poll(walk, class, visit)
+    for spec = 0, SPECS do wipe(crowds[spec]) end
+    walk(class, visit)
+    local out = {}
+    for spec = 0, SPECS do out[spec] = total(crowds[spec]) end
+    return out
+end
+
+local function forgetCatalog()
+    local database = EbonAPI.EchoCatalog.Database()
+    if database == catalog then return end
+    catalog = database
+    wipe(ownCache)
+    wipe(wideCache)
+    wipe(wideKnown)
+    wipe(corpora)
+    wipe(known)
+    wipe(statsCache)
+    wipe(banCache)
+end
+
+local function decoded(source)
+    if type(source) ~= "string" then return source, nil, #source end
+    return Codec.DecodeBuild(source)
+end
+
+local function countValid(name, ids)
+    local spec = Profiles.Judge(ids, nil, #ids)
+    if spec then count(name, ids, spec) end
 end
 
 local function visitSaved(saved, name, visit, class)
@@ -124,35 +162,32 @@ end
 local function ownFor(class)
     local cached = ownCache[class]
     if not cached or cached.og ~= ownGen then
-        cached = poll(eachLocal, class, count)
+        cached = poll(eachLocal, class, countValid)
         cached.og = ownGen
         ownCache[class] = cached
     end
     return cached
 end
 
-local function wideIds(source)
-    local ids, n = source, 0
-    if type(source) == "string" then
-        local _
-        ids, _, n = Codec.DecodeBuild(source)
-        if not ids then return false end
-    else
-        n = #source
-    end
+local function wideBuild(source)
+    local ids, stacks, n = decoded(source)
+    if not ids then return false end
     for i = 1, n do
         local id = ids[i]
-        if type(id) == "number" and id >= WIDE_FROM then return ids end
+        if type(id) == "number" and id >= WIDE_FROM then
+            local spec = Profiles.Judge(ids, stacks, n)
+            return spec and { ids = ids, spec = spec } or false
+        end
     end
     return false
 end
 
 local function countWide(name, source)
-    local ids = now[source]
-    if ids == nil then ids = before[source] end
-    if ids == nil then ids = wideIds(source) end
-    now[source] = ids
-    if ids then count(name, ids) end
+    local build = now[source]
+    if build == nil then build = before[source] end
+    if build == nil then build = wideBuild(source) end
+    now[source] = build
+    if build then count(name, build.ids, build.spec) end
 end
 
 local function wideFor(class)
@@ -168,42 +203,54 @@ local function wideFor(class)
     return cached
 end
 
-local function sample(class, wide)
+local function scopeOf(class)
+    if class ~= ns.Class() then return 0, false end
+    local spec = ns.Weights.PlayedSpec()
+    if spec and ownFor(class)[spec].people + Profiles.Fold(class, spec).people >= SPEC_PEOPLE then
+        return spec, false
+    end
+    return 0, true
+end
+
+local function sample(class, wide, spec)
     local first, second
     if wide then
-        first, second = wideFor(class), NOBODY
+        first, second = wideFor(class)[spec], NOBODY
     else
-        first, second = ownFor(class), Profiles.Fold(class)
+        first, second = ownFor(class)[spec], Profiles.Fold(class, spec)
     end
     local people, builds = first.people + second.people, first.builds + second.builds
     if people < MIN_PEOPLE or builds < MIN_BUILDS then return nil end
     return people, builds, first.sum, second.sum
 end
 
+local function scopeFor(spellId, class)
+    if not spellId or not class then return nil end
+    forgetCatalog()
+    local spec, mixed = scopeOf(class)
+    if mixed and ns.Weights.EchoSpec(spellId) then return nil end
+    return spec
+end
+
 function Matrix.RawRate(spellId, class)
-    local people, builds, mine, theirs
-    if spellId and class then
-        people, builds, mine, theirs = sample(class, spellId >= WIDE_FROM)
-    end
+    local spec = scopeFor(spellId, class)
+    if not spec then return nil end
+    local people, builds, mine, theirs = sample(class, spellId >= WIDE_FROM, spec)
     if not people then return nil end
     local key = Key(spellId)
     return ((mine[key] or 0) + (theirs[key] or 0)) / people, people, builds
 end
 
 local function keysOf(source, name)
-    local ids, n = source, 0
-    if type(source) == "string" then
-        local _
-        ids, _, n = Codec.DecodeBuild(source)
-        if not ids then
-            api:Reject("PROFILE.REJECTED", { sender = name, reason = "undecodable_build", sample = source:sub(1, 60) })
-            return { wide = false }
-        end
-    else
-        n = #source
+    local ids, stacks, n = decoded(source)
+    if not ids then
+        api:Reject("PROFILE.REJECTED", { sender = name, reason = "undecodable_build", sample = source:sub(1, 60) })
+        return false
     end
+    local spec = Profiles.Judge(ids, stacks, n)
+    if not spec then return false end
     pass = pass + 1
-    local keys = { wide = false }
+    local keys = { wide = false, spec = spec }
     for i = 1, n do
         if ids[i] >= WIDE_FROM then keys.wide = true end
         local k = Key(ids[i])
@@ -215,12 +262,14 @@ local function keysOf(source, name)
     return keys
 end
 
-local corpusPeople, widePeople
+local corpusPeople, widePeople, corpusSpec
 
 local function collectCorpus(name, source)
-    local keys = now[source] or before[source] or keysOf(source, name)
+    local keys = now[source]
+    if keys == nil then keys = before[source] end
+    if keys == nil then keys = keysOf(source, name) end
     now[source] = keys
-    if #keys == 0 then return end
+    if not keys or #keys == 0 or (corpusSpec > 0 and keys.spec ~= corpusSpec) then return end
     local person = nameA[name]
     if not person then
         person = {}
@@ -240,16 +289,18 @@ local function collectCorpus(name, source)
 end
 
 local function Corpus(class)
-    local ps = Profiles.Stamp(class)
+    forgetCatalog()
+    local ps, spec = Profiles.Stamp(class), scopeOf(class)
     local corpus = corpora[class]
-    if corpus and corpus.ps == ps and corpus.og == ownGen then return corpus end
+    if corpus and corpus.ps == ps and corpus.og == ownGen and corpus.spec == spec then return corpus end
     before, now = known[class] or {}, {}
+    corpusSpec = spec
     corpusPeople, widePeople = {}, {}
     wipe(nameA)
     wipe(nameB)
     eachSource(class, collectCorpus)
     known[class] = now
-    corpus = { people = corpusPeople, partners = {}, wide = { people = widePeople }, ps = ps, og = ownGen }
+    corpus = { people = corpusPeople, partners = {}, wide = { people = widePeople }, ps = ps, og = ownGen, spec = spec }
     corpora[class] = corpus
     before, now, corpusPeople, widePeople = nil, nil, nil, nil
     return corpus
@@ -342,11 +393,11 @@ local function ownedFor(class)
     return owned
 end
 
-local function stats(class, wide, owned)
+local function stats(class, wide, owned, spec)
     local slot = statsCache[class]
     local ps = Profiles.Stamp(class)
-    if not slot or slot.ps ~= ps or slot.og ~= ownGen or slot.owned ~= owned then
-        slot = { ps = ps, og = ownGen, owned = owned }
+    if not slot or slot.ps ~= ps or slot.og ~= ownGen or slot.owned ~= owned or slot.spec ~= spec then
+        slot = { ps = ps, og = ownGen, owned = owned, spec = spec }
         statsCache[class] = slot
     end
     local field = wide and "wide" or "normal"
@@ -354,7 +405,7 @@ local function stats(class, wide, owned)
     if cached ~= nil then return cached or nil end
     cached = false
 
-    local people, builds, mine, theirs = sample(class, wide)
+    local people, _, mine, theirs = sample(class, wide, spec)
     if people then
         local raw = {}
         for id, v in pairs(mine) do raw[id] = v / people end
@@ -379,31 +430,20 @@ local function stats(class, wide, owned)
             total = total + (value[id] or 0)
             n = n + 1
         end
-        cached = { value = value, mean = n > 0 and total / n or 0, people = people, builds = builds }
+        cached = { value = value, mean = n > 0 and total / n or 0, people = people }
     end
 
     slot[field] = cached
     return cached or nil
 end
 
-local function inclusionRate(spellId, class)
-    if not spellId or not class then return nil end
+local function inclusionRate(spellId, class, spec)
     local owned = ownedFor(class)
     local wide = spellId >= WIDE_FROM
-    local s = stats(class, wide, owned)
-    if s then
-        local data = EbonAPI.EchoCatalog.Entry(spellId)
-        local prior = s.mean * (BASE[data and data.quality or 0] or BASE[0]) / 2
-        return (PRIOR * prior + s.people * (s.value[Key(spellId)] or 0)) / (PRIOR + s.people), s.people, s.builds
-    end
-    if wide then
-        s = stats(class, false, owned)
-        if s then
-            local data = EbonAPI.EchoCatalog.Entry(spellId)
-            return s.mean * (BASE[data and data.quality or 0] or BASE[0]) / 2, s.people, s.builds
-        end
-    end
-    return nil
+    local s = stats(class, wide, owned, spec)
+    if s then return (PRIOR * s.mean + s.people * (s.value[Key(spellId)] or 0)) / (PRIOR + s.people) end
+    s = wide and stats(class, false, owned, spec)
+    return s and s.mean or nil
 end
 
 local function eachBanList(class, visit)
@@ -414,10 +454,11 @@ end
 
 local function votesFor(class)
     if not class then return NOBODY end
+    forgetCatalog()
     local ps, bs, bg = Profiles.Stamp(class), Profiles.BanStamp(), gen.builds
     local votes = banCache[class]
     if not votes or votes.ps ~= ps or votes.bs ~= bs or votes.bg ~= bg then
-        votes = poll(eachBanList, class, count)
+        votes = poll(eachBanList, class, count)[0]
         votes.ps, votes.bs, votes.bg = ps, bs, bg
         banCache[class] = votes
     end
@@ -432,13 +473,22 @@ function Matrix.BanVoteRate(spellId, class)
 end
 
 function Matrix.CombinedScore(spellId, class)
-    local picked, banned = inclusionRate(spellId, class), Matrix.BanVoteRate(spellId, class)
-    if picked or banned then return PICK * (picked or 0) + BAN * (banned or 0) end
-    return nil
+    local spec = scopeFor(spellId, class)
+    if not spec then return nil end
+    local picked, banned = inclusionRate(spellId, class, spec), Matrix.BanVoteRate(spellId, class)
+    if not picked and not banned then return nil end
+    local data = EbonAPI.EchoCatalog.Entry(spellId)
+    local rarity = RARITY[data and data.quality or 0] or RARITY[0]
+    return PICK * (picked or 0) * rarity + BAN * (banned or 0)
 end
 
 function Matrix.Version()
-    return ownGen + gen.builds + gen.players + Profiles.BanStamp()
+    local spec = ns.Weights.PlayedSpec()
+    if spec ~= lastSpec then
+        lastSpec = spec
+        specGen = specGen + 1
+    end
+    return ownGen + specGen + gen.builds + gen.players + Profiles.BanStamp()
 end
 
 local function onServerBuilds(_, builds)

@@ -3,7 +3,7 @@ local _, ns = ...
 local Shell = {}
 ns.Shell = Shell
 
-local abs = math.abs
+local abs, ceil = math.abs, math.ceil
 local Journal = ns.Journal
 local M = Journal.Metrics
 
@@ -27,6 +27,9 @@ local HEADER_BUTTON = 36
 local HEADER_HEIGHT = HEADER_BUTTON + 2 * PANEL_PAD
 local ECHOES_WIDTH = M.panels + FILTER_WIDTH + MARGIN_RIGHT
 local WIDE_WIDTH = JOURNAL_LEFT + M.peWidth + PE_PAD + WIDE_ZONE + MARGIN_RIGHT
+local ABOVE_WINDOW = 20
+local SAFE_LEVEL = 64
+local LEVEL_JUMP = 128
 
 local ART = { echoes = "echoes", affixes = "affixes", players = "playerBuilds" }
 
@@ -44,7 +47,35 @@ local current
 local wanted
 local attached = false
 local seedActive = true
+local isLow = false
 local repaint
+
+local function lift(level)
+    for _ = 1, ceil((level - frame:GetFrameLevel()) / LEVEL_JUMP) do
+        frame:SetFrameLevel(level)
+    end
+end
+
+local function settle(above, ok, ...)
+    isLow = false
+    lift(Journal.Window():GetFrameLevel() + above)
+    if not ok then error(..., 0) end
+    return ...
+end
+
+local function lowered(fn, ...)
+    local level = frame and frame:GetFrameLevel() or 0
+    if isLow or level <= SAFE_LEVEL then return fn(...) end
+    isLow = true
+    frame:SetFrameLevel(SAFE_LEVEL)
+    return settle(level - Journal.Window():GetFrameLevel(), pcall(fn, ...))
+end
+
+function ns.Lowered(fn)
+    return function(...)
+        return lowered(fn, ...)
+    end
+end
 
 local function jpilot()
     return EbonAPI.JournalPilot
@@ -170,7 +201,7 @@ end
 local function refreshScreen(key)
     local def = defs[key]
     if entries[key] and def and def.refresh then
-        def.refresh(entries[key], ns.Builds.GetActive())
+        lowered(def.refresh, entries[key], ns.Builds.GetActive())
     end
 end
 
@@ -202,7 +233,7 @@ local function select(key)
     EbonAPI.DressTree.echoArt(ART[key] or "echoes")
     local def = defs[key]
     if def and not entries[key] and def.build then
-        local built = def.build(content)
+        local built = lowered(def.build, content)
         if built then
             entries[key] = built
             built:ClearAllPoints()
@@ -236,14 +267,7 @@ local function onFrameHide()
     end
 end
 
-local function build()
-    local window = Journal.Window()
-    if not window then return false end
-    frame = CreateFrame("Frame", nil, window)
-    frame:SetAllPoints(window)
-    frame:SetFrameLevel(window:GetFrameLevel() + 20)
-    frame:Hide()
-
+local function furnish()
     lane = CreateFrame("Frame", nil, frame)
 
     content = CreateFrame("Frame", nil, lane)
@@ -262,10 +286,18 @@ local function build()
     end
 
     rail = ns.Rail.Create(lane)
-
-    frame:SetScript("OnHide", onFrameHide)
-
     Journal.Bind(frame, tabsBottom, playersAnchors)
+end
+
+local function build()
+    local window = Journal.Window()
+    if not window then return false end
+    frame = CreateFrame("Frame", nil, window)
+    frame:SetAllPoints(window)
+    lift(window:GetFrameLevel() + ABOVE_WINDOW)
+    frame:Hide()
+    lowered(furnish)
+    frame:SetScript("OnHide", onFrameHide)
     return true
 end
 
@@ -410,6 +442,12 @@ function Shell.PlaceHeader(header)
     header:ClearAllPoints()
     header:SetPoint("TOPLEFT", lane, "TOPLEFT", RAIL_WIDTH, 0)
     header:SetPoint("TOPRIGHT", lane, "TOPLEFT", RAIL_WIDTH + MYRUN_WIDTH + 2 * PANEL_PAD, 0)
+end
+
+function Shell.PlaceOnTabs(element)
+    if not lane then return end
+    element:ClearAllPoints()
+    element:SetPoint("RIGHT", lane, "TOPRIGHT", 0, TABS_GAP + tabs.strip:GetHeight() / 2)
 end
 
 ns.Start("Shell", function()

@@ -118,6 +118,7 @@ end
 
 local PAD, SPACE = 4, 3
 local ROLES = { "label", "value", "sub1", "sub2" }
+local SIZE_MIN, SIZE_STEP, WRAP_ROOM = 8, 0.5, 1.8
 local SIZES = { label = 10.5, value = 20, sub1 = 11.5, sub2 = 10.5 }
 
 local function setSize(fs, role, size)
@@ -126,6 +127,29 @@ local function setSize(fs, role, size)
   local ok, file, _, flags = pcall(fs.GetFont, fs)
 
   if ok and file then fs:SetFont(file, size, flags) end
+end
+
+local function fitRow(row)
+  local fs = row.fs
+  local file, _, flags = fs:GetFont()
+
+  if not file then return end
+
+  local size = row.size
+
+  fs:SetWidth(0)
+  fs:SetFont(file, size, flags)
+
+  while size > SIZE_MIN and (fs:GetStringWidth() or 0) > row.room do
+    size = math.max(SIZE_MIN, size - SIZE_STEP)
+    fs:SetFont(file, size, flags)
+  end
+
+  fs:SetWidth(row.w)
+end
+
+local function fitRows(tile)
+  for _, row in ipairs(tile.fitted or {}) do fitRow(row) end
 end
 
 local function paintSub2(tile)
@@ -209,7 +233,9 @@ local function arrange(box, tile, width, height)
 
     row.fs:ClearAllPoints()
     row.fs:SetPoint("TOPLEFT", frame, "TOPLEFT", row.x, -y)
-    row.fs:SetWidth(math.max(1, row.w))
+    row.w = math.max(1, row.w)
+    row.size = size[row.name]
+    row.room = wrapped and row.w * WRAP_ROOM or row.w
     row.fs:SetHeight(wrapped and row.h * 2 or row.h)
 
     if row.fs.SetWordWrap then row.fs:SetWordWrap(wrapped) end
@@ -218,6 +244,8 @@ local function arrange(box, tile, width, height)
     y = y + row.h + gap
   end
 
+  tile.fitted = rows
+  fitRows(tile)
   tile.spot = { x = inset, y = inset, width = marker, height = rows[1].h }
   anchorMarker(tile)
 end
@@ -307,6 +335,7 @@ function QueueBand.build(parent, opts)
         if item.tip ~= old.tip then Tiles.setTip(tile) end
 
         paintSub2(tile)
+        fitRows(tile)
         colour(tile)
         changed = true
       end

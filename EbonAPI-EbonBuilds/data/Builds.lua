@@ -11,10 +11,6 @@ local QUALITIES = { 0, 1, 2, 3, 4 }
 local FAMILIES = { "Tank", "Survivability", "Healer", "Caster", "Melee", "Ranged", "No family" }
 local DEFAULTS = {
     scoreSource = "matrix",
-    matrixBanishBelow = -2,
-    matrixRerollBelow = 0,
-    matrixRerollGuard = 0,
-    matrixFreezeAbove = 2,
     matrixWeightFactor = 1,
     autoBanishPct = 20,
     autoRerollPct = 120,
@@ -66,7 +62,6 @@ local function complete(build)
     end
     settings.noveltyValue = nil
     settings.noveltyMode = nil
-    if build.automationEnabled == nil then build.automationEnabled = true end
     if not build.author then build.author = "Unknown" end
     if not build.lastModified then build.lastModified = date("%Y-%m-%d %H:%M:%S") end
 end
@@ -138,7 +133,6 @@ local function checksum(build)
             parts[#parts + 1] = name .. "=" .. tostring(weights[name])
         end
     end
-    parts[#parts + 1] = build.automationEnabled and "1" or "0"
     wipe(sbuf)
     serialize(build.settings, 1)
     parts[#parts + 1] = concat(sbuf)
@@ -211,7 +205,6 @@ function Builds.Create(data)
         version = 1,
         author = data.author or UnitName("player") or "Unknown",
         lastModified = data.lastModified or date("%Y-%m-%d %H:%M:%S"),
-        automationEnabled = data.automationEnabled,
         copiedFrom = data.copiedFrom,
     }
     complete(build)
@@ -233,7 +226,6 @@ function Builds.Save(id, data)
     build.lockedEchoes = data.lockedEchoes or build.lockedEchoes
     if data.settings then build.settings = data.settings end
     if data.echoWeights then build.echoWeights = data.echoWeights end
-    if data.automationEnabled ~= nil then build.automationEnabled = data.automationEnabled end
     complete(build)
     build.version = (build.version or 1) + 1
     local new = checksum(build)

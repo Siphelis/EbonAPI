@@ -6,6 +6,7 @@ local ACCOUNT_TABLES = { "builds", "favorites", "echoMatrix" }
 local SETTINGS = { "evalDelay", "toastDuration", "huntBudget", "huntOrbsPerDraw" }
 local CHAR_IDS = { "activeBuildId", "targetBuild" }
 local CHAR_TABLES = { "huntSelection", "buildIcons" }
+local FORMER_THRESHOLDS = { matrixBanishBelow = -2, matrixRerollBelow = 0, matrixRerollGuard = 0, matrixFreezeAbove = 2 }
 
 local function copy(source)
     local out = {}
@@ -50,6 +51,25 @@ local function importCharacter(store, legacy)
     return true
 end
 
+local function importAutomation(store)
+    local char = store.char
+    local build = store.account.builds[char.activeBuildId or ""]
+    if build and build.automationEnabled == false then char.automation = false end
+    return true
+end
+
+local function releaseThresholds(store)
+    for _, build in pairs(store.account.builds) do
+        local settings = type(build) == "table" and build.settings
+        if type(settings) == "table" then
+            for key, former in pairs(FORMER_THRESHOLDS) do
+                if settings[key] == former then settings[key] = nil end
+            end
+        end
+    end
+    return true
+end
+
 local function release(name, former, key, perCharacter)
     local legacy = _G[name]
     if type(legacy) == "table" and legacy ~= _G[former] and ns.db:IsMigrated(key, perCharacter) then
@@ -60,6 +80,8 @@ end
 ns.Start("Legacy", function()
     ns.db:MigrateOnce("legacy-account", EbonAPIEbonBuildsDB, importAccount)
     ns.db:MigrateOncePerCharacter("legacy-character", EbonAPIEbonBuildsCharDB, importCharacter)
+    ns.db:MigrateOncePerCharacter("automation-character", nil, importAutomation)
+    ns.db:MigrateOnce("star-thresholds", nil, releaseThresholds)
     release("EbonAPIEbonBuildsDB", "EbonBuildsDB", "legacy-account")
     release("EbonAPIEbonBuildsCharDB", "EbonBuildsCharDB", "legacy-character", true)
 end)

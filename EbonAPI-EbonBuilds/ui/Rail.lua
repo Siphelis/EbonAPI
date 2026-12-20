@@ -24,8 +24,11 @@ local ROWS_TOP = 4
 local MARK_SIZE = 10
 local TILE_GAP = 2
 local TILE_MARGIN = 6
-local GRID_ROWS = 5
+local GRID_ROWS = 4
 local GRID_COLUMNS = 4
+local WISH_ROWS = 3
+local WISH_COLUMNS = 9
+local NO_BUILD = ""
 local COST_WIDTH = 170
 local TILE_MAX = 48
 local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0
@@ -163,7 +166,7 @@ local function paintRow(disc, selected, isActive)
     end
 end
 
-local function paint()
+local paint = ns.Lowered(function()
     local active = activeSlot()
     local preview = shownSlot(active)
     local builds = collectLive()
@@ -213,7 +216,7 @@ local function paint()
     place(addRow, count, scale, pitch)
     addRow:SetState("idle")
     addRow.mark:Hide()
-end
+end)
 
 local function isShown()
     return frame and frame:IsVisible()
@@ -299,18 +302,18 @@ Rail.EchoQuality = echoQuality
 Rail.EchoTitle = echoTitle
 Rail.EchoTip = echoTip
 
-local function echoColumn(row, width, title, list)
+local function echoColumn(row, width, title, list, columns, lines, dress)
     local column = row:Add("bar", { layout = "VERTICAL", width = width, spacing = 2 })
     local head = column:Add("bar", { layout = "NONE", width = width, height = 20 })
     local label = head:Add("text", { text = title, color = "muted", width = width })
     label:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 0)
     local count = head:Add("text", { text = tostring(#list), size = "large", color = "heading", width = 60 })
     count:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", ceil(label.text:GetStringWidth() or 0) + 6, 0)
-    local side = floor((width - 40 - (GRID_COLUMNS - 1) * TILE_GAP) / GRID_COLUMNS)
+    local side = floor((width - 40 - (columns - 1) * TILE_GAP) / columns)
     side = min(TILE_MAX, max(20, side))
     local grid = column:Add("group", {
         width = width,
-        height = GRID_ROWS * (side + TILE_GAP) + 24,
+        height = lines * (side + TILE_GAP) + 24,
         scroll = "VERTICAL",
         layout = "FLOW",
         spacing = TILE_GAP,
@@ -319,25 +322,92 @@ local function echoColumn(row, width, title, list)
         local spellId = list[i]
         local name, _, icon = GetSpellInfo(spellId)
         local quality = echoQuality(spellId)
-        local tile = grid:Add("echoTile", {
+        local spec = {
             icon = icon or K.UNKNOWN_ICON,
             quality = quality and quality.index + 1 or nil,
             width = side,
             size = side - TILE_MARGIN,
             tipTitle = echoTitle(spellId, name, quality),
             tipFill = echoTip(spellId),
-        })
+        }
+        if dress then dress(spec, i) end
+        local tile = grid:Add("echoTile", spec)
         tile:SetWidth(side)
         tile:SetHeight(side)
         tile.SetWidth = SKIP
         tile.SetHeight = SKIP
     end
-    grid.spec.height = (grid.kitChrome or 0) + 2 * (grid.kitPad or 0) + GRID_ROWS * side + (GRID_ROWS - 1) * TILE_GAP
+    grid.spec.height = (grid.kitChrome or 0) + 2 * (grid.kitPad or 0) + lines * side + (lines - 1) * TILE_GAP
     grid:SetHeight(grid.spec.height)
     if EbonAPI.Kit.relayout then
         EbonAPI.Kit.relayout(grid, true)
     end
-    return column
+    return head
+end
+
+local function wishTip(wish)
+    return function(lines)
+        fillEchoTip(wish.spellId, lines)
+        lines:Add(" ")
+        if wish.obstacle then
+            lines:Add(L["RESET_WISHED_" .. wish.obstacle], "danger", true)
+        elseif ns.Reset.IsFirst(wish.spellId) then
+            lines:Add(L.RESET_WISHED_FIRST, "heading", true)
+        else
+            lines:Add(L.RESET_WISHED_CLICK, "muted", true)
+        end
+    end
+end
+
+local function wishClick(wish)
+    return function(tile)
+        if not wish.obstacle then tile:SetData({ selected = ns.Reset.ToggleFirst(wish.spellId) }) end
+    end
+end
+
+local function wishChoices()
+    local out = { { value = NO_BUILD, text = L.RESET_WISHED_NONE } }
+    local favorites, class = ns.Favorites.List(), ns.Class()
+    for i = 1, #favorites do
+        if favorites[i].class == class then
+            out[#out + 1] = { value = favorites[i].id, text = favorites[i].name }
+        end
+    end
+    return out
+end
+
+local function aimedBuild()
+    return ns.Target.Get() or NO_BUILD
+end
+
+local function onAimed(ok)
+    if not ok then ns.api:Notify(L.PLAYERS_AIM_FAILED) end
+end
+
+local function aim(_, id)
+    if id == aimedBuild() then return end
+    if id == NO_BUILD then ns.Target.Clear() else ns.Target.Set(id, onAimed) end
+end
+
+local function wishSection(box, width, wished)
+    box:Add("select", { text = L.RESET_WISHED_BUILD, width = width, values = wishChoices, get = aimedBuild, onChange = aim })
+    if #wished == 0 then
+        box:Add("text", { text = ns.Target.Get() and L.RESET_WISHED_DONE or L.RESET_WISHED_EMPTY, color = "muted", width = width })
+        return
+    end
+    local ids = {}
+    for i = 1, #wished do ids[i] = wished[i].spellId end
+    local head = echoColumn(box, width, L.RESET_WISHED, ids, WISH_COLUMNS, WISH_ROWS, function(spec, i)
+        local wish = wished[i]
+        spec.state = wish.obstacle and "dim" or "normal"
+        spec.stacks = wish.count > 1 and wish.count or nil
+        spec.selected = not wish.obstacle and ns.Reset.IsFirst(wish.spellId)
+        spec.tipFill = wishTip(wish)
+        spec.onClick = wishClick(wish)
+    end)
+    local hint = head:Add("text", { text = L.RESET_WISHED_HINT, color = "muted", width = width / 2 })
+    hint.text:SetJustifyH("RIGHT")
+    hint:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 0)
 end
 
 local function identityHead(box, name, icon, reserve)
@@ -358,9 +428,15 @@ local function identityHead(box, name, icon, reserve)
     return head
 end
 
-local function planKey(plan)
-    if not plan then return "none" end
-    return concat(plan.forget, ",") .. "|" .. concat(plan.keep, ",") .. "|" .. plan.cost .. "|" .. plan.orbs
+local function planKey(plan, wished)
+    local ids = {}
+    for i = 1, #wished do
+        local wish = wished[i]
+        ids[i] = wish.spellId .. ":" .. wish.count .. (wish.obstacle or "")
+    end
+    local aimed = aimedBuild() .. "|" .. concat(ids, ",")
+    if not plan then return aimed end
+    return aimed .. "|" .. concat(plan.forget, ",") .. "|" .. concat(plan.keep, ",") .. "|" .. plan.cost .. "|" .. plan.orbs
 end
 
 local function acceptReset()
@@ -370,7 +446,7 @@ local function acceptReset()
     end
 end
 
-local function showReset(plan)
+local function showReset(plan, wished)
     local slot = previewSlot() or activeSlot()
     local name, icon
     if slot == nil then
@@ -417,29 +493,32 @@ local function showReset(plan)
             arrow:SetPoint("LEFT", balance, "LEFT", arrowX, 0)
             local after = balance:Add("text", { text = tostring(plan.orbs - plan.cost), color = "muted", width = 56 })
             after:SetPoint("LEFT", balance, "LEFT", arrowX + 16 + 4, 0)
+            wishSection(box, inner, wished)
             local columns = box:Add("bar", { layout = "HORIZONTAL", width = inner })
             local half = (inner - 12) / 2
-            echoColumn(columns, half, L.RESET_FORGET, plan.forget)
-            echoColumn(columns, half, L.RESET_KEEP, plan.keep or {})
+            echoColumn(columns, half, L.RESET_FORGET, plan.forget, GRID_COLUMNS, GRID_ROWS)
+            echoColumn(columns, half, L.RESET_KEEP, plan.keep or {}, GRID_COLUMNS, GRID_ROWS)
         end,
         onAccept = acceptReset,
     })
 
     local dialog = EbonAPI.Kit.dialog()
     resetOptions = dialog and dialog.options
-    resetKey = planKey(plan)
+    resetKey = planKey(plan, wished)
     if dialog and dialog.accept and not valid then
         dialog.accept:SetDisabledState(true)
     end
 end
 
-local function refreshReset()
+local function resetShown()
     local dialog = EbonAPI.Kit.dialog()
-    if not resetOptions or not dialog or dialog.options ~= resetOptions then return end
-    local plan = ns.Reset.Plan()
-    if planKey(plan) == resetKey then return end
-    showReset(plan)
+    return resetOptions ~= nil and dialog ~= nil and dialog.options == resetOptions
 end
+
+local refreshReset = ns.Painter("rail-reset", resetShown, function()
+    local plan, wished = ns.Reset.Plan(), ns.Reset.Wished()
+    if planKey(plan, wished) ~= resetKey then showReset(plan, wished) end
+end)
 
 function Rail.OpenReset()
     if not resetSubscribed then
@@ -451,7 +530,7 @@ function Rail.OpenReset()
         ns.Watch("builds", refreshReset)
         ns.Watch("active", refreshReset)
     end
-    showReset(ns.Reset.Plan())
+    showReset(ns.Reset.Plan(), ns.Reset.Wished())
 end
 
 function Rail.ResetIcon()

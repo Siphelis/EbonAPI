@@ -520,18 +520,19 @@ local function releasePlayers()
     undockPanels()
 end
 
-local function placeSeparators()
-    if not separators then
-        separators = CreateFrame("Frame", nil, shellFrame)
-        separators.lines = {}
-        for i = 1, #SEPARATORS do
-            local line = separators:CreateTexture(nil, "ARTWORK")
-            line:SetTexture(ns.K.SOLID)
-            EbonAPI.Bricks.paint(line, "SetVertexColor", "border")
-            line:SetWidth(1)
-            separators.lines[i] = line
-        end
+local function buildSeparators()
+    separators = CreateFrame("Frame", nil, shellFrame)
+    separators.lines = {}
+    for i = 1, #SEPARATORS do
+        local line = separators:CreateTexture(nil, "ARTWORK")
+        line:SetTexture(ns.K.SOLID)
+        EbonAPI.Bricks.paint(line, "SetVertexColor", "border")
+        line:SetWidth(1)
+        separators.lines[i] = line
     end
+end
+
+local function placeSeparators()
     for i = 1, #SEPARATORS do
         local spec = SEPARATORS[i]
         local rel = frameOf(spec[1])
@@ -548,6 +549,7 @@ function Journal.Bind(frame, bottom, anchors)
     shellFrame = frame
     bottomOf = bottom
     anchorsOf = anchors
+    buildSeparators()
 end
 
 function Journal.Window()
@@ -601,9 +603,7 @@ function Journal.Apply(key, target, isOwn)
         separators:Show()
     else
         undockPanels()
-        if separators then
-            separators:Hide()
-        end
+        separators:Hide()
     end
     if key == "players" then
         placePlayers()

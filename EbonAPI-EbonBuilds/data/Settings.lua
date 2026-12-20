@@ -53,16 +53,37 @@ end
 
 function Settings.ThresholdValue(entry, build)
     local value = Settings.Settings(build)[entry.key]
-    if value == nil then value = entry.absolute and entry.min or 0 end
+    if value == nil and not entry.stars then value = entry.absolute and entry.min or 0 end
     return value
 end
 
-function Settings.ToggleAutomation(build)
-    local target
-    if build ~= nil then target = ns.Weights.ResolveBuild(build) else target = ns.Builds.GetActive() end
-    if not target then return false end
-    target.automationEnabled = not target.automationEnabled
-    return true
+function Settings.ThresholdsSet(entries, build)
+    local settings = Settings.Settings(build)
+    for i = 1, #entries do
+        if settings and entries[i].stars and settings[entries[i].key] ~= nil then return true end
+    end
+    return false
+end
+
+function Settings.ClearThresholds(entries, build)
+    local settings, target = writable(build)
+    if not settings then return end
+    for i = 1, #entries do
+        if entries[i].stars then settings[entries[i].key] = nil end
+    end
+    persistFor(target)
+end
+
+function Settings.AutomationOn()
+    return ns.db.char.automation
+end
+
+function Settings.SetAutomation(value)
+    local char = ns.db.char
+    local wanted = value and true or false
+    if char.automation == wanted then return end
+    char.automation = wanted
+    ns.Changed("settings", "automation")
 end
 
 function Settings.ToggleScoreSource(build)

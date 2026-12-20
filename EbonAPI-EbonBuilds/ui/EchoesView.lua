@@ -11,6 +11,7 @@ local header
 local title
 local button
 local reset
+local auto
 local dirty
 
 local function placeButton(object, shown, offset)
@@ -98,12 +99,14 @@ local function build(parent)
     view:SetAllPoints(parent)
     ns.EchoesFilters.Create(view)
     buildHeader(view)
+    auto = ns.AutomationSwitch.Create(view)
     return view
 end
 
 local function refresh()
     if not view then return end
     ns.EchoesFilters.Refresh()
+    ns.Shell.PlaceOnTabs(auto)
     if header then refreshHeader() end
 end
 

@@ -9,37 +9,39 @@ local MAX_ECHOES = 79
 local Target = {}
 ns.Target = Target
 
+ns.api:DB({ character = { targetFirst = {} } })
+
 local gen = ns.gen
 local pending
-local index, indexTarget, indexFavorites = {}, -1, -1
+local index, groups, indexTarget, indexFavorites, indexSource = {}, {}, -1, -1, nil
+
+local function keyOf(spellId)
+    return EbonAPI.EchoCatalog.GroupKey(spellId) or spellId
+end
 
 local function aimedIndex()
-    if indexTarget ~= gen.target or indexFavorites ~= gen.favorites then
-        indexTarget, indexFavorites = gen.target, gen.favorites
+    local source = EbonAPI.EchoCatalog.Database()
+    if indexTarget ~= gen.target or indexFavorites ~= gen.favorites or indexSource ~= source then
+        indexTarget, indexFavorites, indexSource = gen.target, gen.favorites, source
         wipe(index)
+        wipe(groups)
         local fav = ns.Favorites.Get(ns.db.char.targetBuild)
         local echoes = fav and fav.echoes
         if echoes then
             for i = 1, #echoes do
                 local e = echoes[i]
-                if index[e.spellId] == nil then index[e.spellId] = e end
+                if index[e.spellId] == nil then
+                    index[e.spellId] = e
+                    if not e.avoid then
+                        local key = keyOf(e.spellId)
+                        groups[key] = groups[key] or {}
+                        groups[key][#groups[key] + 1] = e
+                    end
+                end
             end
         end
     end
-    return index
-end
-
-local function owned(spellId)
-    local value = EbonAPI.State.GetOwned()
-    local perks = value and value.perks
-    local stack = 0
-    if perks then
-        for i = 1, #perks do
-            local perk = perks[i]
-            if perk.spellId == spellId then stack = perk.stack or 0 end
-        end
-    end
-    return stack
+    return index, groups
 end
 
 local function finish(ok, reason)
@@ -105,6 +107,7 @@ function Target.Set(favoriteId, onResult)
         if onResult then onResult(false, "NOT_FOUND") end
         return
     end
+    if ns.db.char.targetBuild ~= favoriteId then wipe(ns.db.char.targetFirst) end
     ns.db.char.targetBuild = favoriteId
     ns.Changed("target")
     local name = tostring(fav.name or ""):sub(1, NAME_LENGTH)
@@ -131,6 +134,7 @@ end
 
 function Target.Clear()
     ns.db.char.targetBuild = nil
+    wipe(ns.db.char.targetFirst)
     pending = nil
     EbonAPI.Actions.ActivatePerkLoadout(0)
     ns.Changed("target")
@@ -149,16 +153,22 @@ function Target.CanAimBuild(build)
     return true
 end
 
-function Target.Wants(spellId, quality)
-    local e = aimedIndex()[spellId]
-    if not e or e.avoid then return false end
-    if quality and quality < (e.quality or 0) then return false end
-    return owned(spellId) < (e.stacks or 1)
+function Target.Aimed(spellId)
+    local exact, byGroup = aimedIndex()
+    return exact[spellId], byGroup[keyOf(spellId)]
 end
 
-function Target.Contains(spellId)
-    local e = aimedIndex()[spellId]
-    return e ~= nil and not e.avoid
+function Target.Index()
+    return (aimedIndex())
+end
+
+function Target.IsFirst(spellId)
+    return ns.db.char.targetFirst[keyOf(spellId)] == true
+end
+
+function Target.SetFirst(spellId, on)
+    ns.db.char.targetFirst[keyOf(spellId)] = on and true or nil
+    ns.Changed("target")
 end
 
 function Target.Avoids(spellId)

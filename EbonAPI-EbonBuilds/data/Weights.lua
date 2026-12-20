@@ -6,6 +6,8 @@ ns.Weights = Weights
 local floor, type, tonumber = math.floor, type, tonumber
 local wipe = wipe
 
+local CLASS_ECHOES, CLASS_SPAN, SPEC_SPAN = 1000000, 10000, 3000
+
 function Weights.ResolveBuild(build)
     if type(build) == "table" then return build end
     if build ~= nil then return ns.Builds.Get(build) end
@@ -23,6 +25,18 @@ function Weights.IsOwnSpec(entry, classToken, spec)
         if families[i] == family then return true end
     end
     return false
+end
+
+function Weights.EchoSpec(spellId)
+    if type(spellId) ~= "number" or spellId < CLASS_ECHOES then return nil end
+    local spec = floor((spellId - CLASS_ECHOES) % CLASS_SPAN / SPEC_SPAN) + 1
+    return spec <= ns.K.SPECS and spec or nil
+end
+
+function Weights.PlayedSpec()
+    local build = ns.Builds.GetActive()
+    if build and build.spec and (build.class or ns.Class()) == ns.Class() then return build.spec end
+    return ns.TalentSpec()
 end
 
 local badges = {}

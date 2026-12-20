@@ -12,6 +12,7 @@ ns.db = api:DB({
     account = {
         settings = { evalDelay = 2, toastDuration = 3, huntBudget = 10 },
     },
+    character = { automation = true },
 })
 
 local L = api:Locale({ enUS = {} })
@@ -22,6 +23,7 @@ local FRAME = 0.01
 ns.K = {
     SAVED_SLOTS = 10,
     LOCKED_SLOTS = 6,
+    SPECS = 3,
     TOTAL_STACKS = 85,
     REPLY_DELAY = 5,
     FRAME = FRAME,
@@ -105,18 +107,21 @@ end
 
 local specTab
 
-function ns.Spec()
+function ns.TalentSpec()
     if specTab then return specTab end
-    local best, bestPoints = 1, -1
-    for i = 1, 3 do
+    local bestPoints = 0
+    for i = 1, ns.K.SPECS do
         local _, _, points = GetTalentTabInfo(i)
         points = points or 0
         if points > bestPoints then
-            best, bestPoints = i, points
+            specTab, bestPoints = i, points
         end
     end
-    if bestPoints > 0 then specTab = best end
-    return best
+    return specTab
+end
+
+function ns.Spec()
+    return ns.TalentSpec() or 1
 end
 
 local function specChanged()

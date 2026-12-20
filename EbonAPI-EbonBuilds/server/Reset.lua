@@ -6,6 +6,9 @@ local EbonAPI = EbonAPI
 local Reset = {}
 ns.Reset = Reset
 
+local GetSpellInfo = GetSpellInfo
+local tostring, sort = tostring, table.sort
+
 local waiting = false
 
 local function onOrbs()
@@ -53,6 +56,74 @@ function Reset.Plan()
         orbs = held,
         enough = held >= #forget,
     }
+end
+
+local function obstacle(spellId)
+    local data = EbonAPI.EchoCatalog.Entry(spellId)
+    if not data or data.disabled then return "GONE" end
+    if not data.isTome then return nil end
+    if ns.Discovery.State(spellId) == "notFound" then return "TOME" end
+    local disabled = EbonAPI.Ebonhold.ServiceFunction("PerkService", "IsTomeEchoDisabled")
+    return disabled and disabled(spellId) == true and "TOME_OFF" or nil
+end
+
+local function wishedBefore(a, b)
+    if (a.obstacle == nil) ~= (b.obstacle == nil) then return a.obstacle == nil end
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.spellId < b.spellId
+end
+
+local function addWish(list, seen, spellId, count)
+    local catalog = EbonAPI.EchoCatalog
+    local data = catalog.Entry(spellId)
+    seen[catalog.GroupKey(spellId) or spellId] = true
+    list[#list + 1] = {
+        spellId = spellId,
+        count = count,
+        quality = data and data.quality or 0,
+        name = GetSpellInfo(spellId) or tostring(spellId),
+        obstacle = obstacle(spellId),
+    }
+end
+
+local function huntedSpell(row)
+    local catalog, class = EbonAPI.EchoCatalog, ns.Class()
+    local members = catalog.GroupMembers(row.key)
+    local best, bestQuality
+    for i = 1, #members do
+        local data = catalog.Entry(members[i])
+        local quality = data.quality or 0
+        if quality >= row.floor and ns.Rating.Playable(data, class) and (not best or quality < bestQuality) then
+            best, bestQuality = members[i], quality
+        end
+    end
+    return best
+end
+
+function Reset.Wished()
+    ns.Discovery.Refresh()
+    local list, seen = {}, {}
+    local missing = ns.Owned.TargetMissing()
+    for i = 1, #missing do addWish(list, seen, missing[i].spellId, missing[i].count) end
+    local hunted = ns.Wishes.Armed()
+    for i = 1, #hunted do
+        local spellId = not seen[hunted[i].key] and huntedSpell(hunted[i])
+        if spellId and ns.Owned.HuntWants(spellId) then addWish(list, seen, spellId, 1) end
+    end
+    sort(list, wishedBefore)
+    return list
+end
+
+function Reset.IsFirst(spellId)
+    return ns.Target.IsFirst(spellId) or ns.Wishes.Has(spellId)
+end
+
+function Reset.ToggleFirst(spellId)
+    local on = not Reset.IsFirst(spellId)
+    if not on then ns.Wishes.Remove(spellId) end
+    ns.Target.SetFirst(spellId, on)
+    return on
 end
 
 function Reset.Run()

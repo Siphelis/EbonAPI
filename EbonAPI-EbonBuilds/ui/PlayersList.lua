@@ -264,7 +264,7 @@ local function settle(h)
     owner.SetListWidth(PlayersList.Width())
 end
 
-local function layout()
+local layout = ns.Lowered(function()
     local h = measure()
     if h <= 0 then return false end
     local heightChanged = h ~= height
@@ -277,7 +277,7 @@ local function layout()
         rows[i] = newRow()
     end
     return true
-end
+end)
 
 local function onSized()
     if layout() then PlayersList.Refresh(current, owner) end

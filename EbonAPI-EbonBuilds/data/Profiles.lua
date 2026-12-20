@@ -18,18 +18,20 @@ local LISTS = { "l", "k", "u" }
 local EMPTY_L = "~"
 local TEXTL = "[|;]%d+,[^,|;]*,([^,|;]*),([^,|;]*)"
 local SLOT = "[|;](%d+),([^,|;]*),([^,|;]*),([^,|;]*)"
-local EMPTY_FOLD = { sum = {}, people = 0, builds = 0, version = 0 }
+local SPECS = ns.K.SPECS
 
 api:DB({ account = { players = {} } })
 
 local globalStamp, banStamp = 0, 0
 local classStamps = {}
 local folds = {}
+local catalog
 local verdicts = {}
 local merged = {}
 
 local encSlots, encList, encParts = {}, {}, {}
-local hits, seen, keep = {}, {}, {}
+local hits, totals = { [0] = {}, {}, {}, {} }, {}
+local seen, keep, tally = {}, {}, {}
 local kept, hashes, mergeList, mergeParts = {}, {}, {}, {}
 
 local function key(spellId)
@@ -62,7 +64,42 @@ local function bump(a, b)
     if b ~= nil and b ~= a then classStamps[b] = (classStamps[b] or 0) + 1 end
 end
 
+local function newFold()
+    return { sum = {}, people = 0, builds = 0 }
+end
+
+local EMPTY_FOLD = newFold()
+
+local function foldsNow()
+    local database = EbonAPI.EchoCatalog.Database()
+    if database ~= catalog then
+        catalog = database
+        globalStamp = globalStamp + 1
+        wipe(folds)
+    end
+    return database and folds or nil
+end
+
+function Profiles.Judge(ids, stacks, n)
+    local database = EbonAPI.EchoCatalog.Database()
+    if not database then return nil end
+    for spec = 1, SPECS do tally[spec] = 0 end
+    local echoSpec = ns.Weights.EchoSpec
+    for i = 1, n do
+        local data = database[ids[i]]
+        if not data or data.disabled then return nil end
+        local spec = echoSpec(ids[i])
+        if spec then tally[spec] = tally[spec] + (stacks and stacks[i] or 1) end
+    end
+    local best, most = 0, 0
+    for spec = 1, SPECS do
+        if tally[spec] > most then best, most = spec, tally[spec] end
+    end
+    return best
+end
+
 function Profiles.Stamp(class)
+    foldsNow()
     return globalStamp + (classStamps[classKey(class)] or 0)
 end
 
@@ -217,49 +254,57 @@ end
 Profiles.IsComplete = complete
 
 local function absorb(text, name, sign)
-    local ids, _, n = Codec.DecodeBuild(text)
+    local ids, stacks, n = Codec.DecodeBuild(text)
     if not ids then
         if sign == 1 then
             api:Reject("PROFILE.REJECTED", { sender = name, reason = "undecodable_build", sample = tostring(text):sub(1, 60) })
         end
-        return false
+        return
     end
+    local spec = Profiles.Judge(ids, stacks, n)
+    if not spec then return end
+    local all, mine = hits[0], spec > 0 and hits[spec] or nil
+    totals[0] = totals[0] + 1
+    if mine then totals[spec] = totals[spec] + 1 end
     wipe(seen)
     for j = 1, n do
         local id = key(ids[j])
         if not seen[id] then
             seen[id] = true
-            hits[id] = (hits[id] or 0) + 1
+            all[id] = (all[id] or 0) + 1
+            if mine then mine[id] = (mine[id] or 0) + 1 end
         end
     end
-    return true
 end
 
 local function contribute(fold, name, player, sign)
-    local total = 0
-    wipe(hits)
+    for spec = 0, SPECS do
+        totals[spec] = 0
+        wipe(hits[spec])
+    end
     if type(player) == "string" then
         for text, locked in gmatch(player, TEXTL) do
-            if text ~= "" and complete(text, locked) and absorb(text, name, sign) then total = total + 1 end
+            if text ~= "" and complete(text, locked) then absorb(text, name, sign) end
         end
     else
         for slot, text in pairs(player.e) do
-            if text ~= "" and complete(text, player.l and player.l[slot]) and absorb(text, name, sign) then
-                total = total + 1
+            if text ~= "" and complete(text, player.l and player.l[slot]) then absorb(text, name, sign) end
+        end
+    end
+    for spec = 0, SPECS do
+        local total = totals[spec]
+        if total > 0 then
+            local part = fold[spec]
+            part.people = part.people + sign
+            part.builds = part.builds + sign * total
+            local sum = part.sum
+            for id, n in pairs(hits[spec]) do
+                local value = (sum[id] or 0) + sign * n / total
+                if value < 1e-9 and value > -1e-9 then value = nil end
+                sum[id] = value
             end
         end
     end
-    if total == 0 then return end
-
-    fold.people = fold.people + sign
-    fold.builds = fold.builds + sign * total
-    local sum = fold.sum
-    for id, n in pairs(hits) do
-        local value = (sum[id] or 0) + sign * n / total
-        if value < 1e-9 and value > -1e-9 then value = nil end
-        sum[id] = value
-    end
-    fold.version = fold.version + 1
 end
 
 local function nextOf(class, name)
@@ -271,16 +316,16 @@ local function nextOf(class, name)
 end
 
 local function buildFold(class)
-    local fold = { sum = {}, people = 0, builds = 0, version = 0 }
+    local fold = { [0] = newFold(), newFold(), newFold(), newFold() }
     for name, player in nextOf, class do contribute(fold, name, player, 1) end
     folds[class] = fold
     return fold
 end
 
-function Profiles.Fold(class)
+function Profiles.Fold(class, spec)
     class = index(class)
-    if not class then return EMPTY_FOLD end
-    return folds[class] or buildFold(class)
+    if not class or not foldsNow() then return EMPTY_FOLD end
+    return (folds[class] or buildFold(class))[spec or 0]
 end
 
 local function store(name, player)
@@ -303,13 +348,13 @@ local function playerOf(name, class)
 end
 
 local function detach(name, player)
-    local fold = folds[player.c]
+    local fold = foldsNow() and folds[player.c]
     if fold then contribute(fold, name, player, -1) end
 end
 
 local function attach(name, player, oldClass)
     store(name, player)
-    local fold = folds[player.c]
+    local fold = foldsNow() and folds[player.c]
     if fold then contribute(fold, name, player, 1) end
     bump(oldClass, player.c)
     ns.Changed("players", oldClass, player.c)

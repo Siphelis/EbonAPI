@@ -222,7 +222,7 @@ function AffixBag.Create(column)
     AffixBag.Refresh()
 end
 
-function AffixBag.Refresh()
+AffixBag.Refresh = ns.Lowered(function()
     local column = state.column
     if not column or not column.Frame then return end
     local width = column.Width or AffixBag.WIDTH
@@ -286,7 +286,7 @@ function AffixBag.Refresh()
     local messageHeight = message:IsShown() and message:GetHeight() or 0
     content:SetHeight(max(visible, rows * STEP + messageHeight + PAD))
     scroll:SetVerticalScroll(min(scroll:GetVerticalScrollRange(), scroll:GetVerticalScroll()))
-end
+end)
 
 function AffixBag.Hide()
     EbonAPI.Tip.hide()

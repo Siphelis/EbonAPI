@@ -1,8 +1,5 @@
 local _, ns = ...
 
-local EchoStars = {}
-ns.EchoStars = EchoStars
-
 local L = ns.L
 local EbonAPI = EbonAPI
 local GameTooltip = GameTooltip
@@ -98,7 +95,5 @@ local function init()
     ns.Draw.After("Show", rateCards)
     ns.Draw.After("UpdateSinglePerk", rateCards)
 end
-
-EchoStars.Init = init
 
 ns.Start("EchoStars", init)

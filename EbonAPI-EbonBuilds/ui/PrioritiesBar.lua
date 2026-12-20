@@ -33,9 +33,7 @@ local function sortValues() return sortList end
 local function onSearch(_, text) State.SetSearch(text) end
 local function onFilter(_, key) State.SetFilter(key) end
 local function onSort(_, key) State.SetSort(key) end
-local function autoOn() return ns.PrioritiesTabAuto.AutomationOn() end
-local function autoOff() return not ns.PrioritiesTabAuto.AutomationAvailable() end
-local function setAuto(_, value) ns.PrioritiesTabAuto.SetAutomationOn(value) end
+local function souvenirsOff() return not ns.PrioritiesTabAuto.SouvenirsAvailable() end
 local function souvenirsOn() return ns.PrioritiesTabAuto.SouvenirsOn() end
 local function setSouvenirs(_, value) ns.PrioritiesTabAuto.SetSouvenirsOn(value) end
 
@@ -75,8 +73,8 @@ function Bar.Build(parent, width)
     show = row:Add("select", { text = L.PRIO_BAR_SHOW, values = showValues, get = getFilter, onChange = onFilter })
     sort = row:Add("select", { text = L.PRIO_BAR_SORT, values = sortValues, get = getSort, onChange = onSort })
     column = row:Add("bar", { layout = "VERTICAL" })
-    auto = column:Add("toggle", { text = L.PRIO_BAR_AUTO, get = autoOn, disabled = autoOff, onChange = setAuto })
-    souvenirs = column:Add("toggle", { text = L.PRIO_AUTO_SOUVENIRS, get = souvenirsOn, disabled = autoOff, onChange = setSouvenirs })
+    auto = ns.AutomationSwitch.Create(column)
+    souvenirs = column:Add("toggle", { text = L.PRIO_AUTO_SOUVENIRS, get = souvenirsOn, disabled = souvenirsOff, onChange = setSouvenirs })
 
     auto:Refresh()
     souvenirs:Refresh()

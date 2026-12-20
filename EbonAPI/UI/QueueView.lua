@@ -347,16 +347,14 @@ local function seriesScale(serie)
     current = data.snap.total
   end
 
-  local scale = scaleOf(serie)
-
-  if serie.noteText and serie.noteTop == top and serie.noteCurrent == current and serie.noteScale == scale then return serie.noteText end
+  if serie.noteText and serie.noteTop == top and serie.noteCurrent == current then return serie.noteText end
 
   local function number(value)
     return serie.field == "len" and Format.number(value) or format("%.1f", value)
   end
 
-  serie.noteTop, serie.noteCurrent, serie.noteScale = top, current, scale
-  serie.noteText = format(L.QUEUEVIEW_CHART_SCALE, scaleText(serie), number(top), number(current), BIN)
+  serie.noteTop, serie.noteCurrent = top, current
+  serie.noteText = format(L.QUEUEVIEW_CHART_SCALE, number(top), number(current), BIN)
 
   return serie.noteText
 end

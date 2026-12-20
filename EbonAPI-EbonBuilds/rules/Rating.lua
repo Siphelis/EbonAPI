@@ -19,11 +19,10 @@ local EPSILON = 1e-9
 Rating.TOP = TOP
 
 local spreads = {}
-local seen = {}
 local together, count = {}, {}
 local pickK, pickG, pickUsed = {}, {}, {}
 
-local function playable(data, class)
+function Rating.Playable(data, class)
     local mask = data.classMask
     local own = mask and mask ~= 0 and EbonAPI.EchoCatalog.ClassBit(class)
     return not own or band(mask, own) ~= 0
@@ -61,22 +60,15 @@ local function spread(class, owned)
     end
     local list = slot.list
     wipe(list)
-    wipe(seen)
     local n = 0
     if db then
         for id, data in pairs(db) do
-            if playable(data, class) then
-                local k = Key(id)
-                if not seen[k] then
-                    seen[k] = true
-                    local raw = Matrix.RawRate(id, class)
-                    if raw and raw > 0 then
-                        local note = Matrix.CombinedScore(id, class)
-                        if note then
-                            n = n + 1
-                            list[n] = note
-                        end
-                    end
+            if not data.disabled and Rating.Playable(data, class) then
+                local raw = Matrix.RawRate(id, class)
+                local note = raw and raw > 0 and Matrix.CombinedScore(id, class)
+                if note then
+                    n = n + 1
+                    list[n] = note
                 end
             end
         end
@@ -86,35 +78,27 @@ local function spread(class, owned)
     return list
 end
 
-function Rating.Stars(spellId, class)
-    local playerClass = ns.Class()
-    class = class or playerClass
-    local catalog = EbonAPI.EchoCatalog
-    local data = class and spellId and catalog.Entry(spellId)
-    if not data or not playable(data, class) then return nil end
+local function ownedFor(class)
+    return class == ns.Class() and ns.Owned.GetOwnedEchoes() or nil
+end
+
+function Rating.Stars(spellId, class, bonus)
+    class = class or ns.Class()
+    local data = class and spellId and EbonAPI.EchoCatalog.Entry(spellId)
+    if not data or not Rating.Playable(data, class) then return nil end
 
     local ban = Matrix.BanVoteRate(spellId, class) or 0
     if ban >= BAN_ZERO then return 0 end
-    if class == playerClass then
-        local build = ns.Builds.GetActive()
-        local spec = (build and build.spec) or ns.Spec()
-        if ns.Weights.IsOwnSpec(data, class, spec) then return TOP end
-        if data.classMask == catalog.ClassBit(class) and data.families then
-            local info = EbonAPI.ClientData.Spec(class, spec)
-            local role = info and info.role
-            if role then
-                local families = data.families
-                for i = 1, #families do
-                    if families[i] == role then return TOP end
-                end
-            end
-        end
-    end
-
     local note = Matrix.CombinedScore(spellId, class)
-    if note == nil then return nil end
-    local owned = class == playerClass and ns.Owned.GetOwnedEchoes() or nil
-    return Rating.Grade(spread(class, owned), note)
+    if note == nil and bonus == nil then return nil end
+    return Rating.Grade(spread(class, ownedFor(class)), (note or 0) + (bonus or 0))
+end
+
+function Rating.Floor(class, stars)
+    local list = class and spread(class, ownedFor(class))
+    local n = list and #list or 0
+    if n == 0 then return nil end
+    return list[min(n, floor(n * (stars - 1) / TOP) + 1)]
 end
 
 function Rating.Partners(spellId)
