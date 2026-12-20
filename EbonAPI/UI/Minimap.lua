@@ -173,13 +173,18 @@ local function describe(button, tooltip)
   end
 end
 
-local function showTip(button)
-  Bricks.tip(button, titleOf(button))
+local TIP = {
+  key = function(button)
+    return format("%s\n%s\n%d", tostring(titleOf(button)), tostring(Version.available(button.owner)), Problems.summary(scopeOf(button), "badge").count)
+  end,
+  fill = function(button, tooltip)
+    Bricks.tipText(tooltip, titleOf(button))
+    describe(button, tooltip)
+  end,
+}
 
-  if GameTooltip then
-    describe(button, GameTooltip)
-    GameTooltip:Show()
-  end
+local function showTip(button)
+  EbonAPI.Tip.show(button, TIP)
 end
 
 local function follow(button)

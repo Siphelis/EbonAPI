@@ -8,7 +8,7 @@ local K = ns.K
 local format, floor, max, min, ceil = string.format, math.floor, math.max, math.min, math.ceil
 local type, sort, wipe, select = type, table.sort, wipe, select
 local GetItemInfo, GetContainerItemInfo, GetContainerItemLink = GetItemInfo, GetContainerItemInfo, GetContainerItemLink
-local GetItemQualityColor, GameTooltip = GetItemQualityColor, GameTooltip
+local GetItemQualityColor = GetItemQualityColor
 
 local ICON_SIZE = 44
 local ICON_GAP = 4
@@ -155,24 +155,24 @@ local function onClick(icon)
     ns.Request.Open(COST, onCostDone, K.REPLY_DELAY)
 end
 
-local function onEnter(icon)
-    local entry = icon.entry
-    if not entry then return end
-    GameTooltip:SetOwner(icon, "ANCHOR_LEFT")
-    GameTooltip:SetBagItem(entry.bag, entry.slot)
-    GameTooltip:AddLine(L.AFF_BAG_CLICK, HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
-    GameTooltip:Show()
-end
+local ICON_TIP = {
+    anchor = "ANCHOR_LEFT",
+    key = function(icon)
+        local entry = icon.entry
+        return entry and (entry.bag .. ":" .. entry.slot .. ":" .. tostring(entry.itemLink))
+    end,
+    fill = function(icon, tip)
+        local entry = icon.entry
+        tip:SetBagItem(entry.bag, entry.slot)
+        tip:AddLine(L.AFF_BAG_CLICK, HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
+    end,
+}
 
-local function onLeave()
-    GameTooltip:Hide()
-end
-
-local function onTitleEnter(title)
-    GameTooltip:SetOwner(title, "ANCHOR_LEFT")
-    GameTooltip:SetText(L.AFF_BAG_TIP, 1, 1, 1, 1, true)
-    GameTooltip:Show()
-end
+local TITLE_TIP = {
+    anchor = "ANCHOR_LEFT",
+    key = function() return L.AFF_BAG_TIP end,
+    fill = function(_, tip) tip:SetText(L.AFF_BAG_TIP, 1, 1, 1, 1, true) end,
+}
 
 local function onWheel(scroll, delta)
     local value = scroll:GetVerticalScroll() - delta * STEP
@@ -183,8 +183,7 @@ local function getIcon(index)
     local icon = icons[index]
     if icon then return icon end
     icon = ns.Widgets.Kit("icon", state.content, { size = ICON_SIZE, onClick = onClick })
-    icon:HookScript("OnEnter", onEnter)
-    icon:HookScript("OnLeave", onLeave)
+    EbonAPI.Tip.bind(icon, ICON_TIP)
     icons[index] = icon
     return icon
 end
@@ -211,8 +210,7 @@ function AffixBag.Create(column)
     title:ClearAllPoints()
     title:SetPoint("TOPLEFT", column.Frame, "TOPLEFT", PAD, -TITLE_Y)
     title:EnableMouse(true)
-    title:HookScript("OnEnter", onTitleEnter)
-    title:HookScript("OnLeave", onLeave)
+    EbonAPI.Tip.bind(title, TITLE_TIP)
     state.title = title
 
     local message = ns.Widgets.Kit("text", content, { text = "", width = inner })
@@ -291,7 +289,7 @@ function AffixBag.Refresh()
 end
 
 function AffixBag.Hide()
-    GameTooltip:Hide()
+    EbonAPI.Tip.hide()
     if state.target and not isPending() then
         EbonAPI.Kit.closeDialog(false)
     end

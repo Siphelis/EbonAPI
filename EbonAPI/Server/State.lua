@@ -44,6 +44,8 @@ State.RUN_FIELDS = {
   "usedFreezes",
   "totalFreezes",
   "hasReachedMaxLevel",
+  "soulShards",
+  "soulShardsBonusPct",
 }
 State.RUN_FIELDS_REQUIRED = 14
 local RUN_FIELDS = State.RUN_FIELDS

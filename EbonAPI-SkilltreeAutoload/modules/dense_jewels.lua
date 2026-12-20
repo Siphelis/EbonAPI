@@ -13,6 +13,7 @@ local RANK_START = { [3] = 0, [4] = 4, [5] = 9, [6] = 15, [8] = 22 }
 local METAL = { ash = 0, shard = 1, essence = 2, artisan = 3 }
 local LIGHT, VIVID, IRON = 4, 5, 6
 local GEM, RING, DISC, PLAQUE = 0, 1, 2, 3
+local ROUND, KEPT, POINTS = 0, 1, 2
 local LIT = { active = true }
 local READY = { ready = true, nopoints = true }
 
@@ -136,6 +137,7 @@ function Jewels.Undress(btn)
     if not (jewel and jewel.on) then return end
     jewel.on = nil
     for _, name in ipairs({ "back", "ring", "ranks", "mark", "plaque" }) do jewel[name]:Hide() end
+    if jewel.points then jewel.points:Hide() end
     local edge = EbonAPI.Skins.value("tree.dense.borderPx")
     btn.fillKind, btn.iconPath = nil, nil
     btn.border:Show()
@@ -153,19 +155,36 @@ local function Square(region, size)
     region:SetHeight(size)
 end
 
+local function Points(btn, jewel, column, size, tone)
+    if not column then
+        if jewel.points then jewel.points:Hide() end
+        return
+    end
+    if not jewel.points then
+        jewel.points = Atlas(btn, "BACKGROUND")
+        jewel.points:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    end
+    Cell(jewel.points, column, POINTS)
+    Square(jewel.points, size)
+    jewel.points:SetVertexColor(tone[1], tone[2], tone[3])
+    jewel.points:Show()
+end
+
 function Jewels.Button(btn, id, node, snap, zoom)
     local spec = Spec()
     local jewel = Dress(btn)
     local kind = Graph().kind[id] or 1
     local shape = spec.shapes[kind]
     local radius = shape.radius * zoom
+    local reach = node.permanent and radius * spec.keptReach or radius
     local metal = Metal(node, snap)
-    local unit = radius / shape.cell
+    local unit = radius / spec.ringCell
     Square(btn, 2 * radius)
     Square(jewel.ring, 64 * unit)
     Square(jewel.back, 2 * radius * 32 / 29)
-    Square(btn.icon, 2 * (shape.cell - shape.edge) * unit)
-    Cell(jewel.ring, metal, shape.row)
+    Square(btn.icon, 2 * (spec.ringCell - spec.ringEdge) * unit)
+    Cell(jewel.ring, metal, node.permanent and KEPT or ROUND)
+    Points(btn, jewel, shape.points, 64 * radius / spec.pointsCell, spec.light[metal])
     local path = NS.Dense.Data.IconOf(id)
     if path ~= btn.iconPath then
         btn.iconPath = path
@@ -190,7 +209,7 @@ function Jewels.Button(btn, id, node, snap, zoom)
         local color = spec.light[metal == VIVID and VIVID or METAL[node.currency or "ash"] or 0]
         Cell(jewel.ranks, at % 8, 4 + floor(at / 8))
         jewel.ranks:SetVertexColor(color[1], color[2], color[3])
-        Square(jewel.ranks, (2 * radius + spec.rankGap * zoom) * 64 / 56)
+        Square(jewel.ranks, (2 * reach + spec.rankGap * zoom) * 64 / 56)
         jewel.ranks:Show()
     else
         jewel.ranks:Hide()
@@ -209,7 +228,7 @@ function Jewels.Button(btn, id, node, snap, zoom)
         jewel.plaque:Hide()
     end
     jewel.radius, jewel.metal, jewel.ready = radius, metal, metal == LIGHT and snap.state and snap.state[id] == "ready"
-    Square(jewel.mark, (2 * radius + spec.markGap) * 64 / 58)
+    Square(jewel.mark, (2 * reach + spec.markGap) * 64 / 58)
     if not jewel.breath then jewel.mark:SetAlpha(1) end
 end
 
@@ -566,12 +585,12 @@ function Jewels.Slide(self, x, y)
     local pan = self.pan
     if pan and math.abs(x - pan.x) <= pan.spanX and math.abs(y - pan.y) <= pan.spanY then return end
     local k = 2 * Common.get("stal.spacingScale") * self.zoom
-    self.pan = { x = x, y = y, toX = x, toY = y, spanX = part * self.view:GetWidth() / k, spanY = part * self.view:GetHeight() / k }
+    self.pan = { slide = true, x = x, y = y, toX = x, toY = y, spanX = part * self.view:GetWidth() / k, spanY = part * self.view:GetHeight() / k }
     self:Layout()
 end
 
 function Jewels.Settle(self)
-    if not (self.pan and Jewels.On()) or Jewels.Far(self.zoom) then return end
+    if not self.pan or (Jewels.On() and Jewels.Far(self.zoom)) then return end
     self.pan = nil
     self.view:SetHorizontalScroll(0)
     self.view:SetVerticalScroll(0)

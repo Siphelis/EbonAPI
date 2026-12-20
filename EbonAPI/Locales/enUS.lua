@@ -738,4 +738,11 @@ EbonAPILocales.enUS = {
   ITEM_CLASS_15 = "Miscellaneous",
   ITEM_CLASS_16 = "Glyphs",
   ITEM_CLASS_100 = "Echo Tomes",
+  ITEM_QUALITY_0 = "Poor",
+  ITEM_QUALITY_1 = "Common",
+  ITEM_QUALITY_2 = "Uncommon",
+  ITEM_QUALITY_3 = "Rare",
+  ITEM_QUALITY_4 = "Epic",
+  ITEM_QUALITY_5 = "Legendary",
+  ITEM_QUALITY_7 = "Heirloom",
 }

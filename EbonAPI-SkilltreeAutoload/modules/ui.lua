@@ -443,7 +443,7 @@ end
 
 function UI.CloseOpen()
     for _, list in ipairs(Lists()) do
-        if list:OpenId() then list:Select(nil) end
+        if list:Selected() ~= nil then list:Select(nil) end
     end
 end
 
@@ -621,7 +621,6 @@ ApplyLayout = function(noSync)
     local chromeAny = DenseChrome()
     NS.Dense.Seals.Decide(chrome ~= nil, side)
     if chromeAny then
-        -- the Journal slot follows the panel width, so a wide title never overflows it
         if chrome then chromeAny.slotWidth = PanelWidth() end
         chromeAny:Layout(side, chrome ~= nil)
     end
@@ -670,7 +669,7 @@ end
 
 function UI.OpenSave(box, saveId)
     if tabs then tabs:Select(box == presets and "presets" or "saves") end
-    if box:Selected() ~= saveId then box:Pick(saveId) end
+    if box:OpenId() ~= saveId then box:Pick(saveId) end
     box:Reveal(saveId)
 end
 
@@ -729,7 +728,7 @@ local function BuildPanel()
         end
     end
 
-    local function HoverOf(saveId)
+    local function ShowOf(saveId, show)
         local save = GetAnySave(saveId)
         if not save then return end
         local nodes, affordable
@@ -740,15 +739,17 @@ local function BuildPanel()
             nodes = snapshot and NS.Plan.ComputeMissing(save.nodeRanks, snapshot) or save.nodeRanks
             affordable = affordables[saveId]
         end
-        NS.View.Preview(saveId, nodes, affordable)
+        show(saveId, nodes, affordable)
     end
+
+    local function HoverOf(saveId) ShowOf(saveId, NS.View.Preview) end
 
     local function LeaveOf()
         local list = ActiveList()
         local openId = list and list:OpenId()
         if openId and GetAnySave(openId) then
             if NS.Nav.Previewing() then return end
-            return HoverOf(openId)
+            return ShowOf(openId, NS.View.Hold)
         end
         NS.View.ClearMarks()
         NS.View.Release()
@@ -765,7 +766,12 @@ local function BuildPanel()
             onMode = ModeOf,
             onHover = HoverOf,
             onLeave = LeaveOf,
-            onOpen = function(_, box) if box == ActiveList() then LeaveOf() end end,
+            onOpen = function(_, box)
+                NS.Dense.Seals.Choose()
+                if box ~= ActiveList() then return end
+                NS.View.Focus()
+                LeaveOf()
+            end,
             onView = function(view) NS.Data.SetView(view) end,
         }
         for key, handler in pairs(extra or NO_NODES) do spec[key] = handler end

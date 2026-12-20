@@ -174,19 +174,25 @@ local function zoneEdges(self)
   end
 end
 
-local function tooltip(self)
-  if not self.slot then return end
-
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-
+local function tipKey(self)
   if self.mode == "guild" then
-    GameTooltip:SetGuildBankItem(self.bag, self.slot)
-  elseif self.link then
-    GameTooltip:SetHyperlink(self.link)
+    if not self.slot then return nil end
+
+    return self.bag .. "|" .. self.slot .. "|" .. tostring(self.link) .. "|" .. tostring(self.stack)
+  end
+
+  return self.link
+end
+
+local function tipFill(self, tooltip)
+  if self.mode == "guild" then
+    tooltip:SetGuildBankItem(self.bag, self.slot)
   else
-    GameTooltip:Hide()
+    tooltip:SetHyperlink(self.link)
   end
 end
+
+local TIP = { key = tipKey, fill = tipFill, anchor = "ANCHOR_RIGHT" }
 
 local function guildClick(self, mouse)
   if not self.slot then return end
@@ -257,8 +263,7 @@ local function newItemSlot(owner, parent, spec)
     icon = button:CreateTexture(nil, "ARTWORK")
     button:RegisterForClicks("AnyUp")
     button:RegisterForDrag("LeftButton")
-    button:SetScript("OnEnter", tooltip)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    EbonAPI.Tip.bind(button, TIP)
   end
 
   button.mode = mode
@@ -299,6 +304,7 @@ local function newItemSlot(owner, parent, spec)
   function button:SetSlot(bag, slot)
     self.bag = bag
     self.slot = slot
+    EbonAPI.Tip.refresh(self)
 
     if self.mode == "container" then
       self:SetParent(bagParent(owner, parent, bag))
@@ -447,6 +453,7 @@ local function newItemSlot(owner, parent, spec)
     previewShow(self)
     zoneTint(self)
     ghostShow(self)
+    EbonAPI.Tip.refresh(self)
 
     if self.bang then
       self.bang:Hide()

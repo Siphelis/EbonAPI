@@ -147,12 +147,11 @@ local function ToggleColumn(q)
 end
 
 local function Tip(b, key)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(ns.L[key])
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    EbonAPI.Tip.bind(b, {
+        anchor = "ANCHOR_RIGHT",
+        key = function() return ns.L[key] end,
+        fill = function(_, tip) tip:SetText(ns.L[key]) end,
+    })
 end
 
 local function IconButton(parent, texture, tipKey, onClick)

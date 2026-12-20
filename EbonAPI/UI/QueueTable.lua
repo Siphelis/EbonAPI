@@ -1,11 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueTable = EbonAPI.QueueTable or {}
 
--- The registry tables of the send queue window. `people` is the Recipients tab: one row per recipient,
--- drawn with the QueueParts pieces. It follows the conventions of the Kit table (kit.table.*: row
--- height, sort arrow, hover) but draws its own table: its cells are not only text, and the rows are a
--- virtual list (a pool of frames for the visible rows, rebound on scroll, repainted only when changed).
-
 local QueueTable = EbonAPI.QueueTable
 local Palette = EbonAPI.Palette
 local Parameters = EbonAPI.Parameters
@@ -177,6 +172,18 @@ local function tipText(data)
   return text
 end
 
+local WHO_TIP = {
+  key = function(self)
+    local data = self.data
+    if not data then return nil end
+
+    return tostring(data.who) .. "|" .. number(data.queued) .. "|" .. number(data.sent) .. "|" .. number(data.waiting)
+  end,
+  fill = function(self, tooltip)
+    Bricks.tipText(tooltip, tostring(self.data.who or ""), tipText(self.data))
+  end,
+}
+
 local function baseRow(parent)
   local row = CreateFrame("Button", nil, parent)
   local solid = S("media.solid", "Interface\\Buttons\\WHITE8X8")
@@ -293,23 +300,19 @@ local function newRow(frame)
     frame:PaintHover(self)
 
     local data = self.data
-    if data then
-      Bricks.tip(self, tostring(data.who or ""), tipText(data))
-
-      if frame.onEnter then
-        pcall(frame.onEnter, data.who)
-      end
+    if data and frame.onEnter then
+      pcall(frame.onEnter, data.who)
     end
   end)
   row:SetScript("OnLeave", function(self)
     self.hovered = false
     frame:PaintHover(self)
-    Bricks.hideTip()
 
     if frame.onLeave then
       pcall(frame.onLeave)
     end
   end)
+  EbonAPI.Tip.bind(row, WHO_TIP)
 
   return row
 end
@@ -730,9 +733,6 @@ function QueueTable.people(parent, opts)
   return frame
 end
 
--- The Addons tab, List view: one row per addon, in the order received (the sort is in the tab's tool
--- bar). Same manners as `people`: pool of visible + 2 rows rebound on scroll, repainted only when their
--- signature changes. No colour per addon: the name is plain text, the bars take the lane colour.
 local LIST_COLUMNS = {
   { id = "lane", key = "QUEUEVIEW_COL_LANE", min = 130, flex = true },
   { id = "waiting", key = "QUEUEVIEW_COL_WAITING", min = 64, right = true },
@@ -748,23 +748,26 @@ local CLASS_KEY = EbonAPI.QueueParts.CLASS_KEY
 local CLASS_WIDTH, CLASS_HEIGHT, CLASS_MIN = 10, 16, 0.08
 local LIST_SCALE = 130
 
-local function classTip(index, count, share)
-  local label
-  if index == CLASSES then
-    label = format(word("QUEUEVIEW_BUCKET_OVER"), word("QUEUEVIEW_BUCKET_" .. (CLASSES - 1)))
-  else
-    label = format(word("QUEUEVIEW_BUCKET_UPTO"), word("QUEUEVIEW_BUCKET_" .. index))
-  end
-
-  return format(word("QUEUEVIEW_BUCKET_TIP"), label, parts().number(count), share)
-end
-
 local function donePercent(data)
   local settled = number(data.queued) - number(data.waiting)
   local done = settled > 0 and min(1, number(data.sent) / settled) or 1
 
   return floor(done * 100 + 0.5)
 end
+
+local LANE_TIP = {
+  key = function(self)
+    local data = self.data
+    if not data then return nil end
+
+    return tostring(data.lane) .. "|" .. donePercent(data)
+  end,
+  fill = function(self, tooltip)
+    local data = self.data
+
+    Bricks.tipText(tooltip, tostring(data.lane or ""), format(word("QUEUEVIEW_LIST_TIP"), parts().number(donePercent(data))))
+  end,
+}
 
 function QueueTable.addons(parent, opts)
   opts = opts or {}
@@ -846,14 +849,7 @@ function QueueTable.addons(parent, opts)
       column.bar:SetTexture(S("media.solid", "Interface\\Buttons\\WHITE8X8"))
       column.bar:SetPoint("BOTTOMLEFT", column, "BOTTOMLEFT", 1, 0)
       column.bar:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", -1, 0)
-      column:SetScript("OnEnter", function(self)
-        if self.tipText then
-          Bricks.tip(self, self.tipText)
-        end
-      end)
-      column:SetScript("OnLeave", function()
-        Bricks.hideTip()
-      end)
+      EbonAPI.Tip.bind(column, EbonAPI.QueueCards.columnTip)
       row.columns[i] = column
     end
 
@@ -863,23 +859,19 @@ function QueueTable.addons(parent, opts)
       frame:PaintHover(self)
 
       local data = self.data
-      if data then
-        Bricks.tip(self, tostring(data.lane or ""), format(word("QUEUEVIEW_LIST_TIP"), Q.number(donePercent(data))))
-
-        if frame.onEnter then
-          pcall(frame.onEnter, data.lane)
-        end
+      if data and frame.onEnter then
+        pcall(frame.onEnter, data.lane)
       end
     end)
     row:SetScript("OnLeave", function(self)
       self.hovered = false
       frame:PaintHover(self)
-      Bricks.hideTip()
 
       if frame.onLeave then
         pcall(frame.onLeave)
       end
     end)
+    EbonAPI.Tip.bind(row, LANE_TIP)
 
     return row
   end
@@ -943,7 +935,7 @@ function QueueTable.addons(parent, opts)
         column.count, column.share = count, share
         column.bar:SetHeight(max(1, floor(CLASS_HEIGHT * share + 0.5)))
         tint(column.bar, "SetVertexColor", CLASS_KEY[i], 1)
-        column.tipText = classTip(i, count, sum > 0 and floor(count / sum * 100 + 0.5) or 0)
+        column.tipText = EbonAPI.QueueCards.classTip(i, count, sum > 0 and floor(count / sum * 100 + 0.5) or 0)
       end
 
       row.avg:SetText(Parts.span(avg, peak))

@@ -135,25 +135,31 @@ function RT.RefreshBuildRowVisual(row)
       not RT.CanSwitchBuild())
 end
 
-local function BuildTooltip(owner, build, extraKey)
+local function BuildTipKey(build, slot)
   local _, activeSlot = State.activeBuild()
   local allowed, reason = RT.CanSwitchBuild()
 
-  EbonAPI.Bricks.tip(owner, RT.BuildLabel(build))
+  return (build and RT.BuildLabel(build) or "") .. "\n" .. tostring(slot) .. "\n" .. tostring(activeSlot)
+    .. "\n" .. (allowed and "" or tostring(reason))
+end
+
+local function BuildTip(tip, build, extraKey)
+  local _, activeSlot = State.activeBuild()
+  local allowed, reason = RT.CanSwitchBuild()
+
+  EbonAPI.Bricks.tipText(tip, RT.BuildLabel(build))
 
   if tonumber(build.slot) == activeSlot then
-    GameTooltip:AddLine(L.BUILDS_ROW_ACTIVE, 0.8, 0.8, 0.8)
+    tip:AddLine(L.BUILDS_ROW_ACTIVE, 0.8, 0.8, 0.8)
   elseif not allowed then
-    GameTooltip:AddLine(reason, 1, 0.4, 0.4)
+    tip:AddLine(reason, 1, 0.4, 0.4)
   else
-    GameTooltip:AddLine(L.BUILDS_ROW_LEFT_CLICK_SWITCH, 0.8, 0.8, 0.8)
+    tip:AddLine(L.BUILDS_ROW_LEFT_CLICK_SWITCH, 0.8, 0.8, 0.8)
   end
 
   if extraKey then
-    GameTooltip:AddLine(L[extraKey], 0.8, 0.8, 0.8)
+    tip:AddLine(L[extraKey], 0.8, 0.8, 0.8)
   end
-
-  GameTooltip:Show()
 end
 
 local BUILDS_WIDTH = 196
@@ -185,15 +191,18 @@ function RT.CreateBuildRow(index)
     RT.EndEchoAssign()
     end)
 
-  row:HookScript("OnEnter", function(self)
-    if self.build then
-      BuildTooltip(self, self.build, "ECHO_BAR_DRAG_TIP")
-    end
-    end)
+  EbonAPI.Tip.bind(row, {
+    key = function(self)
+      if not self.build then
+        return nil
+      end
 
-  row:HookScript("OnLeave", function()
-    GameTooltip:Hide()
-    end)
+      return BuildTipKey(self.build, self.build.slot)
+    end,
+    fill = function(self, tip)
+      BuildTip(tip, self.build, "ECHO_BAR_DRAG_TIP")
+    end,
+  })
 
   return row
 end
@@ -450,7 +459,7 @@ end
 
 local function BeginEchoDrag(drag)
   echoDrag = drag
-  GameTooltip:Hide()
+  EbonAPI.Tip.hide()
   echoBar:SetScript("OnUpdate", TrackEchoDrop)
   TrackEchoDrop()
 end
@@ -573,23 +582,27 @@ local function CreateEchoCell(index)
     end
     end)
 
-  cell:HookScript("OnEnter", function(self)
-    if echoDrag then
-      return
-    end
+  EbonAPI.Tip.bind(cell, {
+    anchor = "ANCHOR_RIGHT",
+    key = function(self)
+      if echoDrag then
+        return nil
+      end
 
-    if self.slot then
-      BuildTooltip(self, self.build or { slot = self.slot }, "ECHO_BAR_CLEAR_TIP")
-    else
-      Skin.OpenTip(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(L.ECHO_BAR_EMPTY_TIP, 0.8, 0.8, 0.8)
-      GameTooltip:Show()
-    end
-    end)
+      if self.slot then
+        return BuildTipKey(self.build or { slot = self.slot }, self.slot)
+      end
 
-  cell:HookScript("OnLeave", function()
-    GameTooltip:Hide()
-    end)
+      return "empty"
+    end,
+    fill = function(self, tip)
+      if self.slot then
+        BuildTip(tip, self.build or { slot = self.slot }, "ECHO_BAR_CLEAR_TIP")
+      else
+        tip:AddLine(L.ECHO_BAR_EMPTY_TIP, 0.8, 0.8, 0.8)
+      end
+    end,
+  })
 
   return cell
 end
@@ -652,18 +665,19 @@ local function CreateEchoBar()
     end
     end)
 
-  echoDotButton:SetScript("OnEnter", function(self)
-    local bar = EchoBarState()
+  EbonAPI.Tip.bind(echoDotButton, {
+    anchor = "ANCHOR_RIGHT",
+    key = function()
+      local bar = EchoBarState()
 
-    Skin.OpenTip(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(bar and bar.locked and L.ECHO_BAR_LOCKED_TIP or L.ECHO_BAR_UNLOCKED_TIP,
-        0.8, 0.8, 0.8)
-    GameTooltip:Show()
-    end)
+      return bar and bar.locked and "locked" or "unlocked"
+    end,
+    fill = function(_, tip)
+      local bar = EchoBarState()
 
-  echoDotButton:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-    end)
+      tip:AddLine(bar and bar.locked and L.ECHO_BAR_LOCKED_TIP or L.ECHO_BAR_UNLOCKED_TIP, 0.8, 0.8, 0.8)
+    end,
+  })
 end
 
 local function WatchEchoCombat(enabled)

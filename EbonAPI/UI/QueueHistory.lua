@@ -115,16 +115,6 @@ function QueueStrips.history(parent, opts)
     return frame
   end
 
-  local function tip(row, index)
-    local line = strip.rows[row]
-    if not line or not GameTooltip then return end
-
-    GameTooltip:SetOwner(line.heat, "ANCHOR_TOP")
-    GameTooltip:ClearLines()
-    GameTooltip:AddLine(strip:TipText(row, index), 1, 1, 1)
-    GameTooltip:Show()
-  end
-
   function strip:TipText(row, index)
     local line = self.rows[row]
     local v = line and line.values[index] or 0
@@ -159,7 +149,7 @@ function QueueStrips.history(parent, opts)
         local index = max(1, min(CELLS, floor(x / cw) + 1))
         if line.tipIndex ~= index then
           line.tipIndex = index
-          tip(r, index)
+          EbonAPI.Tip.refresh(this)
         end
       end)
     end)
@@ -167,10 +157,16 @@ function QueueStrips.history(parent, opts)
       self.hover = nil
       line.tipIndex = nil
       self:SetScript("OnUpdate", nil)
-      if GameTooltip then
-        GameTooltip:Hide()
-      end
     end)
+    EbonAPI.Tip.bind(line.heat, {
+      anchor = "ANCHOR_TOP",
+      key = function()
+        if not line.tipIndex then return nil end
+
+        return strip:TipText(r, line.tipIndex)
+      end,
+      fill = function(_, tooltip) tooltip:AddLine(strip:TipText(r, line.tipIndex), 1, 1, 1) end,
+    })
 
     strip.rows[r] = line
   end
@@ -346,7 +342,7 @@ function QueueStrips.history(parent, opts)
       memText(stats, line.mem, "text", line.value, text)
 
       if line.tipIndex then
-        tip(r, line.tipIndex)
+        EbonAPI.Tip.refresh(line.heat)
       end
     end
 

@@ -740,4 +740,11 @@ EbonAPILocales.deDE = {
   ITEM_CLASS_15 = "Verschiedenes",
   ITEM_CLASS_16 = "Glyphen",
   ITEM_CLASS_100 = "Echo-Folianten",
+  ITEM_QUALITY_0 = "Schlecht",
+  ITEM_QUALITY_1 = "Gewöhnlich",
+  ITEM_QUALITY_2 = "Ungewöhnlich",
+  ITEM_QUALITY_3 = "Selten",
+  ITEM_QUALITY_4 = "Episch",
+  ITEM_QUALITY_5 = "Legendär",
+  ITEM_QUALITY_7 = "Erbstück",
 }

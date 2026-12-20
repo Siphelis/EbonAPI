@@ -6,7 +6,6 @@ local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
 local format, concat = string.format, table.concat
 local tonumber, tostring = tonumber, tostring
 local GetSpellInfo = GetSpellInfo
-local GameTooltip = GameTooltip
 
 local Rail = {}
 ns.Rail = Rail
@@ -70,19 +69,18 @@ local function classColor()
     return token and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token] or nil
 end
 
-local function showTip(self)
-    if not self.tipText then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(self.tipText, 1, 1, 1)
-    if self.hintText then
-        GameTooltip:AddLine(self.hintText)
-    end
-    GameTooltip:Show()
-end
-
-local function hideTip()
-    GameTooltip:Hide()
-end
+local DISC_TIP = {
+    anchor = "ANCHOR_RIGHT",
+    key = function(self)
+        return self.tipText and (self.tipText .. "\n" .. (self.hintText or ""))
+    end,
+    fill = function(self, tip)
+        tip:SetText(self.tipText, 1, 1, 1)
+        if self.hintText then
+            tip:AddLine(self.hintText)
+        end
+    end,
+}
 
 local function collectLive()
     wipe(live)
@@ -133,8 +131,7 @@ local function makeRow()
         classColor = classColor(),
         initials = "",
     })
-    disc:HookScript("OnEnter", showTip)
-    disc:HookScript("OnLeave", hideTip)
+    EbonAPI.Tip.bind(disc, DISC_TIP)
     disc.mark = disc:CreateTexture(nil, "OVERLAY")
     disc.mark:SetTexture(K.SOLID)
     disc.mark:SetVertexColor(GOLD_R, GOLD_G, GOLD_B, 1)

@@ -124,11 +124,10 @@ end
 function Chrome.Create(parent, bottom)
     local frame = parent
     local chrome = { frame = frame, bottom = bottom, classButtons = {}, counters = {}, balanceTexts = {}, callbacks = {},
-        kit = {}, bottomItems = {} }
+        bottomItems = {} }
 
     local function Make(kind, owner, spec)
         local element = NS.api:Create(kind, owner, spec)
-        chrome.kit[#chrome.kit + 1] = element
         if owner == bottom then chrome.bottomItems[#chrome.bottomItems + 1] = element end
         return element
     end
@@ -163,7 +162,7 @@ function Chrome.Create(parent, bottom)
     end
 
     local roundSize = EbonAPI.Skins.value(Common.get("stal.roundSizeKey"))
-    local PAD, GAP = Dense("pad"), Dense("gap")
+    local PAD, GAP, COUNTER_GAP = Dense("pad"), Dense("gap"), Dense("counterGap")
     local bar = Make("bare", frame, { width = roundSize + 2 * PAD })
     chrome.bar = bar
     Strip(bar, "kitRefresh")
@@ -191,7 +190,6 @@ function Chrome.Create(parent, bottom)
         button:SetPoint("TOPLEFT", bar, "TOPLEFT", PAD, -(PAD + (rank - 1) * (roundSize + GAP)))
         button:SetSize(roundSize, roundSize)
     end
-    -- Icones de classe : pas de carre de fond ni de bordure du skin (survol, coche, pressé) ; seul le halo de classe reste.
     for index, hub in ipairs(hubs) do
         local button = Make("round", bar, {
             icon = Dense("hubIcon"),
@@ -209,7 +207,6 @@ function Chrome.Create(parent, bottom)
         end)
         button:HookScript("OnLeave", function()
             button.hovered = false
-            GameTooltip:Hide()
             NS.Nav.EndPreview()
             NS.Overlay.HideClassHalo(button)
             PaintHalo(button)
@@ -226,10 +223,7 @@ function Chrome.Create(parent, bottom)
     chrome.center = center
     Strip(center, "Paint")
     center:HookScript("OnEnter", function() NS.Nav.CenterTip(center) end)
-    center:HookScript("OnLeave", function()
-        GameTooltip:Hide()
-        NS.Overlay.HideClassHalo(center)
-    end)
+    center:HookScript("OnLeave", function() NS.Overlay.HideClassHalo(center) end)
 
 
     local slot = Make("bare", frame, { width = Dense("slotWidth") })
@@ -264,10 +258,13 @@ function Chrome.Create(parent, bottom)
             token = TokenOf(key),
             icon = ICON_TOKEN[key] and Dense(ICON_TOKEN[key]) or nil,
             value = NO_TEXT,
+            look = "medal",
+            caption = CurrencyName(key),
+            gain = NO_TEXT,
         })
         counter:ClearAllPoints()
         if previous then
-            counter:SetPoint("LEFT", previous, "RIGHT", GAP, 0)
+            counter:SetPoint("LEFT", previous, "RIGHT", COUNTER_GAP, 0)
         else
             counter:SetPoint("LEFT", bottom, "LEFT", PAD, 0)
         end
@@ -279,7 +276,7 @@ function Chrome.Create(parent, bottom)
     local apply = Action(L.DENSE_APPLY, "applyEnabled", "apply")
     chrome.applyButton = apply
     apply:ClearAllPoints()
-    apply:SetPoint("LEFT", previous, "RIGHT", GAP, 0)
+    apply:SetPoint("LEFT", previous, "RIGHT", COUNTER_GAP, 0)
 
     local dress = EbonAPI.DressTree
     if dress and type(dress.setSearchAfter) == "function" then pcall(dress.setSearchAfter, apply) end
@@ -287,19 +284,51 @@ function Chrome.Create(parent, bottom)
     local tip = Make("tipcard", frame, { groundAlpha = 1 })
     chrome.tip = tip
 
+    function chrome:FitCounters()
+        local counters = self.counters
+        if #counters == 0 then return end
+        local room = (bottom:GetWidth() or 0) - 2 * PAD
+        if room <= 0 then return end
+        room = room - #counters * (COUNTER_GAP - GAP)
+        local small = not EbonAPI.Ebonhold.SkillTreeMaximized()
+        for _, counter in ipairs(counters) do
+            counter:SetSmall(small)
+            counter:SetCompact(false)
+        end
+        for _, element in ipairs(self.bottomItems) do room = room - element:GetWidth() - GAP end
+        local search = EbonAPI.Ebonhold.Frame("skillTreeSearchBox")
+        if search and search:IsShown() then room = room - search:GetWidth() - GAP end
+        if room >= 0 then return end
+        for _, counter in ipairs(counters) do counter:SetCompact(true) end
+    end
+    bottom:HookScript("OnSizeChanged", function() chrome:FitCounters() end)
+
     function chrome:SetBalances(list)
         for index = 1, #self.counters do
             local counter, item = self.counters[index], list and list[index]
             if item then
                 counter.currency = item.currency
                 counter:SetToken(TokenOf(item.currency))
-                counter:SetTip(CurrencyName(item.currency), item.source == "server" and L.DENSE_BALANCE_SERVER or nil)
+                counter:SetCaption(CurrencyName(item.currency))
+                local lines = {}
+                local gain = item.gain and item.gain > 0 and item.gain
+                if gain then lines[#lines + 1] = Format("DENSE_GAIN_TIP", { n = EbonAPI.Format.number(gain) }) end
+                local help = EbonAPI.Ebonhold.CurrencyHelp(item.currency)
+                if help then lines[#lines + 1] = help end
+                if item.source == "server" then lines[#lines + 1] = L.DENSE_BALANCE_SERVER end
+                counter:SetTip(CurrencyName(item.currency), #lines > 0 and table.concat(lines, "\n") or nil)
+                if item.amount and counter.shownAmount and item.amount > counter.shownAmount then counter:Pulse() end
+                counter.shownAmount = item.amount
                 counter:SetValue(EbonAPI.Format.number(item.amount))
+                counter:SetGain(gain and Format("DENSE_GAIN", { n = EbonAPI.Format.short(gain) }) or NO_TEXT)
             else
                 counter.currency = nil
+                counter.shownAmount = nil
                 counter:SetValue(NO_TEXT)
+                counter:SetGain(NO_TEXT)
             end
         end
+        self:FitCounters()
     end
 
     function chrome:SetActiveClass(classId)
@@ -414,12 +443,6 @@ function Chrome.Create(parent, bottom)
         if shown then notice:Show() else notice:Hide() end
     end
 
-    function chrome:Restyle()
-        EbonAPI.Palette.repaint()
-        for _, element in ipairs(self.kit) do element:Refresh() end
-        for _, button in ipairs(self.classButtons) do PaintClass(button) end
-    end
-
     function chrome:Follow(element)
         self.bottomItems[#self.bottomItems + 1] = element
         if not frame:IsVisible() then element:Hide() end
@@ -505,7 +528,6 @@ function Chrome.Create(parent, bottom)
             slot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
         end
         if shown then slot:Show() else slot:Hide() end
-        -- La barre des classes est du côté opposé au panneau : à droite si le panneau est à gauche, à gauche sinon.
         bar:ClearAllPoints()
         if left then
             bar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)

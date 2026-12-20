@@ -493,25 +493,17 @@ end
 
 dirty = ns.Painter("UpgradeZone", isShown, paint)
 
-local function showTokenTip(self)
-    if self.tokenId then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetHyperlink("item:" .. self.tokenId)
-        GameTooltip:Show()
-    end
-end
+local TOKEN_TIP = {
+    anchor = "ANCHOR_RIGHT",
+    key = function(self) return self.tokenId end,
+    fill = function(self, tip) tip:SetHyperlink("item:" .. self.tokenId) end,
+}
 
-local function showPieceTip(self)
-    if state.slot and GetInventoryItemLink("player", state.slot) then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetInventoryItem("player", state.slot)
-        GameTooltip:Show()
-    end
-end
-
-local function hideTip()
-    GameTooltip:Hide()
-end
+local PIECE_TIP = {
+    anchor = "ANCHOR_RIGHT",
+    key = function() return state.slot and GetInventoryItemLink("player", state.slot) end,
+    fill = function(_, tip) tip:SetInventoryItem("player", state.slot) end,
+}
 
 local function place(key, kind, spec)
     local element = ns.Widgets.Kit(kind, zone, spec)
@@ -554,11 +546,9 @@ function UpgradeZone.Create(parent)
     el.max.text:SetJustifyH("CENTER")
     el.state.text:SetJustifyH("CENTER")
 
-    el.reagent:HookScript("OnEnter", showTokenTip)
-    el.reagent:HookScript("OnLeave", hideTip)
+    EbonAPI.Tip.bind(el.reagent, TOKEN_TIP)
     el.tile:EnableMouse(true)
-    el.tile:HookScript("OnEnter", showPieceTip)
-    el.tile:HookScript("OnLeave", hideTip)
+    EbonAPI.Tip.bind(el.tile, PIECE_TIP)
 
     zone:SetScript("OnShow", onShow)
     api:OnEvent("PLAYER_EQUIPMENT_CHANGED", onEquipmentChanged)

@@ -120,16 +120,6 @@ local function pending(module)
   end) or false
 end
 
-function Migration.hasData(module)
-  if not DB.isAttached() then return false end
-
-  if eachVariable(module, function(scope, pair) return recorded(scope, pair.current) end) then return true end
-
-  if not Migration.former(module) and (not pending(module) or not loadCarrier(module)) then return false end
-
-  return eachVariable(module, function(_, pair) return _G[pair.former] ~= nil end) or false
-end
-
 function Migration.adopt(module)
   if not DB.isAttached() or not pending(module) or not loadCarrier(module) then return end
 

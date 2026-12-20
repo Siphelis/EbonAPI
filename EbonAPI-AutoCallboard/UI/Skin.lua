@@ -51,52 +51,41 @@ local function Say(key)
   return key and EbonAPI.Kit.localized(RT.api:GetName(), key) or nil
 end
 
-local function OpenTip(owner, anchor, title)
-  GameTooltip:SetOwner(owner, anchor)
+local HOVER_TIP = {
+  key = function(self)
+    local tip = self.acbTip
 
-  if Bricks.value("widgets.tooltip.skinned") and GameTooltip.SetBackdropColor then
-    GameTooltip:SetBackdropColor(THEME.bg[1], THEME.bg[2], THEME.bg[3], 1)
-    GameTooltip:SetBackdropBorderColor(THEME.border[1], THEME.border[2], THEME.border[3], THEME.border[4] or 1)
-  end
+    if not tip then
+      return nil
+    end
 
-  if title then
-    GameTooltip:AddLine(title, THEME.heading[1], THEME.heading[2], THEME.heading[3])
-  end
+    local title, body = Say(tip.title), Say(tip.body)
 
-  return GameTooltip
-end
+    if not title and not body then
+      return nil
+    end
 
-local function ShowHoverTip(self)
-  local tip = self.acbTip
+    return tostring(title) .. "\n" .. tostring(body)
+  end,
+  fill = function(self, tooltip)
+    local tip = self.acbTip
 
-  if not tip then
-    return
-  end
+    Bricks.tipText(tooltip, Say(tip.title), Say(tip.body))
+  end,
+}
 
-  Bricks.tip(self, Say(tip.title), Say(tip.body))
-
-  if tip.extra then
-    tip.extra(self)
-    GameTooltip:Show()
-  end
-end
-
-local function AttachHoverTip(widget, titleKey, bodyKey, extra)
+local function AttachHoverTip(widget, titleKey, bodyKey)
   if not widget then
     return widget
   end
 
-  if titleKey or bodyKey or extra then
-    widget.acbTip = { title = titleKey, body = bodyKey, extra = extra }
+  if titleKey or bodyKey then
+    widget.acbTip = { title = titleKey, body = bodyKey }
   else
     widget.acbTip = nil
   end
 
-  if not widget.acbTipHooked then
-    widget.acbTipHooked = true
-    widget:HookScript("OnEnter", ShowHoverTip)
-    widget:HookScript("OnLeave", Bricks.hideTip)
-  end
+  EbonAPI.Tip.bind(widget, HOVER_TIP)
 
   return widget
 end
@@ -234,8 +223,8 @@ local function BuildButton(parent, opts)
     SetButtonIcon(button, opts.icon, opts.iconColor)
   end
 
-  if opts.tipTitle or opts.tipBody or opts.tipExtra then
-    AttachHoverTip(button, opts.tipTitle, opts.tipBody, opts.tipExtra)
+  if opts.tipTitle or opts.tipBody then
+    AttachHoverTip(button, opts.tipTitle, opts.tipBody)
   end
 
   return button
@@ -802,7 +791,6 @@ AutoCallboardSkin.CHECK_MARK = CHECK_MARK
 AutoCallboardSkin.ApplyColor = ApplyColor
 AutoCallboardSkin.PaintSelection = PaintSelection
 AutoCallboardSkin.Font = SkinFont
-AutoCallboardSkin.OpenTip = OpenTip
 AutoCallboardSkin.HoverTip = AttachHoverTip
 AutoCallboardSkin.Named = Named
 AutoCallboardSkin.Root = Root

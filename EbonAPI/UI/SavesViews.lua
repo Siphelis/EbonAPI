@@ -19,10 +19,6 @@ function Views.ringCoords(k)
   return Bricks.caseCoords(max(0, min(63, floor(k or 0))))
 end
 
-function Views.iconCoords(name)
-  return Bricks.glyphCoords(name)
-end
-
 local show = EbonAPI.Lib.setShown
 
 local function lookKey(name)
@@ -259,7 +255,32 @@ local function placeTip(box, owner)
   tip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x * tipScreen, y * tipScreen)
 end
 
+local function textKey(item)
+  local text = item and item.text
+
+  if text and text ~= "" then return text end
+end
+
+local function textTitle(item)
+  return item.text
+end
+
+local function tipDef(box, itemOf, keyOf, titleOf)
+  return {
+    anchor = function() return box.tipAnchor end,
+    gap = S("widgets.saves.denseTipGap"),
+    key = function(element) return keyOf(itemOf(element)) end,
+    fill = function(element, tooltip)
+      Bricks.tipText(tooltip, titleOf(itemOf(element)))
+      tooltip:Show()
+      placeTip(box, element)
+    end,
+  }
+end
+
 local function wireCell(box, cell)
+  local tip = tipDef(box, function(element) return element.item end, textKey, textTitle)
+
   cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   cell:SetScript("OnClick", function(self, button)
     local item = self.item
@@ -289,12 +310,9 @@ local function wireCell(box, cell)
     self.hovered = true
     paintCell(self)
 
-    if item then
-      if item.text and item.text ~= "" then
-        Bricks.tip(self, item.text, nil, box.tipAnchor)
-        placeTip(box, self)
-      end
+    EbonAPI.Tip.show(self, tip)
 
+    if item then
       box:Hover(item.id, self)
     end
   end)
@@ -357,18 +375,17 @@ local function newCell(box, gauge)
   cell.go:SetScript("OnClick", function(self)
     if cell.item then box:Activate(cell.item.id) end
   end)
+  local goTip = tipDef(box, function() return cell.item end, textKey, textTitle)
+
   cell.go:SetScript("OnEnter", function(self)
     local item = cell.item
 
     cell.hovered = true
     paintCell(cell)
 
-    if item then
-      if item.text and item.text ~= "" then
-        Bricks.tip(self, item.text, nil, box.tipAnchor)
-        placeTip(box, self)
-      end
+    EbonAPI.Tip.show(self, goTip)
 
+    if item then
       box:Hover(item.id, cell)
     end
   end)
@@ -1025,11 +1042,15 @@ function Views.drawer(box)
   drawer.dots:SetScript("OnClick", function(self)
     if drawer.item then box:OpenMenu(drawer.item.id, self) end
   end)
+  local dotsTip = tipDef(
+    box,
+    function() return drawer.item end,
+    function(item) if item then return item.name or true end end,
+    function(item) return (textOf("SAVES_MENU")):format(item.name or "") end
+  )
+
   drawer.dots:SetScript("OnEnter", function(self)
-    if drawer.item then
-      Bricks.tip(self, (textOf("SAVES_MENU")):format(drawer.item.name or ""))
-      placeTip(box, self)
-    end
+    EbonAPI.Tip.show(self, dotsTip)
   end)
   drawer.dots:SetScript("OnLeave", function()
     Bricks.hideTip()

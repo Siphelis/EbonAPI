@@ -163,6 +163,8 @@ L.DENSE_CURRENCY_SHARD = "Seelensplitter"
 L.DENSE_CURRENCY_ESSENCE = "Seelenessenz"
 L.DENSE_CURRENCY_ARTISAN = "Handwerkerseele"
 L.DENSE_BALANCE_SERVER = "Kontostand des Servers, ausstehende Käufe nicht eingerechnet"
+L.DENSE_GAIN = "+{n}"
+L.DENSE_GAIN_TIP = "In diesem Durchlauf erhalten: +{n}"
 L.DENSE_PRESET_MARK = "Knoten eines Presets"
 L.NOTICE_ERRORS = "Fehler: %d"
 

@@ -688,15 +688,6 @@ local function hook(object, script, name, fn)
   end)
 end
 
-local function skinTip()
-  if not S("widgets.tooltip.skinned") or not GameTooltip or not GameTooltip.SetBackdropColor then return end
-
-  local bg, border = THEME.bg, THEME.border
-
-  GameTooltip:SetBackdropColor(bg[1], bg[2], bg[3], 1)
-  GameTooltip:SetBackdropBorderColor(border[1], border[2], border[3], border[4])
-end
-
 local function mute(frame)
   frame:EnableMouse(false)
 
@@ -1039,7 +1030,7 @@ local function dressFrame(P)
   dressCross(P)
   dressButton(P.close)
   dressButton(P.claimAll)
-  hook(P.claimAll.button, "OnEnter", "tip", skinTip)
+  hook(P.claimAll.button, "OnEnter", "tip", EbonAPI.Tip.skin)
 end
 
 local function dressBand(P)
@@ -1074,7 +1065,7 @@ local function dressBand(P)
   end
 
   restyle(band.text, "board.note.font", S("board.text.color"))
-  hook(band.bar, "OnEnter", "tip", skinTip)
+  hook(band.bar, "OnEnter", "tip", EbonAPI.Tip.skin)
 end
 
 local function dressScroll(P)
@@ -1370,7 +1361,7 @@ local function dressPanel(P)
       [box.icon] = { "points", "coords" },
       [box.count] = { "font", "shadow", "textColor", "points" },
     })
-    hook(box, "OnEnter", "tip", skinTip)
+    hook(box, "OnEnter", "tip", EbonAPI.Tip.skin)
   end
 
   restyle(panel.money, "board.text.font", S("board.text.color"))
@@ -1453,7 +1444,7 @@ local function dressTab(tab, button, label, selected)
   widget:SetLabel(label)
   tabSeat.fit(button, widget)
   widget:SetSelected(selected)
-  hook(button, "OnEnter", "tip", skinTip)
+  hook(button, "OnEnter", "tip", EbonAPI.Tip.skin)
 end
 
 local function dressTabs(P)

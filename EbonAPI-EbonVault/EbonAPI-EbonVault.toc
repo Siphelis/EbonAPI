@@ -22,7 +22,11 @@ Bags.lua
 Hooks.lua
 VaultRow.lua
 Vault.lua
+Column.lua
+Grid.lua
 ExtVault.lua
+Filters.lua
+Tokens.lua
 Frame.lua
 GuildSelection.lua
 GuildLog.lua

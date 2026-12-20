@@ -352,9 +352,5 @@ function QueueCards.fetch(parent, opts)
     paintFlights(self)
   end
 
-  function widget:Holders()
-    return self.slot
-  end
-
   return widget
 end

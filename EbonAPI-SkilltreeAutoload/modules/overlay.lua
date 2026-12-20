@@ -3,7 +3,6 @@ local NS = SkillTreeAutoLoad
 local Overlay = {}
 NS.Overlay = Overlay
 
--- Plus bas sous-niveau de dessin du moteur (3.3.5) : le halo passe sous tout ce que le bouton dessine dans BACKGROUND.
 local HALO_SUBLEVEL = EbonAPI.Common.get("stal.haloSublevel")
 
 local function DenseToken(name) return EbonAPI.Skins.value("tree.dense." .. name) end

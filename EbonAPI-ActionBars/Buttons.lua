@@ -262,10 +262,6 @@ local function ApplyNow(button, content)
   Evaluate()
 end
 
-function Buttons.Apply(button, content)
-  ns.Bars.Queue(ApplyNow, button, content)
-end
-
 local function UpdateState(button, out)
   local icon = button.icon
   if not button.content or not button.icon:IsShown() then
@@ -337,27 +333,28 @@ RefreshButton = function(button)
   UpdateState(button, RangeOut(button))
 end
 
-local function Tooltip(button)
+local function Fill(button, tooltip)
   local content = button.content
-  if not content then
-    return
-  end
-  GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
   local kind = content.type
   if kind == "spell" then
     local index = FindSpellBookIndex(content.name)
     if index then
-      GameTooltip:SetSpell(index, "spell")
+      tooltip:SetSpell(index, "spell")
     end
   elseif kind == "item" then
-    GameTooltip:SetHyperlink("item:" .. tostring(content.id))
+    tooltip:SetHyperlink("item:" .. tostring(content.id))
   elseif kind == "companion" then
-    GameTooltip:SetHyperlink("spell:" .. tostring(content.id))
+    tooltip:SetHyperlink("spell:" .. tostring(content.id))
   elseif kind == "macro" then
-    GameTooltip:SetText(content.name)
+    tooltip:SetText(content.name)
   end
-  GameTooltip:Show()
 end
+
+local TIP = {
+  anchor = "ANCHOR_RIGHT",
+  key = function(button) return button.content end,
+  fill = Fill,
+}
 
 local function SetContent(button, content)
   ns.Bars.SetSlot(button.barId, button.index, content)
@@ -446,10 +443,7 @@ local function CreateButton(parent, barId, index)
   button:SetScript("OnReceiveDrag", Drop)
   button:SetScript("PreClick", TakeClick)
   button:SetScript("PostClick", EndClick)
-  button:SetScript("OnEnter", Tooltip)
-  button:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-  end)
+  EbonAPI.Tip.bind(button, TIP)
 
   registry[#registry + 1] = button
   return button

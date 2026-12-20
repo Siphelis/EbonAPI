@@ -6,6 +6,8 @@ local S = EbonAPI.Skins.value
 local pairs, ipairs, type, tonumber = pairs, ipairs, type, tonumber
 local floor = math.floor
 
+local TIP = Bricks.tipOf(function(cell) return cell.tip ~= "" and cell.tip or nil end)
+
 local instances = setmetatable({}, { __mode = "k" })
 
 local tabs = {}
@@ -269,9 +271,7 @@ local function newIconTabs(owner, parent, spec)
       Bricks.hideTip()
     end,
     enter = function(cell)
-      if cell.tip and cell.tip ~= "" then
-        Bricks.tip(cell, cell.tip)
-      end
+      EbonAPI.Tip.show(cell, TIP)
     end,
   })
 

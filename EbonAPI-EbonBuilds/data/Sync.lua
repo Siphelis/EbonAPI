@@ -6,21 +6,21 @@ ns.Sync = Sync
 local api = ns.api
 local Codec = EbonAPI.Profile
 local Hash = EbonAPI.Hash
+local Keys = EbonAPI.Keys
 local State = EbonAPI.State
 
 local sub, match, gmatch, format = string.sub, string.match, string.gmatch, string.format
 local floor, concat = math.floor, table.concat
-local wipe = wipe
+local wipe, unpack = wipe, unpack
 
 local FORMAT = "3"
 local PREFIX = "p_"
+local OLD_NAME = "^" .. string.rep("%x", 24) .. "$"
 local NONE = "-"
 local USAGE_LENGTH = 9
 local SLOT_MAX = 20
 local SAVED_SLOTS = ns.K.SAVED_SLOTS
 local CLASS_MAX = 10
-
-api:DB({ account = { seen = {} } })
 
 local ownKey
 local ownBuilds, ownName, ownClass, ownText
@@ -124,12 +124,30 @@ local function parse(text)
     return name, class, parsed
 end
 
+local function outdated(key, text)
+    if sub(key, 1, #PREFIX) ~= PREFIX then return match(key, OLD_NAME) ~= nil end
+    local version = tonumber(match(text, "^(%d+)|"))
+    return text == "" or version ~= nil and version < tonumber(FORMAT)
+end
+
+local function forgetOutdated()
+    local names = api:SharedNames()
+    for i = 1, #names do
+        local text = api:GetShared(names[i])
+        if text and outdated(names[i], text) then api:ForgetShared(names[i]) end
+    end
+    return true
+end
+
 local function adopt(key)
-    if key == ownKeyOf() or sub(key, 1, #PREFIX) ~= PREFIX then return false end
-    local text, state = api:GetShared(key)
-    local seen = ns.db.account.seen
-    if not text or seen[key] == state then return false end
-    seen[key] = state
+    if key == ownKeyOf() then return false end
+    local text = api:GetShared(key)
+    if not text then return false end
+    if outdated(key, text) then
+        api:ForgetShared(key)
+        return false
+    end
+    if sub(key, 1, #PREFIX) ~= PREFIX then return false end
     local Profiles = ns.Profiles
     if accepted[key] == text then
         local head = match(text, "^%d+|([^|]+)|")
@@ -153,11 +171,28 @@ local function onReceived(_, addon, key)
     adopt(key)
 end
 
+local function markRead()
+    ns.db.account.read = { unpack(Keys.packets(ns.NAME)) }
+end
+
+local function unread()
+    local read, packets, wanted = ns.db.account.read, Keys.packets(ns.NAME), {}
+    for i = 1, Keys.PACKETS do wanted[i - 1] = not read or read[i] ~= packets[i] end
+    return Keys.namesIn(ns.NAME, wanted)
+end
+
 ns.Start("Sync", function()
     api:On("SHARE_RECEIVED", onReceived)
     api:On("SERVER_BUILDS", publish)
+    api:OnEvent("PLAYER_LOGOUT", markRead)
 
-    local names = api:SharedNames()
+    local account = ns.db.account
+    if account.seen then
+        account.seen = nil
+        markRead()
+    end
+    ns.db:MigrateOnce("outdated-shares-" .. FORMAT, nil, forgetOutdated)
+    local names = unread()
     for i = 1, #names do adopt(names[i]) end
 
     publish()

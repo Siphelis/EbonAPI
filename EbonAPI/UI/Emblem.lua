@@ -996,15 +996,24 @@ local function checkEmblem(owner, spec, level)
   end
 end
 
+local TIP = {
+  key = function(self)
+    local state = self.on and "on" or "off"
+
+    if type(self.spec.tip) ~= "function" then return state end
+
+    return state .. "\n" .. Kit.tipText(self.spec.tip, self)
+  end,
+  fill = function(self, tooltip) self.spec.tip(Kit.lines(tooltip), self) end,
+}
+
 local function showTip(self)
   local tip = self.spec.tip
 
   if type(tip) == "string" then
     Bricks.tip(self, tip)
-  elseif type(tip) == "function" and GameTooltip then
-    Bricks.tip(self, "", nil)
-    tip(Kit.lines(GameTooltip), self)
-    GameTooltip:Show()
+  elseif type(tip) == "function" then
+    EbonAPI.Tip.show(self, TIP)
   end
 end
 

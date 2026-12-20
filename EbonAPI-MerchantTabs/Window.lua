@@ -78,27 +78,34 @@ local function aligned(element, horizontal)
     element.text:SetJustifyV("MIDDLE")
 end
 
-local function currencyTip(owner, link, name, count)
-    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-    if link then
-        GameTooltip:SetHyperlink(link)
-    else
-        GameTooltip:SetText(name or "")
-    end
-    GameTooltip:AddLine(format(ns.L.MT_OWNED, tostring(count)))
-    GameTooltip:Show()
+local function currencyDef(read)
+    return {
+        anchor = "ANCHOR_TOP",
+        key = function(owner)
+            local link, name, count = read(owner)
+            return tostring(link or name) .. ":" .. tostring(count)
+        end,
+        fill = function(owner, tip)
+            local link, name, count = read(owner)
+            if link then
+                tip:SetHyperlink(link)
+            else
+                tip:SetText(name or "")
+            end
+            tip:AddLine(format(ns.L.MT_OWNED, tostring(count)))
+        end,
+    }
 end
 
-local function chipEnter(self)
-    currencyTip(self, self.link, self.title, self.owned)
-end
+local chipTip = currencyDef(function(chip)
+    return chip.link, chip.title, chip.owned
+end)
 
 local function newChip()
     local chip = CreateFrame("Frame", nil, footer)
     chip:SetHeight(BAR_H)
     chip:EnableMouse(true)
-    chip:SetScript("OnEnter", chipEnter)
-    chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    EbonAPI.Tip.bind(chip, chipTip)
     local edge = chip:CreateTexture(nil, "BORDER")
     edge:SetTexture(EbonAPI.Bricks.media("solid"))
     EbonAPI.Palette.paint(edge, "SetVertexColor", "borderDim")
@@ -198,7 +205,9 @@ local function newCell()
         end,
         onLeave = function(self) ns.Merchant.Leave(self) end,
         onCostEnter = function(_, hit, cost)
-            currencyTip(hit, cost.link, cost.name, cost:owned())
+            EbonAPI.Tip.show(hit, currencyDef(function()
+                return cost.link, cost.name, cost:owned()
+            end))
         end,
         onCostLeave = function(self) ns.Merchant.Leave(self) end,
     })

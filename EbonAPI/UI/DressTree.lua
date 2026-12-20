@@ -26,7 +26,6 @@ local handle = setmetatable({ addonName = OWNER }, Handle)
 
 local state = "waiting"
 local installed, wanted, applied = false, true, false
-local forcedSearch = nil
 local tree, plate, chrome, surface, stage, bottomFrame, bottomFill, title
 local bottomAbove
 local clearPortrait = false
@@ -228,7 +227,6 @@ end
 local bottomClaimed, dressBottom
 do
 local function searchHidden()
-  if forcedSearch ~= nil then return forcedSearch end
   return S("tree.search.hide") and true or false
 end
 
@@ -347,6 +345,31 @@ end
 local tiled = setmetatable({}, { __mode = "k" })
 local copies = {}
 
+local function bottomHeight()
+  return S(Ebonhold.SkillTreeMaximized() and "tree.bottom.wideHeight" or "tree.bottom.height")
+end
+
+local function bottomSlices(slices, region, bar)
+  local rims, side = Common.get("tree.bottomRims"), region:GetHeight()
+  local left, top, _, low, right = region:GetTexCoord()
+  local cuts = { 0, rims.top, 1 - rims.bottom, 1 }
+  local middle = bottomHeight() + (side - bar:GetHeight()) / 2 - (rims.top + rims.bottom) * side
+  local heights = { rims.top * side, max(middle, 1), rims.bottom * side }
+  local base, corner = region, "BOTTOM"
+  for index = #heights, 1, -1 do
+    local slice = slices[index] or bottomFill:CreateTexture(nil, "BACKGROUND")
+    slices[index] = slice
+    slice:SetTexture(region:GetTexture())
+    slice:SetTexCoord(left, right, top + (low - top) * cuts[index], top + (low - top) * cuts[index + 1])
+    slice:ClearAllPoints()
+    slice:SetPoint("BOTTOMLEFT", base, corner .. "LEFT", 0, 0)
+    slice:SetPoint("BOTTOMRIGHT", base, corner .. "RIGHT", 0, 0)
+    slice:SetHeight(heights[index])
+    slice[region:IsShown() and "Show" or "Hide"](slice)
+    base, corner = slice, "TOP"
+  end
+end
+
 local function bottomTiles(bar)
   local native = DressTree.artPath("ashTree") ~= nil
   local count = 0
@@ -354,21 +377,18 @@ local function bottomTiles(bar)
     keepOrHide(region, native)
     if native and bottomFill and region:GetObjectType() == "Texture" then
       count = count + 1
-      local copy = copies[count]
-      if not copy then
-        copy = bottomFill:CreateTexture(nil, "BACKGROUND")
-        copies[count] = copy
-      end
-      copy:SetTexture(region:GetTexture())
-      copy:SetTexCoord(region:GetTexCoord())
-      copy:ClearAllPoints()
-      copy:SetAllPoints(region)
-      copy[region:IsShown() and "Show" or "Hide"](copy)
+      copies[count] = copies[count] or {}
+      bottomSlices(copies[count], region, bar)
     end
   end
   for index = count + 1, #copies do
-    copies[index]:Hide()
+    for _, slice in ipairs(copies[index]) do slice:Hide() end
   end
+end
+
+local function bottomResize(bar)
+  bottomFrame:SetHeight(bottomHeight())
+  bottomTiles(bar)
 end
 
 function dressBottom(bar, search)
@@ -377,17 +397,18 @@ function dressBottom(bar, search)
   if not docked then searchRelease(search) end
   bottomFrame:ClearAllPoints()
   if bar then
-    bottomFrame:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+    local drop = bottomClaimed() and not DressTree.artPath("ashTree") and select(5, bar:GetPoint(1)) or 0
+    bottomFrame:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, -drop)
     if searchShown and not docked and not bottomClaimed() then
       bottomFrame:SetPoint("BOTTOMRIGHT", search, "BOTTOMLEFT", 0, 0)
     else
-      bottomFrame:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+      bottomFrame:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, -drop)
     end
   else
     bottomFrame:SetPoint("BOTTOMLEFT", tree, "BOTTOMLEFT", 0, 0)
     bottomFrame:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", 0, 0)
   end
-  bottomFrame:SetHeight(S("tree.bottom.height"))
+  bottomFrame:SetHeight(bottomHeight())
   local keep = not bottomClaimed()
   if keep then
     Bricks.unframe(bottomFrame)
@@ -428,7 +449,7 @@ function dressBottom(bar, search)
     if not tiled[bar] then
       tiled[bar] = true
       bar:HookScript("OnSizeChanged", function(self)
-        if applied then Dress.guard(OWNER, bottomTiles, self) end
+        if applied then Dress.guard(OWNER, bottomResize, self) end
       end)
     end
     for _, child in ipairs({ bar:GetChildren() }) do
@@ -1603,6 +1624,19 @@ local function after()
   if wanted and shownTree() then attempt(false) end
 end
 
+local function liftNodes()
+  local canvas, scroll, db = Frame("skillTreeCanvas"), Frame("skillTreeScroll"), Ebonhold.TalentDatabase()
+  if not (canvas and scroll and db and db[0]) then return end
+  local floor = max(canvas:GetFrameLevel(), scroll:GetFrameLevel()) + 1
+  local function lift(name)
+    local frame = Frame(name)
+    if frame and frame:GetFrameLevel() < floor then frame:SetFrameLevel(floor) end
+  end
+  for _, node in ipairs(db[0].nodes) do lift("skillTreeNode" .. node.id) end
+  for classId in pairs(db[0].classHubs or {}) do lift("skillTreeClassHub" .. classId) end
+  lift("skillTreeSoulAshWell")
+end
+
 local function redress()
   if wanted and tree and (applied or shownTree()) then
     attempt(true)
@@ -1645,6 +1679,7 @@ local function install()
     if Dress.after(handle, "SkillTree", key, after) then hooked = true end
   end
   if not hooked then state = "absent" end
+  Dress.after(handle, "ClassTree", "CreateHubs", liftNodes)
   birth()
   if wanted and shownTree() then attempt(false) end
 end
@@ -1795,15 +1830,6 @@ function DressTree.undress()
   if jhead then Dress.guard(OWNER, tilesApply, false) end
   if tree and state ~= "absent" then state = "undressed" end
   return state
-end
-
-function DressTree.setSearchHidden(value)
-  if value == nil then
-    forcedSearch = nil
-  else
-    forcedSearch = value and true or false
-  end
-  if applied then attempt(true) end
 end
 
 function EbonAPI:TreeDress()

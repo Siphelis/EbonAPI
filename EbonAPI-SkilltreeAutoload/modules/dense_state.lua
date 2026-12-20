@@ -1,39 +1,23 @@
 local NS = SkillTreeAutoLoad
 
--- Arbre dense (W1) : état vivant de l'arbre de PE, lu SANS rien recopier de ses règles.
---
--- Constat sur skillTree_classes.lua (PE, lu le 03/11) :
---  * Les nœuds de classe (btn.classId) ont leur état écrit dans btn.state par refreshAccessibility
---    via ClassTree.NodeState(btn, parents, ashPool) (skillTree.lua:3735) : "active" si possédé ou
---    en attente (CT.Has), "locked" si la chaîne n'est pas posée, "ready" si niveau ET cendres
---    suffisent, sinon "nopoints". Lire btn.state suffit donc, comme pour le reste de l'arbre.
---  * Leur texte de rang est "1/1" (possédé OU en attente) ou "0/1" (skillTree.lua:3705).
---  * Leur « en attente » vit dans ProjectEbonhold.ClassTree.pending[id] (table publique, lecture
---    seule ici) ; il ne passe pas par Bridge.GetServerNodes. Repli si la table manque : pas de
---    pending pour les classes (pending[id] = nil).
---
--- Lit : boutons skillTreeNode<id> (.state, .rankText, .stackBadge.count), skillTreeFrame.poolTexts,
--- skillTreeBottomBar (bouton Appliquer, repéré par son champ __anchorToSearch), Bridge.GetServerNodes, Cost.Budgets.
 NS.Dense = NS.Dense or {}
 NS.Dense.STATE_TOKEN = { active = "stateActive", ready = "stateReady", nopoints = "stateNopoints", locked = "stateLocked",
     inconnu = "stateUnknown", unknown = "stateUnknown" }
 local State = {}
 NS.Dense.State = State
 
--- Clés de texte (NS.L) des raisons de repli.
 local REASON_UNAVAILABLE = NS.REASON_UNAVAILABLE
--- Origines d'un solde.
 local SOURCE_PE, SOURCE_SERVER, SOURCE_NONE = "pe", "server", "none"
 local STATE_UNKNOWN = "unknown"
 local BUTTONS = { LeftButton = true, RightButton = true }
 local byte, find = string.byte, string.find
 
-local buttons = {}          -- id -> bouton PE (mis en cache une fois trouvé)
+local buttons = {}
 local subscribers = {}
 local hooked = false
 local queued = false
 local driver
-local presetMarks = {}      -- ensemble d'ids du preset survolé (vide si aucun)
+local presetMarks = {}
 local applyCache
 
 local function Button(id)
@@ -55,13 +39,8 @@ local function ReadNumber(text, from)
     return value, i
 end
 
--- Rang courant d'un bouton : badge pour les infinis, "r/max" sinon, coche pour un choix multiple.
 local function ReadRank(node, btn)
-    if node.infinite then
-        local badge = btn.stackBadge
-        if not (badge and badge:IsShown() and badge.count) then return 0 end
-        return tonumber(badge.count:GetText()) or 0
-    end
+    if node.infinite then return NS.Core.InfiniteRank(btn) end
     local text = btn.rankText and btn.rankText:GetText()
     if not text or text == "" then return 0 end
     local rank = ReadNumber(text, 1)
@@ -73,7 +52,6 @@ local function MaxRank(node)
     return node.spells and #node.spells or 0
 end
 
--- Instantané complet : une boucle sur les nœuds, à la demande de l'appelant seulement.
 local function NewSnap()
     return { rank = {}, max = {}, state = {}, pending = {}, infinite = {}, known = true, missing = 0 }
 end
@@ -107,7 +85,7 @@ local function Fill(snap)
         local node = nodes[i]
         local id = node.id
         local btn = Button(id)
-        snap.max[id] = MaxRank(node)
+        snap.max[id] = not node.infinite and MaxRank(node) or nil
         if node.infinite then snap.infinite[id] = true end
         if not btn then
             snap.missing = snap.missing + 1
@@ -180,9 +158,8 @@ local function Digits(text)
     return any and value or nil
 end
 
--- Quatre soldes dans l'ordre de PE (Cost.CURRENCIES = ash, shard, essence, artisan) : le texte
--- affiché par PE (serveur moins achats en attente) ; à défaut les soldes serveur de Cost.Budgets.
 local balancesOut, EMPTY = {}, {}
+local RUN_GAIN = { ash = "soulPoints", shard = "soulShards" }
 
 function State.Balances()
     local out = balancesOut
@@ -191,6 +168,7 @@ function State.Balances()
     local frame = EbonAPI.Ebonhold.Frame("skillTreeFrame")
     local texts = frame and frame.poolTexts
     local budgets
+    local run = EbonAPI.State.snapshot("run")
     for i = 1, #order do
         local key = order[i].key
         local entry = out[i]
@@ -199,6 +177,8 @@ function State.Balances()
             out[i] = entry
         end
         entry.currency, entry.source, entry.amount = key, SOURCE_NONE, nil
+        local field = RUN_GAIN[key]
+        entry.gain = run and field and tonumber(run[field]) or nil
         local amount = texts and texts[i] and Digits(texts[i]:GetText())
         if amount then
             entry.amount, entry.source = amount, SOURCE_PE
@@ -210,7 +190,6 @@ function State.Balances()
     return out
 end
 
--- Ids du preset livré actuellement survolé (lecture seule).
 function State.PresetMarks()
     return presetMarks
 end
@@ -234,8 +213,6 @@ local function Flush()
     end
 end
 
--- Rafraîchissement de PE : on note qu'il faut prévenir, la notification part au prochain frame
--- (un seul appel même si PE rafraîchit dix fois dans le même frame).
 local function Queue()
     if queued then return end
     queued = true
@@ -251,7 +228,6 @@ local function InstallHook()
     hooksecurefunc("refreshAccessibility", Queue)
 end
 
--- Abonne fn() aux changements de l'arbre ; renvoie une fonction de désabonnement.
 function State.Subscribe(fn)
     if type(fn) ~= "function" then return function() end end
     subscribers[#subscribers + 1] = fn
@@ -263,7 +239,6 @@ function State.Subscribe(fn)
     end
 end
 
--- Achat (LeftButton) ou retrait (RightButton) : le bouton de PE traite le clic (Maj compris).
 function State.ClickNode(id, button)
     if not BUTTONS[button] then return false end
     local btn = Button(id)
@@ -273,9 +248,6 @@ function State.ClickNode(id, button)
     return true
 end
 
--- Bouton « Appliquer » de PE : enfant de skillTreeBottomBar qui porte le champ __anchorToSearch
--- (posé par PE sur ce seul bouton, skillTree.lua:1865) et un script OnClick (l.1882). Aucun texte
--- affiché n'est lu : le libellé est traduit par PE (ProjectEbonhold.L, l.1862).
 function State.ApplyButton()
     if applyCache then return applyCache end
     local bar = EbonAPI.Ebonhold.Frame("skillTreeBottomBar")

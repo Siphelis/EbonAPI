@@ -408,7 +408,7 @@ end
 RT.ShowQuestContextMenu = ShowQuestContextMenu
 
 
-local function AddRewardLines(quest)
+local function AddRewardLines(out, quest)
   local lines = {}
   local function add(field, key)
     local value = tonumber(quest[field]) or 0
@@ -443,11 +443,11 @@ local function AddRewardLines(quest)
     return
   end
 
-  GameTooltip:AddLine(" ")
-  GameTooltip:AddLine(L.QUEST_TOOLTIP_REWARDS, 1, 0.82, 0)
+  out:Add(" ")
+  out:Add(L.QUEST_TOOLTIP_REWARDS, "heading")
 
   for i = 1, #(lines) do
-    GameTooltip:AddLine(lines[i], 1, 1, 1)
+    out:Add(lines[i], "text")
   end
 end
 
@@ -471,26 +471,26 @@ local function BoardStateText(quest)
   return text
 end
 
-local function AddQuestLines(quest)
+local function AddQuestLines(out, quest)
   if type(quest) ~= "table" then
     return
   end
 
   if tonumber(quest.questId) and tonumber(quest.questId) > 0 then
-    GameTooltip:AddDoubleLine(L.QUEST_TOOLTIP_ID, tostring(math.floor(tonumber(quest.questId))), 0.8, 0.8, 0.8, 1, 1, 1)
+    out:Pair(L.QUEST_TOOLTIP_ID, tostring(math.floor(tonumber(quest.questId))), "muted", "text")
   end
 
-  GameTooltip:AddDoubleLine(L.QUEST_TOOLTIP_CATEGORY, RT.GetQuestCategoryName(Core.displayCategory(quest)), 0.8, 0.8, 0.8, 1, 1, 1)
+  out:Pair(L.QUEST_TOOLTIP_CATEGORY, RT.GetQuestCategoryName(Core.displayCategory(quest)), "muted", "text")
 
   local cadence = quest.cadence and L.CADENCE_NAMES[quest.cadence]
   if cadence then
-    GameTooltip:AddDoubleLine(L.QUEST_TOOLTIP_CADENCE, quest.accountWide and (cadence .. L.QUEST_TOOLTIP_ACCOUNT_WIDE) or cadence,
-      0.8, 0.8, 0.8, 1, 1, 1)
+    out:Pair(L.QUEST_TOOLTIP_CADENCE, quest.accountWide and (cadence .. L.QUEST_TOOLTIP_ACCOUNT_WIDE) or cadence,
+      "muted", "text")
   end
 
   local boardState = BoardStateText(quest)
   if boardState then
-    GameTooltip:AddDoubleLine(L.QUEST_TOOLTIP_STATE, boardState, 0.8, 0.8, 0.8, 1, 1, 1)
+    out:Pair(L.QUEST_TOOLTIP_STATE, boardState, "muted", "text")
   end
 
   local contract = RT.GetBoardQuest(quest.questId)
@@ -498,17 +498,17 @@ local function AddQuestLines(quest)
 
   if outleveled > 0 then
     if Core.paysNothing(contract) then
-      GameTooltip:AddLine(string.format(L.QUEST_TOOLTIP_OUTLEVELED, outleveled), 1, 0.25, 0.25, true)
+      out:Add(string.format(L.QUEST_TOOLTIP_OUTLEVELED, outleveled), "danger", true)
     else
-      GameTooltip:AddLine(string.format(L.QUEST_TOOLTIP_OUTLEVELED_PARTIAL,
-        math.floor(tonumber(contract.payPct) or 0), outleveled), 1, 0.82, 0.25, true)
+      out:Add(string.format(L.QUEST_TOOLTIP_OUTLEVELED_PARTIAL,
+        math.floor(tonumber(contract.payPct) or 0), outleveled), "caution", true)
     end
   end
 
   local objectiveText = Core.objectiveText(quest)
   if objectiveText ~= "" then
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(objectiveText, 1, 1, 1, true)
+    out:Add(" ")
+    out:Add(objectiveText, "text", true)
   end
 
   local description = Core.trim(quest.description)
@@ -518,14 +518,14 @@ local function AddQuestLines(quest)
   end
 
   if description ~= "" and description ~= objectiveText then
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(description, 0.8, 0.8, 0.8, true)
+    out:Add(" ")
+    out:Add(description, "muted", true)
   end
 
-  AddRewardLines(quest)
+  AddRewardLines(out, quest)
 
-  GameTooltip:AddLine(" ")
-  GameTooltip:AddLine(L.QUEST_TOOLTIP_RIGHT_CLICK, 0.8, 0.8, 0.8)
+  out:Add(" ")
+  out:Add(L.QUEST_TOOLTIP_RIGHT_CLICK, "muted")
 end
 
 local function BoardLine(quest)
@@ -738,7 +738,7 @@ local function OffCard(content, index)
         ShowQuestContextMenu(element, element.acbQuest)
       end
     end,
-    tip = function(_, element) AddQuestLines(element.acbQuest) end,
+    tip = function(out, element) AddQuestLines(out, element.acbQuest) end,
   })
   own[card] = true
   offCards[index] = card
@@ -1113,10 +1113,10 @@ local function BuildNow(frame)
     end
 
     statusLine:EnableMouse(true)
-    statusLine:SetScript("OnEnter", function(self)
-      Bricks.tip(self, L.ADDON_NAME_TOOLTIP, statusFull)
-    end)
-    statusLine:SetScript("OnLeave", Bricks.hideTip)
+    EbonAPI.Tip.bind(statusLine, {
+      key = function() return statusFull end,
+      fill = function(_, tip) Bricks.tipText(tip, L.ADDON_NAME_TOOLTIP, statusFull) end,
+    })
     own[statusLine] = true
   end
 

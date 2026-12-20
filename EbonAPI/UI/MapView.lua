@@ -16,6 +16,12 @@ Bricks.CONTRACT.map = { "SetItems", "SetSize", "Cells", "Refresh" }
 
 local TONES = { accent = true, gray = true }
 
+local CELL_TIP = Bricks.tipOf(function(cell)
+  local item = cell.item
+
+  if item then return item.label, item.tip end
+end)
+
 local function lookKey(name)
   return S("widgets.map." .. name)
 end
@@ -61,16 +67,7 @@ function BOX:Cell(index)
     cell.label:SetWordWrap(false)
   end
 
-  cell:SetScript("OnEnter", function(self)
-    local item = self.item
-
-    if item then
-      Bricks.tip(self, item.label, item.tip)
-    end
-  end)
-  cell:SetScript("OnLeave", function()
-    Bricks.hideTip()
-  end)
+  EbonAPI.Tip.bind(cell, CELL_TIP)
 
   self.pool[index] = cell
 

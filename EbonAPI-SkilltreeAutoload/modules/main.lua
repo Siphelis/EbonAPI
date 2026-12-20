@@ -13,7 +13,6 @@ local function Unavailable(missing)
     NS.api:Degrade(NS.api:Problem("IMPORT.UNAVAILABLE", { missing = missing }))
 end
 
--- The module loads on demand after the login: the sticky READY event stands in for PLAYER_LOGIN.
 local function Login()
     Step("Data", NS.Data.Init)
     Step("Update", NS.Update.Init)

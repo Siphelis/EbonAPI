@@ -142,16 +142,23 @@ local function Letters(name)
     return text
 end
 
-local function Tip(seal)
-    local item = seal.entry.item
-    GameTooltip:SetOwner(seal, "ANCHOR_LEFT")
-    GameTooltip:SetText(item.name or "")
-    if item.nodes then
-        GameTooltip:AddLine(item.nodes.owned .. " / " .. item.nodes.total, 1, 1, 1)
-    end
-    if item.text and item.text ~= "" then GameTooltip:AddLine(item.text, 1, 1, 1) end
-    GameTooltip:Show()
-end
+local sealTip = {
+    anchor = "ANCHOR_LEFT",
+    key = function(seal)
+        local item = seal.entry and seal.entry.item
+        if not item then return nil end
+        local nodes = item.nodes
+        return (item.name or "") .. "|" .. (nodes and (nodes.owned .. "/" .. nodes.total) or "") .. "|" .. (item.text or "")
+    end,
+    fill = function(seal, tip)
+        local item = seal.entry.item
+        tip:SetText(item.name or "")
+        if item.nodes then
+            tip:AddLine(item.nodes.owned .. " / " .. item.nodes.total, 1, 1, 1)
+        end
+        if item.text and item.text ~= "" then tip:AddLine(item.text, 1, 1, 1) end
+    end,
+}
 
 local function NewSeal()
     local spec, views = Spec(), EbonAPI.SavesViews
@@ -191,14 +198,13 @@ local function NewSeal()
     seal.chosen:SetHeight(spec.size * 64 / 50)
     seal:SetScript("OnEnter", function(self)
         host.hovered = true
-        Tip(self)
         self.entry.box:Hover(self.entry.item.id, self)
     end)
     seal:SetScript("OnLeave", function(self)
         host.hovered = nil
-        GameTooltip:Hide()
         self.entry.box:Unhover()
     end)
+    EbonAPI.Tip.bind(seal, sealTip)
     seal:SetScript("OnClick", function(self, button)
         local box, item = self.entry.box, self.entry.item
         if button == "RightButton" then
@@ -216,6 +222,14 @@ local function Tone(texture, color, alpha)
     EbonAPI.Palette.unalpha(texture)
     texture:SetVertexColor(color[1], color[2], color[3], alpha or 1)
     texture:SetAlpha(alpha or 1)
+end
+
+local function Mark(seal)
+    EbonAPI.Lib.setShown(seal.chosen, seal.entry.box:OpenId() == seal.entry.item.id)
+end
+
+function Seals.Choose()
+    for index = 1, shown do Mark(pool[index]) end
 end
 
 local function Fill(seal, entry)
@@ -248,7 +262,7 @@ local function Fill(seal, entry)
     local show = EbonAPI.Lib.setShown
     show(seal.bolt, item.progressive and true or false)
     show(seal.check, item.state == "active")
-    show(seal.chosen, entry.box:Selected() == item.id)
+    Mark(seal)
 end
 
 function Seals.Feed(lists)

@@ -164,16 +164,22 @@ function Share.set(addon, name, state, text)
   return changed
 end
 
-function Share.remove(addon, name)
+function Share.forget(addon, name)
   local held = texts()
   local own = held[addon]
-  if own then
+  local had = own ~= nil and own[name] ~= nil
+  if had then
     own[name] = nil
     if next(own) == nil then
       held[addon] = nil
     end
   end
   dropPacked(addon, name)
+  return had
+end
+
+function Share.remove(addon, name)
+  Share.forget(addon, name)
   return Keys.remove(addon, name)
 end
 
@@ -1763,6 +1769,10 @@ end
 
 function Handle:Unshare(name)
   return Share.remove(self.addonName, name)
+end
+
+function Handle:ForgetShared(name)
+  return Share.forget(self.addonName, name)
 end
 
 function Handle:GetShared(name, addon)

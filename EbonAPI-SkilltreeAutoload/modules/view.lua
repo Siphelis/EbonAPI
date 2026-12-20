@@ -25,7 +25,7 @@ local COUNT_ANCHORS = {
 local zone, driver, flow
 
 local origin, target, pending, anim
-local kept
+local kept, holding, left, rest
 local hovering, flaggedKey, flaggedCount = false, nil, nil
 local arrows = {}
 local marked = false
@@ -241,15 +241,17 @@ function View.Attach(isInZone)
     zone = isInZone
 end
 
+local function Drawable(missing)
+    if driver and flow and flow.visible() and missing and next(missing) then return true end
+    pending = nil
+    EraseMarks()
+end
+
 function View.Preview(key, missing, affordable)
-    hovering = true
+    hovering, rest = true, nil
     HideArrows()
 
-    if not (driver and flow and flow.visible() and missing and next(missing)) then
-        pending = nil
-        EraseMarks()
-        return
-    end
+    if not Drawable(missing) then return end
 
     local entry = { key = key, missing = missing, affordable = affordable }
 
@@ -271,6 +273,32 @@ function View.Preview(key, missing, affordable)
     driver:Show()
 end
 
+function View.Hold(key, missing, affordable)
+    holding = key
+    if left ~= key then
+        left = nil
+        return View.Preview(key, missing, affordable)
+    end
+
+    hovering = false
+    if Drawable(missing) then
+        target, pending = { key = key, missing = missing, affordable = affordable }, nil
+        ShowMarks()
+    end
+    HideArrows()
+    rest = origin and target or nil
+    if origin then driver:Show() end
+end
+
+function View.Leave()
+    left = holding
+    AbandonPreview()
+end
+
+function View.Focus()
+    left = nil
+end
+
 function View.Pause()
     pending = nil
     kept = origin
@@ -283,15 +311,16 @@ end
 
 function View.Release()
     hovering = false
+    holding, left, rest = nil, nil, nil
     HideArrows()
 end
 
 function View.Cancel()
     hovering, pending, anim = false, nil, nil
-    kept = nil
+    kept, holding, left, rest = nil, nil, nil, nil
     HideArrows()
 
-    if origin and flow and flow.ready() then FinishRestore() end
+    if origin and flow then FinishRestore() end
     origin, target = nil, nil
 
     if driver then driver:Hide() end
@@ -349,8 +378,10 @@ local function DenseFlow(surface)
 
         if progress >= 1 and not anim.zoomedOut and not anim.restore then
             surface.place(anim.toZoom, x, y, hovering and target and target.missing and true or false)
+            surface.settle()
         else
             surface.pan(x, y, anim.toX, anim.toY)
+            if progress >= 1 and not anim.restore then surface.settle() end
         end
 
         if progress >= 1 then
@@ -366,12 +397,19 @@ local function DenseFlow(surface)
 
     local function finish()
         local o = origin
-        origin, target = nil, nil
-        if o then surface.place(o.zoom, o.cx, o.cy) end
+        origin, target, rest = nil, rest, nil
+        if o then
+            surface.place(o.zoom, o.cx, o.cy)
+            surface.settle()
+        end
+        if target then
+            ShowMarks()
+            HideArrows()
+        end
     end
 
     return {
-        visible = surface.visible, ready = surface.ready, frame = DenseFrame(surface), advance = advance,
+        visible = surface.visible, frame = DenseFrame(surface), advance = advance,
         restore = function() DenseAnimate(surface, origin.zoom, origin.cx, origin.cy, true) end,
         finish = finish,
         mark = function(missing)
@@ -387,6 +425,7 @@ function View.UseSurface(surface)
     if origin and flow then
         anim, pending = nil, nil
         HideArrows()
+        rest = nil
         FinishRestore()
     end
     kept = nil

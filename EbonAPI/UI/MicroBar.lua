@@ -7,11 +7,6 @@ local Bus = EbonAPI.Bus
 
 local tinsert = table.insert
 
--- Bartender4 rebuilds its micro menu from the game's button list and three fixed names, so the Toolbelt button
--- that ProjectEbonhold creates is dropped from the bar, and ProjectEbonhold anchors the others with a second
--- family of anchors. The bar is completed after each refresh and realigned once ProjectEbonhold has moved the
--- buttons. No file of Bartender4 and no table of the game is changed; only the bar's own button list is completed.
-
 local BARTENDER = "Bartender4"
 local MODULE = "MicroMenu"
 local BUTTON = "ToolbeltMicroButton"
@@ -82,8 +77,6 @@ local function realign()
     return
   end
 
-  -- ProjectEbonhold swaps the bar's button list without its count: the list is rebuilt first. The bar frame is
-  -- protected in combat: only the buttons are anchored, its size is left alone
   module:RefreshButtons()
   bar.SetSize = noop
 

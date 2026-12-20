@@ -568,20 +568,28 @@ local function CreateRow(index)
   local row = Skin.Row(rowList, "AutoCallboardRouteRow" .. index, "LeftButtonUp", "RightButtonUp")
 
   row:SetScript("OnClick", OnRowClick)
-  row:HookScript("OnEnter", function(self)
-    if self.entry and self.entry.text and self.entry.text ~= "" then
-      EbonAPI.Bricks.tip(self, self.entry.text)
+  EbonAPI.Tip.bind(row, {
+    key = function(self)
+      local entry = self.entry
 
-      if self.entry.kind == "step" or self.entry.kind == "action" then
-        GameTooltip:AddLine(L.ROUTE_ROW_PLAY_HINT, 1, 1, 1)
+      if not entry or not entry.text or entry.text == "" then
+        return nil
       end
 
-      GameTooltip:Show()
-    end
-    end)
-  row:HookScript("OnLeave", function()
-    GameTooltip:Hide()
-    end)
+      if entry.kind == "step" or entry.kind == "action" then
+        return entry.text .. "\n+"
+      end
+
+      return entry.text
+    end,
+    fill = function(self, tip)
+      EbonAPI.Bricks.tipText(tip, self.entry.text)
+
+      if self.entry.kind == "step" or self.entry.kind == "action" then
+        tip:AddLine(L.ROUTE_ROW_PLAY_HINT, 1, 1, 1)
+      end
+    end,
+  })
   row:EnableMouseWheel(true)
   row:SetScript("OnMouseWheel", function(_, delta) Scroll(-delta) end)
 

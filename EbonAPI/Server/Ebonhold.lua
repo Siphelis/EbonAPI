@@ -375,6 +375,14 @@ function Ebonhold.WorldPoint(file, x, y)
   return north, west, bounds[5]
 end
 
+function Ebonhold.CurrencyHelp(currency)
+  local pe = root()
+  local help = pe and pe.CurrencyHelp
+  local entry = type(help) == "table" and help[currency]
+
+  return type(entry) == "table" and type(entry.earn) == "string" and entry.earn or nil
+end
+
 function Ebonhold.OptionsService()
   return frame("ProjectEbonholdOptionsService")
 end

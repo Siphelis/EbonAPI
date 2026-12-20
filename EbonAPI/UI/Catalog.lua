@@ -638,6 +638,27 @@ whole("widgets.counter.dot", 4, 24)
 whole("widgets.counter.inset", 0, 12)
 number("widgets.counter.trim", 0, 0.45)
 add("widgets.counter.tint", "color")
+whole("widgets.counter.medal.size", 16, 64)
+whole("widgets.counter.medal.smallSize", 16, 64)
+whole("widgets.counter.medal.gap", 0, 24)
+whole("widgets.counter.medal.lineGap", -8, 8)
+whole("widgets.counter.medal.rise", -16, 16)
+whole("widgets.counter.medal.gainGap", 0, 24)
+whole("widgets.counter.medal.gainLift", -8, 8)
+number("widgets.counter.medal.icon", 0.3, 1)
+number("widgets.counter.medal.ringScale", 1, 2)
+number("widgets.counter.medal.cell", 0.05, 1)
+whole("widgets.counter.medal.column.ash", 0, 7)
+whole("widgets.counter.medal.column.shard", 0, 7)
+whole("widgets.counter.medal.column.essence", 0, 7)
+whole("widgets.counter.medal.column.artisan", 0, 7)
+whole("widgets.counter.medal.disc.column", 0, 7)
+whole("widgets.counter.medal.disc.row", 0, 7)
+number("widgets.counter.medal.disc.scale", 1, 2)
+number("widgets.counter.medal.pulse", 0.1, 1)
+number("widgets.counter.medal.glowAlpha", 0, 1)
+each("role", { "widgets.counter.medal.amount.font", "widgets.counter.medal.caption.font", "widgets.counter.medal.gain.font" })
+each("key", { "widgets.counter.medal.amount.color", "widgets.counter.medal.caption.color", "widgets.counter.medal.gain.color" })
 each("key", {
   "widgets.counter.token.gold", "widgets.counter.token.silver", "widgets.counter.token.copper",
   "widgets.counter.token.ash", "widgets.counter.token.shard", "widgets.counter.token.essence",
@@ -777,6 +798,13 @@ number("kit.version.alpha", 0, 1)
 whole("kit.version.gap", 0, 40)
 number("kit.version.y", -20, 20)
 add("kit.search.icon", "texture")
+whole("kit.portrait.size", 20, 96)
+number("kit.portrait.out", 0, 0.5)
+whole("kit.grip.size", 8, 40)
+whole("kit.grip.level", 1, 40)
+add("kit.grip.color", "key")
+add("kit.grip.up", "texture")
+add("kit.grip.down", "texture")
 whole("kit.icon.size", 12, 96)
 whole("kit.icon.inset", 0, 12)
 number("kit.icon.trim", 0, 0.2)
@@ -988,6 +1016,7 @@ add("tree.frames.enabled", "boolean")
 add("tree.piece.fill", "key")
 number("tree.title.top", -60, 60)
 whole("tree.bottom.height", 16, 100)
+whole("tree.bottom.wideHeight", 16, 100)
 add("tree.bottom.fill", "key")
 add("tree.bottom.border", "key")
 add("tree.search.hide", "boolean")
@@ -1009,11 +1038,12 @@ add("tree.prestige.text", "text")
 add("tree.paper.border", "key")
 whole("tree.dense.pad", 0, 20)
 whole("tree.dense.gap", 0, 20)
+whole("tree.dense.counterGap", 0, 60)
 whole("tree.dense.zoomMargin", 0, 40)
 add("tree.dense.hubKey", "key")
 each("texture", {
   "tree.dense.centerIcon", "tree.dense.hubRing",
-  "tree.dense.nodeHaloTex", "tree.dense.normalHaloTex", "tree.dense.hubIcon", "tree.dense.currencyAsh",
+  "tree.dense.nodeKeptTex", "tree.dense.nodeHaloTex", "tree.dense.normalHaloTex", "tree.dense.hubIcon", "tree.dense.currencyAsh",
   "tree.dense.currencyShard", "tree.dense.currencyEssence", "tree.dense.currencyArtisan"
 })
 whole("tree.dense.nodePx", 1, 8)
@@ -1265,6 +1295,7 @@ local DECLARED = {
   ["journal.tab.textPad"] = 8,
   ["saves.statusInset"] = 2,
   ["tree.pieceMinHeight"] = 1,
+  ["tree.bottomRims"] = { top = 4 / 31, bottom = 7 / 31 },
   ["dress.replaceAll"] = true,
   ["mounts.resetCrossX"] = -3,
   ["mounts.resetCrossY"] = 0,
@@ -1467,11 +1498,8 @@ local DECLARED = {
   },
   ["stal.jewels"] = {
     baseZoom = 0.72, farZoom = 0.45, buttons = 420, links = 1700, shelf = 200, rate = 1 / 30, glide = 0.18,
-    shapes = {
-      { radius = 11.8, cell = 24, edge = 4.6, row = 0 }, { radius = 13.2, cell = 24, edge = 4.6, row = 0 },
-      { radius = 14.6, cell = 24, edge = 5, row = 1 }, { radius = 16, cell = 22, edge = 4.6, row = 2 },
-      { radius = 20.8, cell = 22, edge = 4.4, row = 3 },
-    },
+    shapes = { { radius = 11.8 }, { radius = 13.2 }, { radius = 14.6 }, { radius = 16, points = 0 }, { radius = 20.8, points = 1 } },
+    ringCell = 24, ringEdge = 4.6, pointsCell = 22, keptReach = 1.1,
     light = { [0] = { 0.953, 0.812, 0.486 }, [1] = { 0.827, 0.937, 1.000 }, [2] = { 0.769, 0.961, 0.831 }, [3] = { 1.000, 0.812, 0.620 }, [4] = { 1.000, 0.965, 0.871 }, [5] = { 1.000, 0.984, 0.878 }, [6] = { 0.553, 0.518, 0.471 } },
     mid = { [0] = { 0.851, 0.643, 0.255 }, [1] = { 0.435, 0.718, 0.910 }, [2] = { 0.384, 0.788, 0.541 }, [3] = { 0.941, 0.502, 0.235 }, [4] = { 0.847, 0.788, 0.651 }, [5] = { 1.000, 0.839, 0.200 }, [6] = { 0.353, 0.322, 0.286 } },
     iconTone = { [4] = 0.72, [6] = 0.5 },

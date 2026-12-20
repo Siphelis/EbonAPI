@@ -4,7 +4,7 @@ local Sel = {}
 ns.GuildSelection = Sel
 
 Sel.MAX = 6
-Sel.PER_ROW = 3
+Sel.PER_LINE = 3
 
 function Sel.New()
     return {}
@@ -73,10 +73,11 @@ end
 function Sel.Grid(layout, count, blockWidth, blockHeight, gap, roomWidth, roomHeight)
     local across = fitting(roomWidth, blockWidth, gap)
     if layout == "vertical" then
-        local rows = math.min(count, math.max(fitting(roomHeight, blockHeight, gap), math.ceil(count / across)))
+        local rows = math.min(Sel.PER_LINE, fitting(roomHeight, blockHeight, gap))
+        rows = math.min(count, math.max(rows, math.ceil(count / across)))
         return math.ceil(count / rows), rows
     end
-    local cols = math.min(Sel.PER_ROW, count, across)
+    local cols = math.min(Sel.PER_LINE, count, across)
     return cols, math.ceil(count / cols)
 end
 

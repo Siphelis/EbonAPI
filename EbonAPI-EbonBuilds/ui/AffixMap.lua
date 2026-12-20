@@ -64,17 +64,25 @@ local function shown()
 end
 
 local function isFocus(r)
-    return focus ~= nil and r.tome == focus.tome and r.familyId == focus.familyId
+    return focus ~= nil and (r == focus or (r.familyId ~= nil and r.familyId == focus.familyId))
 end
 
 local function focusKind()
     return focus and (focus.tome and TOMES or AFFIXES)
 end
 
-local function tip(pin)
-    GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
-    if not ns.AffixesView.FillLootTip(GameTooltip, pin.loot) then GameTooltip:Hide() end
-end
+local PIN_TIP = {
+    anchor = "ANCHOR_RIGHT",
+    key = function(pin)
+        local loot = pin.loot
+        if not loot then return nil end
+        if loot.tome then return "t" .. loot.tome .. ":" .. loot.file .. ":" .. tostring(ns.ItemName(loot.tome)) end
+        return "a" .. tostring(loot.familyId) .. ":" .. tostring(loot.zone) .. ":" .. ns.AffixesView.TipSign(loot.familyId)
+    end,
+    fill = function(pin, tip)
+        return ns.AffixesView.FillLootTip(tip, pin.loot) and true or false
+    end,
+}
 
 local function lift(pin, level)
     pin:SetFrameLevel(level)
@@ -92,11 +100,7 @@ local function close()
     for i = 1, #fans do fans[i]:Hide() end
 end
 
-local function onLeave()
-    GameTooltip:Hide()
-end
-
-local function makePin(onEnter)
+local function makePin()
     local pin = CreateFrame("Button", nil, WorldMapButton or WorldMapDetailFrame)
     pin:SetSize(PIN_SIZE, PIN_SIZE)
     pin:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -116,8 +120,7 @@ local function makePin(onEnter)
     pin.glow:SetPoint("TOPLEFT", 0, 0)
     pin.glow:SetTexture(RING)
     pin.glow:SetBlendMode("ADD")
-    pin:SetScript("OnEnter", onEnter)
-    pin:SetScript("OnLeave", onLeave)
+    EbonAPI.Tip.bind(pin, PIN_TIP)
     return pin
 end
 
@@ -250,7 +253,7 @@ local function open(group, hub)
             piece = half > 0 and radius * angle or rise
         end
         if i > 1 then
-            local pin = fans[i - 1] or makePin(tip)
+            local pin = fans[i - 1] or makePin()
             fans[i - 1] = pin
             local side, j = 1, slot
             if slot > half then side, j = -1, take - slot end
@@ -283,7 +286,7 @@ local function onHubClick(pin)
 end
 
 local function makeHub()
-    local pin = makePin(tip)
+    local pin = makePin()
     pin:SetScript("OnClick", onHubClick)
     pin.badge = CreateFrame("Frame", nil, pin)
     pin.badge:SetAllPoints(pin)
@@ -324,14 +327,31 @@ local function readBlocks(width, height)
     return count
 end
 
+local function weight(r)
+    return r.total or r.chance or 0
+end
+
 local function heavier(a, b)
     if isFocus(a) ~= isFocus(b) then return isFocus(a) end
-    if a.total ~= b.total then return a.total > b.total end
+    local left, right = weight(a), weight(b)
+    if left ~= right then return left > right end
     return (a.tome or a.familyId) < (b.tome or b.familyId)
 end
 
 local function byWeight(a, b)
     return heavier(a.r, b.r)
+end
+
+local function join(members, r)
+    if r.tome then
+        for i = 1, #members do
+            if members[i].tome == r.tome then
+                if isFocus(r) then members[i] = r end
+                return
+            end
+        end
+    end
+    members[#members + 1] = r
 end
 
 local function gather(kind)
@@ -355,7 +375,7 @@ local function gather(kind)
             wipe(group.members)
             group.x, group.y = spot.x, spot.y
         end
-        group.members[#group.members + 1] = spot.r
+        join(group.members, spot.r)
     end
     for j = count + 1, #groups do groups[j] = nil end
     return count
@@ -463,7 +483,7 @@ local function settle(kind, placed, width, height)
         local into = crown(group, placed, width, height)
         if into then
             local members = into.group.members
-            for j = 1, #group.members do members[#members + 1] = group.members[j] end
+            for j = 1, #group.members do join(members, group.members[j]) end
             sort(members, heavier)
             into.grown = true
         else

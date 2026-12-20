@@ -26,7 +26,7 @@ local wipe, unpack = wipe, unpack
 local GameTooltip = GameTooltip
 
 local looks = {}
-local fills, anchors, spells, tokens = {}, {}, {}, {}
+local fills, spells, tokens = {}, {}, {}
 local watching = false
 local specs, classes, families = {}, {}, {}
 
@@ -102,23 +102,22 @@ local function write(text, tone, wrap)
     GameTooltip:AddLine(text, red, green, blue, wrap)
 end
 
-local function showTip(element)
-    GameTooltip:SetOwner(element, anchors[element])
-    GameTooltip:ClearLines()
-    local empty = fills[element](write, element) == false
-    if empty then GameTooltip:Hide() else GameTooltip:Show() end
+local function signature(element)
+    local parts = {}
+    local function collect(text, tone, wrap)
+        parts[#parts + 1] = tostring(text) .. "|" .. (tone or "") .. "|" .. tostring(wrap)
+    end
+    if fills[element](collect, element) == false then return nil end
+    return table.concat(parts, "\n")
 end
 
-local function hideTip()
-    GameTooltip:Hide()
+local function fillTip(element)
+    return fills[element](write, element)
 end
 
 function Widgets.Tip(element, fill, anchor)
-    if not fills[element] then
-        element:HookScript("OnEnter", showTip)
-        element:HookScript("OnLeave", hideTip)
-    end
-    fills[element], anchors[element] = fill, anchor or "ANCHOR_TOP"
+    fills[element] = fill
+    EbonAPI.Tip.bind(element, { key = signature, fill = fillTip, anchor = anchor or "ANCHOR_TOP" })
 end
 
 local function describeSpell(add, element)

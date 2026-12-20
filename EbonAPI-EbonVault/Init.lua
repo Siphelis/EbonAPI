@@ -17,6 +17,17 @@ function ns.Gap()
     return ns.SkinValue("kit.spacing", 6)
 end
 
+function ns.SizeOf(frame, width, height)
+    if width then
+        frame.spec.width = width
+        frame:SetWidth(width)
+    end
+    if height then
+        frame.spec.height = height
+        frame:SetHeight(height)
+    end
+end
+
 function ns.HangUnder(frame, window, under, drop, right)
     local side = right and "RIGHT" or "LEFT"
     frame:SetFrameStrata(window:GetFrameStrata())
@@ -36,7 +47,7 @@ end
 
 function ns.ClientSort(kind, label, tip)
     return {
-        icon = "INV_Misc_Bag_10",
+        icon = EbonAPI.BagSort.Icon(),
         text = function() return ns.L[label] end,
         tip = tip or function() return nil end,
         hidden = function() return not EbonAPI.BagSort.Available(kind) end,
@@ -55,38 +66,17 @@ end
 
 function ns.BagsButton(id)
     return {
-        icon = "INV_Misc_Bag_08",
+        kind = "medal",
+        icon = "Interface\\Buttons\\Button-Backpack-Up",
         text = function() return ns.L.EV_TIP_BAGS end,
         tip = function() return nil end,
-        onClick = function() ns.Set(id, "showBags", not ns.Get(id, "showBags")) end,
+        checked = function() return ns.Get(id, "showBags") end,
+        hidden = function() return not EbonAPI.BagPieces.Available() end,
+        onClick = function()
+            ns.Set(id, "showBags", not ns.Get(id, "showBags"))
+            ns.api:RefreshOptions()
+        end,
     }
-end
-
-local function searchMark(cell)
-    local mark = CreateFrame("Frame", nil, cell)
-    mark:SetAllPoints(cell)
-    mark:SetFrameLevel(cell:GetFrameLevel() + 6)
-    local function edge(from, to, side)
-        local line = mark:CreateTexture(nil, "OVERLAY")
-        line:SetTexture(1, 0.82, 0, 1)
-        line:SetPoint(from)
-        line:SetPoint(to)
-        line[side](line, 2)
-    end
-    edge("TOPLEFT", "TOPRIGHT", "SetHeight")
-    edge("BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight")
-    edge("TOPLEFT", "BOTTOMLEFT", "SetWidth")
-    edge("TOPRIGHT", "BOTTOMRIGHT", "SetWidth")
-    cell.searchMark = mark
-    return mark
-end
-
-function ns.SearchMark(cell, on)
-    if on then
-        (cell.searchMark or searchMark(cell)):Show()
-    elseif cell.searchMark then
-        cell.searchMark:Hide()
-    end
 end
 
 ns.L = ns.api:Locale({})
@@ -145,9 +135,22 @@ local DEFAULTS = {
 DEFAULTS.account.guildbank.layout = "horizontal"
 DEFAULTS.account.guildbank.allTabs = false
 
+DEFAULTS.account.guildbank.showFilters = true
+
+local EXTENDED = { "extbank", "warband" }
+for _, id in ipairs(EXTENDED) do
+    local set = frameDefaults(10, "BOTTOMLEFT", 0, true)
+    set.bagBreak = true
+    set.byFamily = false
+    set.showFilters = true
+    DEFAULTS.account[id] = set
+end
+
 DEFAULTS.account.inventory.showKeyring = false
 DEFAULTS.account.inventory.byFamily = false
 DEFAULTS.account.bank.byFamily = false
+DEFAULTS.account.inventory.showFilters = true
+DEFAULTS.account.bank.showFilters = true
 
 ns.AUTO_KEYS = {
     bank = "autoBank", ah = "autoAh", vendor = "autoVendor", mail = "autoMail",
@@ -156,6 +159,14 @@ ns.AUTO_KEYS = {
 
 ns.DEFAULTS = DEFAULTS
 ns.db = ns.api:DB(DEFAULTS)
+
+ns.db:MigrateOnce("extbankFromBank", nil, function(store)
+    for _, id in ipairs(EXTENDED) do
+        for _, key in ipairs({ "columns", "spacing", "showBags", "showMoney" }) do
+            store.account[id][key] = store.account.bank[key]
+        end
+    end
+end)
 
 function ns.Store()
     return ns.db
@@ -190,7 +201,7 @@ function ns.Get(frameId, key)
     return value
 end
 
-function ns.Set(frameId, key, value)
+function ns.Put(frameId, key, value)
     local account = ns.db.account
     local set = account[frameId]
     if not set then
@@ -198,6 +209,10 @@ function ns.Set(frameId, key, value)
         account[frameId] = set
     end
     set[key] = value
+end
+
+function ns.Set(frameId, key, value)
+    ns.Put(frameId, key, value)
     ns.Changed(frameId, key)
 end
 

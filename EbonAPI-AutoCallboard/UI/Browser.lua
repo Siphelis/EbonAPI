@@ -278,23 +278,18 @@ local function CreateRow(browser, parent, name)
     end
     end)
 
-  row:HookScript("OnEnter", function(self)
-    if browser.drag then
-      return
-    end
+  EbonAPI.Tip.bind(row, {
+    key = function(self)
+      if browser.drag or not self.entry then
+        return nil
+      end
 
-    if self.entry then
-      spec.rowTooltip(self, self.entry)
-    end
-    end)
-
-  row:HookScript("OnLeave", function()
-    if browser.drag then
-      return
-    end
-
-    GameTooltip:Hide()
-    end)
+      return spec.rowTipKey(self.entry)
+    end,
+    fill = function(self, tip)
+      spec.rowTip(self, self.entry, tip)
+    end,
+  })
 
   return row
 end
@@ -496,26 +491,6 @@ local function CreateGroupBand(browser, index, isList)
     end
 
     Skin.Highlight(self.acbBox, "hover")
-
-    if not self.isList and not self.group then
-      return
-    end
-
-    local groupId
-    local title = spec.listTitle and spec.listTitle() or ""
-
-    if not self.isList then
-      groupId = self.group.id
-      title = self.group.name
-    end
-
-    Skin.OpenTip(self, "ANCHOR_LEFT", title)
-
-    for _, line in ipairs(spec.bandLines(groupId)) do
-      GameTooltip:AddLine(line[1], line[2], line[3], line[4])
-    end
-
-    GameTooltip:Show()
     end)
 
   band:SetScript("OnLeave", function(self)
@@ -524,8 +499,37 @@ local function CreateGroupBand(browser, index, isList)
     end
 
     Skin.Highlight(self.acbBox, nil)
-    GameTooltip:Hide()
     end)
+
+  EbonAPI.Tip.bind(band, {
+    anchor = "ANCHOR_LEFT",
+    key = function(self)
+      if browser.drag or (not self.isList and not self.group) then
+        return nil
+      end
+
+      if self.isList then
+        return (spec.listTitle and spec.listTitle() or "") .. "\n" .. spec.bandTipKey(nil)
+      end
+
+      return self.group.name .. "\n" .. spec.bandTipKey(self.group.id)
+    end,
+    fill = function(self, tip)
+      local groupId
+      local title = spec.listTitle and spec.listTitle() or ""
+
+      if not self.isList then
+        groupId = self.group.id
+        title = self.group.name
+      end
+
+      EbonAPI.Bricks.tipText(tip, title)
+
+      for _, line in ipairs(spec.bandLines(groupId)) do
+        tip:AddLine(line[1], line[2], line[3], line[4])
+      end
+    end,
+  })
 
   return band
 end
@@ -998,7 +1002,7 @@ end
 
 BeginEntryDrag = function(browser, entry)
   browser.drag = { kind = "entry", id = entry.id, name = entry.name, groupId = browser.spec.entryGroup(entry) }
-  GameTooltip:Hide()
+  EbonAPI.Tip.hide()
   RefreshRowVisuals(browser)
   browser.window:SetScript("OnUpdate", browser.trackDrag)
   TrackDrag(browser)
@@ -1006,7 +1010,7 @@ end
 
 BeginGroupDrag = function(browser, group)
   browser.drag = { kind = "group", id = group.id }
-  GameTooltip:Hide()
+  EbonAPI.Tip.hide()
 
   local index = FindGroupIndex(browser, group.id)
   local frame = index and GroupFrame(browser, index)
@@ -1198,10 +1202,6 @@ function RT.BuildBrowser(spec)
 
   B.Refresh = function()
     return Refresh(B)
-  end
-
-  B.SetOpen = function(groupId, immediate)
-    return SetOpen(B, groupId, immediate)
   end
 
   B.UpdateAnimation = function()

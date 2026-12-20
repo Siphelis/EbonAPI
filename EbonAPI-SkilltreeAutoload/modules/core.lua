@@ -111,14 +111,16 @@ local function WarnMultiChoice(node)
     Lapse("TREE.MULTICHOICE_IGNORED", { node = node.name or node.id })
 end
 
+function Core.InfiniteRank(btn)
+    local badge = btn.stackBadge
+    if badge and badge:IsShown() and badge.count then return tonumber(badge.count:GetText()) or 0 end
+    local text = btn.rankText and btn.rankText:GetText()
+    return text and tonumber(text:match("^%d+")) or 0
+end
+
 local function LiveButton(node)
     local btn = GetNodeButton(node.id)
     if not btn or btn.state == "locked" then return nil end
-    if node.infinite then
-        local badge = btn.stackBadge
-        if not (badge and badge:IsShown()) then return nil end
-        return btn, badge
-    end
     return btn
 end
 
@@ -128,12 +130,10 @@ local function ReadNodeRank(node)
         return 0
     end
 
-    local btn, badge = LiveButton(node)
+    local btn = LiveButton(node)
     if not btn then return 0 end
 
-    if node.infinite then
-        return tonumber(badge.count:GetText()) or 0
-    end
+    if node.infinite then return Core.InfiniteRank(btn) end
 
     local text = btn.rankText and btn.rankText:GetText()
     local b = text and byte(text, 1)

@@ -56,25 +56,30 @@ local function AccountProfile()
   return RT.GetAccountProfile()
 end
 
-local function RouteTooltip(row, route)
-  EbonAPI.Bricks.tip(row, route.name or "")
-  GameTooltip:AddLine(string.format(L.ROUTES_ROW_STEPS, #(route.steps)), 1, 1, 1)
+local function RouteTipKey(route)
+  local playable = Core.canPlayRoute(route, RT.PlayerFaction())
+
+  return (route.name or "") .. "\n" .. #(route.steps) .. (playable and "p" or "n")
+    .. (RT.CanEditRoutes() and "e" or "l") .. (RT.GetActiveRouteId() == route.id and "a" or "i")
+end
+
+local function RouteTip(_, route, tip)
+  EbonAPI.Bricks.tipText(tip, route.name or "")
+  tip:AddLine(string.format(L.ROUTES_ROW_STEPS, #(route.steps)), 1, 1, 1)
 
   local playable, faction = Core.canPlayRoute(route, RT.PlayerFaction())
 
   if not playable then
-    GameTooltip:AddLine(string.format(L.ROUTE_WRONG_FACTION, Core.factionLabel(faction)), 1, 0.4, 0.4)
+    tip:AddLine(string.format(L.ROUTE_WRONG_FACTION, Core.factionLabel(faction)), 1, 0.4, 0.4)
   end
 
   if not RT.CanEditRoutes() then
-    GameTooltip:AddLine(L.ROUTES_ROW_LOCKED, 1, 0.4, 0.4)
+    tip:AddLine(L.ROUTES_ROW_LOCKED, 1, 0.4, 0.4)
   elseif RT.GetActiveRouteId() == route.id then
-    GameTooltip:AddLine(L.LISTS_ROW_LEFT_CLICK_UNLOAD, 0.8, 0.8, 0.8)
+    tip:AddLine(L.LISTS_ROW_LEFT_CLICK_UNLOAD, 0.8, 0.8, 0.8)
   else
-    GameTooltip:AddLine(L.LISTS_ROW_LEFT_CLICK_LOAD, 0.8, 0.8, 0.8)
+    tip:AddLine(L.LISTS_ROW_LEFT_CLICK_LOAD, 0.8, 0.8, 0.8)
   end
-
-  GameTooltip:Show()
 end
 
 local getOpenRoutes, setOpenRoutes = OpenCategoryField("openRouteCategory")
@@ -96,7 +101,8 @@ local routesBrowser = RT.BuildBrowser({
   rowState = function(route)
     return RT.GetActiveRouteId() == route.id, not RT.CanEditRoutes()
   end,
-  rowTooltip = RouteTooltip,
+  rowTipKey = RouteTipKey,
+  rowTip = RouteTip,
   onRowClick = function(row, route, mouseButton)
     if mouseButton == "RightButton" then
       RT.ShowRouteMenu(row, route)
@@ -128,6 +134,7 @@ local routesBrowser = RT.BuildBrowser({
 
     return ok
   end,
+  bandTipKey = function(category) return Core.routeCount(AccountProfile(), category) end,
   bandLines = function(category)
     return {
       { string.format(L.ROUTES_CATEGORY_COUNT, Core.routeCount(AccountProfile(), category)), 1, 1, 1 },
@@ -206,14 +213,16 @@ local libraryBrowser = RT.BuildBrowser({
   rowState = function(item)
     return false, LibraryState(item) ~= "available"
   end,
-  rowTooltip = function(row, item)
+  rowTipKey = function(item)
+    return (item.entry.name or "") .. "\n" .. LibraryState(item)
+  end,
+  rowTip = function(_, item, tip)
     local state = LibraryState(item)
 
-    EbonAPI.Bricks.tip(row, item.entry.name or "")
-    GameTooltip:AddLine(state == "available" and L.LIBRARY_ROW_HINT
+    EbonAPI.Bricks.tipText(tip, item.entry.name or "")
+    tip:AddLine(state == "available" and L.LIBRARY_ROW_HINT
       or state == "owned" and L.LIBRARY_ROW_OWNED
       or L.LIBRARY_ROW_UNAVAILABLE, 1, 1, 1)
-    GameTooltip:Show()
   end,
   onRowClick = function(_, item, mouseButton)
     if mouseButton ~= "RightButton" and LibraryState(item) == "available" then
@@ -221,6 +230,7 @@ local libraryBrowser = RT.BuildBrowser({
     end
   end,
   entryGroup = function(item) return item.entry.category end,
+  bandTipKey = function(category) return Core.libraryCount(RT.GetRouteLibrary(), category) end,
   bandLines = function(category)
     return {
       { string.format(L.ROUTES_CATEGORY_COUNT, Core.libraryCount(RT.GetRouteLibrary(), category)), 1, 1, 1 },

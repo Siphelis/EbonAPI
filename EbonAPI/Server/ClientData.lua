@@ -6,7 +6,7 @@ EbonAPI.ClientData.FRAME_ART = "Interface\\AddOns\\ProjectEbonhold\\modules\\col
 local ClientData, EchoCatalog, Handle = EbonAPI.ClientData, EbonAPI.EchoCatalog, EbonAPI.Handle
 
 local type, ipairs, pairs, floor = type, ipairs, pairs, math.floor
-local match, find, lower, gsub, gmatch, concat = string.match, string.find, string.lower, string.gsub, string.gmatch, table.concat
+local match, find, lower, gsub, gmatch, format, concat = string.match, string.find, string.lower, string.gsub, string.gmatch, string.format, table.concat
 
 local CLASS_TEXTURE = "Interface\\TargetingFrame\\UI-Classes-Circles"
 local FAMILY_ART = "Interface\\AddOns\\ProjectEbonhold\\assets\\perk_families\\"
@@ -255,7 +255,7 @@ function ClientData.Family(raw)
   return FAMILY_ALIASES[raw] or raw
 end
 
-local mapAreaZone, mapAreaFile
+local mapAreaZone, mapAreaFile, mapAreaWaits
 local memoryAccount = {}
 
 local function mapAreaAccount()
@@ -274,15 +274,23 @@ local function mapAreaSignature()
   return concat(parts, "|")
 end
 
-local function mapAreaZones()
+local mapAreaZones
+
+function mapAreaZones()
   if mapAreaZone then return mapAreaZone end
-  if WorldMapFrame and WorldMapFrame:IsShown() then return nil end
   local account = mapAreaAccount()
   local signature = mapAreaSignature()
   local saved = account.mapAreaZones
   if type(saved) == "table" and saved.signature == signature and type(saved.zones) == "table" and type(saved.files) == "table" then
     mapAreaZone, mapAreaFile = saved.zones, saved.files
     return mapAreaZone
+  end
+  if WorldMapFrame and WorldMapFrame:IsShown() then
+    if not mapAreaWaits then
+      mapAreaWaits = true
+      WorldMapFrame:HookScript("OnHide", mapAreaZones)
+    end
+    return nil
   end
   local zones, files = {}, {}
   for c = 1, 4 do
@@ -303,6 +311,17 @@ function ClientData.ZoneName(key)
   if not mapAreaZones() then return nil end
   if type(key) == "number" then return mapAreaZone[key] end
   if type(key) == "string" then return mapAreaFile[key] end
+end
+
+local creatureTip
+
+function ClientData.CreatureName(npc)
+  creatureTip = creatureTip or CreateFrame("GameTooltip", "EbonAPICreatureTip", nil, "GameTooltipTemplate")
+  creatureTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+  creatureTip:SetHyperlink(format("unit:0xF130%06X000000", npc))
+  local name = creatureTip:NumLines() > 0 and EbonAPICreatureTipTextLeft1:GetText()
+  creatureTip:Hide()
+  return name and name ~= "" and name or nil
 end
 
 local mapNumbers

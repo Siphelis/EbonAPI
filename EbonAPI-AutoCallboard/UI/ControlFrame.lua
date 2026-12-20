@@ -248,32 +248,41 @@ local function BarInfo(key)
     L["PANEL_BAR_BODY_" .. string.upper(key)], hint, color
 end
 
-local function ShowTip(self)
+local function TipInfo(self)
   local P, key = self.acbPanel, self.acbKey
-  local title, line, lineColor, body, hint, hintColor
 
   if P.live then
-    title, line, lineColor, body, hint = LIVE[key]()
-  else
-    title, line, lineColor, body, hint, hintColor = BarInfo(key)
+    return LIVE[key]()
   end
 
-  Bricks.tip(self, title)
-
-  local lines = Lines(GameTooltip)
-
-  if line then
-    lines:Add(line, lineColor)
-  end
-
-  lines:Add(body, "text", true)
-
-  if hint then
-    lines:Add(hint, hintColor or "muted", true)
-  end
-
-  GameTooltip:Show()
+  return BarInfo(key)
 end
+
+local BAR_TIP = {
+  key = function(self)
+    local title, line, lineColor, body, hint, hintColor = TipInfo(self)
+
+    return tostring(title) .. "\n" .. tostring(line) .. "\n" .. tostring(lineColor) .. "\n" .. tostring(body)
+      .. "\n" .. tostring(hint) .. "\n" .. tostring(hintColor)
+  end,
+  fill = function(self, tooltip)
+    local title, line, lineColor, body, hint, hintColor = TipInfo(self)
+
+    Bricks.tipText(tooltip, title)
+
+    local lines = Lines(tooltip)
+
+    if line then
+      lines:Add(line, lineColor)
+    end
+
+    lines:Add(body, "text", true)
+
+    if hint then
+      lines:Add(hint, hintColor or "muted", true)
+    end
+  end,
+}
 
 local moving
 
@@ -356,14 +365,13 @@ local function Act(self)
   end
 
   if self:IsMouseOver() then
-    ShowTip(self)
+    EbonAPI.Tip.refresh(self)
   end
 end
 
 local function Hover(P, element, key)
   element.acbPanel, element.acbKey = P, key
-  element:HookScript("OnEnter", ShowTip)
-  element:HookScript("OnLeave", Bricks.hideTip)
+  EbonAPI.Tip.bind(element, BAR_TIP)
 
   if P.live then
     element:RegisterForDrag("LeftButton")
@@ -903,38 +911,49 @@ local function AvailableUpdate()
   end
 end
 
-local function BandTip(self)
-  local latest, own = AvailableUpdate()
+local BAND_TIP = {
+  key = function()
+    local latest, own = AvailableUpdate()
 
-  if not latest then
-    return
-  end
+    if not latest then
+      return nil
+    end
 
-  Bricks.tip(self, L.UPDATE_BUTTON)
+    return latest .. "\n" .. own .. (RT.LinkTip() and "" or "\n+")
+  end,
+  fill = function(_, tooltip)
+    local latest, own = AvailableUpdate()
 
-  local lines = Lines(GameTooltip)
+    if not latest then
+      return false
+    end
 
-  lines:Add(string.format(L.PANEL_VERSION, latest), "caution")
-  lines:Add(string.format(L.UPDATE_VERSIONS, latest, own), "text", true)
-  lines:Add(L.PANEL_HINT_UPDATE, "muted")
+    Bricks.tipText(tooltip, L.UPDATE_BUTTON)
 
-  if not RT.LinkTip() then
-    lines:Add(RT.api:Link(), "muted", true)
-  end
+    local lines = Lines(tooltip)
 
-  GameTooltip:Show()
-end
+    lines:Add(string.format(L.PANEL_VERSION, latest), "caution")
+    lines:Add(string.format(L.UPDATE_VERSIONS, latest, own), "text", true)
+    lines:Add(L.PANEL_HINT_UPDATE, "muted")
 
-local function CloseTip(self)
-  Bricks.tip(self, L.PANEL_HIDE_UPDATE)
+    if not RT.LinkTip() then
+      lines:Add(RT.api:Link(), "muted", true)
+    end
+  end,
+}
 
-  local lines = Lines(GameTooltip)
+local CLOSE_TIP = {
+  key = function() return "close" end,
+  fill = function(_, tooltip)
+    Bricks.tipText(tooltip, L.PANEL_HIDE_UPDATE)
 
-  lines:Add(L.PANEL_HIDE_UPDATE_STATE, "muted")
-  lines:Add(L.PANEL_HIDE_UPDATE_BODY, "text", true)
-  lines:Add(L.PANEL_HINT_HIDE, "muted")
-  GameTooltip:Show()
-end
+    local lines = Lines(tooltip)
+
+    lines:Add(L.PANEL_HIDE_UPDATE_STATE, "muted")
+    lines:Add(L.PANEL_HIDE_UPDATE_BODY, "text", true)
+    lines:Add(L.PANEL_HINT_HIDE, "muted")
+  end,
+}
 
 local function CreateBand()
   band = CreateFrame("Frame", nil, controlFrame)
@@ -948,12 +967,11 @@ local function CreateBand()
   open:SetScript("OnClick", function() RT.OpenUpdatePage() end)
   open:SetScript("OnEnter", function(self)
     Palette.paint(band.title, "SetTextColor", "text")
-    BandTip(self)
   end)
   open:SetScript("OnLeave", function()
     Palette.paint(band.title, "SetTextColor", "heading")
-    Bricks.hideTip()
   end)
+  EbonAPI.Tip.bind(open, BAND_TIP)
   band.open = open
 
   local icon = open:CreateTexture(nil, "ARTWORK")
@@ -980,8 +998,7 @@ local function CreateBand()
     Bricks.hideTip()
     RT.RefreshUpdateNotice()
   end
-  close:HookScript("OnEnter", CloseTip)
-  close:HookScript("OnLeave", Bricks.hideTip)
+  EbonAPI.Tip.bind(close, CLOSE_TIP)
   band.close = close
 end
 

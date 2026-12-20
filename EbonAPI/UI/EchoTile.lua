@@ -373,6 +373,27 @@ local function checkEchoTile(owner, spec, level)
   end
 end
 
+local TIP = {
+  key = function(self)
+    local text = type(self.tipFill) == "function" and Kit.tipText(self.tipFill, self) or ""
+
+    return format("%s\n%s\n%s\n%s", tostring(self.tipTitle), tostring(self.tipBody), tostring(self.state), text)
+  end,
+  fill = function(self, tooltip)
+    if self.tipTitle or self.tipBody then
+      Bricks.tipText(tooltip, self.tipTitle, self.tipBody)
+    end
+
+    if type(self.tipFill) == "function" then
+      local ok, err = pcall(self.tipFill, Kit.lines(tooltip), self)
+
+      if not ok and type(geterrorhandler) == "function" then
+        geterrorhandler()(err)
+      end
+    end
+  end,
+}
+
 local function newEchoTile(owner, parent, spec)
   local box = CreateFrame("Frame", nil, parent)
 
@@ -411,18 +432,8 @@ local function newEchoTile(owner, parent, spec)
   box:EnableMouse(true)
   box.kitOwnTip = true
   box:SetScript("OnEnter", function(self)
-    if self.tipTitle or self.tipBody then
-      Bricks.enterTip(self)
-    end
-
-    if type(self.tipFill) == "function" and GameTooltip and GameTooltip:IsOwned(self) then
-      local ok, err = pcall(self.tipFill, Kit.lines(GameTooltip), self)
-
-      if not ok and type(geterrorhandler) == "function" then
-        geterrorhandler()(err)
-      end
-
-      GameTooltip:Show()
+    if self.tipTitle or self.tipBody or self.tipFill then
+      EbonAPI.Tip.show(self, TIP)
     end
 
     if self.spec and self.spec.onEnter then

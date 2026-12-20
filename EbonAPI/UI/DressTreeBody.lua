@@ -155,8 +155,8 @@ local function dressPaper()
 
   if not inset then return end
 
-  if not S("windows.tile.content") and not EbonAPI.DressTree.artPath("ashTree") and not S("tree.paper.bare") then -- R7f: one fond per part, the tile fond of the journal page already surrounds the paper
-    behind(inset, "panel", Replace.look("tree.paper.frame"), S("tree.paper.fill"), S("tree.paper.border"), { solid = true }) -- R7c: the paper keeps the skin opacity, never the native fade
+  if not S("windows.tile.content") and not EbonAPI.DressTree.artPath("ashTree") and not S("tree.paper.bare") then
+    behind(inset, "panel", Replace.look("tree.paper.frame"), S("tree.paper.fill"), S("tree.paper.border"), { solid = true })
   end
 
   Replace.hideChrome(inset)

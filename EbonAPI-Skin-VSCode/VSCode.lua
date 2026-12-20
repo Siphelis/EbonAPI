@@ -2,9 +2,7 @@ local Lib = EbonAPI.Lib
 EbonAPI:RegisterSkin("VSCode", {
   tree = {
     paper = { fill = "pageBg" },
-    -- Neutral values of the Azeroth-only tokens.
     tab = { trim = 0 },
-    -- Native blue art of the Prestige bar.
     prestige = { animation = "saut", circleFrame = "LARGE", border = "border", barFill = "", barDesaturate = false },
     journal = {
       ringColor = "border",
@@ -152,11 +150,9 @@ minimapIdleAlpha = 0.45,
     group = { brick = "plain", padding = 0, title = 22, titleX = 0, color = "title", frame = "FLAT" },
     scroll = { brick = "default", width = 8, thumb = 30, trackAlpha = 0 },
     synthesis = { brick = "barItems", tile = { width = 210 } },
-    -- Saves: flat list; the transparent palette key stands for "no fill, no border".
     saves = {
       view = "list", cell = { frame = "SMALL" },
       row = { frame = "FLAT", fill = "headerBg", border = "headerBg" },
-      -- Presets: small square flat markers, like the status-bar items.
       dot = { border = "borderDim" },
       coin = { border = "borderDim" },
     },
@@ -173,10 +169,6 @@ minimapIdleAlpha = 0.45,
   },
 
   bricks = {
-    -- The summary tiles as status-bar items: one line each (level marker, label, value), laid out one after the
-    -- other in a flat row with a 1 px vertical separator on the right of every item except the last of its row.
-    -- The row wraps when the next item does not fit; an item is never wider than the box. The sub-text is only
-    -- in the tooltip. The selected item is a plain fill of the selection key.
     synthesis = {
       barItems = function(parent, B)
         local Tiles = EbonAPI.Tiles
@@ -185,7 +177,6 @@ minimapIdleAlpha = 0.45,
 
         local labelRole, valueRole, selected = EbonAPI.Skins.synthesisRoles(B)
 
-        -- The marker sits on the line of the text, centred in the height of the item.
         local function placeMarker(tile)
           local marker = tile.marker
 
@@ -238,20 +229,17 @@ minimapIdleAlpha = 0.45,
           tile.value:SetJustifyH("LEFT")
           tile.value:SetJustifyV("MIDDLE")
           EbonAPI.Tiles.wrap(tile.value, false)
-          -- the sub-text is never drawn: it carries the full text of the item for the readers of the tile
           tile.sub = B.text(frame, labelRole(), "muted")
           tile.sub:Hide()
 
           return tile
         end
 
-        -- One line of text and a margin above and below.
         function look.height(box)
           return math.max(math.ceil(B.value("fonts." .. labelRole() .. ".size")),
             math.ceil(B.value("fonts." .. valueRole() .. ".size"))) + 2 * MARGIN
         end
 
-        -- Paints and sizes one item: width is the room of the box, the item takes its measured width.
         function look.paint(box, tile, width, height)
           local frame = tile.frame
           local item = tile.item
@@ -307,12 +295,10 @@ minimapIdleAlpha = 0.45,
           tile.sep:SetHeight(inner)
         end
 
-        -- Hook of the four-line card of the send-queue band: the separator would cover the right border of the card.
         function look.card(tile)
           tile.sep:Hide()
         end
 
-        -- A text or a marker slot that changes the width of the item lays the flow out again (nothing is created).
         function look.update(box, tile, old)
           local item = tile.item
 
@@ -326,7 +312,6 @@ minimapIdleAlpha = 0.45,
           paintLook(box, tile)
         end
 
-        -- The flow: items one after the other without a gap, the row wraps when the next one does not fit.
         function look.layout(box)
           local width = math.max(1, box.boxWidth)
           local gap = B.value("widgets.synthesis.gap")
@@ -403,7 +388,6 @@ minimapIdleAlpha = 0.45,
     followAbove = false,
     version = { alpha = 1 },
     problem = { alert = { color = "bg" } },
-    -- D1 (A99.T97): progress bars in the blue of the skin, edge = back key (no frame).
     progress = { color = "focus", border = "bgSoft" },
     chart = { series = { s1 = 0x0078D4, s2 = 0xB180D7, s3 = 0xCCA700, s4 = 0x89D185, s5 = 0xD18616 }, others = 0x9D9D9D },
     table = {

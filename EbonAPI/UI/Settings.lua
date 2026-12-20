@@ -19,7 +19,6 @@ local format, concat = string.format, table.concat
 
 local NAME = EbonAPI.name
 
-local debugTarget = NAME
 
 local function T(key)
   return function()
@@ -37,7 +36,6 @@ function Settings.addons()
   local lines = {}
 
   for _, name in ipairs(names) do
-    -- A module follows EbonAPI's version: no number of its own, no update line.
     local own = Modules.owns(name)
     local version = not own and GetAddOnMetadata and GetAddOnMetadata(name, "Version")
     local latest = not own and Version.available(name)
@@ -57,10 +55,6 @@ function Settings.addons()
   end
 
   return concat(lines, "\n")
-end
-
-function Settings.setDebugTarget(name)
-  debugTarget = name or NAME
 end
 
 local function range(order, key, name, desc)
@@ -127,8 +121,6 @@ local function moduleCard(module, order)
 
   return {
     type = "group", inline = true, order = order,
-    -- The card carries the module's own name, not the `.toc` title (a fixed color and the "EbonAPI - " prefix
-    -- that groups the addon list): the window's colors follow the interface color.
     name = module.key,
     args = {
       enabled = {
@@ -367,7 +359,6 @@ local function metadata(name, field)
 end
 
 function Settings.addonTitle(name)
-  -- A module has no version of its own: the name alone.
   local version = not Modules.owns(name) and metadata(name, "Version")
 
   return version and (name .. " " .. version) or name
@@ -546,8 +537,6 @@ if problem then
   error("EbonAPI: its own options are invalid: " .. problem)
 end
 
--- The notice comes back each session while an installed module is off, until the player opens
--- the Modules page once.
 local hint = nil
 local openModules
 

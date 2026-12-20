@@ -44,7 +44,6 @@ local function ClassName(hub, classId)
     return (hub.token and L["CLASS_" .. hub.token]) or hub.name or tostring(classId)
 end
 
--- The tree's centre is its cross of central nodes: the starting nodes with no class that are infinite (identified by their data, never by name).
 local function CentralNodes()
     local db = EbonAPI.Ebonhold.TalentDatabase()
     if not db then return nil end
@@ -70,7 +69,6 @@ function Nav.Side()
     return (NS.Data.GetPanelSide() == "LEFT") and "LEFT" or "RIGHT"
 end
 
--- The tooltip opens toward the tree, away from the window edge.
 function Nav.TooltipAnchor()
     return (Nav.Side() == "RIGHT") and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
 end
@@ -122,20 +120,32 @@ function Nav.GoToCenter()
     if x then Nav.GoTo(x, y, true) end
 end
 
+local classTip = {
+    key = function(btn) return ClassName(btn.tipHub, btn.classId) end,
+    fill = function(btn, tip) tip:SetText(ClassName(btn.tipHub, btn.classId), HubColor(btn.tipHub)) end,
+    anchor = function() return Nav.TooltipAnchor() end,
+}
+
+local centerTip = {
+    key = function() return L.NAV_CENTER end,
+    fill = function(_, tip) tip:SetText(L.NAV_CENTER, EbonAPI.Palette.unpackColor(Dense("tipColor"))) end,
+    anchor = function() return Nav.TooltipAnchor() end,
+}
+
 function Nav.ClassTip(btn, hub, active)
-    GameTooltip:SetOwner(btn, Nav.TooltipAnchor())
-    GameTooltip:SetText(ClassName(hub, btn.classId), HubColor(hub))
-    GameTooltip:Show()
+    local fresh = not btn.tipHooked
+    btn.tipHub = hub
+    EbonAPI.Tip.bind(btn, classTip)
+    if fresh then EbonAPI.Tip.show(btn) end
     NS.Overlay.ClassHalo(btn, hub, active)
 end
 
 function Nav.CenterTip(btn)
-    GameTooltip:SetOwner(btn, Nav.TooltipAnchor())
-    GameTooltip:SetText(L.NAV_CENTER, EbonAPI.Palette.unpackColor(Dense("tipColor")))
-    GameTooltip:Show()
+    local fresh = not btn.tipHooked
+    EbonAPI.Tip.bind(btn, centerTip)
+    if fresh then EbonAPI.Tip.show(btn) end
 end
 
--- Centre (x, y) de la boite englobante des noeuds centraux, en coordonnees de donnees, ou nil.
 function Nav.StartCenter()
     local set = CentralNodes()
     if not set then return nil end

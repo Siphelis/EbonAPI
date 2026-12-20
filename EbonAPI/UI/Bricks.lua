@@ -980,57 +980,54 @@ function Bricks.apply()
   end
 end
 
-local function skinTip()
-  if S("widgets.tooltip.skinned") and GameTooltip.SetBackdropColor then
-    local bg, border = THEME.bg, THEME.border
-
-    GameTooltip:SetBackdropColor(bg[1], bg[2], bg[3], 1)
-    GameTooltip:SetBackdropBorderColor(border[1], border[2], border[3], border[4])
-  end
-end
-
-function Bricks.tip(owner, title, body, anchor)
-  if not GameTooltip or (not title and not body) then
-    return
-  end
-
+local function addText(tooltip, title, body)
   local heading, text = THEME.heading, THEME.text
 
-  local gap = anchor and S("widgets.saves.denseTipGap") or 0
-
-  if anchor == "ANCHOR_LEFT" or anchor == "ANCHOR_RIGHT" then
-    GameTooltip:SetOwner(owner, "ANCHOR_NONE")
-    GameTooltip:ClearAllPoints()
-    if anchor == "ANCHOR_LEFT" then
-      GameTooltip:SetPoint("RIGHT", owner, "LEFT", -gap, 0)
-    else
-      GameTooltip:SetPoint("LEFT", owner, "RIGHT", gap, 0)
-    end
-  else
-    GameTooltip:SetOwner(owner, anchor or S("widgets.tooltip.anchor"))
-  end
-
-  skinTip()
-
   if title and title ~= "" then
-    GameTooltip:AddLine(title, heading[1], heading[2], heading[3])
+    tooltip:AddLine(title, heading[1], heading[2], heading[3])
   end
 
   if body then
-    GameTooltip:AddLine(body, text[1], text[2], text[3], true)
+    tooltip:AddLine(body, text[1], text[2], text[3], true)
+  end
+end
+
+Bricks.tipText = addText
+
+function Bricks.tip(owner, title, body, anchor)
+  if not title and not body then
+    return
   end
 
-  GameTooltip:Show()
+  EbonAPI.Tip.show(owner, {
+    anchor = anchor,
+    gap = anchor and S("widgets.saves.denseTipGap"),
+    fill = function(_, tooltip) addText(tooltip, title, body) end,
+  })
 end
 
 local function hideTip()
-  if GameTooltip then
-    GameTooltip:Hide()
-  end
+  EbonAPI.Tip.hide()
 end
 
+function Bricks.tipOf(read, anchor)
+  return {
+    anchor = anchor,
+    key = function(self)
+      local title, body = read(self)
+
+      if not title and not body then return nil end
+
+      return tostring(title) .. "\n" .. tostring(body)
+    end,
+    fill = function(self, tooltip) addText(tooltip, read(self)) end,
+  }
+end
+
+local ENTER = Bricks.tipOf(function(self) return self.tipTitle, self.tipBody end)
+
 local function enterTip(self)
-  Bricks.tip(self, self.tipTitle, self.tipBody)
+  EbonAPI.Tip.show(self, ENTER)
 end
 
 Bricks.hideTip = hideTip
@@ -2276,7 +2273,7 @@ local function rangeBox(parent, dress)
     GameTooltip:ClearAllPoints()
     GameTooltip:SetPoint("BOTTOM", thumb or slider, "TOP", 0, 0)
 
-    skinTip()
+    EbonAPI.Tip.skin()
 
     GameTooltip:AddLine(tostring(text), r or color[1], g or color[2], b or color[3], true)
     GameTooltip:Show()
@@ -2614,10 +2611,6 @@ local function rangeBox(parent, dress)
     self.edit:EnableMouse(not self.disabledState)
   end
 
-  function box:Commit(value)
-    commit(value)
-  end
-
   return box
 end
 
@@ -2747,22 +2740,6 @@ function Bricks.closeMenu()
   if menu then
     menu:Hide()
   end
-end
-
-function Bricks.menuShown()
-  return menu ~= nil and menu:IsShown()
-end
-
-function Bricks.menuRows()
-  return menu and menu.rows or {}
-end
-
-function Bricks.menuTitles()
-  return menu and menu.titles or {}
-end
-
-function Bricks.menuRanges()
-  return menu and menu.ranges or {}
 end
 
 local function usable(value, fallback)

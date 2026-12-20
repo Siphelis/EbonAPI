@@ -133,6 +133,21 @@ local function classTip(index, count, share)
   return format(word("QUEUEVIEW_BUCKET_TIP"), label, QueueParts.number(count), share)
 end
 
+QueueCards.classTip = classTip
+QueueCards.columnTip = {
+  key = function(self) return self.tipText end,
+  fill = function(self, tooltip) Bricks.tipText(tooltip, self.tipText) end,
+}
+
+local CARD_TIP = {
+  key = function(self) return self.tipLines end,
+  fill = function(self, tooltip)
+    local lines = self.tipLines
+
+    Bricks.tipText(tooltip, lines[1], table.concat(lines, "\n", 2))
+  end,
+}
+
 local function ringSize()
   return tonumber(value("widgets.queue.ring.compact", 22)) or 22
 end
@@ -145,14 +160,7 @@ local function newColumn(card, holder, index)
   column.bar:SetPoint("BOTTOMLEFT", column, "BOTTOMLEFT", 1, 0)
   column.bar:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", -1, 0)
   column.index = index
-  column:SetScript("OnEnter", function(self)
-    if self.tipText then
-      Bricks.tip(self, self.tipText)
-    end
-  end)
-  column:SetScript("OnLeave", function()
-    Bricks.hideTip()
-  end)
+  EbonAPI.Tip.bind(column, QueueCards.columnTip)
 
   return column
 end
@@ -161,14 +169,7 @@ local function newCard(owner, index)
   local card = CreateFrame("Frame", nil, owner.child)
   card.index, card.mem, card.paints = index, {}, 0
   card:EnableMouse(true)
-  card:SetScript("OnEnter", function(self)
-    if self.tipLines then
-      Bricks.tip(self, self.tipLines[1], table.concat(self.tipLines, "\n", 2))
-    end
-  end)
-  card:SetScript("OnLeave", function()
-    Bricks.hideTip()
-  end)
+  EbonAPI.Tip.bind(card, CARD_TIP)
 
   card.ring = QueueParts.ring(card)
   local ringFrame = card.ring:Frame()

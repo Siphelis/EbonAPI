@@ -194,18 +194,18 @@ function B.Create(parent, opts)
                 opts.setItem(self.itemID, not self.chosen)
             end
         end)
-        b:SetScript("OnEnter", function(self)
-            if self.itemID and GameTooltip then
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetHyperlink("item:" .. self.itemID)
-                GameTooltip:Show()
-            end
-        end)
-        b:SetScript("OnLeave", function()
-            if GameTooltip then
-                GameTooltip:Hide()
-            end
-        end)
+        EbonAPI.Tip.bind(b, {
+            anchor = "ANCHOR_RIGHT",
+            key = function(self)
+                if not self.itemID then
+                    return nil
+                end
+                return "item:" .. self.itemID .. ":" .. (self.count:GetText() or "") .. ":" .. index
+            end,
+            fill = function(self, tip)
+                tip:SetHyperlink("item:" .. self.itemID)
+            end,
+        })
         icons[index] = b
         return b
     end
@@ -313,7 +313,7 @@ function B.Create(parent, opts)
                 titleIndex = titleIndex + 1
                 t:ClearAllPoints()
                 t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-                t:SetText(ns.L["TB_Q" .. quality])
+                t:SetText(EbonAPI.L["ITEM_QUALITY_" .. quality])
                 local qr, qg, qb = 0.8, 0.8, 0.8
                 if GetItemQualityColor then
                     qr, qg, qb = GetItemQualityColor(quality)
@@ -383,18 +383,17 @@ function B.Create(parent, opts)
             tex:SetTexture(ns.PresetColumn.CLASS_ICON[key])
             btn.icon = tex
         end
-        btn:SetScript("OnEnter", function(self)
-            if GameTooltip and key ~= BAG_TAB then
-                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                GameTooltip:SetText(typeName(key))
-                GameTooltip:Show()
-            end
-        end)
-        btn:SetScript("OnLeave", function()
-            if GameTooltip then
-                GameTooltip:Hide()
-            end
-        end)
+        EbonAPI.Tip.bind(btn, {
+            anchor = "ANCHOR_LEFT",
+            key = function()
+                if key ~= BAG_TAB then
+                    return typeName(key)
+                end
+            end,
+            fill = function(_, tip)
+                tip:SetText(typeName(key))
+            end,
+        })
         btn:SetScript("OnClick", function()
             if current ~= key then
                 scroll:SetVerticalScroll(0)

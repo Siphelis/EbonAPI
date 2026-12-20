@@ -4,6 +4,7 @@ local BagSort = {}
 EbonAPI.BagSort = BagSort
 
 local CLIENT_MODULE = "bagsort"
+local BROOM = "Interface\\AddOns\\ProjectEbonhold\\DragonUI\\Textures\\UI\\BagSortBroom"
 local SORTERS = { bags = "SortPlayerBags", bank = "SortBankBags", guild = "SortGuildBankTab" }
 
 local function report(err)
@@ -26,6 +27,10 @@ local function sorter(kind)
   local ok, on = pcall(dragon.IsModuleEnabled, dragon, CLIENT_MODULE)
   local fn = ok and on and dragon[name]
   return type(fn) == "function" and fn or nil
+end
+
+function BagSort.Icon()
+  return BROOM
 end
 
 function BagSort.Available(kind)

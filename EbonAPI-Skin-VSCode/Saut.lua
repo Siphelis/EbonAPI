@@ -1,7 +1,3 @@
--- VSCode-5 « Saut de compilation » : animation du Prestige, bâtie sur EbonAPI.PrestigeStage.
--- Valeurs : .recall/travaux/20261109-prestige-cercle/specs-vscode-5.md (révision prime) et vscode-5/etat.js.
--- Écarts assumés (voir rapport) : pas de courbes d'accélération, pas de galaxie, comètes, épicycles,
--- secousses ni dédoublement du chiffre ; une échelle nulle est remplacée par 0,001 puis remise par ×1000.
 local EbonAPI = _G.EbonAPI
 local Stage = EbonAPI.PrestigeStage
 
@@ -13,7 +9,6 @@ local REPOS_MS = 6000
 local WARP_FROM, WARP_TO = 0.12, 2.8
 local NUL = 0.001
 
--- Concatène des listes d'étapes.
 local function cat(...)
   local out = {}
   for i = 1, select("#", ...) do
@@ -32,7 +27,6 @@ local function pause(ms)
   return { { Stage.P(ms) } }
 end
 
--- Clignotement : n allers-retours de 40 ms (alpha de base 0).
 local function flicker(n)
   local out = {}
   for _ = 1, n do
@@ -44,8 +38,6 @@ local function flicker(n)
   return out
 end
 
--- Passe de warp : échelle from -> to en quatre sous-étapes à raison constante, alpha pic puis retour,
--- rotation en degrés SVG (horaire positif, donc R négatif). Revient à l'échelle de base.
 local function passe(d, peak, from, to, rotSvg)
   local q, sub, r = (to / from) ^ 0.25, d / 4, -rotSvg / 4
   return {
@@ -58,7 +50,6 @@ local function passe(d, peak, from, to, rotSvg)
   }
 end
 
--- Warp (alpha de base 0) : ouverture en cycles de 600 ms, prestige en aspiration puis retombée.
 local function warp(file, openDelay, openCycles, aspDelay, retDelay)
   local aspStart = 300 + aspDelay
   local aspEnd = aspStart + 500

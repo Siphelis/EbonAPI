@@ -579,10 +579,6 @@ local function dropRefresh()
   end
 end
 
-function Replace.dropdowns()
-  dropRefresh()
-end
-
 local function dropRestoreAll()
   for _, look in pairs(dropLooks) do
     pcall(look.Undress, look)

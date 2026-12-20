@@ -8,12 +8,12 @@ local L = EbonAPI.L
 
 local type, tostring = type, tostring
 local floor, ceil, abs, max = math.floor, math.ceil, math.abs, math.max
-local format, len, sub = string.format, string.len, string.sub
+local format, len, sub, gsub = string.format, string.len, string.sub, string.gsub
 local concat = table.concat
 
 local COMPACT = {
-  { below = 999950, divisor = 1000, format = "COMPACT_K" },
-  { below = 999995000, divisor = 1000000, format = "COMPACT_M" },
+  { below = 999950, short = 999500, divisor = 1000, format = "COMPACT_K" },
+  { below = 999995000, short = 999500000, divisor = 1000000, format = "COMPACT_M" },
   { divisor = 1000000000, format = "COMPACT_G" },
 }
 
@@ -36,7 +36,7 @@ function Format.number(value)
   return negative and "-" .. grouped or grouped
 end
 
-function Format.compact(value)
+local function shorten(value, limit, shape)
   value = Lib.num(value)
 
   local size = abs(value)
@@ -48,12 +48,31 @@ function Format.compact(value)
   for index = 1, #COMPACT do
     tier = COMPACT[index]
 
-    if not tier.below or size < tier.below then break end
+    if not tier[limit] or size < tier[limit] then break end
   end
 
-  local text = format(L[tier.format], size / tier.divisor)
+  local scaled = size / tier.divisor
+  local text = format(shape(L[tier.format], scaled), scaled)
 
   return value < 0 and "-" .. text or text
+end
+
+local function plain(shape)
+  return shape
+end
+
+local function threeDigits(shape, scaled)
+  local decimals = scaled < 9.995 and 2 or scaled < 99.95 and 1 or 0
+
+  return (gsub(shape, "%%%.%d", "%%." .. decimals))
+end
+
+function Format.compact(value)
+  return shorten(value, "below", plain)
+end
+
+function Format.short(value)
+  return shorten(value, "short", threeDigits)
 end
 
 function Format.percent(value)

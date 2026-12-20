@@ -248,9 +248,11 @@ end
 
 function Merchant.Preview(button, link)
     if not link then return end
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink(link)
-    GameTooltip:Show()
+    EbonAPI.Tip.show(button, {
+        anchor = "ANCHOR_RIGHT",
+        key = function(owner) return owner.shownLink end,
+        fill = function(owner, tip) tip:SetHyperlink(owner.shownLink) end,
+    })
 end
 
 function Merchant.Enter(button)
@@ -258,7 +260,7 @@ function Merchant.Enter(button)
 end
 
 function Merchant.Leave(button)
-    GameTooltip:Hide()
+    EbonAPI.Tip.hide()
     ResetCursor()
     MerchantFrame.itemHover = nil
 end

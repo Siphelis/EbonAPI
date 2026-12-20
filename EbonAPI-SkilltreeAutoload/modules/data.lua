@@ -214,7 +214,6 @@ function Data.CreateSave(name, groupId, nodeRanks)
     return id
 end
 
--- A shared save never replaces one: a taken name gets a suffix, and its group is found by name or created.
 function Data.ImportSave(name, progressive, groupName, nodeRanks)
     local db = DB()
     local groupId
@@ -248,7 +247,6 @@ function Data.SetSaveProgressive(saveId, enabled)
     return true
 end
 
--- Mode d'activation mémorisé par preset (réglage du joueur) ; défaut = sauvegarde neuve (non progressif).
 function Data.GetPresetMode(presetId)
     local modes = DB().settings.presetModes
     return IsTable(modes) and modes[presetId] == true

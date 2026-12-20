@@ -69,12 +69,11 @@ local function moneyLines()
   return out
 end
 
-local function rowEnter(row)
-  if not row.link then return end
-  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-  GameTooltip:SetHyperlink(row.link)
-  GameTooltip:Show()
-end
+local ROW_TIP = {
+  key = function(row) return row.link end,
+  fill = function(row, tooltip) tooltip:SetHyperlink(row.link) end,
+  anchor = "ANCHOR_RIGHT",
+}
 
 local function rowClick(row, button)
   if row.link then SetItemRef(row.link:match("item:[^|]+"), row.link, button) end
@@ -87,8 +86,7 @@ local function rowAt(index)
   row.text = EbonAPI.Bricks.text(row, "small", "text")
   row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
   row.text:SetJustifyH("LEFT")
-  row:SetScript("OnEnter", rowEnter)
-  row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  EbonAPI.Tip.bind(row, ROW_TIP)
   row:SetScript("OnClick", rowClick)
   rows[index] = row
   return row

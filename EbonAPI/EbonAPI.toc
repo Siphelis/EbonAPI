@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.2.1
+## Version: 3.2.2-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -66,6 +66,7 @@ Server\Toolbelt.lua
 Server\LootCards.lua
 Server\BagSort.lua
 Server\BagWindows.lua
+Server\BagPieces.lua
 Server\BagMarks.lua
 Server\GuildBankPages.lua
 Server\Data\ItemSounds.lua
@@ -75,6 +76,7 @@ Server\JournalPilot.lua
 Server\Data\AffixEffects.lua
 Server\Data\AffixSlots.lua
 Server\Data\DungeonNames.lua
+Server\Data\Tomes.lua
 Server\Character.lua
 Server\Affixes.lua
 Server\BuildSlots.lua
@@ -128,6 +130,7 @@ UI\DefaultSkin.lua
 UI\Parameters.lua
 UI\Palette.lua
 UI\Bricks.lua
+UI\Tip.lua
 UI\Tiles.lua
 UI\Options.lua
 UI\Windows.lua
@@ -189,6 +192,8 @@ UI\Tile.lua
 UI\Bare.lua
 UI\Counter.lua
 UI\Round.lua
+UI\Medal.lua
+UI\Grip.lua
 UI\Zoom.lua
 UI\MiniView.lua
 UI\TipCard.lua

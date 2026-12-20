@@ -318,12 +318,39 @@ local function placeBeside(frame, prev, dir, gap, y)
   end
 end
 
+local function screenWidth()
+  return UIParent:GetWidth() * UIParent:GetEffectiveScale()
+end
+
+local function directionOf(window)
+  return Row.Direction((window:GetCenter() or 0) * (window:GetEffectiveScale() or 1), screenWidth())
+end
+
+function Vault.Room(id)
+  local list = Row.List(rowState)
+  local room = screenWidth()
+  local base = windowOf(list[1])
+  if base and list[1] ~= id then
+    local scale = base:GetEffectiveScale()
+    room = directionOf(base) == -1 and base:GetLeft() * scale or room - base:GetRight() * scale
+  end
+  for i = 2, #list do
+    local window = windowOf(list[i])
+    if window then
+      local scale = window:GetEffectiveScale()
+      room = room - ns.Gap() * scale - (list[i] ~= id and window:GetWidth() * scale or 0)
+    end
+  end
+  return room
+end
+
 local function placeRow(list)
   local first = windowOf(list[1])
   if not first then return end
+  first:SetClampedToScreen(true)
   local scale = first:GetEffectiveScale() or 1
-  local cx, cy = first:GetCenter()
-  local dir = Row.Direction((cx or 0) * scale, UIParent:GetWidth() * UIParent:GetEffectiveScale())
+  local _, cy = first:GetCenter()
+  local dir = directionOf(first)
   local gap = ns.Gap()
   local base = cy and cy * scale
   local screen = UIParent:GetHeight() * UIParent:GetEffectiveScale()
@@ -340,6 +367,7 @@ local function placeRow(list)
         local below = foot and foot:IsShown() and (foot:GetHeight() or 0) * foot:GetEffectiveScale() or 0
         lift = Row.Lift(base, lift + half, half * 2 + below, screen) - half
       end
+      window:SetClampedToScreen(false)
       placeBeside(window, prev, dir, gap, (lift - lifted) / own)
       lifted = lift
       if foot then ns.HangUnder(foot, window, nil, nil, dir == -1) end

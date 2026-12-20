@@ -1,36 +1,12 @@
 local NS = SkillTreeAutoLoad
 
--- STAL compact dense : la carte de l'arbre (W2).
--- Pools de boutons de noeuds et de textures de liens REUTILISES (jamais 1690), noeuds
--- choisis par la grille de NS.Dense.Data (aucune boucle sur tous les noeuds), zoom et
--- glisser sans AnimationGroup ni SetRotation. Les couleurs viennent de EbonAPI.Palette /
--- EbonAPI.Skins, les rappels passent par pcall.
---
--- HYPOTHESES sur NS.Dense.Data (formes non fixees au contrat, isolees dans les fonctions
--- d'acces LinkEnds, BoundsOf, LinksOf ; a corriger ICI si W1 en choisit d'autres) :
---   H1 un lien est {a=,b=} ou {from=,to=} ou {id1,id2} (ids de noeuds), ou un indice dans Data.Links ;
---   H2 Data.LinksIn(rect) prend UNE table {x0=,y0=,x1=,y1=} (aussi [1..4]) et rend une liste de liens ;
---   H3 Data.Bounds = {minX,minY,maxX,maxY} ou {x0,y0,x1,y1} ou {xmin,...} ou [1..4] ;
---   H4 Data.Grid:Query(x0,y0,x1,y1) en coordonnees de DONNEES (y vers le haut), rend une liste d'ids ;
---   H5 Data.ById[id] = {x=,y=,currency=} ; IconOf(id) rend un chemin de texture.
 local Map = {}
 NS.Dense = NS.Dense or {}
 NS.Dense.Map = Map
 
--- Zoom, tailles, liens, couleurs : jetons tree.dense.* du skin (valeurs de PE, SK:2450-2453, pour les zooms) ; ordre, plafonds et seuils : EbonAPI.Common (stal.*).
--- Maquette : sous iconMinPx un noeud est un carre (plein = appris, contour = achetable, gris = verrouille) ;
--- l'icone du sort apparait des que le noeud mesure assez de pixels pour etre lisible : seuil sur la taille REELLE
--- (NODE_SIZE * zoom), pas sur un zoom : au zoom par defaut (0.6) un noeud fait 18 px, l'icone est donc visible.
--- Le seuil (jeton tree.dense.iconMinPx) est lu a l'usage, jamais a la charge : il suit le skin actif.
 local Common = EbonAPI.Common
 local function Dense(name) return EbonAPI.Skins.value("tree.dense." .. name) end
--- Mise en page (unites de donnees -> pixels : coordonnee * SPACING_SCALE * zoom)
--- Plafonds D8 (surplus non affiche, jamais cree au-dela)
--- Liens
--- Glisser, recentrage
 
--- Jetons de palette par etat (D12/D13)
--- Cles par etat : jetons tree.dense.state* (lus a l'usage ; "unknown" = adaptateur W5, dense_state.lua STATE_UNKNOWN)
 local STATE_TOKEN = NS.Dense.STATE_TOKEN
 local function StateKey(state) return Dense(STATE_TOKEN[state] or "stateUnknown") end
 local DESATURATED = { locked = true, inconnu = true, unknown = true }
@@ -38,7 +14,6 @@ local DESATURATED = { locked = true, inconnu = true, unknown = true }
 local floor, abs, sqrt, min, max = math.floor, math.abs, math.sqrt, math.min, math.max
 local pcall, type, tostring = pcall, type, tostring
 
--- Acces tolerants aux donnees (hypotheses H1-H3)
 local function LinkEnds(link)
     if type(link) ~= "table" then return nil end
     return link.a or link.from or link[1], link.b or link.to or link[2]
@@ -85,6 +60,8 @@ local function Abandon()
     if NS.View and NS.View.Abandon then NS.View.Abandon() end
 end
 
+local function Leave() NS.View.Leave() end
+
 local Methods = {}
 local Meta = { __index = Methods }
 
@@ -95,9 +72,9 @@ local function ViewSize(self)
     return w, h
 end
 
-function Methods:Budget(value)
+function Methods:Budget(value, reach)
     local w, h = ViewSize(self)
-    return floor(value * max(1, w * h / (Common.get("stal.defaultWidth") * Common.get("stal.defaultHeight"))))
+    return floor(value * max(1, w * h * (reach or 1) / (Common.get("stal.defaultWidth") * Common.get("stal.defaultHeight"))))
 end
 
 local function ClampCenter(cx, cy)
@@ -123,16 +100,31 @@ local function PaintKey(tex, key)
     end
 end
 
--- Police et ombre du skin actif : Bricks.font(fs, "small") (jeton fonts.small.*).
--- Jeton absent (nil) : repli sur la police du jeu, jamais de FontString sans police.
 local function ApplyFont(fs)
     if not pcall(EbonAPI.Bricks.font, fs, "small") or not fs:GetFont() then
         fs:SetFont(STANDARD_TEXT_FONT, 10, "")
     end
 end
 
+local function Solid(kept) return Dense(kept and "nodeKeptTex" or "linkTexStraight") end
+
+local function Enter(self, btn)
+    btn:SetScript("OnUpdate", nil)
+    self.hoverId, self.hoverButton = btn.id, btn
+    NS.Overlay.NodeHalo(btn, btn.currency)
+    if NS.Dense.Jewels.On() then NS.Dense.Jewels.Path(self, btn.id, true) end
+    Call(self.hoverFn, btn.id, btn)
+end
+
 local function NewButton(self)
     local btn = CreateFrame("Button", nil, self.layers.nodes)
+    local function Uncovered(b)
+        if not b:IsMouseOver() then
+            b:SetScript("OnUpdate", nil)
+        elseif not NS.Dense.Jewels.Hidden() then
+            Enter(self, b)
+        end
+    end
     btn:RegisterForClicks("AnyUp")
     btn.border = btn:CreateTexture(nil, "BORDER")
     btn.border:SetTexture(Dense("linkTexStraight"))
@@ -141,17 +133,18 @@ local function NewButton(self)
     btn.icon:SetPoint("TOPLEFT", btn, "TOPLEFT", Dense("borderPx"), -Dense("borderPx"))
     btn.icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -Dense("borderPx"), Dense("borderPx"))
     btn.rank = btn:CreateFontString(nil, "OVERLAY")
-    btn.rank:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", Common.get("stal.rankOffsetX"), Common.get("stal.rankOffsetY"))   -- PE : skillTree.lua:2972 (valeurs par defaut des jetons)
+    btn.rank:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", Common.get("stal.rankOffsetX"), Common.get("stal.rankOffsetY"))
     ApplyFont(btn.rank)
     EbonAPI.Palette.paint(btn.rank, "SetTextColor", Dense("rankKey"))
     btn:SetScript("OnEnter", function(b)
-        if NS.Dense.Jewels.Hidden() then return end
-        self.hoverId = b.id
-        NS.Overlay.NodeHalo(b, b.currency)   -- pièce de halo unique (overlay.lua), même qu'en vue standard
-        if NS.Dense.Jewels.On() then NS.Dense.Jewels.Path(self, b.id, true) end
-        Call(self.hoverFn, b.id, b)
+        if NS.Dense.Jewels.Hidden() then
+            b:SetScript("OnUpdate", Uncovered)
+        else
+            Enter(self, b)
+        end
     end)
     btn:SetScript("OnLeave", function(b)
+        b:SetScript("OnUpdate", nil)
         if self.hoverId == b.id then self.hoverId = nil end
         NS.Overlay.HideNodeHalo(b)
         NS.Dense.Jewels.Path(self)
@@ -166,7 +159,6 @@ local function NewButton(self)
     return btn
 end
 
--- Fond du noeud : icone (zoom proche) ou carre uni (zoom lointain, aspect de la maquette).
 local function PaintFill(btn, state, iconMode, iconPath)
     local kind = iconMode and "icon" or ("sq:" .. state)
     if btn.fillKind ~= kind then
@@ -176,10 +168,11 @@ local function PaintFill(btn, state, iconMode, iconPath)
         if iconMode then
             local tint, trim = Common.get("stal.iconTint"), Common.get("stal.iconTrim")
             btn.icon:SetVertexColor(tint[1], tint[2], tint[3])
-            btn.icon:SetTexCoord(trim, 1 - trim, trim, 1 - trim)   -- PE : skillTree.lua:3910 (valeur par defaut du jeton)
+            if btn.kept then trim = 0 end
+            btn.icon:SetTexCoord(trim, 1 - trim, trim, 1 - trim)
         else
             btn.icon:SetTexCoord(0, 1, 0, 1)
-            btn.icon:SetTexture(Dense("linkTexStraight"))
+            btn.icon:SetTexture(Solid(btn.kept))
             btn.icon:SetDesaturated(false)
             if state == "active" then
                 PaintKey(btn.icon, StateKey("active"))
@@ -193,13 +186,29 @@ local function PaintFill(btn, state, iconMode, iconPath)
     if iconMode then
         if btn.iconPath ~= iconPath then
             btn.iconPath = iconPath
-            btn.icon:SetTexture(iconPath)
+            if btn.kept and iconPath then
+                SetPortraitToTexture(btn.icon, iconPath)
+            else
+                btn.icon:SetTexture(iconPath)
+            end
         end
         btn.icon:SetDesaturated(DESATURATED[state] and true or false)
         btn.icon:SetAlpha(state == "locked" and Dense("lockedAlpha") or 1)
     else
         btn.icon:SetAlpha((state == "locked" or state == "inconnu" or state == "unknown") and Dense("fillLockedAlpha") or 1)
     end
+end
+
+local function Outline(btn, kept)
+    if btn.kept == kept then return end
+    btn.kept, btn.fillKind = kept, nil
+    btn.border:SetTexture(Solid(kept))
+end
+
+local function RankText(node, snap)
+    local rank, most = snap.rank and snap.rank[node.id] or 0, snap.max and snap.max[node.id] or 0
+    if node.infinite then return rank > 0 and tostring(rank) or nil end
+    return most > 0 and (rank .. "/" .. most) or nil
 end
 
 local function ConfigureButton(self, btn, id, node, sx, sy, snap, size, showText)
@@ -217,14 +226,16 @@ local function ConfigureButton(self, btn, id, node, sx, sy, snap, size, showText
     else
         NS.Dense.Jewels.Undress(btn)
         btn:SetSize(size, size)
+        Outline(btn, node.permanent and true or false)
         local iconMode = size >= Dense("iconMinPx")
         PaintFill(btn, state, iconMode, iconMode and NS.Dense.Data.IconOf(id) or nil)
         PaintKey(btn.border, StateKey(state))
     end
 
+    local rankText = showText and not jewels and RankText(node, snap)
     if jewels then
-    elseif showText and snap.max and (snap.max[id] or 0) > 0 then
-        btn.rank:SetText(tostring(snap.rank and snap.rank[id] or 0) .. "/" .. tostring(snap.max[id]))
+    elseif rankText then
+        btn.rank:SetText(rankText)
         btn.rank:Show()
     else
         btn.rank:Hide()
@@ -233,6 +244,7 @@ local function ConfigureButton(self, btn, id, node, sx, sy, snap, size, showText
     if not jewels and snap.pending and snap.pending[id] then
         local t = Texture(btn, "pendingTex", "OVERLAY")
         t:SetAllPoints(btn.icon)
+        t:SetTexture(Solid(btn.kept))
         PaintKey(t, Dense("pendingKey"))
         EbonAPI.Palette.alpha(t, Dense("pendingAlpha"))
         t:Show()
@@ -502,7 +514,6 @@ function Methods:LayoutWell(halfW, halfH, k, lx, ly, x0, y0, x1, y1)
     end
 end
 
--- Selection plafonnee : si n depasse cap, un element sur n/cap (repartition uniforme)
 local function Pick(list, i, n, cap)
     if n <= cap then return list[i] end
     return list[floor((i - 1) * n / cap) + 1]
@@ -512,6 +523,53 @@ local function LayoutCenter(self)
     local pan = self.pan
     if pan then return pan.x, pan.y, pan.spanX, pan.spanY end
     return self.cx, self.cy, 0, 0
+end
+
+local function PanReach(self, vw, vh, k)
+    local pan = self.pan
+    if not pan or pan.slide then return 1 end
+    return 1 + 2 * pan.spanX * k / vw + 2 * pan.spanY * k / vh
+end
+
+local function AxisSpan(lo, hi, from, delta, p, half)
+    if delta == 0 then
+        if math.abs(p - from) > half then return nil end
+        return lo, hi
+    end
+    local a, b = (p - from - half) / delta, (p - from + half) / delta
+    if a > b then a, b = b, a end
+    return max(lo, a), min(hi, b)
+end
+
+local function InCorridor(pan, x, y, hw, hh)
+    local ax, ay = 2 * pan.x - pan.toX, 2 * pan.y - pan.toY
+    local lo, hi = AxisSpan(0, 1, ax, pan.toX - ax, x, hw)
+    if not lo then return false end
+    lo, hi = AxisSpan(lo, hi, ay, pan.toY - ay, y, hh)
+    return lo ~= nil and lo <= hi
+end
+
+local function CorridorIds(self, Data, ids, hw, hh)
+    local pan, kept = self.pan, {}
+    for _, id in ipairs(ids) do
+        local node = Data.ById[id]
+        if node and InCorridor(pan, node.x, node.y, hw, hh) then kept[#kept + 1] = id end
+    end
+    return kept
+end
+
+local function CorridorLinks(self, Data, links, hw, hh)
+    local pan, kept = self.pan, {}
+    for _, link in ipairs(links) do
+        local item = type(link) == "number" and Data.Links[link] or link
+        local a, b = LinkEnds(item)
+        local na, nb = a and Data.ById[a], b and Data.ById[b]
+        if na and nb and InCorridor(pan, (na.x + nb.x) / 2, (na.y + nb.y) / 2,
+            hw + math.abs(na.x - nb.x) / 2, hh + math.abs(na.y - nb.y) / 2) then
+            kept[#kept + 1] = link
+        end
+    end
+    return kept
 end
 
 local function PanCovers(pan, x, y)
@@ -560,7 +618,6 @@ local function Matches(self, node)
 end
 
 function Methods:Layout()
-    if self.destroyed then return end
     local Data = NS.Dense.Data
     local snap = self.snap or {}
     local vw, vh = ViewSize(self)
@@ -574,7 +631,6 @@ function Methods:Layout()
     self:LayoutHubs(vw, vh, k)
     self:LayoutWell(halfW, halfH, k, cx, cy, x0, y0, x1, y1)
 
-    -- noeuds en vue (grille)
     local ids = Data.Grid:Query(x0, y0, x1, y1) or {}
     if HasFilter(self) then
         local kept = self.filtered or {}
@@ -586,6 +642,9 @@ function Methods:Layout()
         end
         ids = kept
     end
+    local corridor = self.pan and not self.pan.slide
+    local cw, ch = (halfW + Dense("viewMargin")) / k, (halfH + Dense("viewMargin")) / k
+    if corridor then ids = CorridorIds(self, Data, ids, cw, ch) end
     local jewels = NS.Dense.Jewels.On()
     local far = jewels and NS.Dense.Jewels.Far(z)
     if jewels then NS.Dense.Jewels.Attach(self, NewButton) end
@@ -596,7 +655,8 @@ function Methods:Layout()
         NS.Dense.Jewels.NoGems(self)
     end
     local n = #ids
-    local cap = self:Budget(jewels and Common.get("stal.jewels").buttons or Common.get("stal.maxButtons"))
+    local reach = PanReach(self, vw, vh, k)
+    local cap = self:Budget(jewels and Common.get("stal.jewels").buttons or Common.get("stal.maxButtons"), reach)
     local count = min(n, cap)
     local size = max(Dense("nodeMinPx"), Dense("nodeSize") * z)
     local showText = z >= Dense("textMinZoom")
@@ -637,12 +697,12 @@ function Methods:Layout()
             Call(self.hoverFn, nil)
         end
     end
-    -- liens en vue
     local links = LinksOf(Data, x0, y0, x1, y1)
+    if corridor then links = CorridorLinks(self, Data, links, cw, ch) end
     local ln = #links
     local tex, used = self.linkTex, 0
     local rank = snap.rank or {}
-    local most = self:Budget(jewels and Common.get("stal.jewels").links or Common.get("stal.maxLinks"))
+    local most = self:Budget(jewels and Common.get("stal.jewels").links or Common.get("stal.maxLinks"), reach)
     if jewels then
         local total = min(ln, most)
         for i = #tex + 1, total do
@@ -693,9 +753,9 @@ end
 
 function Methods:SyncButtonLevels()
     local level = self.content:GetFrameLevel() + 2
-    local first = self.buttons[1]
-    if not first or first:GetFrameLevel() == level then return end
-    for _, btn in ipairs(self.buttons) do btn:SetFrameLevel(level) end
+    for _, btn in ipairs(self.buttons) do
+        if btn:GetFrameLevel() ~= level then btn:SetFrameLevel(level) end
+    end
 end
 
 function Methods:SetView(cx, cy, zoom, defer)
@@ -722,9 +782,6 @@ function Methods:SetView(cx, cy, zoom, defer)
     for _, fn in ipairs(self.viewFns) do Call(fn, self.cx, self.cy, self.zoom) end
 end
 
--- Controle « - 60 % + » dans la barre du bas, a droite : l'element Kit « zoom » ; chaque + ou - avance d'un cran
--- de la molette (NS.View.WheelZoom) ; cree seulement a la demande (jamais dans Create, que les essais de la carte appellent
--- sans Kit) ; la molette met l'element a jour (SetValue ne rappelle pas onChange).
 function Methods:UpdateZoomText()
     if self.zoomControl then self.zoomControl:SetValue(self.zoom) end
 end
@@ -736,8 +793,6 @@ end
 local function ApplyZoomLevel(self)
     local control = self.zoomControl
     local level = self.zoomBottom:GetFrameLevel() + 1
-    -- SetFrameLevel ne touche pas les enfants : les boutons - et + (crees au niveau d'origine) resteraient SOUS le fond du
-    -- controle. Chaque descendant suit donc le decalage de niveau du controle.
     local shift = level - control:GetFrameLevel()
     local function Follow(frame)
         for _, child in ipairs({ frame:GetChildren() }) do
@@ -749,7 +804,6 @@ local function ApplyZoomLevel(self)
     control:SetFrameLevel(level)
 end
 
--- Le controle de zoom est toujours dans la barre du bas, a droite, quel que soit le skin.
 function Methods:PlaceZoomControl()
     local control = self.zoomControl
     if not control then return end
@@ -777,7 +831,7 @@ function Methods:AttachZoomControl(api, bottom)
         width = 2 * button + 2 * gap + Common.get("stal.zoomReadout"),
         value = self.zoom, min = zoomMin, max = zoomMax, step = zoomRatio,
         onChange = function(value)
-            Abandon()
+            Leave()
             local notches = value > self.zoom and 1 or (value < self.zoom and -1 or 0)
             if notches ~= 0 then Call(self.ZoomBy, self, notches) end
         end,
@@ -838,6 +892,11 @@ function Methods:Refresh(snapshot)
     self:Layout()
 end
 
+function Methods:Rehover()
+    local btn = self.hoverButton
+    if self.hoverId and btn and btn.id == self.hoverId and btn:IsShown() then Call(self.hoverFn, btn.id, btn) end
+end
+
 function Methods:SetHighlight(marks)
     local before = self.marks
     self.marks = marks
@@ -873,8 +932,7 @@ function Methods:Surface()
     local map = self
     local surface = {}
 
-    function surface.visible() return not map.destroyed and map.view:IsVisible() and true or false end
-    function surface.ready() return not map.destroyed end
+    function surface.visible() return map.view:IsVisible() and true or false end
     function surface.get() return map.zoom, map.cx, map.cy end
 
     surface.geometry = {
@@ -903,6 +961,8 @@ function Methods:Surface()
         map:PanTo(cx, cy, toX, toY, zoom)
     end
 
+    function surface.settle() NS.Dense.Jewels.Settle(map) end
+
     function surface.plan(missing, affordable, originZoom)
         local x0, y0, x1, y1 = NodesBox(missing)
         if not x0 then return nil end
@@ -927,14 +987,11 @@ end
 
 function Methods:OnHover(fn) self.hoverFn = fn end
 function Methods:OnNodeClick(fn) self.clickFn = fn end
--- Ajout hors contrat : suivre les changements de vue (minimap) ; appelee sous pcall.
+function Methods:OnEmptyClick(fn) self.emptyFn = fn end
 function Methods:OnView(fn) self.viewFns[#self.viewFns + 1] = fn end
--- Ajout hors contrat : l'asset link_line de PE est absent -> liens inclines non dessines.
 function Methods:SetTiltedMissing(flag) self.tiltedMissing = flag and true or false; self.laid = nil; self:Layout() end
--- Molette : meme echelle de crans, meme cale et meme point fixe que la vue normale (NS.View.WheelZoom) ; le point de
--- donnees sous le curseur reste dessous, en avant comme en arriere.
 function Methods:Wheel(delta)
-    Abandon()
+    Leave()
     self.wheelNotches = self.wheelNotches + (delta > 0 and 1 or -1)
     self.wheelFrame:SetScript("OnUpdate", self.onWheel)
 end
@@ -975,7 +1032,6 @@ end
 
 function Methods:DragStep(elapsed)
     if not self.dragging then return end
-    -- comme PE : au plus un pas par DRAG_INTERVAL (elapsed plafonne a 0,1 s) ; sans argument = un pas immediat
     if elapsed then
         self.dragTimer = (self.dragTimer or 0) + math.min(elapsed, 0.1)
         if self.dragTimer < Common.get("stal.dragInterval") - 1e-9 then return end
@@ -984,6 +1040,7 @@ function Methods:DragStep(elapsed)
     local mx, my = Cursor(self.view)
     local dx, dy = mx - self.dragX, my - self.dragY
     if not self.moved and abs(dx) < Common.get("stal.dragThreshold") and abs(dy) < Common.get("stal.dragThreshold") then return end
+    if not self.moved then Leave() end
     self.moved = true
     local k = Common.get("stal.spacingScale") * self.zoom
     local now = GetTime()
@@ -1006,7 +1063,6 @@ function Methods:EndDrag(button)
     if coast and not NS.Dense.Jewels.Coast(self) then NS.Dense.Jewels.Settle(self) end
 end
 
--- Recentrage court par OnUpdate (frame creee une fois a Create, script pose seulement pendant le mouvement)
 function Methods:CenterOn(x, y, animated)
     Abandon()
     local tx, ty = ClampCenter(x, y)
@@ -1025,18 +1081,6 @@ function Methods:CenterOn(x, y, animated)
     end)
 end
 
-function Methods:Destroy()
-    self.destroyed = true
-    self.dragging = false
-    self.view:SetScript("OnUpdate", nil)
-    self.anim:SetScript("OnUpdate", nil)
-    self.wheelFrame:SetScript("OnUpdate", nil)
-    self.view:Hide()
-    self.hoverFn, self.clickFn, self.snap, self.marks, self.viewFns = nil, nil, nil, nil, {}
-    if self.well then self.well.clock:Hide() end
-    EbonAPI.Ebonhold.ReturnSkillTreePieces()
-end
-
 local LAYERS = { "linkShelves", "hubs", "gems", "nodes", "effects" }
 
 function Map.Create(parent)
@@ -1051,7 +1095,11 @@ function Map.Create(parent)
     self.wheelFrame, self.wheelNotches = CreateFrame("Frame", nil, view), 0
     self.onWheel = function() self:WheelStep() end
     self.press = function(button) self:BeginDrag(button) end
-    self.release = function(button) self:EndDrag(button) end
+    self.release = function(button)
+        local still = button == "LeftButton" and self.dragging and not self.moved
+        self:EndDrag(button)
+        if still then Call(self.emptyFn) end
+    end
     self.hubPieces = {}
     self.layers = {}
     for _, name in ipairs(LAYERS) do
@@ -1066,11 +1114,8 @@ function Map.Create(parent)
     view:SetScript("OnMouseDown", function(_, button) self.press(button) end)
     view:SetScript("OnMouseUp", function(_, button) self.release(button) end)
     view:SetScript("OnSizeChanged", function() self:Layout() end)
-    -- Entree de la souris sur la vue : la surface a pu etre remontee depuis le dernier Layout.
     view:HookScript("OnEnter", function() self:SyncButtonLevels() end)
     return self
 end
 
--- Valeurs exposees, lues a l'usage (jeton du skin ou EbonAPI.Common), jamais recopiees.
 Map.LinkTexTilted = function() return Dense("linkTexTilted") end
--- Ajout W5 : le controleur en deduit le rectangle de vue de la minimap et teste l'asset des liens inclines.

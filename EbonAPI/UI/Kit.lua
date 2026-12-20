@@ -242,26 +242,27 @@ end
 
 local lines = Kit.lines(GameTooltip)
 
-local function showTip(element)
+local function record(self, ...)
+  for index = 1, select("#", ...) do
+    self[#self + 1] = tostring((select(index, ...)))
+  end
+end
+
+local recorder = { AddLine = record, AddDoubleLine = record }
+local recorded = Kit.lines(recorder)
+
+function Kit.tipText(fill, element)
+  for index = #recorder, 1, -1 do
+    recorder[index] = nil
+  end
+
+  pcall(fill, recorded, element)
+
+  return concat(recorder, "\n")
+end
+
+local function tipBody(element)
   local spec = element.spec
-
-  if not GameTooltip or not spec then
-    return
-  end
-
-  local link = evaluate(element, spec.link)
-
-  if type(link) == "string" and link ~= "" then
-    GameTooltip:SetOwner(element, S("widgets.tooltip.anchor"))
-    GameTooltip:SetHyperlink(link)
-    GameTooltip:Show()
-    return
-  end
-
-  if spec.tip == nil and spec.tipKey == nil then
-    return
-  end
-
   local body = spec.tip
 
   if spec.tipKey then
@@ -275,16 +276,71 @@ local function showTip(element)
     end
   end
 
-  Bricks.tip(element, textOf(element) or "", type(body) == "string" and body or nil)
+  return type(body) == "string" and body or nil
+end
 
-  if type(spec.tip) == "function" then
-    local ok, err = pcall(spec.tip, lines, element)
+local function tipLink(element)
+  local link = evaluate(element, element.spec.link)
 
-    if not ok then
-      report(err, element.owner, element.kind, "tip")
-    end
+  return type(link) == "string" and link ~= "" and link or nil
+end
 
-    GameTooltip:Show()
+local function tipDef(titleOf)
+  return {
+    key = function(element)
+      local spec = element.spec
+
+      if not spec then return nil end
+
+      local link = tipLink(element)
+
+      if link then return "L" .. link end
+
+      if spec.tip == nil and spec.tipKey == nil then return nil end
+
+      local key = tostring(titleOf(element)) .. "\n" .. tostring(tipBody(element))
+
+      if type(spec.tip) == "function" then
+        key = key .. "\n" .. Kit.tipText(spec.tip, element)
+      end
+
+      return key
+    end,
+    fill = function(element, tooltip)
+      local spec = element.spec
+      local link = tipLink(element)
+
+      if link then
+        tooltip:SetHyperlink(link)
+
+        return
+      end
+
+      Bricks.tipText(tooltip, titleOf(element) or "", tipBody(element))
+
+      if type(spec.tip) == "function" then
+        local ok, err = pcall(spec.tip, lines, element)
+
+        if not ok then
+          report(err, element.owner, element.kind, "tip")
+        end
+      end
+    end,
+  }
+end
+
+local TIP = tipDef(textOf)
+local CARD_TIP = tipDef(function(element) return element.title:GetText() end)
+
+local ROW_TIP = Bricks.tipOf(function(row)
+  local body = row.kitRow and row.kitRow.tip
+
+  if body then return row.cells[1] and row.cells[1]:GetText() or "", body end
+end)
+
+local function showTip(element)
+  if element.spec then
+    EbonAPI.Tip.show(element, TIP)
   end
 end
 
@@ -694,7 +750,7 @@ end
 local SCROLLS = { NONE = true, VERTICAL = true, HORIZONTAL = true, BOTH = true }
 local SCROLLING = { bar = true, grid = true, group = true, panel = true, window = true }
 local CONTAINERS = { bar = true, grid = true, group = true, panel = true, window = true }
-local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true }
+local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, medal = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true }
 local MENUS = { list = true, tree = true, table = true }
 local RIGHT_MENU = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, list = true, tree = true, table = true }
 local NAMED = { secure = true, icon = true }
@@ -1103,8 +1159,12 @@ function validate(owner, kind, spec, level)
     end
   end
 
-  if kind == "window" and spec.version ~= nil and type(spec.version) ~= "boolean" then
-    error(format('EbonAPI: %s: element "window" field "version" must be a boolean or nil', owner), level + 1)
+  if kind == "window" then
+    for _, name in ipairs({ "version", "portrait" }) do
+      if spec[name] ~= nil and type(spec[name]) ~= "boolean" then
+        error(format('EbonAPI: %s: element "window" field "%s" must be a boolean or nil', owner, name), level + 1)
+      end
+    end
   end
 
   if kind == "window" and spec.subtitle ~= nil and type(spec.subtitle) ~= "string" and type(spec.subtitle) ~= "function" then
@@ -1805,10 +1865,9 @@ local function headBadge(frame)
     badge:SetScript("OnMouseUp", function()
       Problems.open(frame.owner)
     end)
-    badge:SetScript("OnEnter", function(self)
-      Bricks.tip(self, self.count == 1 and L.BADGE_PROBLEM_ONE or format(L.BADGE_PROBLEMS, self.count or 0))
-    end)
-    badge:SetScript("OnLeave", Bricks.hideTip)
+    EbonAPI.Tip.bind(badge, Bricks.tipOf(function(self)
+      return self.count == 1 and L.BADGE_PROBLEM_ONE or format(L.BADGE_PROBLEMS, self.count or 0)
+    end))
   end
 
   if frame.kitHeadSync then
@@ -3246,9 +3305,7 @@ KINDS.table = function(owner, parent, spec)
       self.hovered = true
       paintRow(self)
 
-      if self.kitRow and self.kitRow.tip then
-        Bricks.tip(self, self.cells[1] and self.cells[1]:GetText() or "", self.kitRow.tip)
-      end
+      EbonAPI.Tip.show(self, ROW_TIP)
     end)
     row:SetScript("OnLeave", function(self)
       self.hovered = false
@@ -4593,33 +4650,6 @@ local function fitBox(element)
   box:SetHeight(height > room and room or height)
 end
 
-local function cardTip(element)
-  local spec = element.spec
-
-  if spec.link ~= nil then
-    showTip(element)
-    return
-  end
-
-  if spec.tip == nil and spec.tipKey == nil then
-    return
-  end
-
-  local body = spec.tipKey and localized(element.owner, spec.tipKey) or spec.tip
-
-  Bricks.tip(element, element.title:GetText() or "", type(body) == "string" and body or nil)
-
-  if type(spec.tip) == "function" then
-    local ok, err = pcall(spec.tip, lines, element)
-
-    if not ok then
-      report(err, element.owner)
-    end
-
-    GameTooltip:Show()
-  end
-end
-
 local function draggable(element, owner)
   element:RegisterForDrag("LeftButton")
   element:SetScript("OnDragStart", function(self)
@@ -4668,7 +4698,7 @@ KINDS.card = function(owner, parent, spec)
   card:SetScript("OnEnter", function(self)
     self.hovered = true
     draw(self)
-    cardTip(self)
+    EbonAPI.Tip.show(self, CARD_TIP)
   end)
   card:SetScript("OnLeave", function(self)
     self.hovered = false
@@ -5534,7 +5564,16 @@ function Kit.window(owner, id, spec)
     local rim = min(Bricks.insetOf(frame), pad)
     local edge = max(0, rim - floor(pad / 2))
     local lift = max(0, min(rim, height - control) - floor((height - control) / 2))
-    local lens = spec.search and control + floor(pad / 2) + edge or 0
+    local face = spec.portrait and EbonAPI.BagPieces.Portrait(head) or nil
+    local faceSize = S("kit.portrait.size")
+    local faceOut = floor(faceSize * S("kit.portrait.out"))
+    local faceRoom = face and faceSize - faceOut or 0
+    local lens = (spec.search and control + floor(pad / 2) + edge or 0) + faceRoom
+
+    if face then
+      face:SetFrameLevel(frame:GetFrameLevel() + S("kit.grip.level"))
+      face:SetSpot("TOP" .. facing, -sign * (faceSize / 2 - faceOut), faceSize / 2 - height - S("kit.spacing"), faceSize)
+    end
 
     head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
@@ -5616,12 +5655,14 @@ function Kit.window(owner, id, spec)
     frame.headButtons = {}
 
     for index, button in ipairs(spec.buttons or {}) do
-      local element = Kit.create(owner, button.icon ~= nil and "icon" or "button", head, button, 4)
+      local kind = button.kind or (button.icon ~= nil and "icon" or "button")
+      local element = Kit.create(owner, kind, head, button, 4)
+      local side = kind == "medal" and height or control
 
-      element:SetHeight(control)
+      element:SetHeight(side)
 
       if button.icon ~= nil then
-        element:SetWidth(control)
+        element:SetWidth(side)
       end
 
       element.kitTop = false
@@ -5808,13 +5849,9 @@ function Kit.window(owner, id, spec)
 
       loupe:SetHeight(control)
       loupe:SetWidth(control)
-      loupe:SetPoint(facing, head, facing, -sign * (gap + edge), -lift)
+      loupe:SetPoint(facing, head, facing, -sign * (gap + edge + faceRoom), -lift)
       loupe.kitTop = false
-      loupe:HookScript("OnEnter", function(self)
-        if self.tipTitle then
-          Bricks.tip(self, self.tipTitle)
-        end
-      end)
+      loupe:HookScript("OnEnter", Bricks.enterTip)
       loupe:HookScript("OnLeave", Bricks.hideTip)
       entry.kitTop = false
       entry:SetHeight(line)
@@ -5860,7 +5897,7 @@ function Kit.window(owner, id, spec)
           return max(0, (edge - start) * (facing == "LEFT" and 1 or -1) - 2 * gap)
         end
 
-        return max(0, (head:GetWidth() or 0) - control - gap * 2 - edge - self:kitCommandRoom())
+        return max(0, (head:GetWidth() or 0) - control - gap * 2 - edge - faceRoom - self:kitCommandRoom())
       end
 
       function frame:kitSearchFit()
@@ -5967,6 +6004,10 @@ function Kit.window(owner, id, spec)
   makeContainer(frame, spec, "VERTICAL", pad)
   scrollArea(frame, frame, spec):SetPoint("TOPLEFT", frame, "TOPLEFT", pad, -top)
   adopt(frame, owner, "window", spec)
+
+  if spec.onResize then
+    frame.grip = Kit.grip(frame)
+  end
 
   frame:SetScript("OnDragStart", function(self)
     if canMove(self) then
@@ -6237,6 +6278,10 @@ function Kit.window(owner, id, spec)
     self.kitShaded = state and self.head ~= nil or false
 
     Lib.setShown(self.kitArea, not self.kitShaded)
+
+    if self.grip then
+      Lib.setShown(self.grip, not self.kitShaded)
+    end
 
     if self.band then
       self.band:Refresh()

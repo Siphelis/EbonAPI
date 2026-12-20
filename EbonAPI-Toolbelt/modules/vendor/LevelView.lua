@@ -60,14 +60,13 @@ function L.Create(parent, opts)
     end
 
     local function tip(owner, text)
-        owner:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(text())
-            GameTooltip:Show()
-        end)
-        owner:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
+        EbonAPI.Tip.bind(owner, {
+            anchor = "ANCHOR_RIGHT",
+            key = text,
+            fill = function(_, tip)
+                tip:SetText(text())
+            end,
+        })
     end
 
     local function makeBox(key, x, y)

@@ -240,7 +240,7 @@ end
 function C.QualityHeader(t, q, x, y)
     local fs = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetPoint("TOP", t, "TOPLEFT", x + 17, y)
-    fs:SetText(ns.L["TB_Q" .. q])
+    fs:SetText(EbonAPI.L["ITEM_QUALITY_" .. q])
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
     if c then fs:SetTextColor(c.r, c.g, c.b) end
     return fs
@@ -333,11 +333,15 @@ local function MakeButton(parent, plain)
     return btn
 end
 
-local function ShowTip(owner, frame, text)
-    GameTooltip:SetOwner(owner, "ANCHOR_NONE")
-    GameTooltip:SetPoint("TOPLEFT", frame:GetParent(), "BOTTOMLEFT", 0, -2)
-    GameTooltip:SetText(text)
-    GameTooltip:Show()
+local function BindTip(owner, frame, text)
+    EbonAPI.Tip.bind(owner, {
+        anchor = "ANCHOR_NONE",
+        key = text,
+        fill = function(_, tip)
+            tip:SetPoint("TOPLEFT", frame:GetParent(), "BOTTOMLEFT", 0, -2)
+            tip:SetText(text(owner))
+        end,
+    })
 end
 
 function C.Create(parent, opts)
@@ -438,13 +442,10 @@ function C.Create(parent, opts)
                 Activate(self.index)
             end
         end)
-        btn:SetScript("OnEnter", function(self)
+        BindTip(btn, frame, function(self)
             local r = P.Get(family, self.index)
-            if r then
-                ShowTip(self, frame, r.name or "")
-            end
+            return r and r.name
         end)
-        btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
         buttons[i] = btn
         return btn
     end
@@ -466,10 +467,7 @@ function C.Create(parent, opts)
             if opts.onActivate and reglage then opts.onActivate(reglage) end
         end)
     end)
-    add:SetScript("OnEnter", function(self)
-        ShowTip(self, frame, ns.L.TB_ADD)
-    end)
-    add:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    BindTip(add, frame, function() return ns.L.TB_ADD end)
 
     function col:Refresh()
         local list = P.List(family) or {}

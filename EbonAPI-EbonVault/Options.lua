@@ -3,8 +3,11 @@ local L = ns.L
 
 local GLOBAL = "global"
 local FRAMES = { "inventory", "bank", "guildbank" }
+local PAGE_FRAMES = { "inventory", "bank", "extbank", "warband", "guildbank" }
+local Grid = ns.Grid
 local FRAME_NAMES = {
   inventory = "EV_OPT_FRAME_INVENTORY", bank = "EV_OPT_FRAME_BANK", guildbank = "EV_OPT_FRAME_GUILDBANK",
+  extbank = "EV_TAB_EXTBANK", warband = "EV_TAB_WARBAND",
 }
 local AUTO_EVENTS = { "bank", "ah", "vendor", "mail", "guildbank", "trade", "craft", "player" }
 local AUTO_KEYS = ns.AUTO_KEYS
@@ -107,6 +110,7 @@ local function FrameGroup(order, frameId)
     scale = slider(1, "EV_OPT_SCALE", "scale", 0.5, 2, 0.05, { isPercent = true }),
     alpha = slider(2, "EV_OPT_ALPHA", "alpha", 0.1, 1, 0.01, { isPercent = true }),
     money = tick(5, "EV_OPT_MONEY", "showMoney"),
+    filters = tick(11, "EV_OPT_FILTERS", "showFilters", { desc = Text("EV_OPT_FILTERS_DESC") }),
   }
   if frameId == "guildbank" then
     local layout = own("layout")
@@ -120,9 +124,18 @@ local function FrameGroup(order, frameId)
     }
     args.allTabs = tick(6, "EV_OPT_GUILD_ALL_TABS", "allTabs", { desc = Text("EV_OPT_GUILD_ALL_TABS_DESC") })
   else
-    args.columns = slider(3, "EV_OPT_COLUMNS", "columns", 4, 36, 1)
+    local function shape(at, label, key, read, low, high)
+      local accessors = {
+        get = function() return read(frameId) end,
+        set = function(_, value) Grid.Choose(frameId, key, value) end,
+      }
+      return Range(at, label, accessors, low, high, 1, { width = CELL, desc = Text("EV_OPT_SHAPE_DESC") })
+    end
+    args.columns = shape(3, "EV_OPT_COLUMNS", "columns", Grid.Columns, Grid.LEAST, Grid.WIDEST)
+    args.rows = shape(3.5, "EV_OPT_ROWS", "rows", Grid.Rows, 1, Grid.TALLEST)
+    args.rows.hidden = function() return Grid.Rows(frameId) == nil end
     args.spacing = slider(4, "EV_OPT_SPACING", "spacing", -16, 36, 1)
-    args.rail = tick(6, "EV_OPT_RAIL", "showBags")
+    args.bags = tick(6, "EV_OPT_BAGS", "showBags")
     args.reverse = tick(7, "EV_OPT_REVERSE", "reverseSlots")
     args.bagBreak = tick(8, "EV_OPT_BAGBREAK", "bagBreak", {
       disabled = function() return ns.Get(frameId, "byFamily") == true end,
@@ -137,7 +150,7 @@ end
 
 local function FramePage()
   local args = {}
-  for index, frameId in ipairs(FRAMES) do
+  for index, frameId in ipairs(PAGE_FRAMES) do
     args[frameId] = FrameGroup(index, frameId)
   end
   return { type = "group", order = 3, name = Text("EV_OPT_FRAME"), args = args }

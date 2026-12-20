@@ -6,7 +6,7 @@ local L = ns.L
 local Frame = {}
 ns.Frame = Frame
 
-local floor, max, min = math.floor, math.max, math.min
+local floor, max = math.floor, math.max
 local format, concat = string.format, table.concat
 
 local TITLES = {
@@ -20,7 +20,6 @@ local LAYOUT_KEYS = {
     reverseSlots = true,
     bagBreak = true,
     hiddenBags = true,
-    showBags = true,
     showKeyring = true,
     byFamily = true,
 }
@@ -37,46 +36,25 @@ local CELL_KEYS = {
     borderAlpha = true,
 }
 
-local BAG_ICONS = {
-    [0] = "Interface\\Buttons\\Button-Backpack-Up",
-    [-1] = "Interface\\Icons\\INV_Misc_Bag_09",
-    [-2] = "Interface\\Icons\\INV_Misc_Key_03",
+local ICONS = {
+    inventory = "Interface\\Buttons\\Button-Backpack-Up",
+    bank = "Interface\\Icons\\INV_Misc_Bag_09",
 }
 
 local F = {}
 local searchText = ""
-local moneyWatchers = 0
+local openFrames = 0
 local sigParts = {}
 
-local Toolbelt = EbonAPI.Toolbelt
-local FREE = "free"
 local REGROUP_DELAY = 0.05
-local GROUPS = {}
-for i, family in ipairs(Toolbelt.Families()) do GROUPS[i] = family end
-GROUPS[#GROUPS + 1] = FREE
 
 local function setShown(frame, show)
     if show then frame:Show() else frame:Hide() end
 end
 
-local function sizeOf(frame, width, height)
-    if width then
-        frame.spec.width = width
-        frame:SetWidth(width)
-    end
-    if height then
-        frame.spec.height = height
-        frame:SetHeight(height)
-    end
-end
-
-local function gridSettings(id)
-    return ns.Get(id, "spacing") or 2, ns.Get(id, "columns") or 8
-end
-
-local function trueSet(tbl)
-    return type(tbl) == "table" and tbl or nil
-end
+local sizeOf = ns.SizeOf
+local Grid, Column = ns.Grid, ns.Column
+local applyLook = Grid.Look
 
 local function familyColor(bag, family)
     if not ns.Get("global", "colorSlots") then return nil end
@@ -95,23 +73,23 @@ local function familyColor(bag, family)
     return nil
 end
 
-local function matches(link)
-    return searchText == "" or ns.Search.Matches(link, searchText)
+local function matches(f, link)
+    return (searchText == "" or ns.Search.Matches(link, searchText)) and ns.Filters.Matches(f, link)
 end
 
-local function bagHasMatch(bag)
+local function filtering(f)
+    return searchText ~= "" or ns.Filters.Active(f)
+end
+
+local function bagHasMatch(f, bag)
     for slot = 1, GetContainerNumSlots(bag) or 0 do
-        if matches(GetContainerItemLink(bag, slot)) then return true end
+        if matches(f, GetContainerItemLink(bag, slot)) then return true end
     end
     return false
 end
 
 local function markBags(f)
-    for i = 1, #f.rail do
-        local cell = f.rail[i]
-        local bag = cell.bagId
-        ns.SearchMark(cell, searchText ~= "" and bag ~= nil and cell:IsShown() and bagHasMatch(bag))
-    end
+    Column.Light(f, filtering(f) and f.bagHasMatch or nil)
 end
 
 local function updateCell(cell, f)
@@ -130,7 +108,7 @@ local function updateCell(cell, f)
         cell:SetQuest(false, false)
     end
     cell:UpdateCooldown()
-    cell:SetSearchMatch(matches(cell.link))
+    cell:SetSearchMatch(matches(f, cell.link))
     ns.Marks.Paint(cell)
     ns.Marks.ItemLevel(cell, texture and link or nil, f and f.id == "bank" and "bank" or "bags")
 end
@@ -162,6 +140,17 @@ local function updateMoney(f)
     end
 end
 
+local function pickMoney(self)
+    if GetCursorMoney() > 0 then
+        DropCursorMoney()
+    elseif self.hasPickup == 1 then
+        CoinPickupFrame:Hide()
+    else
+        OpenCoinPickupFrame(COPPER_PER_GOLD, GetMoney(), self)
+        self.hasPickup = 1
+    end
+end
+
 local function onMoney()
     for _, f in pairs(F) do
         if f.open then updateMoney(f) end
@@ -188,127 +177,12 @@ local function release(f, cell)
     pool[#pool + 1] = cell
 end
 
-local function railInventory(bag)
-    if bag and bag > 0 then return ContainerIDToInventoryID(bag) end
-end
-
-local function railPut(bag)
-    if bag == 0 then return PutItemInBackpack() end
-    if bag == KEYRING_CONTAINER then
-        if not CursorHasItem() then return false end
-        PutKeyInKeyRing()
-        return true
-    end
-    local inv = railInventory(bag)
-    return inv and PutItemInBag(inv)
-end
-
-local function railPickup(self)
-    local inv = railInventory(self.bagId)
-    if inv then PickupBagFromSlot(inv) end
-end
-
-local function railBag(bag)
-    local texture = BAG_ICONS[bag]
-    if texture then return texture end
-    local inv = railInventory(bag)
-    texture = inv and GetInventoryItemTexture("player", inv)
-    if texture then return texture, GetInventoryItemLink("player", inv) end
-end
-
 local function hiddenBags(f)
-    local hidden = trueSet(ns.Get(f.id, "hiddenBags"))
-    if not hidden then return {} end
+    local hidden = ns.Get(f.id, "hiddenBags")
     for bag in pairs(hidden) do
-        if not railBag(bag) then hidden[bag] = nil end
+        if bag > 0 and not GetInventoryItemTexture("player", ContainerIDToInventoryID(bag)) then hidden[bag] = nil end
     end
     return hidden
-end
-
-local function railClick(self)
-    local f = F[self.frameId]
-    local bag = self.bagId
-    if not f or not bag then return end
-    if IsModifiedClick("PICKUPACTION") and railInventory(bag) then
-        railPickup(self)
-        return
-    end
-    if railPut(bag) or not railBag(bag) then return end
-    local copy = {}
-    for key, value in pairs(hiddenBags(f)) do copy[key] = value end
-    copy[bag] = not copy[bag] or nil
-    ns.Set(f.id, "hiddenBags", copy)
-end
-
-local function railCell(f, index)
-    local cell = f.rail[index]
-    if not cell then
-        cell = api:Create("itemSlot", f.railBar.body, { mode = "display" })
-        cell.frameId = f.id
-        cell.slot = 1
-        cell:RegisterForClicks("LeftButtonUp")
-        cell:SetScript("OnClick", railClick)
-        cell:RegisterForDrag("LeftButton")
-        cell:SetScript("OnDragStart", railPickup)
-        cell:SetScript("OnReceiveDrag", function(self) railPut(self.bagId) end)
-        f.rail[index] = cell
-    end
-    return cell
-end
-
-local function layoutRail(f, bags, hidden, size, spacing, columns)
-    local show = ns.Get(f.id, "showBags") and true or false
-    local count = #bags
-    local width, height = 0, 0
-    local bought = f.id == "bank" and GetNumBankSlots() or nil
-    if show then
-        local perRow = max(1, min(columns, count))
-        for i = 1, count do
-            local bag = bags[i]
-            local cell = railCell(f, i)
-            local col = (i - 1) % perRow
-            local row = floor((i - 1) / perRow)
-            cell.bagId = bag
-            cell:ClearAllPoints()
-            cell:SetPoint("TOPLEFT", f.railBar.body, "TOPLEFT", col * (size + spacing), -row * (size + spacing))
-            if bought and bag - NUM_BAG_SLOTS > bought then
-                cell:SetSlotColor(1, 0.1, 0.1)
-            else
-                cell:SetSlotColor(1, 1, 1)
-            end
-            local texture, link = railBag(bag)
-            if texture then
-                local quality = link and select(3, GetItemInfo(link)) or nil
-                cell:SetItem(texture, 1, false, quality, link)
-            else
-                cell:SetEmpty(true)
-            end
-            cell:SetSearchMatch(not hidden[bag])
-            cell:Show()
-        end
-        width = perRow * size + (perRow - 1) * spacing
-        height = (floor((count - 1) / perRow) + 1) * (size + spacing) - spacing
-        if f.buy then
-            local _, full = GetNumBankSlots()
-            if ns.Bags.AtBank() and not full then
-                f.buy:ClearAllPoints()
-                f.buy:SetPoint("TOPLEFT", f.railBar.body, "TOPLEFT", 0, -(height + spacing))
-                f.buy:Show()
-                height = height + spacing + f.buy:GetHeight()
-                width = max(width, f.buy:GetWidth())
-            else
-                f.buy:Hide()
-            end
-        end
-    elseif f.buy then
-        f.buy:Hide()
-    end
-    for i = show and count + 1 or 1, #f.rail do
-        f.rail[i]:Hide()
-    end
-    sizeOf(f.railBar, max(1, width), max(1, height))
-    setShown(f.railBar, show)
-    return width
 end
 
 local function layoutFooter(f, width)
@@ -324,15 +198,14 @@ local function layoutFooter(f, width)
     sizeOf(f.footer, max(1, width), max(f.freeText:GetHeight(), 12))
 end
 
-local function slotGroup(bag, slot)
-    local itemID = GetContainerItemID(bag, slot)
-    if not itemID then return FREE end
-    return Toolbelt.Family(itemID)
+local function layoutBands(f, width)
+    ns.Filters.Layout(f, width)
+    if f.tokenBar then ns.Tokens.Layout(f, width) end
+    layoutFooter(f, width)
 end
 
-local function groupName(key)
-    if key == FREE then return L.EV_FAMILY_FREE end
-    return Toolbelt.ClassName(key)
+local function slotGroup(bag, slot)
+    return Grid.GroupOf(GetContainerItemID(bag, slot))
 end
 
 local function readGroups(f, bags, hidden)
@@ -357,97 +230,20 @@ local function readGroups(f, bags, hidden)
     return changed
 end
 
-local function headingAt(f, index)
-    local heading = f.headings[index]
-    if not heading then
-        heading = api:Create("heading", f.grid.body, {
-            width = 1,
-            text = function() return groupName(f.headingKeys[index]) end,
-        })
-        f.headings[index] = heading
+local function adopt(cell, host)
+    local holder = cell:GetParent()
+    if holder and holder:GetParent() ~= host then
+        holder:SetParent(host)
+        holder:SetAllPoints(host)
     end
-    return heading
 end
 
-local function placeFamilies(f, count, size, spacing, columns)
-    local perRow = max(1, min(columns, count))
-    local width = perRow * size + (perRow - 1) * spacing
-    local step = size + spacing
-    local gap = ns.Gap()
-    local y, used = 0, 0
-    for g = 1, #GROUPS do
-        local key = GROUPS[g]
-        local n = 0
-        for i = 1, count do
-            local cell = f.cells[i]
-            if f.groupAt[cell.bag][cell.slot] == key then
-                if n == 0 then
-                    if used > 0 then y = y + gap end
-                    used = used + 1
-                    f.headingKeys[used] = key
-                    local heading = headingAt(f, used)
-                    heading.spec.width = width
-                    heading:Refresh()
-                    heading:ClearAllPoints()
-                    heading:SetPoint("TOPLEFT", f.grid.body, "TOPLEFT", 0, -y)
-                    heading:Show()
-                    y = y + heading:GetHeight() + gap
-                end
-                cell:ClearAllPoints()
-                cell:SetPoint("TOPLEFT", f.grid.body, "TOPLEFT", (n % perRow) * step, -(y + floor(n / perRow) * step))
-                cell:Show()
-                n = n + 1
-            end
-        end
-        if n > 0 then y = y + (floor((n - 1) / perRow) + 1) * step - spacing end
-    end
-    return width, max(1, y), used
-end
-
-local function placeCells(f, count, size, spacing, columns, bagBreak)
-    local perRow = max(1, min(columns, count))
-    local col, row, last = 0, 0, nil
-    for i = 1, count do
-        local cell = f.cells[i]
-        local bag = cell.bag
-        if bagBreak and last ~= nil and bag ~= last and col > 0 then
-            col = 0
-            row = row + 1
-        end
-        last = bag
-        cell:ClearAllPoints()
-        cell:SetPoint("TOPLEFT", f.grid.body, "TOPLEFT", col * (size + spacing), -row * (size + spacing))
-        cell:Show()
-        col = col + 1
-        if col >= perRow then
-            col = 0
-            row = row + 1
-        end
-    end
-    local rows = row + (col > 0 and 1 or 0)
-    return perRow * size + (perRow - 1) * spacing, max(1, rows * (size + spacing) - spacing)
-end
-
-local function placeGrid(f)
-    local count = #f.cells
-    local width, height, used = 1, 1, 0
-    if count > 0 then
-        local size = ns.CellSize()
-        local spacing, columns = gridSettings(f.id)
-        if f.grouped then
-            width, height, used = placeFamilies(f, count, size, spacing, columns)
-        else
-            width, height = placeCells(f, count, size, spacing, columns, ns.Get(f.id, "bagBreak"))
-        end
-    end
-    for i = used + 1, #f.headings do f.headings[i]:Hide() end
-    sizeOf(f.grid, width, height)
-    return width
+local function arrange(f)
+    Grid.Place(f, #f.cells)
+    Grid.Arrange(f)
 end
 
 local function relayout(f, bags, hidden)
-    local size = ns.CellSize()
-    local spacing, columns = gridSettings(f.id)
     local reverse = ns.Get(f.id, "reverseSlots")
     for i = #f.cells, 1, -1 do
         release(f, f.cells[i])
@@ -473,22 +269,13 @@ local function relayout(f, bags, hidden)
             for slot = s1, s2, ss do
                 local cell = acquire(f, bag)
                 cell:SetSlot(bag, slot)
-                local holder = cell:GetParent()
-                if holder and holder:GetParent() ~= f.grid.body then
-                    holder:SetParent(f.grid.body)
-                    holder:SetAllPoints(f.grid.body)
-                end
+                adopt(cell, f.host)
                 count = count + 1
                 f.cells[count] = cell
                 at[slot] = cell
             end
         end
     end
-    local gridWidth = placeGrid(f)
-    local railWidth = layoutRail(f, bags, hidden, size, spacing, columns)
-    local width = max(gridWidth, railWidth, 5 * size)
-    layoutFooter(f, width)
-    f.win:Layout()
 end
 
 local function signature(f, bags, hidden)
@@ -497,13 +284,7 @@ local function signature(f, bags, hidden)
         n = n + 1
         sigParts[n] = tostring(value)
     end
-    add(ns.Get(f.id, "columns"))
-    add(ns.Get(f.id, "spacing"))
     add(ns.Get(f.id, "reverseSlots"))
-    add(ns.Get(f.id, "bagBreak"))
-    add(ns.Get(f.id, "showBags"))
-    add(f.grouped)
-    add(ns.CellSize())
     for i = 1, #bags do
         local bag = bags[i]
         add(bag .. ":" .. (hidden[bag] and "h" or (f.size[bag] or 0)))
@@ -518,19 +299,14 @@ local function refreshAll(f)
     for bag in pairs(f.size) do f.size[bag] = nil end
     for i = 1, #bags do readBag(f, bags[i]) end
     f.grouped = ns.Get(f.id, "byFamily") == true
-    local moved = f.grouped and readGroups(f, bags, hidden)
+    if f.grouped then readGroups(f, bags, hidden) end
     local sig = signature(f, bags, hidden)
     if sig ~= f.sig then
         f.sig = sig
         relayout(f, bags, hidden)
-    elseif moved or f.buy or ns.Get(f.id, "showBags") then
-        local size = ns.CellSize()
-        local spacing, columns = gridSettings(f.id)
-        local gridWidth = moved and placeGrid(f) or f.grid.spec.width or 1
-        local railWidth = layoutRail(f, bags, hidden, size, spacing, columns)
-        layoutFooter(f, max(gridWidth, railWidth, 5 * size))
-        f.win:Layout()
     end
+    Column.Fill(f, bags)
+    arrange(f)
     for i = 1, #f.cells do
         local cell = f.cells[i]
         local r, g, b = familyColor(cell.bag, f.family[cell.bag])
@@ -543,10 +319,7 @@ end
 
 local function regroup(f)
     if not (f.open and f.grouped) then return end
-    if readGroups(f, ns.Bags.For(f.id), hiddenBags(f)) then
-        placeGrid(f)
-        f.win:Layout()
-    end
+    if readGroups(f, ns.Bags.For(f.id), hiddenBags(f)) then arrange(f) end
 end
 
 local function onBag(f, bag, slot, extra)
@@ -562,18 +335,20 @@ local function onBag(f, bag, slot, extra)
             api:After("ev_regroup_" .. f.id, REGROUP_DELAY, f.regroup)
         end
     end
-    if searchText ~= "" then markBags(f) end
     local free = GetContainerNumFreeSlots(bag)
     if free ~= f.free[bag] then
         f.free[bag] = free or 0
         updateFree(f)
+        markBags(f)
+    elseif filtering(f) then
+        markBags(f)
     end
 end
 
 local function applySearch(f)
     for i = 1, #f.cells do
         local cell = f.cells[i]
-        cell:SetSearchMatch(matches(cell.link))
+        cell:SetSearchMatch(matches(f, cell.link))
     end
     markBags(f)
 end
@@ -588,13 +363,13 @@ local function setSearch(text, origin)
     end
 end
 
-local function applyLook(f)
-    f.win:SetAlpha(ns.Get(f.id, "alpha") or 1)
-    f.win:SetScale(ns.Get(f.id, "scale") or 1)
-end
-
 local function applyLock(f)
     f.win:SetMovable(not ns.Get("global", "locked"))
+end
+
+local function onTokens()
+    local f = F.inventory
+    if f and f.open then Grid.Arrange(f) end
 end
 
 local function opened(f)
@@ -608,8 +383,8 @@ local function opened(f)
         f.regroup = function() regroup(f) end
     end
     ns.Bags.Watch(f.id, f.fn)
-    if moneyWatchers == 0 then api:OnEvent("PLAYER_MONEY", onMoney) end
-    moneyWatchers = moneyWatchers + 1
+    if openFrames == 0 then api:OnEvent("PLAYER_MONEY", onMoney) end
+    openFrames = openFrames + 1
     f.win.search:SetValue(searchText)
     ns.Marks.Watch(f.id, true)
     refreshAll(f)
@@ -625,73 +400,61 @@ local function closed(f)
         for i = 1, #bags do ns.Marks.ClearNew(bags[i]) end
     end
     ns.Bags.Unwatch(f.id, f.fn)
-    moneyWatchers = max(0, moneyWatchers - 1)
-    if moneyWatchers == 0 then api:OffEvent("PLAYER_MONEY", onMoney) end
+    openFrames = max(0, openFrames - 1)
+    if openFrames == 0 then api:OffEvent("PLAYER_MONEY", onMoney) end
 end
 
 local function build(id)
     local f = {
         id = id,
-        cells = {},
         cellAt = {},
         pool = {},
         bankPool = {},
-        rail = {},
         size = {},
         free = {},
         family = {},
-        groupAt = {},
-        headings = {},
-        headingKeys = {},
+        adopt = adopt,
         owner = setmetatable({ addonName = "EbonVault:" .. id }, { __index = api }),
     }
     F[id] = f
     local point = ns.Get(id, "point")
-    local buttons = {}
-    if id == "inventory" then
-        buttons[1] = ns.ClientSort("bags", "EV_SORT_BAGS")
-    elseif id == "bank" then
-        buttons[1] = ns.ClientSort("bank", "EV_SORT_BANK")
-    end
-    if id == "inventory" then
-        buttons[#buttons + 1] = {
-            icon = "INV_Misc_Key_03",
-            text = function() return rawget(_G, "KEYRING") end,
-            tip = function() return nil end,
-            onClick = function() Frame.ToggleKeyring() end,
-        }
-    end
-    buttons[#buttons + 1] = ns.SettingsButton()
-    buttons[#buttons + 1] = ns.BagsButton(id)
-    local win = api:Window(id, {
+    local inventory = id == "inventory"
+    f.bands = function(width) layoutBands(f, width) end
+    f.arrange = function() Grid.Arrange(f) end
+    f.hidden = function() return hiddenBags(f) end
+    f.bagHasMatch = function(bag) return bagHasMatch(f, bag) end
+    local win = Grid.Window(f, {
         text = function() return L[TITLES[id]] end,
-        shown = false,
-        groundAlpha = function() return ns.Get("global", "groundAlpha") end,
         point = { point, UIParent, point, ns.Get(id, "x"), ns.Get(id, "y") },
-        buttons = buttons,
+        buttons = {
+            ns.BagsButton(id),
+            ns.ClientSort(inventory and "bags" or "bank", inventory and "EV_SORT_BAGS" or "EV_SORT_BANK"),
+            {
+                icon = "INV_Misc_Key_03",
+                text = function() return rawget(_G, "KEYRING") end,
+                tip = function() return nil end,
+                hidden = not inventory,
+                onClick = function() Frame.ToggleKeyring() end,
+            },
+            ns.SettingsButton(),
+        },
         search = {
             hint = function() return L.EV_SEARCH end,
             get = function() return searchText end,
             onInput = function(_, text) setSearch(text, f) end,
         },
     })
-    f.win = win
-    if win.close then
-        win.close.onClick = function() win:Close() end
-    end
-    f.railBar = win:Add("bar", { layout = "NONE", width = 1, height = 1 })
-    f.railBar:Hide()
-    f.grid = win:Add("bar", { layout = "NONE", width = 1, height = 1 })
+    Column.Attach(f, {})
+    f.refilter = function() applySearch(f) end
+    if inventory then ns.Tokens.Attach(f, win) end
     ns.AddFoot(f, win)
     ns.Marks.AltMoney(f.moneyText)
-    if id == "bank" then
-        f.buy = f.railBar:Add("button", {
-            text = function() return L.EV_BUY_SLOT end,
-            onClick = function()
-                api:Confirm(format(L.EV_BUY_SLOT_CONFIRM, GetCoinTextureString(GetBankSlotCost(GetNumBankSlots()))), function() PurchaseSlot() end)
-            end,
-        })
-        f.buy:Hide()
+    if inventory then
+        f.moneyText.moneyType = "PLAYER"
+        f.moneyText:EnableMouse(true)
+        f.moneyText:SetScript("OnMouseUp", pickMoney)
+        api:OnEvent("CURRENCY_DISPLAY_UPDATE", onTokens)
+        hooksecurefunc("BackpackTokenFrame_Update", onTokens)
     end
     win:HookScript("OnShow", function()
         opened(f)
@@ -752,10 +515,16 @@ ns.OnChange(function(frameId, key)
         if not ns.Get(frameId, "enabled") then ns.Vault.Hide(frameId) end
     elseif key == "alpha" or key == "scale" then
         applyLook(f)
+        if f.open and key == "scale" then arrange(f) end
     elseif key == "showMoney" then
+        if f.open then Grid.Arrange(f) end
+    elseif key == "showBags" then
+        f.win:Refresh()
+        if f.open then Column.Toggle(f) end
+    elseif key == "showFilters" then
         if f.open then
-            layoutFooter(f, f.footer.spec.width or 1)
-            f.win:Layout()
+            Grid.Arrange(f)
+            applySearch(f)
         end
     elseif LAYOUT_KEYS[key] then
         if f.open then refreshAll(f) end
@@ -782,7 +551,7 @@ ns.Vault.Register("inventory", {
     available = function() return true end,
     remote = function() return false end,
     label = function() return L.EV_TAB_BAGS end,
-    icon = function() return BAG_ICONS[0] end,
+    icon = function() return ICONS.inventory end,
     tip = function() return nil end,
 })
 
@@ -796,6 +565,6 @@ ns.Vault.Register("bank", {
         if EbonAPI and EbonAPI.Actions and EbonAPI.Actions.OpenToolbeltBank then EbonAPI.Actions.OpenToolbeltBank() end
     end,
     label = function() return L.EV_TAB_BANK end,
-    icon = function() return BAG_ICONS[-1] end,
+    icon = function() return ICONS.bank end,
     tip = function() return L.EV_TAB_BANK_TIP end,
 })

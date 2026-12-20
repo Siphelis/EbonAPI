@@ -742,4 +742,11 @@ EbonAPILocales.esES = {
   ITEM_CLASS_15 = "Varios",
   ITEM_CLASS_16 = "Glifos",
   ITEM_CLASS_100 = "Tomos de Eco",
+  ITEM_QUALITY_0 = "Pobre",
+  ITEM_QUALITY_1 = "Común",
+  ITEM_QUALITY_2 = "Poco común",
+  ITEM_QUALITY_3 = "Raro",
+  ITEM_QUALITY_4 = "Épico",
+  ITEM_QUALITY_5 = "Legendario",
+  ITEM_QUALITY_7 = "Reliquia",
 }

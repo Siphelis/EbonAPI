@@ -740,4 +740,11 @@ EbonAPILocales.frFR = {
   ITEM_CLASS_15 = "Divers",
   ITEM_CLASS_16 = "Glyphes",
   ITEM_CLASS_100 = "Tomes d'Écho",
+  ITEM_QUALITY_0 = "Médiocre",
+  ITEM_QUALITY_1 = "Commun",
+  ITEM_QUALITY_2 = "Inhabituel",
+  ITEM_QUALITY_3 = "Rare",
+  ITEM_QUALITY_4 = "Épique",
+  ITEM_QUALITY_5 = "Légendaire",
+  ITEM_QUALITY_7 = "Héritage",
 }

@@ -121,7 +121,7 @@ function Menus.Confirm(text, onAccept)
     StaticPopup_Show("STAL_CONFIRM", text, nil, { onAccept = onAccept })
 end
 
-local SEPARATOR = { separator = true } -- attendu du Kit (api:OpenMenu) ; ligne de separation
+local SEPARATOR = { separator = true }
 
 local function Entry(text, onClick)
     return { text = text, onClick = onClick }
@@ -182,7 +182,6 @@ function Menus.ShowSaveMenu(saveId, anchor)
             end)
         end),
 
-        -- sous-menu : deuxieme OpenMenu ouvert au clic, a l'ancre recue par onClick(item, anchor)
         Entry(L.MENU_MOVE, function(_, menuAnchor)
             local groups = { Entry(L.UNGROUPED, moveTo(nil)) }
             for _, groupId in ipairs(NS.Data.GetSortedGroupIds()) do

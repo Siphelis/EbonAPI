@@ -119,7 +119,8 @@ local groups, groupCount = {}, 0
 local lines, lineCount = {}, 0
 local needle, hasCategories, allowed = "", false, nil
 local messageText
-local readStale, groupStale = true, true
+local readStale, groupStale, dataStale = true, true, true
+local placesSign = 0
 local panelLeft
 local dirty
 
@@ -218,10 +219,16 @@ local function addLoot(tip, familyId)
     addSource(tip, name and L.AFF_LOOT_ON or L.AFF_LOOT_IN, name, Loot.ZoneName(best.file), lootStats(best))
 end
 
-local function tomeStats(loot)
-    if loot.boss then return nil end
-    if loot.total == 1 then return L.AFF_LOOT_SINGLE end
-    return format(L.TOME_LOOT_STATS, loot.percent, loot.total)
+local function addTomePlace(tip, loot, pointed)
+    local Loot = EbonAPI.AffixLoot
+    local name, right, enemy = Loot.TomePlace(loot), loot.odds, nil
+    if loot.vendor then
+        enemy, right = L["TOME_VENDOR_" .. loot.vendor], loot.cost .. " |T" .. GetItemIcon(loot.item) .. ":14|t"
+    elseif loot == pointed or (loot.boss and not loot.places.odds) then
+        enemy = Loot.TomeEnemy(loot)
+    end
+    if enemy then name = format(L.AFF_LOOT_PLACE, enemy, name) end
+    tip:AddDoubleLine(name, right or " ", 1, 1, 1, 1, 1, 1)
 end
 
 local function fillTomeTip(tip, loot)
@@ -230,10 +237,19 @@ local function fillTomeTip(tip, loot)
     else
         tip:SetText(GetSpellInfo(loot.echo) or L.UNKNOWN)
     end
-    local name, zone, hint = EbonAPI.AffixLoot.TomeSource(loot)
+    local tome = loot.places
     tip:AddLine(" ")
-    if hint then tip:AddLine(hint, 1, 1, 1, true) end
-    addSource(tip, loot.boss and L.TOME_LOOT_BOSS or name and L.AFF_LOOT_ON or L.AFF_LOOT_IN, name, zone, tomeStats(loot))
+    if tome.hint then tip:AddLine(tome.hint, 1, 1, 1, true) end
+    if tome.odds then tip:AddLine(format(L.TOME_ODDS, tome.odds), 0.7, 0.7, 0.7, true) end
+    local title
+    for i = 1, #tome do
+        local heading = tome[i].vendor and L.TOME_SOLD or L.TOME_WHERE
+        if heading ~= title then
+            title = heading
+            tip:AddLine(heading, 1, 0.82, 0)
+        end
+        addTomePlace(tip, tome[i], loot)
+    end
     tip:Show()
     return true
 end
@@ -305,6 +321,7 @@ local function showEngravedTip()
     if not tip then
         tip = CreateFrame("GameTooltip", ENGRAVED_TIP_NAME, UIParent, "GameTooltipTemplate")
         view.engravedTip = tip
+        GameTooltip:HookScript("OnHide", hideEngravedTip)
     end
     tip:SetOwner(GameTooltip, "ANCHOR_NONE")
     if not fillAffixTip(tip, worn.familyId, worn.rank, L.AFF_TIP_ENGRAVED_NOW) then
@@ -326,22 +343,38 @@ local function mapped(familyId)
     return best and best.zone and best or nil
 end
 
-local function showAffixTip(tile)
+local function lootSign(best)
+    if not best then return "0" end
+    return (best.percent or 0) .. "/" .. (best.total or 0) .. "/" .. (best.players or 0)
+end
+
+local function affixTipKey(tile)
     local familyId = tile.familyId
-    if not (familyId and families and families[familyId]) then return end
-    GameTooltip:SetOwner(tile, "ANCHOR_RIGHT")
-    fillAffixTip(GameTooltip, familyId, highest[familyId])
+    if not (familyId and families and families[familyId]) then return nil end
+    local worn = filters.wornSlot and equipped[filters.wornSlot]
+    return table.concat({
+        familyId,
+        highest[familyId] or 0,
+        filters.wornSlot or 0,
+        worn and worn.familyId or 0,
+        worn and worn.rank or 0,
+        mapped(familyId) and 1 or 0,
+        placesSign,
+        lootSign(EbonAPI.AffixLoot.Best(familyId)),
+    }, ":")
+end
+
+local function fillAffixTile(tile, tip)
+    local familyId = tile.familyId
+    fillAffixTip(tip, familyId, highest[familyId])
     if mapped(familyId) then
-        GameTooltip:AddLine(L.LOOT_ON_MAP, 0.4, 0.4, 0.4)
-        GameTooltip:Show()
+        tip:AddLine(L.LOOT_ON_MAP, 0.4, 0.4, 0.4)
+        tip:Show()
     end
     showEngravedTip()
 end
 
-local function hideAffixTip()
-    GameTooltip:Hide()
-    hideEngravedTip()
-end
+local AFFIX_TIP = { key = affixTipKey, fill = fillAffixTile, anchor = "ANCHOR_RIGHT" }
 
 local function onTileClick(tile, button)
     if button and button ~= "LeftButton" then return end
@@ -374,8 +407,7 @@ local function acquireTile(index)
         tile.name:SetWordWrap(true)
         tile.name:SetJustifyH("CENTER")
         tile.name:SetJustifyV("TOP")
-        tile:HookScript("OnEnter", showAffixTip)
-        tile:HookScript("OnLeave", hideAffixTip)
+        EbonAPI.Tip.bind(tile, AFFIX_TIP)
         tile:HookScript("OnMouseUp", onTileClick)
         view.tiles[index] = tile
     end
@@ -571,6 +603,7 @@ local function readData()
     families = Affixes.GetFamilies()
     equipped = Affixes.GetEquipped() or EMPTY
     bagged = Affixes.GetBagged() or EMPTY
+    dataStale = false
     local learned = Affixes.GetLearned()
     waiting = learned == nil
 
@@ -578,13 +611,20 @@ local function readData()
     wipe(baggedSet)
     wipe(highest)
     wipe(slotsOf)
+    placesSign = 0
     for slot = 1, EQUIPPED_LAST do
         local entry = equipped[slot]
-        if entry and entry.familyId then equippedSet[entry.familyId] = true end
+        if entry and entry.familyId then
+            equippedSet[entry.familyId] = true
+            placesSign = placesSign + (entry.familyId * 31 + (entry.rank or 0)) * slot
+        end
     end
     for index = 1, #bagged do
         local entry = bagged[index]
-        if entry and entry.familyId then baggedSet[entry.familyId] = true end
+        if entry and entry.familyId then
+            baggedSet[entry.familyId] = true
+            placesSign = placesSign + (entry.familyId * 17 + (entry.rank or 0)) * (index + EQUIPPED_LAST)
+        end
     end
     if type(learned) == "table" then
         for index = 1, #learned do
@@ -597,9 +637,15 @@ local function readData()
     end
 end
 
+function View.TipSign(familyId)
+    if dataStale or not families then readData() end
+    local Loot = EbonAPI.AffixLoot
+    return placesSign .. ":" .. (highest[familyId] or 0) .. ":" .. lootSign(Loot and Loot.Best(familyId))
+end
+
 function View.FillLootTip(tip, loot)
     if loot.tome then return fillTomeTip(tip, loot) end
-    if readStale or not families then readData() end
+    if dataStale or not families then readData() end
     return fillAffixTip(tip, loot.familyId, highest[loot.familyId])
 end
 
@@ -896,16 +942,17 @@ local function stackPiece(box, width)
     return max(1, used - PIECE_GAP)
 end
 
-local function slotTooltip(self)
-    if not GetInventoryItemLink("player", self.inventorySlot) then
-        hideTooltip()
-        return
-    end
+local function slotKey(self)
+    return GetInventoryItemLink("player", self.inventorySlot)
+end
+
+local function slotRead(self)
     readPiece(self.inventorySlot)
-    if pieceCount == 0 then
-        hideTooltip()
-        return
-    end
+    if pieceCount == 0 then return nil end
+    return true
+end
+
+local function slotShow()
     local model = view.model
     local box = pieceBox()
     local width = max(1, model:GetWidth() - 2 * PIECE_PAD)
@@ -931,6 +978,8 @@ local function slotTooltip(self)
     box:SetHeight(min(height * scale + 2 * PIECE_PAD, model:GetHeight()))
     box:Show()
 end
+
+local SLOT_TIP = { key = slotKey, fill = slotRead, card = { Show = slotShow, Hide = hideTooltip } }
 
 local function bindUnit(self)
     if self:GetWidth() > 0 and self:GetHeight() > 0 then
@@ -965,8 +1014,7 @@ local function buildPanel(frame)
         })
         button.inventorySlot = def.slot
         button.emptyTexture = emptyTexture
-        button:HookScript("OnEnter", slotTooltip)
-        button:HookScript("OnLeave", hideTooltip)
+        EbonAPI.Tip.bind(button, SLOT_TIP)
         view.slotRows[index] = button
     end
 end
@@ -1094,7 +1142,7 @@ local function onHide()
 end
 
 local function onAffixes()
-    readStale = true
+    readStale, dataStale = true, true
     dirty()
 end
 
@@ -1123,7 +1171,7 @@ local function build(parent)
 end
 
 local function refresh()
-    readStale = true
+    readStale, dataStale = true, true
     update(false)
 end
 

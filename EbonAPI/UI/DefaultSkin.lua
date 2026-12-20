@@ -610,6 +610,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     bare = { brick = "default", frame = "FLAT", fill = "bg", border = "borderDim", borderSize = 1 },
     counter = {
       brick = "default", height = 22, frame = "SMALL", fill = "card", font = "small", text = "text", dot = 10, inset = 3, trim = 0.07, tint = 0xFFFFFF,
+      medal = { size = 34, smallSize = 26, gap = 6, lineGap = 0, rise = -2, gainGap = 4, gainLift = 1, icon = 0.86, ringScale = 4 / 3, cell = 0.125, column = { ash = 0, shard = 1, essence = 2, artisan = 3 }, disc = { column = 7, row = 2, scale = 1.1 }, pulse = 0.8, glowAlpha = 0.9, amount = { font = "large", color = "text" }, caption = { font = "small", color = "muted" }, gain = { font = "small", color = "success" } },
       token = { gold = "caution", silver = "muted", copper = "danger", ash = "muted", shard = "selected", essence = "success", artisan = "caution" },
     },
     round = {
@@ -652,7 +653,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     title = { top = -10, margin = 60, drop = -5 },
     tab = { trim = 18 },
     prestige = { animation = "rosace", circleFrame = "FLAT", fill = "bg", border = "buttonBorder", barFill = "buttonBorder", barDesaturate = true, text = "" },
-    bottom = { frame = "FLAT", height = 40, edge = 0, fill = "bgSoft", border = "borderDim" },
+    bottom = { frame = "FLAT", height = 48, wideHeight = 56, edge = 0, fill = "bgSoft", border = "borderDim" },
     search = { hide = false },
     piece = { frame = "LARGE", panel = "FLAT", bar = "FLAT", scroll = "FLAT", slot = "SMALL", fill = "bg", barBorder = "bg" },
     button = { frame = "SMALL", fill = "button", border = "buttonBorder" },
@@ -670,7 +671,7 @@ EbonAPI:RegisterSkin("Azeroth", {
       tabs = { "Echoes", "SkillTree", "Transmog", "Mounts", "Companions", "Prestige" },
     },
     dense = {
-      pad = 4, gap = 4, zoomMargin = 8, minimapIdleAlpha = 1, hubKey = "heading",
+      pad = 4, gap = 4, counterGap = 16, zoomMargin = 8, minimapIdleAlpha = 1, hubKey = "heading",
       centerIcon = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01", hubRing = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring",
       hubIcon = "Interface\\TargetingFrame\\UI-Classes-Circles", currencyAsh = "Interface\\Icons\\inv_soulash", currencyShard = "Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost", currencyEssence = "Interface\\Icons\\inv_misc_supersoulash",
       currencyArtisan = "Interface\\Icons\\ability_argus_soulbombdebufflarge", nodePx = 2, hubPx = 4, maxDots = 8,
@@ -681,7 +682,7 @@ EbonAPI:RegisterSkin("Azeroth", {
       fillKey = "bgSoft", fillLockedAlpha = 0.5, iconMinPx = 16, noticeHeight = 20, slotWidth = 240,
       tipIcon = 16, tipColor = 0xFFD100, dotSize = 1,
       minZoom = 0.09, maxZoom = 2.0, zoomStep = 1.12, defaultZoom = 0.6, textMinZoom = 0.45, nodeSize = 30, nodeMinPx = 3, borderPx = 1, presetGrow = 3,
-      haloGrow = 2, nodeHaloGrow = 2, nodeHaloTex = "Interface\\Buttons\\WHITE8x8", normalHaloAlpha = 1, normalHaloTex = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring_glow", viewMargin = 24, linkPx = 2, linkLitPx = 2, linkTexStraight = "Interface\\Buttons\\WHITE8x8",
+      haloGrow = 2, nodeHaloGrow = 2, nodeKeptTex = "Interface\\AddOns\\EbonAPI\\Media\\Octagon", nodeHaloTex = "Interface\\Buttons\\WHITE8x8", normalHaloAlpha = 1, normalHaloTex = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring_glow", viewMargin = 24, linkPx = 2, linkLitPx = 2, linkTexStraight = "Interface\\Buttons\\WHITE8x8",
       linkTexTilted = "Interface\\AddOns\\ProjectEbonhold\\assets\\link_line", linkTexFactor = 32 / 30, presetKey = "danger", pendingKey = "caution",
       rankKey = "text", noticeKey = "caution", navTipFallback = 0xFFFFFF,
     },
@@ -708,6 +709,8 @@ EbonAPI:RegisterSkin("Azeroth", {
     control = 22,
     version = { font = "small", color = "muted", alpha = 0.85, gap = 6, y = 0 },
     search = { icon = "Interface\\Common\\UI-Searchbox-Icon" },
+    portrait = { size = 48, out = 0.15 },
+    grip = { size = 16, level = 12, color = "heading", up = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up", down = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down" },
     icon = {
       size = 32, inset = 2, trim = 0.08,
       color = "checkbox", border = "buttonBorder", hover = "buttonHover", checked = "checked",

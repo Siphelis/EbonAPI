@@ -93,14 +93,15 @@ local function BuildTable(parent)
             end
             E.Refresh()
         end)
-        h:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_NONE")
-            GameTooltip:SetPoint("TOPLEFT", parent, "TOPRIGHT", 4, -70)
-            GameTooltip:SetText(ns.L.TB_EYE_HEAD_MIN)
-            GameTooltip:AddLine(ns.L.TB_EYE_HEAD_DESTROY, 1, 1, 1)
-            GameTooltip:Show()
-        end)
-        h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        EbonAPI.Tip.bind(h, {
+            anchor = "ANCHOR_NONE",
+            key = function() return ns.L.TB_EYE_HEAD_MIN .. ns.L.TB_EYE_HEAD_DESTROY end,
+            fill = function(_, tip)
+                tip:SetPoint("TOPLEFT", parent, "TOPRIGHT", 4, -70)
+                tip:SetText(ns.L.TB_EYE_HEAD_MIN)
+                tip:AddLine(ns.L.TB_EYE_HEAD_DESTROY, 1, 1, 1)
+            end,
+        })
         t.head[q] = h
     end
     for i, id in ipairs(TYPES) do

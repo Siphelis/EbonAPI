@@ -51,9 +51,7 @@ Bridge.STREAM_TIMEOUT = STREAM_TIMEOUT
 
 local listeners = {}
 local throttles = {}
-local senders = {}
 local enabled = false
-local strictSender = true
 
 Bridge.received = 0
 Bridge.sent = 0
@@ -323,39 +321,19 @@ local function onAddonMessage(prefix, payload, distribution, sender)
     return
   end
 
-  if sender then
-    senders[sender] = (senders[sender] or 0) + 1
+  local me = UnitName and UnitName("player")
+
+  if (distribution and distribution ~= "WHISPER") or (me and sender and sender ~= me) then
+    drop("sender", tonumber(match(payload, "^(%d+)")), payload, sender)
+    return
   end
 
-  if strictSender then
-    local me = UnitName and UnitName("player")
-
-    if (distribution and distribution ~= "WHISPER") or (me and sender and sender ~= me) then
-      drop("sender", tonumber(match(payload, "^(%d+)")), payload, sender)
-      return
-    end
-  end
-
-  if sender and UnitName and sender == UnitName("player") and echoTake(payload) then
+  if sender and me and sender == me and echoTake(payload) then
     Bridge.echoes = Bridge.echoes + 1
     return
   end
 
   ingest(payload, distribution, sender)
-end
-
-function Bridge.setStrictSender(value)
-  strictSender = value and true or false
-
-  return strictSender
-end
-
-function Bridge.isStrictSender()
-  return strictSender
-end
-
-function Bridge.observedSenders()
-  return senders
 end
 
 local function sweepAnswers(every)
@@ -675,10 +653,6 @@ end
 
 function Bridge.isClientWrapped()
   return wrapped == true
-end
-
-function Bridge.queueLength()
-  return Queue.serverLength()
 end
 
 function Bridge.enable()

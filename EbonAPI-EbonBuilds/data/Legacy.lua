@@ -50,7 +50,16 @@ local function importCharacter(store, legacy)
     return true
 end
 
+local function release(name, former, key, perCharacter)
+    local legacy = _G[name]
+    if type(legacy) == "table" and legacy ~= _G[former] and ns.db:IsMigrated(key, perCharacter) then
+        _G[name] = { imported = true }
+    end
+end
+
 ns.Start("Legacy", function()
     ns.db:MigrateOnce("legacy-account", EbonAPIEbonBuildsDB, importAccount)
     ns.db:MigrateOncePerCharacter("legacy-character", EbonAPIEbonBuildsCharDB, importCharacter)
+    release("EbonAPIEbonBuildsDB", "EbonBuildsDB", "legacy-account")
+    release("EbonAPIEbonBuildsCharDB", "EbonBuildsCharDB", "legacy-character", true)
 end)

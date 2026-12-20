@@ -18,16 +18,14 @@ local searchText = ""
 local changeSubscribed = false
 local moneyWatched = false
 
-local function sizeOf(frame, width, height)
-  if width then
-    frame.spec.width = width
-    frame:SetWidth(width)
-  end
-  if height then
-    frame.spec.height = height
-    frame:SetHeight(height)
-  end
-end
+local sizeOf = ns.SizeOf
+local Grid, Column = ns.Grid, ns.Column
+local BUY, EMPTY_BAG, VEILED = "buy", "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag", EbonAPI.BagPieces.VEILED
+
+local KEYS = {
+  columns = true, spacing = true, scale = true, alpha = true, reverseSlots = true,
+  bagBreak = true, byFamily = true, hiddenBags = true, showMoney = true, showFilters = true,
+}
 
 local function setShown(frame, show)
   if show then frame:Show() else frame:Hide() end
@@ -46,37 +44,46 @@ local function refuse(text)
   UIErrorsFrame:AddMessage(text, 1, 0.1, 0.1, 1)
 end
 
-local function matches(link)
-  return searchText == "" or ns.Search.Matches(link, searchText)
+local function matches(f, link)
+  return (searchText == "" or ns.Search.Matches(link, searchText)) and ns.Filters.Matches(f, link)
+end
+
+local function filtering(f)
+  return searchText ~= "" or ns.Filters.Active(f)
 end
 
 local function hits(f)
   local n = 0
   for _, cell in pairs(f.cells) do
-    if cell:IsShown() and cell.vKey and matches(cell.link) then n = n + 1 end
+    if cell:IsShown() and cell.vKey and matches(f, cell.link) then n = n + 1 end
   end
   return n
 end
 
-local function bagHit(f, index)
-  if searchText == "" then return false end
+local function snapshotOf(f)
   local e = service()
-  local snap = e and e.Snapshot(f.store)
-  local inside = snap and snap.cells and snap.cells[index]
-  if not inside then return false end
-  for _, entry in pairs(inside) do
-    if entry.item and matches(format("item:%d:%d:0:0:0:0:%d", entry.item, entry.enchant or 0, entry.suffix or 0)) then return true end
+  return e and e.Snapshot(f.store) or nil
+end
+
+local function bagHasMatch(f, index)
+  local snap = snapshotOf(f)
+  for _, entry in pairs(snap and snap.cells and snap.cells[index] or {}) do
+    if entry.item and matches(f, format("item:%d:%d:0:0:0:0:%d", entry.item, entry.enchant or 0, entry.suffix or 0)) then return true end
   end
   return false
 end
 
+local function markBags(f)
+  Column.Light(f, filtering(f) and f.bagHasMatch or nil)
+end
+
 local function showFree(f)
   local text = f.freeStr or ""
-  if text ~= "" and searchText ~= "" then text = text .. "  " .. format(L.EV_EXT_FOUND, hits(f)) end
+  if text ~= "" and filtering(f) then text = text .. "  " .. format(L.EV_EXT_FOUND, hits(f)) end
   f.freeText.text:SetText(text)
 end
 
-local function updateCell(cell, entry)
+local function updateCell(f, cell, entry)
   local item = entry and entry.item
   cell.vCount = item and entry.count or nil
   if item then
@@ -86,13 +93,13 @@ local function updateCell(cell, entry)
       cell:SetItem(GetItemIcon(item), entry.count, false, (select(3, GetItemInfo(item))), link)
       cell.vKey = key
     end
-    cell:SetSearchMatch(matches(cell.link))
+    cell:SetSearchMatch(matches(f, cell.link))
   else
     if cell.vKey ~= false then
       cell:SetEmpty(ns.Get("global", "emptyTexture"))
       cell.vKey = false
     end
-    cell:SetSearchMatch(true)
+    cell:SetSearchMatch(not ns.Filters.Active(f))
   end
 end
 
@@ -113,20 +120,36 @@ local function isFull(cell)
   return cell.vAt ~= nil and cell.vKey ~= nil and cell.vKey ~= false
 end
 
-local function gridOf(snap, cols)
-  cols = cols or 10
-  local at = {}
-  local row = 0
-  for index = 0, snap.unlocked - 1 do
-    local bag = snap.bags and snap.bags[index]
-    if bag then
-      for slot = 0, bag.size - 1 do
-        at[(row + floor(slot / cols)) * cols + slot % cols + 1] = { bag = index, slot = slot }
-      end
-      row = row + math.ceil(bag.size / cols)
+local function freeIn(snap, index)
+  local bag = snap.bags and snap.bags[index]
+  if not bag then return 0, 0 end
+  local free = bag.size
+  for _, entry in pairs(snap.cells and snap.cells[index] or {}) do
+    if entry.item then free = free - 1 end
+  end
+  return free, bag.size
+end
+
+local function listOf(snap, hidden, reverse)
+  local list, free, total = {}, 0, 0
+  for index = 0, (snap.unlocked or 0) - 1 do
+    local open, size = freeIn(snap, index)
+    free, total = free + open, total + size
+    for slot = 0, hidden[index] and -1 or size - 1 do
+      list[#list + 1] = { bag = index, slot = slot }
     end
   end
-  return { cols = cols, rows = row, at = at }
+  if reverse then
+    local n = #list
+    for i = 1, floor(n / 2) do
+      list[i], list[n + 1 - i] = list[n + 1 - i], list[i]
+    end
+  end
+  return list, free, total
+end
+
+local function adopt(cell, host)
+  cell:SetParent(host)
 end
 
 local function busy(f)
@@ -171,18 +194,27 @@ local function cellClick(f, cell, button, drag)
   EbonAPI.ItemSounds.PickUp(cell.vItem)
 end
 
+local function cellKey(self)
+  if not self.link then return nil end
+  return self.link .. "|" .. (self.vCount or 0)
+end
+
+local function cellFill(self, tooltip)
+  tooltip:SetHyperlink(self.link)
+  if self.vCount and self.vCount > 1 then
+    tooltip:AddLine(format(L.EV_EXT_COPIES, self.vCount), 1, 1, 1)
+  end
+end
+
+local CELL_TIP = { key = cellKey, fill = cellFill, anchor = "ANCHOR_RIGHT" }
+
 local function wireCell(f, cell)
   cell:RegisterForClicks("AnyUp")
   cell:RegisterForDrag("LeftButton")
   cell:SetScript("OnClick", function(self, button) cellClick(f, self, button, false) end)
   cell:SetScript("OnDragStart", function(self) cellClick(f, self, "LeftButton", true) end)
   cell:SetScript("OnReceiveDrag", function(self) cellClick(f, self, "LeftButton", false) end)
-  cell:HookScript("OnEnter", function(self)
-    if self.vCount and self.vCount > 1 and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then
-      GameTooltip:AddLine(format(L.EV_EXT_COPIES, self.vCount), 1, 1, 1)
-      GameTooltip:Show()
-    end
-  end)
+  EbonAPI.Tip.bind(cell, CELL_TIP)
 end
 
 local function money()
@@ -263,7 +295,7 @@ local function layoutGold(f, width, show)
 end
 
 local function layoutFooter(f, width)
-  local show = ns.Get("bank", "showMoney") and true or false
+  local show = ns.Get(f.id, "showMoney") and true or false
   local half = max(1, floor(width / 2))
   local freeWidth = show and half or max(1, width)
   f.freeText.text:SetWidth(freeWidth)
@@ -284,53 +316,6 @@ local function stateText(f, snap)
   return nil
 end
 
-local function slotClick(f, cell, button)
-  local e = service()
-  if not e or busy(f) then return end
-  local held = e.Held()
-  if held then
-    if e.IsBagItem(held.bag, held.slot) then
-      e.PlaceBag(held.bag, held.slot, cell.vIndex)
-      ClearCursor()
-    else
-      refuse(L.EV_EXT_NOT_A_BAG)
-    end
-    return
-  end
-  if button ~= "RightButton" or not cell.vItem then return end
-  local snap = e.Snapshot(f.store)
-  local inside = snap and snap.cells and snap.cells[cell.vIndex]
-  if inside and next(inside) ~= nil then
-    refuse(L.EV_EXT_BAG_NOT_EMPTY)
-  else
-    e.TakeBag(cell.vIndex)
-  end
-end
-
-local function slotTip(cell)
-  GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
-  if cell.vItem then
-    GameTooltip:SetHyperlink("item:" .. cell.vItem)
-    GameTooltip:AddLine(L.EV_EXT_BAG_TAKE_TIP, 1, 1, 1, true)
-  else
-    GameTooltip:AddLine(L.EV_EXT_BAG_EMPTY_TIP, 1, 1, 1, true)
-  end
-  GameTooltip:Show()
-end
-
-local function slotCell(f, index)
-  local cell = f.rail[index]
-  if not cell then
-    cell = api:Create("itemSlot", f.railBar.body, { mode = "display" })
-    cell:RegisterForClicks("AnyUp")
-    cell:SetScript("OnClick", function(self, button) slotClick(f, self, button) end)
-    cell:SetScript("OnReceiveDrag", function(self) slotClick(f, self, "LeftButton") end)
-    cell:HookScript("OnEnter", slotTip)
-    f.rail[index] = cell
-  end
-  return cell
-end
-
 local function waiting(f)
   return f.waitUntil ~= nil and GetTime() < f.waitUntil
 end
@@ -338,61 +323,15 @@ end
 local function endWait(f)
   f.waitUntil = nil
   api:CancelAfter("ev_wait_" .. f.id)
-  f.buy:Refresh()
+  markBags(f)
   f.open:Refresh()
 end
 
 local function beginWait(f)
   f.waitUntil = GetTime() + 3
   api:After("ev_wait_" .. f.id, 3, function() endWait(f) end)
-end
-
-local function layoutRail(f, snap, width, size, spacing)
-  local e = service()
-  local locked = f.id == "warband" and not (e and e.WarbandOpen())
-  local show = snap ~= nil and not locked and (ns.Get("bank", "showBags") or f.total == 0) and true or false
-  local unlocked = snap and snap.unlocked or 0
-  local perRow = max(1, floor((width + spacing) / (size + spacing)))
-  local used, height = 0, 1
-  if show then
-    for i = 1, unlocked do
-      local index = i - 1
-      local cell = slotCell(f, i)
-      local bag = snap.bags and snap.bags[index]
-      local item = bag and bag.item or nil
-      cell.vIndex = index
-      cell.vItem = item
-      cell:ClearAllPoints()
-      cell:SetPoint("TOPLEFT", f.railBar.body, "TOPLEFT", (index % perRow) * (size + spacing), -floor(index / perRow) * (size + spacing))
-      if item then
-        cell:SetItem(GetItemIcon(item), 1, false, select(3, GetItemInfo(item)), "item:" .. item)
-      else
-        cell:SetEmpty(true)
-      end
-      cell:Show()
-      ns.SearchMark(cell, bagHit(f, index))
-      used = i
-    end
-    if used > 0 then height = (floor((used - 1) / perRow) + 1) * (size + spacing) - spacing end
-    local cost = e and e.NextCost(f.store)
-    f.buyCost = cost
-    if cost then
-      f.buy:ClearAllPoints()
-      f.buy:SetPoint("TOPLEFT", f.railBar.body, "TOPLEFT", 0, used > 0 and -(height + spacing) or 0)
-      f.buy:Show()
-      height = (used > 0 and height + spacing or 0) + f.buy:GetHeight()
-    else
-      f.buy:Hide()
-    end
-  else
-    f.buy:Hide()
-  end
-  for i = used + 1, #f.rail do
-    f.rail[i]:Hide()
-  end
-  sizeOf(f.railBar, max(1, width), height)
-  setShown(f.railBar, show)
-  f.buy:Refresh()
+  markBags(f)
+  f.open:Refresh()
 end
 
 local function askBuy(f, cost, text, still, send)
@@ -403,11 +342,7 @@ local function askBuy(f, cost, text, still, send)
   api:Confirm(text, function()
     local e = service()
     if not e or not ExtVault.IsOpen(f.id) or not still(e) then return end
-    if send(e) then
-      beginWait(f)
-      f.buy:Refresh()
-      f.open:Refresh()
-    end
+    if send(e) then beginWait(f) end
   end)
 end
 
@@ -432,82 +367,152 @@ local function openClick(f)
   end, function(s) return s.Unlock(1) end)
 end
 
+local function slotClick(f, medal, button)
+  local e = service()
+  if not e or busy(f) then return end
+  local index = medal.bagId
+  local held = e.Held()
+  if index == BUY then
+    if not held and not waiting(f) then buyClick(f) end
+  elseif held then
+    if e.IsBagItem(held.bag, held.slot) then
+      e.PlaceBag(held.bag, held.slot, index)
+      ClearCursor()
+    else
+      refuse(L.EV_EXT_NOT_A_BAG)
+    end
+  elseif not medal.item then
+    return
+  elseif button ~= "RightButton" then
+    f.column:ToggleBagFilter(index)
+  elseif next(snapshotOf(f).cells[index] or {}) ~= nil then
+    refuse(L.EV_EXT_BAG_NOT_EMPTY)
+  else
+    e.TakeBag(index)
+  end
+end
+
+local function slotKey(medal)
+  if medal.bagId == BUY then return BUY .. medal.cost end
+  return (medal.item or 0) .. "|" .. medal.rest
+end
+
+local function slotFill(medal, tooltip)
+  if medal.bagId == BUY then
+    tooltip:SetText(L.EV_BUY_SLOT, 1, 1, 1)
+    tooltip:AddLine(format(L.EV_EXT_BUY_TIP, GetCoinTextureString(medal.cost)))
+  elseif medal.item then
+    tooltip:SetHyperlink("item:" .. medal.item)
+    tooltip:AddLine(L[medal.rest < 1 and "EV_BAG_SHOW" or "EV_BAG_HIDE"])
+    tooltip:AddLine(L.EV_EXT_BAG_TAKE_TIP, 1, 1, 1, true)
+  else
+    tooltip:AddLine(L.EV_EXT_BAG_EMPTY_TIP, 1, 1, 1, true)
+  end
+end
+
+local SLOT_TIP = { key = slotKey, fill = slotFill, anchor = "ANCHOR_LEFT" }
+
+local function dressSlot(f, medal, id)
+  local snap = snapshotOf(f)
+  if id == BUY then
+    medal.cost = service().NextCost(f.store) or 0
+    medal:Dress(EMPTY_BAG, nil, false, waiting(f) and VEILED or 1, 1, 0.1, 0.1)
+    return
+  end
+  local bag = snap and snap.bags and snap.bags[id]
+  local hidden = f.hidden()[id]
+  medal.item = bag and bag.item or nil
+  medal:Dress(medal.item and GetItemIcon(medal.item) or EMPTY_BAG, medal.item and freeIn(snap, id) or nil, medal.item and not hidden, hidden and VEILED or 1)
+end
+
+local function wireSlot(f, medal)
+  medal:SetScript("OnClick", function(self, button) slotClick(f, self, button) end)
+  medal:SetScript("OnReceiveDrag", function(self) slotClick(f, self, "LeftButton") end)
+  EbonAPI.Tip.bind(medal, SLOT_TIP)
+  medal:HookScript("OnEnter", function(self) f.column.spec.onHover(self.bagId) end)
+  medal:HookScript("OnLeave", function() f.column.spec.onHover(nil) end)
+end
+
+local function slotsOf(f, snap)
+  local ids = {}
+  for index = 0, (snap.unlocked or 0) - 1 do ids[#ids + 1] = index end
+  if service().NextCost(f.store) then ids[#ids + 1] = BUY end
+  return ids
+end
+
+local function hiddenBags(f, snap)
+  local hidden = ns.Get(f.id, "hiddenBags")
+  for index in pairs(snap and snap.bags and hidden or {}) do
+    if not snap.bags[index] then hidden[index] = nil end
+  end
+  return hidden
+end
+
+local function layoutBands(f, width)
+  local own = max(1, width - f.columnWidth)
+  sizeOf(f.messageText, own)
+  f.messageText.text:SetWidth(own)
+  f.messageText:SetPoint("CENTER", f.grid, "CENTER", -f.columnWidth / 2, 0)
+  ns.Filters.Layout(f, width)
+  layoutFooter(f, width)
+  layoutGold(f, width, f.id == "warband" and not f.locked)
+end
+
 local function refresh(f)
   local e = service()
   if not e or not f.win:IsShown() then return end
-  local store = f.store
-  local snap = e.Snapshot(store)
+  local snap = snapshotOf(f)
   local size = ns.CellSize()
-  local spacing = ns.Get("bank", "spacing") or 2
-  local columns = ns.Get("bank", "columns") or 8
+  Grid.Look(f)
+  f.locked = f.id == "warband" and not e.WarbandOpen()
   local message = stateText(f, snap)
-  local grid = not message and gridOf(snap, columns) or nil
-  local total, free = 0, 0
-  local gridWidth, gridHeight = 1, 1
-  local used = {}
-  if grid then
-    for pos = 1, grid.cols * grid.rows do
-      local at = grid.at[pos]
-      if at then
-        local cell = f.cells[pos]
-        if not cell then
-          cell = api:Create("itemSlot", f.grid.body, { mode = "display", size = size })
-          cell:SetBorderAlpha(ns.Get("global", "borderAlpha") or 0.5)
-          f.cells[pos] = cell
-          wireCell(f, cell)
-        end
-        cell.vAt = at
-        local row = snap.cells[at.bag]
-        local entry = row and row[at.slot]
-        cell:ClearAllPoints()
-        cell:SetPoint("TOPLEFT", f.grid.body, "TOPLEFT", ((pos - 1) % grid.cols) * (size + spacing), -floor((pos - 1) / grid.cols) * (size + spacing))
-        cell:Show()
-        updateCell(cell, entry)
-        cell.vItem = entry and entry.item or nil
-        if taken and taken.cell == cell and not cell.vItem then release() end
-        used[pos] = true
-        total = total + 1
-        if not (entry and entry.item) then free = free + 1 end
-      end
+  local ready = not message
+  local list, free, total = {}, 0, 0
+  if ready then list, free, total = listOf(snap, hiddenBags(f, snap), ns.Get(f.id, "reverseSlots")) end
+  local shown = #list
+  f.grouped = ns.Get(f.id, "byFamily") == true
+  f.groupAt = {}
+  for i = 1, shown do
+    local at = list[i]
+    local cell = f.cells[i]
+    if not cell then
+      cell = api:Create("itemSlot", f.host, { mode = "display", size = size })
+      cell:SetBorderAlpha(ns.Get("global", "borderAlpha") or 0.5)
+      f.cells[i] = cell
+      wireCell(f, cell)
     end
-    if total == 0 then
-      message = L.EV_EXT_NO_BAG
-    else
-      gridWidth = grid.cols * size + (grid.cols - 1) * spacing
-      gridHeight = max(1, grid.rows * (size + spacing) - spacing)
+    cell.bag, cell.slot, cell.vAt = at.bag, at.slot, at
+    local row = snap.cells[at.bag]
+    local entry = row and row[at.slot]
+    if f.grouped then
+      f.groupAt[at.bag] = f.groupAt[at.bag] or {}
+      f.groupAt[at.bag][at.slot] = Grid.GroupOf(entry and entry.item)
     end
-  elseif not message then
-    message = L.EV_EXT_NO_BAG
+    updateCell(f, cell, entry)
+    cell.vItem = entry and entry.item or nil
+    if taken and taken.cell == cell and not cell.vItem then release() end
   end
-  for pos, cell in pairs(f.cells) do
-    if not used[pos] then
-      cell.vAt = nil
-      cell.vItem = nil
-      if taken and taken.cell == cell then release() end
-      cell:Hide()
-    end
+  if ready and total == 0 then message = L.EV_EXT_NO_BAG end
+  for i = shown + 1, #f.cells do
+    local cell = f.cells[i]
+    cell.vAt = nil
+    cell.vItem = nil
+    if taken and taken.cell == cell then release() end
+    cell:Hide()
   end
   f.message = message
   f.messageText.text:SetText(message or "")
   setShown(f.messageText, message ~= nil)
-  local locked = f.id == "warband" and not e.WarbandOpen()
-  f.total = total
-  if message then
-    gridWidth, gridHeight = 5 * size, (locked and 3 or 2) * size
-    f.freeStr = ""
-  else
-    f.freeStr = format(L.EV_FREE_SLOTS, free, total)
-  end
-  showFree(f)
-  sizeOf(f.grid, gridWidth, gridHeight)
-  sizeOf(f.messageText, gridWidth)
-  f.messageText.text:SetWidth(gridWidth)
-  setShown(f.open, locked)
+  setShown(f.open, f.locked)
   f.open:Refresh()
-  layoutRail(f, snap, max(gridWidth, 5 * size), size, spacing)
-  layoutFooter(f, max(gridWidth, 5 * size))
-  layoutGold(f, max(gridWidth, 5 * size), f.id == "warband" and not locked)
-  f.win:Layout()
+  f.freeStr = message and "" or format(L.EV_FREE_SLOTS, free, total)
+  showFree(f)
+  f.needsColumn = snap ~= nil and not f.locked and total == 0
+  Column.Fill(f, snap and not f.locked and slotsOf(f, snap) or {})
+  Grid.Place(f, shown)
+  if message then f.contentW, f.contentH = 5 * size, (f.locked and 3 or 2) * size end
+  Grid.Arrange(f)
+  markBags(f)
   f.win:Refresh()
 end
 
@@ -544,7 +549,7 @@ end
 local function onMoney()
   for _, f in pairs(W) do
     if f.win:IsShown() then
-      local show = ns.Get("bank", "showMoney") and true or false
+      local show = ns.Get(f.id, "showMoney") and true or false
       if show then
         f.moneyStr = money()
         f.moneyText.text:SetText(f.moneyStr)
@@ -553,40 +558,45 @@ local function onMoney()
   end
 end
 
+local function applySearch(f)
+  for _, cell in pairs(f.cells) do
+    if cell:IsShown() then cell:SetSearchMatch(cell.vKey and matches(f, cell.link) or not cell.vKey and not ns.Filters.Active(f)) end
+  end
+  showFree(f)
+  markBags(f)
+end
+
 local function setSearch(text, origin)
   searchText = text or ""
   for _, f in pairs(W) do
     if f.win:IsShown() then
       if f ~= origin and f.win.search then f.win.search:SetValue(searchText) end
-      for _, cell in pairs(f.cells) do
-        if cell:IsShown() and cell.vKey then cell:SetSearchMatch(matches(cell.link)) end
-      end
-      showFree(f)
-      for _, cell in pairs(f.rail) do
-        if cell:IsShown() then ns.SearchMark(cell, bagHit(f, cell.vIndex)) end
-      end
+      applySearch(f)
     end
   end
 end
 
 local function build(id)
-  local f = { id = id, store = id == "warband" and 1 or 0, cells = {}, rail = {}, total = 0 }
+  local f = { id = id, store = id == "warband" and 1 or 0, adopt = adopt }
   W[id] = f
-  f.win = api:Window(id, {
+  f.bands = function(width) layoutBands(f, width) end
+  f.arrange = function() Grid.Arrange(f) end
+  f.hidden = function() return hiddenBags(f, snapshotOf(f)) end
+  f.bagHasMatch = function(index) return bagHasMatch(f, index) end
+  f.refilter = function() applySearch(f) end
+  local win = Grid.Window(f, {
     text = function() return L[TITLES[id]] end,
-    shown = false,
-    groundAlpha = function() return ns.Get("global", "groundAlpha") end,
     point = { "CENTER", UIParent, "CENTER", 0, 0 },
     buttons = {
+      ns.BagsButton(id),
       {
-        icon = "INV_Misc_Bag_10",
+        icon = EbonAPI.BagSort.Icon(),
         text = function() return busy(f) and L.EV_SORT_RUNNING or L.EV_SORT_BANK end,
         tip = function() return nil end,
         checked = function() return busy(f) end,
         onClick = function() sortClick(f) end,
       },
       ns.SettingsButton(),
-      ns.BagsButton("bank"),
     },
     search = {
       hint = function() return L.EV_SEARCH end,
@@ -594,24 +604,11 @@ local function build(id)
       onInput = function(_, text) setSearch(text, f) end,
     },
   })
-  local win = f.win
-  if win.close then
-    win.close.onClick = function() win:Close() end
-  end
-  f.railBar = win:Add("bar", { layout = "NONE", width = 1, height = 1 })
-  f.railBar:Hide()
-  f.buy = f.railBar:Add("button", {
-    text = function() return L.EV_BUY_SLOT end,
-    tip = function(lines)
-      lines:Add(format(L.EV_EXT_BUY_TIP, GetCoinTextureString(f.buyCost or 0)), "text", true)
-    end,
-    disabled = function() return waiting(f) end,
-    onClick = function() buyClick(f) end,
+  Column.Attach(f, {
+    dress = function(medal, slot) dressSlot(f, medal, slot) end,
+    wire = function(medal) wireSlot(f, medal) end,
   })
-  f.buy:Hide()
-  f.grid = win:Add("bar", { layout = "NONE", width = 1, height = 1 })
   f.messageText = f.grid:Add("text", { text = function() return f.message or "" end, width = 80 })
-  f.messageText:SetPoint("CENTER", f.grid, "CENTER", 0, 0)
   f.messageText.text:SetJustifyH("CENTER")
   f.open = f.grid:Add("button", {
     text = function() return L.EV_EXT_WARBAND_OPEN end,
@@ -667,14 +664,15 @@ function ExtVault.IsOpen(id)
   return isOpen(id)
 end
 
-local function refreshShown()
-  for _, f in pairs(W) do
-    if f.win:IsShown() then refresh(f) end
-  end
-end
-
 ns.OnChange(function(frameId, key)
-  if frameId == "bank" and key == "showBags" then refreshShown() end
+  local f = W[frameId]
+  if not f or not f.win:IsShown() then return end
+  if KEYS[key] then
+    refresh(f)
+  elseif key == "showBags" then
+    f.win:Refresh()
+    Column.Toggle(f)
+  end
 end)
 
 function ExtVault.Open(id)

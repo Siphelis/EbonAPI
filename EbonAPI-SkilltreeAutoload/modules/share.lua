@@ -1,12 +1,6 @@
 local NS = SkillTreeAutoLoad
 local L = NS.L
 
--- Export and import of saves between accounts.
--- Code = "STAL1:" .. base64(body) .. checksum, where the checksum is the EbonAPI.Hash digest of the base64 text.
--- Body, as bytes: varint saveCount, then per save: name, progressive (0/1), group name (empty = none),
--- varint nodeCount, then per node: varint id, varint rank. A name is a varint length and its bytes.
--- A varint is 7 bits per byte, low bytes first, the high bit set when more follow.
-
 local Share = {}
 NS.Share = Share
 
@@ -16,12 +10,7 @@ local PREFIX = "STAL1:"
 local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local MAX_SAVES, MAX_NODES, MAX_NAME = 500, 5000, 255
 
--- The bit reader and writer share these: bits not yet used or not yet written, and how many there are.
 local acc, bits = 0, 0
-
---------------------------------------------------------------------------------
--- Writing
---------------------------------------------------------------------------------
 
 local out
 
@@ -77,10 +66,6 @@ local function Encode(saveIds)
     out = nil
     return PREFIX .. body .. EbonAPI.Hash.digest(body)
 end
-
---------------------------------------------------------------------------------
--- Reading: one pass over the text, every check on the way. A refusal is raised as { code, facts }.
---------------------------------------------------------------------------------
 
 local digitOf
 local text, position
@@ -160,7 +145,6 @@ local function Read()
     return saves
 end
 
--- Returns the saves held by a code, or nil and the problem that refuses it. Nothing is created here.
 local function Decode(code)
     code = gsub(code, "%s", "")
     if code == "" then return nil, "IMPORT.CODE_EMPTY" end
@@ -188,10 +172,6 @@ local function Decode(code)
     if type(saves) ~= "table" then error(saves, 0) end
     return nil, saves.code, saves.facts
 end
-
---------------------------------------------------------------------------------
--- Dialogs
---------------------------------------------------------------------------------
 
 local function Import(code)
     local saves, problem, facts = Decode(code)

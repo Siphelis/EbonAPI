@@ -1213,6 +1213,7 @@ EbonAPI:RegisterSkin("Magmathar", {
       inset = 3,
       trim = 0.07,
       tint = 0xFFFFFF,
+      medal = { size = 34, smallSize = 26, gap = 6, lineGap = 0, rise = -2, gainGap = 4, gainLift = 1, icon = 0.86, ringScale = 4 / 3, cell = 0.125, column = { ash = 0, shard = 1, essence = 2, artisan = 3 }, disc = { column = 7, row = 2, scale = 1.1 }, pulse = 0.8, glowAlpha = 0.9, amount = { font = "large", color = "text" }, caption = { font = "small", color = "muted" }, gain = { font = "small", color = "success" } },
       token = {
         gold = "caution",
         silver = "muted",
@@ -1653,7 +1654,8 @@ EbonAPI:RegisterSkin("Magmathar", {
       drop = -5,
     },
     bottom = {
-      height = 40,
+      height = 48,
+      wideHeight = 56,
       fill = "bgSoft",
       border = "borderDim",
       edge = 0,
@@ -1693,10 +1695,12 @@ EbonAPI:RegisterSkin("Magmathar", {
     dense = {
       pad = 4,
       gap = 4,
+      counterGap = 16,
       zoomMargin = 8,
       hubKey = "heading",
       centerIcon = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01",
       hubRing = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring",
+      nodeKeptTex = "Interface\\AddOns\\EbonAPI\\Media\\Octagon",
       nodeHaloTex = "Interface\\Buttons\\WHITE8x8",
       normalHaloTex = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring_glow",
       hubIcon = "Interface\\TargetingFrame\\UI-Classes-Circles",

@@ -1,10 +1,6 @@
 EbonAPI = EbonAPI or {}
 EbonAPI.QueueStrips = EbonAPI.QueueStrips or {}
 
--- The strips of the send queue window. activity: the Recent sends tab, one row per recipient with a strip of
--- 30 cells (10 s each, the last one is the current slice). Rows are a pool sized by the view, repainted only
--- when a value changed.
-
 local QueueStrips = EbonAPI.QueueStrips
 local QueueParts = EbonAPI.QueueParts
 local Palette = EbonAPI.Palette
@@ -138,11 +134,18 @@ local function newRow(self)
     r.hoverCell = nil
     r.fill:Hide()
     r:SetScript("OnUpdate", nil)
-    Bricks.hideTip()
     if self.opts.onLeave then
       pcall(self.opts.onLeave)
     end
   end)
+  EbonAPI.Tip.bind(row, {
+    key = function(r)
+      if not r.hoverCell then return nil end
+
+      return self:CellTip(r, r.hoverCell)
+    end,
+    fill = function(r, tooltip) Bricks.tipText(tooltip, self:CellTip(r, r.hoverCell)) end,
+  })
 
   return row
 end
@@ -610,7 +613,7 @@ function QueueStrips.activity(parent, opts)
     if offset < 0 or i < 1 or i > CELLS then
       if row.hoverCell then
         row.hoverCell = nil
-        Bricks.hideTip()
+        EbonAPI.Tip.refresh(row)
       end
 
       return
@@ -618,7 +621,7 @@ function QueueStrips.activity(parent, opts)
 
     if row.hoverCell ~= i then
       row.hoverCell = i
-      Bricks.tip(row, self:CellTip(row, i))
+      EbonAPI.Tip.refresh(row)
     end
   end
 

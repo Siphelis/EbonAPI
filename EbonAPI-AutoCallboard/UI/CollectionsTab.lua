@@ -394,16 +394,20 @@ local function GroupHeader(parent)
   })
 
   header.acbLeft, header.acbHeader = true, true
-  header:SetScript("OnEnter", function(self)
-    local body = string.format(L.LISTS_ROW_QUEST_COUNT_GROUP, self.acbCount or 0) .. "\n" .. L.COLLECTIONS_FOLD_HINT
+  EbonAPI.Tip.bind(header, {
+    key = function(self)
+      return tostring(self.acbText) .. "\n" .. (self.acbCount or 0) .. (self.acbGroup and "\n+" or "")
+    end,
+    fill = function(self, tooltip)
+      local body = string.format(L.LISTS_ROW_QUEST_COUNT_GROUP, self.acbCount or 0) .. "\n" .. L.COLLECTIONS_FOLD_HINT
 
-    if self.acbGroup then
-      body = body .. "\n" .. L.COLLECTIONS_GROUP_HINT
-    end
+      if self.acbGroup then
+        body = body .. "\n" .. L.COLLECTIONS_GROUP_HINT
+      end
 
-    Bricks.tip(self, self.acbText or "", body)
-  end)
-  header:SetScript("OnLeave", Bricks.hideTip)
+      Bricks.tipText(tooltip, self.acbText or "", body)
+    end,
+  })
 
   return header
 end
@@ -700,9 +704,9 @@ local function ContractCard(parent)
         Guarded(RT.ShowQuestContextMenu, element, element.acbQuest)
       end
     end,
-    tip = function(_, element)
+    tip = function(out, element)
       if element.acbQuest then
-        RT.AddQuestTooltipLines(element.acbQuest)
+        RT.AddQuestTooltipLines(out, element.acbQuest)
       end
     end,
   })

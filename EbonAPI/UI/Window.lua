@@ -1445,7 +1445,7 @@ local function railItem(rail)
   item:SetScript("OnEnter", function(self)
     self.hovered = true
     self:Refresh()
-    Bricks.tip(self, self.tipTitle)
+    Bricks.enterTip(self)
   end)
   item:SetScript("OnLeave", function(self)
     self.hovered = false
@@ -2253,7 +2253,7 @@ local function statusItem(parent, icon)
 
   item:SetScript("OnEnter", function(self)
     self.hover:Show()
-    Bricks.tip(self, self.tipTitle)
+    Bricks.enterTip(self)
   end)
   item:SetScript("OnLeave", function(self)
     self.hover:Hide()
@@ -2546,10 +2546,6 @@ function Window.toggleNav()
   return navHidden
 end
 
-function Window.isNavHidden()
-  return navHidden
-end
-
 function Window.control(name)
   return controls[name]
 end
@@ -2602,10 +2598,6 @@ function Window.shade()
   return shaded
 end
 
-function Window.isShaded()
-  return shaded
-end
-
 function Window.toggle()
   if Windows.anyShown() then
     Window.close()
@@ -2646,10 +2638,6 @@ end
 
 function Window.views()
   return views
-end
-
-function Window.pageWindow(owner, key)
-  return pageWindows[pageId(owner, key)]
 end
 
 function Window.searchWindow()

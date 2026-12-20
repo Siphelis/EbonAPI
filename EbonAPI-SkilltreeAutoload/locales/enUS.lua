@@ -162,6 +162,8 @@ NS.L = EbonAPI.Locale.register("SkillTreeAutoLoad", { enUS = {
     DENSE_CURRENCY_ESSENCE = "Soul Essence",
     DENSE_CURRENCY_ARTISAN = "Artisan Soul",
     DENSE_BALANCE_SERVER = "Server balance, pending purchases not included",
+    DENSE_GAIN = "+{n}",
+    DENSE_GAIN_TIP = "Earned during this expedition: +{n}",
     DENSE_PRESET_MARK = "Node of a preset",
     NOTICE_ERRORS = "Errors: %d",
 } })

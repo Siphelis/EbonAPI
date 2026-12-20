@@ -218,16 +218,13 @@ local function buildToggle(frame)
     setEnabled(self:GetChecked())
   end)
 
-  toggle:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(L.QUESTLOG_MULTI, 1, 1, 1)
-    GameTooltip:AddLine(L.QUESTLOG_MULTI_TIP, nil, nil, nil, true)
-    GameTooltip:Show()
-  end)
-
-  toggle:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-  end)
+  EbonAPI.Tip.bind(toggle, {
+    anchor = "ANCHOR_RIGHT",
+    fill = function(_, tooltip)
+      tooltip:SetText(L.QUESTLOG_MULTI, 1, 1, 1)
+      tooltip:AddLine(L.QUESTLOG_MULTI_TIP, nil, nil, nil, true)
+    end,
+  })
 end
 
 local function buildAbandon()

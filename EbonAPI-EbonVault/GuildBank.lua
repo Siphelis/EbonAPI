@@ -43,6 +43,7 @@ local view = "bank"
 local buying, editing = false, false
 local rise, shapeH, shapeFoot, shapeScale = 0, 0, 0, 1
 local wantAll = false
+local filters = { id = ID }
 
 local function enabled()
   return ns.Get(ID, "enabled") ~= false
@@ -309,13 +310,13 @@ local function updateSlot(button)
       button.vTex, button.vCount, button.vLocked, button.vLink, button.vTab = texture, count, locked, link, tab
       button.vEmpty = false
     end
-    button:SetSearchMatch(ns.Search.Matches(link, searchText))
+    button:SetSearchMatch(ns.Search.Matches(link, searchText) and ns.Filters.Matches(filters, link))
   elseif not button.vEmpty or button.vTab ~= tab then
     button:SetEmpty(ns.Get("global", "emptyTexture") ~= false)
     button.vTex, button.vCount, button.vLocked, button.vLink, button.vTab = nil, nil, nil, nil, tab
     button.vEmpty = true
-    button:SetSearchMatch(true)
   end
+  if not texture then button:SetSearchMatch(not ns.Filters.Active(filters)) end
   ns.Marks.ItemLevel(button, link, "guildbank")
 end
 
@@ -360,6 +361,8 @@ local function ensureBlock(k)
   return block
 end
 
+filters.refilter = updateAll
+
 local function sanitizeSelection()
   local fresh = ns.GuildSelection.New()
   local list = ns.GuildSelection.List(sel)
@@ -378,6 +381,22 @@ local function openAll()
   end
   if Sel.Count(fresh) == 0 then Sel.Single(fresh, currentTab()) end
   sel = fresh
+end
+
+local function textWidth(element)
+  return element:IsShown() and element.text:GetStringWidth() or 0
+end
+
+local function layoutFilters(room, width, y, inline)
+  ns.Filters.Layout(filters, inline and ns.Filters.Width() or width)
+  local bar = filters.filterBar
+  if view ~= "bank" then bar:Hide() end
+  bar:ClearAllPoints()
+  if inline then
+    bar:SetPoint("RIGHT", deposit, "LEFT", -room, 0)
+  else
+    bar:SetPoint("TOPLEFT", root, "TOPLEFT", pad(), -y)
+  end
 end
 
 local function layout()
@@ -403,10 +422,14 @@ local function layout()
   local line = max(deposit:GetHeight() or 22, 22)
   local moneyH = money:GetHeight() or 14
   local bottomH = GAP + max(line, moneyH + floor(GAP / 2) + (withdrawals:GetHeight() or moneyH)) + PAD
+  local filtered = view == "bank" and ns.Get(ID, "showFilters") == true
+  local beside = max(textWidth(money), textWidth(withdrawals)) + deposit:GetWidth() + withdraw:GetWidth() + PAD * 2 + GAP
+  local needed = beside + ns.Filters.Width()
+  local filterH = filtered and width < needed and ns.Filters.Height() + GAP or 0
   local scale = window:GetEffectiveScale()
   local unit = UIParent:GetEffectiveScale() / (scale > 0 and scale or 1)
   local roomW = UIParent:GetWidth() * unit - PAD * 2
-  local roomH = UIParent:GetHeight() * unit - y - bottomH - footH
+  local roomH = UIParent:GetHeight() * unit - y - bottomH - filterH - footH
   local mode = ns.GuildSelection.Layout(ns.Get(ID, "layout"))
   local cols, rows = ns.GuildSelection.Grid(mode, max(count, 1), width, blockH, GAP, roomW, roomH)
   local zoneW, zoneH = ns.GuildSelection.Size(width, blockH, GAP, cols, rows)
@@ -448,8 +471,12 @@ local function layout()
     ns.GuildLog.Hide()
   end
   width = zoneW
-  local height = y + zoneH + bottomH
+  local inline = width >= needed
+  if inline then filterH = 0 end
+  local height = y + zoneH + filterH + bottomH
   y = y + zoneH + GAP
+  layoutFilters(PAD, width, y, inline)
+  y = y + filterH
   money:ClearAllPoints()
   money:SetPoint("TOPLEFT", root, "TOPLEFT", PAD, -y)
   withdrawals:ClearAllPoints()
@@ -729,6 +756,8 @@ local function build()
     end,
   })
 
+  ns.Filters.Attach(filters, window, root)
+
   driver = CreateFrame("Frame")
 
   window:HookScript("OnShow", function()
@@ -767,7 +796,8 @@ local function build()
       end
     end
     if key == "scale" or key == "alpha" or key == "showMoney" then applyView() end
-    if key == "spacing" or key == "layout" or key == "scale" then layout() end
+    if key == "spacing" or key == "layout" or key == "scale" or key == "showFilters" then layout() end
+    if key == "showFilters" then updateAll() end
     if key == "enabled" and not enabled() then
       isOpen = false
       window:Hide()

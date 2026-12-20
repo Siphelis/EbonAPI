@@ -478,15 +478,9 @@ function QueueCells.build(parent, opts)
         .. "\n" .. format(word("QUEUEVIEW_CELL_AGE"), QueueParts.seconds(info.age)) .. "\n" .. when
   end
 
-  function frame:CounterTip()
-    return tip.title, tip.body
-  end
-
   local function hideTip()
     frame.tipShown = nil
-    if GameTooltip then
-      GameTooltip:Hide()
-    end
+    Bricks.hideTip()
   end
 
   local function leave()
@@ -580,27 +574,6 @@ function QueueCells.build(parent, opts)
       opts.onPick(info.who)
     end
   end)
-
-  function frame:CellState(i)
-    local cell = self.cells[i]
-    if not cell or not sig[i] then
-      return nil
-    end
-
-    local code = sig[i]
-    local go = code > 0 and ((code - 1) % 10) >= 4
-    local level = code > 0 and floor((code - 1) / 10) or nil
-    local key = "borderDim"
-    if code > 0 then
-      key = go and "text" or (level == 2 and "danger" or (level == 1 and "caution" or "focus"))
-    end
-
-    return {
-      empty = code == 0, key = key, level = level, go = go, held = heldOf(code) or false,
-      dim = alpha[i] ~= nil and alpha[i] % 2 == 1, hi = alpha[i] ~= nil and alpha[i] >= 2, row = rowOf[i], part = partOf[i],
-      lane = rowOf[i] and state.rows and state.rows[rowOf[i]] and state.rows[rowOf[i]].lane or nil,
-    }
-  end
 
   layout(max(1, floor(num(opts.capacity or 500))))
   drawCounter(0, state.capacity, {})

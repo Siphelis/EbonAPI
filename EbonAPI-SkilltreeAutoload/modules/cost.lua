@@ -105,8 +105,6 @@ function Cost.Budgets()
         budgets.artisan = Spendable(pools.artisan)
     end
 
-    -- Achats en attente chez PE (déjà retirés de l'affichage de PE, pas des soldes serveur) :
-    -- nœuds de classe mis en attente, nœuds communs posés au-dessus de la sauvegarde serveur.
     local defs = NS.Core.GetNodeDefs()
     local classTree = ProjectEbonhold and ProjectEbonhold.ClassTree
     local pendingClass = classTree and type(classTree.pending) == "table" and classTree.pending

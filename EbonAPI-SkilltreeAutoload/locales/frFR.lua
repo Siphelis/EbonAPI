@@ -163,6 +163,8 @@ L.DENSE_CURRENCY_SHARD = "Éclats d'âme"
 L.DENSE_CURRENCY_ESSENCE = "Essence d'âme"
 L.DENSE_CURRENCY_ARTISAN = "Âme d'artisan"
 L.DENSE_BALANCE_SERVER = "Solde du serveur, achats en attente non inclus"
+L.DENSE_GAIN = "+{n}"
+L.DENSE_GAIN_TIP = "Gagné pendant cette expédition : +{n}"
 L.DENSE_PRESET_MARK = "Nœud d'un preset"
 L.NOTICE_ERRORS = "Erreurs : %d"
 

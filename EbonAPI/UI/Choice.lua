@@ -103,7 +103,6 @@ function BOX:Paint(chip)
     key(shape, "border", reached))
   chip.selected = selected
 
-  -- Same pair as the selected state of a Bricks button (fill "selected", text "selectedText").
   local ink = selected and "selectedText" or "text"
 
   if reached then
@@ -197,7 +196,6 @@ function BOX:Fill()
   end
 end
 
--- Slack added to the measured text, in pixels, in case the font draws a little wider than it measures.
 local SLACK = 2
 
 function BOX:Icon()
@@ -205,7 +203,6 @@ function BOX:Icon()
 end
 
 function BOX:Natural(chip, item, pad)
-  -- A label that was given a width earlier measures only its wrapped line: free it before measuring.
   chip.label:SetWidth(0)
 
   local width = math.ceil(chip.label:GetStringWidth()) + 2 * pad + SLACK
@@ -278,7 +275,6 @@ function BOX:Relayout()
   local needed = total + gap * (count - 1)
 
   if shape == "segment" then
-    -- Equal segments, each as wide as the widest label needs: the need wins over the width asked for.
     local widest = 0
 
     for index = 1, count do

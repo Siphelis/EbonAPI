@@ -337,10 +337,6 @@ local function classify(name)
   return classifyPlain(file)
 end
 
-function IconPicker.Classify(name)
-  return classify(name)
-end
-
 local function partCount(group, entry)
   if group ~= GROUP_TORMENT then
     return 1
