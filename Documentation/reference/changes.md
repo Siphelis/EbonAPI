@@ -8,6 +8,7 @@ EbonAPI follows the ProjectEbonhold client of 2026-10-13.
 
 ### Recent additions
 
+- 20/12/2026: EbonBuilds rates the echoes from the players of the same specialization, weighs their rarity and no longer gives five stars by default. The automation reads the same stars, and takes the wishes of the **Reset build** window first. See [EbonBuilds: the automation](../modules/ebonbuilds.md#the-automation).
 - 20/12/2026: `api:ForgetShared(name)` erases the text of one of your datasets and keeps its key, without any exchange. EbonBuilds uses it to erase the builds shared in a previous format. See [Sharing: retiring a dataset](../guides/sharing.md#retiring-a-dataset).
 - 20/12/2026: EbonBuilds empties the saved data of its older version once it has been taken over, and no longer keeps a second copy of the states of the shared builds: at login it only reads the packets that changed while it was off. See [EbonBuilds: saved data](../modules/ebonbuilds.md#saved-data).
 - 20/12/2026: `ClientData.CreatureName(npc)` gives the name of a creature the client has already met. `ClientData.ZoneName` now answers while the world map is open, once the zones have been read on the account. See [Client data](client-data.md).

@@ -37,13 +37,15 @@ It lists the live loadouts your character has on the server.
 
 While you look at your active build, the header has a **Reset build** button. It forgets the echoes you own that you neither armed for the hunt nor have in your targeted build, so that you can search again. It costs 1 orb per echo forgotten. A window lists the **Echoes forgotten**, the **Echoes kept** and the cost before you confirm. Locked echoes are never forgotten.
 
+The same window shows your **Wished build**, which you can change on the spot among your favorites, and its **Wished Echoes**: the ones you still miss. Click the ones you want first; the automation takes them before anything else. The priorities belong to the character and are cleared when you change the wished build. An echo that cannot be offered to you, because its tome is not discovered or is disabled, is dimmed and its tooltip says why.
+
 ### Stars
 
 An echo you point at in the journal shows **Interest for** your class, from zero to five stars, and the echoes it **goes well with**. The cards of an offer carry the same stars, and so do the builds of the **Player builds** tab.
 
-- Echoes are ranked by their score in the common matrix (see below) among the echoes that the builds of your class hold, in five equal groups.
+- Echoes are ranked by their score in the common matrix (see below) among the echoes that the players of your specialization hold, each rarity on its own, in five equal groups. No echo gets its stars by default.
 - An echo that at least half of the ban lists refuse gets zero stars.
-- An echo of your specialization, or reserved to your class and of the family of your role, gets five stars.
+- When fewer than five players of your specialization are known, the shared echoes are ranked on the whole class, and the echoes reserved to your class show no stars.
 - A build is ranked by the average score of its echoes, among the builds known for its class.
 
 ## Priorities
@@ -68,14 +70,14 @@ Click an echo in the grid, then set its **Weight**, from 0 to 116. **Default val
 | **Score source** | **Common matrix**: what other players run and refuse. **Weights**: your own weights only | Common matrix |
 | **Banish mode** | when every card is on your ban list: the best score, or one at random | best score |
 | **Protected families** | echoes of these families are never banished | none |
-| **Ban below** | banish a card whose score is lower | -2, or 20 % |
-| **Reroll below** | reroll when the offer is worth less | 0, or 120 % |
-| **Reroll guard** | never reroll when a card reaches this score | 0, or 90 % |
-| **Freeze above** | freeze a card that scores more, when two cards or more do | 2, or 80 % |
+| **Ban below** | banish a card whose score is lower | see [the automation](#the-automation), or 20 % |
+| **Reroll below** | reroll when the offer is worth less | see below, or 120 % |
+| **Reroll guard** | never reroll when a card reaches this score | see below, or 90 % |
+| **Freeze above** | freeze the second best card when it scores more | four stars, or 80 % |
 | **Weight factor** | how much your weights count next to the matrix | 1 |
 | **Banned Echoes** | the echoes always banished. **Ban** adds the echo selected in the grid | empty |
 
-The first default is for the common matrix, the second for the weights. The percentages compare with the best echo your build can get. **Weight factor** exists with the common matrix only.
+The first default is for the common matrix, the second for the weights. With the common matrix, the defaults follow the stars, so they adapt to your class and specialization; the sliders show the score they stand for today. Moving a slider sets your own value, and **Restore the recommended thresholds** goes back to the stars. The percentages compare with the best echo your build can get. **Weight factor** exists with the common matrix only.
 
 ### Wishes
 
@@ -89,13 +91,15 @@ For the whole account, from 0.1 to 3 seconds: **Action delay**, the pause before
 
 At each offer of the run, EbonBuilds scores the cards and does the first of these that applies, with the charges of the run:
 
-1. The souvenir of a finished build is taken when its score is good enough, and declined otherwise.
+1. The souvenir of a finished build is taken when it has three stars or more, or when you wish for it, and declined otherwise.
 2. An echo locked in your build is taken.
-3. An echo your targeted build still needs is taken. When the offer has two, one is frozen first.
-4. A card is banished: one your targeted build avoids, one on your ban list, one your class cannot take, then one under **Ban below**. With the common matrix, an echo that no build of your class holds and that has no weight counts as one your class cannot take.
-5. The offer is rerolled.
-6. A card is frozen.
-7. The best card is taken.
+3. An echo you wish for is taken. The priorities of the **Reset build** window come first, then the echoes armed for the hunt, then the other echoes your wished build still needs. The same echo in another rarity counts as long as you miss it. When the offer has two, the other one is frozen first.
+4. A card you never want is banished: one your wished build avoids, one on your ban list, one your class cannot take. With the common matrix, an echo that no build of your specialization holds and that has no weight counts as one your class cannot take.
+5. The offer is rerolled when no card has more than two stars and one card at most has the family of your role. It never is when a card is frozen or kept from the previous offer, nor on an offer bought with an orb.
+6. A card with one star is banished when no card has more than two.
+7. The best card is taken. An echo of the family of your specialization counts for 3 points more. Before that, the second best card is frozen when it has four stars or more: one card per offer, and never on the last one.
+
+At level 10, the first echo sets the specialization of your echoes. EbonBuilds takes the one of your active build, otherwise the one of your talents. Without either, it leaves the choice to you and says so.
 
 If the server refuses the action, EbonBuilds tries the next one. When nothing is left, the offer shows on screen and the choice is yours.
 
@@ -103,16 +107,17 @@ A notification at the top of the screen shows each decision, the cards with thei
 
 The automation holds back:
 
-- while the **Hunt** switch is on or a hunt is running: every pick is yours;
-- when the build has **Automation** off.
+- while the **Hunt** switch is on with at least one echo armed, while a hunt is running, and on the offer where it found an echo: these picks are yours;
+- at level 10, without an active build and without any talent point;
+- when **Automation** is off for the character.
 
 Without a build, it plays with the default settings above.
 
 ### The common matrix
 
-The matrix rates an echo from the builds of your class that EbonAPI shares between players. It averages the builds of each player, then gives more weight to the builds close to the echoes you own in this run. When few builds are known, the score moves toward the average of the class for that rarity.
+The matrix rates an echo from the builds of your class and specialization that EbonAPI shares between players. A build that holds an echo removed from the game is left out. It averages the builds of each player, then gives more weight to the builds close to the echoes you own in this run. When few builds are known, the score moves toward the average share.
 
-The score is `3 × share of builds that hold the echo − 5 × share of players who ban it`. Bans count from three ban lists up.
+The score is `3 × share of builds that hold the echo × rarity − 5 × share of players who ban it`, where rarity counts 1, 1.5, 2 or 2.5 from common to epic. Bans count from three ban lists up.
 
 ## Hunting an echo
 
