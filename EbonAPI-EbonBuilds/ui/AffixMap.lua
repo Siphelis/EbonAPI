@@ -8,7 +8,7 @@ local L = ns.L
 
 local sin, cos, asin, pi = math.sin, math.cos, math.asin, math.pi
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
-local sort, wipe = table.sort, wipe
+local sort, concat, format, wipe = table.sort, table.concat, string.format, wipe
 local GameTooltip, GetSpellInfo = GameTooltip, GetSpellInfo
 
 local PIN_SIZE = 34
@@ -30,16 +30,16 @@ local STONES = { MEETINGSTONE = true, MEETINGSTONE_RAID = true }
 local RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
 local DISC = "Interface\\Minimap\\UI-Minimap-Background"
 
-local AFFIXES = { key = "ebonapiAffixes", hidden = "hidden", text = "AFF_MAP_FILTER", groups = {} }
-local TOMES = { key = "ebonapiTomes", hidden = "hiddenTomes", text = "TOME_MAP_FILTER", groups = {} }
+local AFFIXES = { key = "ebonapiAffixes", hidden = "hidden", text = "AFF_MAP_FILTER", groups = {}, spots = {} }
+local TOMES = { key = "ebonapiTomes", hidden = "hiddenTomes", text = "TOME_MAP_FILTER", groups = {}, spots = {} }
 local KINDS = { AFFIXES, TOMES }
 local BY_KEY = { [AFFIXES.key] = AFFIXES, [TOMES.key] = TOMES }
 
 api:DB({ account = { affixMap = {} } })
 
-local hubs, fans, spots, missing, blocks, taken, near, xs, ys = {}, {}, {}, {}, {}, {}, {}, {}, {}
-local slots, takes, radii, listed = {}, {}, {}, {}
-local settings, hooked, dirty, lastKey, lastWidth, lastBlocks, opened, openedPin
+local hubs, fans, missing, blocks, taken, near, xs, ys = {}, {}, {}, {}, {}, {}, {}, {}
+local slots, takes, radii, listed, marks = {}, {}, {}, {}, {}
+local settings, hooked, dirty, lastKey, lastWidth, lastBlocks, lastSign, opened, openedPin
 local motion, progress, heading, travel, bend, pace
 local focus, beat, pulse, pulsed
 local blockCount = 0
@@ -355,8 +355,7 @@ local function join(members, r)
 end
 
 local function gather(kind)
-    sort(spots, byWeight)
-    local groups, count = kind.groups, 0
+    local spots, groups, count = kind.spots, kind.groups, 0
     for i = 1, #spots do
         local spot = spots[i]
         local group
@@ -467,13 +466,26 @@ local function listOf(kind, Loot)
 end
 
 local function locate(kind, Loot, file, continent, width, height)
-    local list = listOf(kind, Loot)
+    local list, spots = listOf(kind, Loot), kind.spots
     wipe(spots)
     for i = 1, #list do
         local r = list[i]
         local x, y = Loot.Point(r, file, continent)
         if x then spots[#spots + 1] = { x = x * width, y = y * height, r = r } end
     end
+    sort(spots, byWeight)
+end
+
+local function sign()
+    wipe(marks)
+    for i = 1, #KINDS do
+        local spots = KINDS[i].spots
+        for j = 1, #spots do
+            local spot = spots[j]
+            marks[#marks + 1] = format("%d:%s:%.0f:%.0f", i, spot.r.tome or spot.r.familyId, spot.x, spot.y)
+        end
+    end
+    return concat(marks, ";")
 end
 
 local function settle(kind, placed, width, height)
@@ -520,6 +532,23 @@ local function reveal(placed)
     end
 end
 
+local function reopen(placed, kind, loot, at, way)
+    for i = 1, placed do
+        local group = taken[i].group
+        local members = group.members
+        if group.kind == kind and #members > 1 then
+            for j = 1, #members do
+                if members[j].tome == loot.tome and members[j].familyId == loot.familyId then
+                    open(group, hubs[i])
+                    progress, heading = at, way
+                    if progress >= 1 and motion then motion:Hide() end
+                    return pose()
+                end
+            end
+        end
+    end
+end
+
 local function refresh()
     local frame = WorldMapDetailFrame
     local Loot = EbonAPI.AffixLoot
@@ -530,16 +559,24 @@ local function refresh()
     if level and level > 0 then file = file .. level end
     local width, height = frame:GetWidth(), frame:GetHeight()
     local found = readBlocks(width, height)
-    if not dirty and file == lastKey and width == lastWidth and found == lastBlocks then return end
-    dirty, lastKey, lastWidth, lastBlocks = false, file, width, found
+    local same = file == lastKey and width == lastWidth and found == lastBlocks
+    if not dirty and same then return end
+    local continent = GetCurrentMapZone() == 0 and GetCurrentMapContinent() > 0
+    for i = 1, #KINDS do locate(KINDS[i], Loot, file, continent, width, height) end
+    local signed = sign()
+    if dirty == "data" and same and signed == lastSign then
+        dirty = false
+        return
+    end
+    local kind, loot, at, way
+    if opened and file == lastKey then
+        kind, loot, at, way = opened.kind, opened.members[1], progress, heading
+    end
+    dirty, lastKey, lastWidth, lastBlocks, lastSign = false, file, width, found, signed
     still()
     close()
-    local continent = GetCurrentMapZone() == 0 and GetCurrentMapContinent() > 0
     local placed = 0
-    for i = 1, #KINDS do
-        locate(KINDS[i], Loot, file, continent, width, height)
-        placed = settle(KINDS[i], placed, width, height)
-    end
+    for i = 1, #KINDS do placed = settle(KINDS[i], placed, width, height) end
     local families = EbonAPI.Affixes.GetFamilies()
     local hubLevel = frame:GetFrameLevel() + HUB_LEVEL
     for i = 1, placed do
@@ -563,11 +600,20 @@ local function refresh()
         end
     end
     for i = placed + 1, #hubs do hubs[i]:Hide() end
-    if beat then reveal(placed) end
+    if beat then
+        reveal(placed)
+    elseif loot then
+        reopen(placed, kind, loot, at, way)
+    end
 end
 
 local function redraw()
     dirty = true
+    refresh()
+end
+
+local function update()
+    dirty = dirty or "data"
     refresh()
 end
 
@@ -626,8 +672,8 @@ ns.Start("AffixMap", function()
         and api:HookEbonhold("MapFilters", "Toggle", toggle)
     if not hooked or not WorldMapDetailFrame then return end
     api:OnEvent("WORLD_MAP_UPDATE", refresh)
-    api:On("AFFIX_LOOT_CHANGED", redraw)
-    api:On("SERVER_CATALOG", redraw)
+    api:On("AFFIX_LOOT_CHANGED", update)
+    api:On("SERVER_CATALOG", update)
     WorldMapDetailFrame:HookScript("OnShow", redraw)
     WorldMapDetailFrame:HookScript("OnHide", onHide)
 end)
