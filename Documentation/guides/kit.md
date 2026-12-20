@@ -5,8 +5,8 @@ Build your addon's own windows from ready-made elements. They take the look of t
 ## What it does
 
 - `api:Window` creates a window for your addon. The player moves it, and it opens at the same place next time.
-- 61 elements, from buttons to tables, go into a window, into a `group`, `panel`, `bar`, `grid` or tab page, or onto any frame of yours, such as the window of ProjectEbonhold's Hero's Call Board: its `card` and `cardHeader` look like the board's own rows and headers, and a `stack` lists them with the header of the group being read pinned at the top.
-- Every element follows the player's skin. Give an element a translation key (the name of one of your `api:Locale` texts) instead of a text, and it changes language with the player.
+- 62 elements, from buttons to tables, go into a window, into a `group`, `panel`, `bar`, `grid` or tab page, or onto any frame of yours, such as the window of ProjectEbonhold's Hero's Call Board: its `card` and `cardHeader` look like the board's own rows and headers, and a `stack` lists them with the header of the group being read pinned at the top.
+- Every element follows the player's skin. Give an element a translation key (the name of one of your `api:Locale` texts) instead of a text, and it shows in the player's language.
 - Dialogs, menus, notifications, keyboard shortcuts and drag and drop are ready to use.
 - Secure elements cast spells, use items and run macros; EbonAPI applies the combat rules of the game for you.
 
@@ -45,7 +45,7 @@ api:On("READY", function()
 end)
 ```
 
-The window has a title bar with a close button, keeps its position between sessions, and closes with **Esc**. Its title and its button change language with the player.
+The window has a title bar with a close button, keeps its position between sessions, and closes with **Esc**. Its title and its button are in the player's language.
 
 ## How it works
 
@@ -90,6 +90,7 @@ local win = api:Window(id, fields)
 | `subtitle` | | a second, smaller line under the title: a text, or a function that returns it, read at every refresh; an empty text hides it. While it shows, the title moves up by half its height, so the two lines stay centred in the title bar |
 | `version` | `false` | `true` writes EbonAPI's version number after the title, in small text (skin parameters `kit.version.*`); when the skin centres the title, the number goes to the end of the title bar away from the close button |
 | `search` | | a search field in the title bar, see [Search in the title bar](#search-in-the-title-bar) |
+| `portrait` | `false` | `true` puts the player's round portrait, the one of ProjectEbonhold's bag window, at the end of the title bar away from the close button; a click on it opens the character window. The title and the search magnifier move over to leave it room. Nothing shows when ProjectEbonhold's bag window is not there. Size: skin parameters `kit.portrait.*`. Not the same as `matter = "portrait"` |
 | `matter` | | `"wood"` draws the window in the skin's wood frame (`border.wood.*`) instead of its large frame. `"portrait"` draws it as a game window with a round portrait in the top left corner, under a skin that uses the game's own art (`art.game`, as Azeroth does); the content then sits inside the margins of that art. Under the other skins, a `"portrait"` window is a normal window |
 | `groundAlpha` | | a number above 0 and up to 1, or a function that returns one, read at every refresh: the background of the window becomes a plain fill of its colour at that opacity (`1` is opaque); the border stays. When the function returns anything else, the usual background comes back |
 | `flushHead` | `false` | `true`: while the title bar shows nothing (no title text, no close button, no badge, no header button), the content starts at the top of the window instead of under the title bar; it moves under the bar at the refresh where one of them shows |
@@ -97,7 +98,7 @@ local win = api:Window(id, fields)
 | `attach` | | keeps the window against another frame, see [Attaching to another frame](#attaching-to-another-frame) |
 | `close` | `true` | `false` builds the title bar without a close button: the window has no `close` and only `Hide` closes it |
 | `header` | `true` | a title bar with a close button; `false` gives a bare window |
-| `buttons` | | a list of extra header buttons, each with the fields of a `button`, or of an `icon` when it has `icon` |
+| `buttons` | | a list of extra header buttons, each with the fields of a `button`, or of an `icon` when it has `icon`; `kind = "medal"` makes it a [medal](../reference/elements.md#medal) as high as the title bar |
 | `layout` | `"VERTICAL"` | how the elements are placed, see [Layouts](#layouts) |
 | `spacing`, `columns`, `wrap` | the skin's for `spacing` and `columns`; for `wrap`, the `width` of the container minus its padding on both sides, or the skin's 320 when it has no `width` | the gap between elements, the columns of `GRID`, the width where `FLOW` goes to the next line |
 | `padding` | the skin's | the margin inside the window |
@@ -109,9 +110,11 @@ local win = api:Window(id, fields)
 | `shown` | `true` without header, `false` with | shows the window at once; a window with a header stays hidden until `win:Open()` |
 | `hidden` | | `true`, or a function that returns it, hides the window at every refresh; `false` never shows a window the player closed |
 | `escape` | the value of `header` | **Esc** closes the window |
+| `onResize` | | gives the window a resize grip in its bottom right corner, see [Resize grip](#resize-grip) |
+| `onResized` | | called when the player lets go of the resize grip |
 | `scroll` | `"NONE"` | see [Scrolling](#scrolling) |
 
-`subtitle`, `version`, `search` and `flushHead` act only on a window with a title bar.
+`subtitle`, `version`, `search`, `portrait` and `flushHead` act only on a window with a title bar.
 
 | Method | Effect |
 | --- | --- |
@@ -131,6 +134,24 @@ local win = api:Window(id, fields)
 `win.body` is the frame that holds the elements. With a header, `win.head` is the title bar, `win.title` its text, `win.close` the close button and `win.headButtons` the list of your extra header buttons. A bare window has none of these but `win.body`. Your header buttons are refreshed once per refresh. A skin can leave the close button out (`header.close.show`) or move it (`header.close.y`); the header buttons then start at the edge of the header.
 
 The position of each window is saved for the account, and the window opens there next time. When the player ticks **Lock positions** under **Esc → EbonAPI → Appearance → Layout**, no window moves.
+
+#### Resize grip
+
+```lua
+local win = api:Window("bag", {
+  text = "Bag",
+  onResize = function(window, dx, dy) previewSize(dx, dy) end,
+  onResized = function(window) saveSize() end,
+})
+```
+
+A window with `onResize` gets a small grip in its bottom right corner. The Kit does not change the size itself: it tells you how far the player pulled, and you decide what that means, such as one more column for each 34 pixels.
+
+- `onResize(window, dx, dy)` is called while the player drags the grip, only when the mouse moved. `dx` and `dy` are the pixels pulled since the press, not since the last call. A positive value makes the window larger.
+- One drag changes one direction: the first pixels decide between the width and the height, and the other value stays at 0 until the player lets go.
+- `onResized(window)` is called once when the player lets go, or when the window closes during the drag.
+- During the drag, the top edge stays in place, with the left edge when the player pulls sideways and the right edge when the player pulls up or down. A window attached to another frame gets its own points back when the player lets go, before `onResized`.
+- The grip hides while the window is shaded. Its look comes from the skin parameters `kit.grip.*`.
 
 #### Layouts
 
@@ -212,7 +233,7 @@ local label = api:Create("text", MyAddonFrame, { key = "READY" })
 
 - `container:Add(kind, fields)` adds an element to a window, a `group`, a `panel`, a `bar`, a `grid` or a tab page, and places it. These are the containers.
 - `api:Create(kind, parent, fields)` creates an element on any frame. You place it, with `point` or with the frame's own methods. When `parent` is a Kit container, it behaves like `Add`.
-- `api:Elements()` lists the kinds, 61 today. Each one is described in [Elements](../reference/elements.md).
+- `api:Elements()` lists the kinds, 62 today. Each one is described in [Elements](../reference/elements.md).
 
 The Kit also ships nine ready-made pieces for build and echo windows: echo tile, affix tile, affix slot, check box, weight row, code box, build card, build row and rail disc. Like the other elements, you create them with `api:Create` on any frame and place them yourself, and they draw the same way under every skin. Their fields are described in [Pieces](../reference/elements.md#pieces).
 
@@ -245,7 +266,7 @@ Any other `role` raises `EbonAPI: EchoMark.set: role expects want, drop or nil, 
 | `width`, `height` | a fixed size |
 | `point` | `{ point, relativeTo, relativePoint, x, y }`; used when you create the element with `api:Create` on your own frame, or in a container whose layout is `NONE`; the other layouts place the element themselves |
 
-`onClick` and `shortcut` belong to 13 kinds: `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`. `menu` belongs to 8 of them, where a right-click opens it: `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card` and `cardHeader`; and to `list`, `tree` and `table`, whose rows open it. Any other kind refuses these fields. An `echoTile`, an `itemCell` or a `railDisc` opens a menu through its `onClick`: when `mouseButton` is `"RightButton"`, call `api:OpenMenu(items)`, see [Menus](#menus). Most kinds call `onClick` as below; `emblem` and `tabs` give other arguments, listed in their section of [Elements](../reference/elements.md). The elements that hold a value (`toggle`, `range`, `select`, `color`, `input`) report changes through `onChange` instead. (`link` works on every kind.)
+`onClick` and `shortcut` belong to 14 kinds: `button`, `secure`, `icon`, `slot`, `round`, `medal`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`. `menu` belongs to 8 of them, where a right-click opens it: `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card` and `cardHeader`; and to `list`, `tree` and `table`, whose rows open it. Any other kind refuses these fields. An `echoTile`, an `itemCell` or a `railDisc` opens a menu through its `onClick`: when `mouseButton` is `"RightButton"`, call `api:OpenMenu(items)`, see [Menus](#menus). Most kinds call `onClick` as below; `emblem` and `tabs` give other arguments, listed in their section of [Elements](../reference/elements.md). The elements that hold a value (`toggle`, `range`, `select`, `color`, `input`) report changes through `onChange` instead. (`link` works on every kind.)
 
 | Field | Effect |
 | --- | --- |
@@ -479,7 +500,7 @@ These are raised as written, with your addon's name in place of `MyAddon`:
 - `EbonAPI: MyAddon: api:Window expects an id of letters, digits or _, got <id>`, and the same text with `api:SetShortcut`.
 - `EbonAPI: MyAddon: api:Window expects a table, got <type>`
 - `EbonAPI: MyAddon: scroll expects NONE, VERTICAL, HORIZONTAL or BOTH, got <value>`
-- `EbonAPI: MyAddon: unknown element "<kind>" (known: <the 61 kinds>)`
+- `EbonAPI: MyAddon: unknown element "<kind>" (known: <the 62 kinds>)`
 - `EbonAPI: MyAddon: element "<kind>" expects a table, got <type>`
 - `EbonAPI: MyAddon: a secure element cannot be created during combat`
 - `EbonAPI: MyAddon: SetOrientation expects VERTICAL, HORIZONTAL, GRID, FLOW or NONE, got <value>`
@@ -519,7 +540,7 @@ All of them are listed in [Errors](../reference/errors.md#kit).
 | | Value |
 | --- | --- |
 | Window and shortcut ids | letters, digits and `_` |
-| Element kinds | the 61 that `api:Elements()` lists, described in [Elements](../reference/elements.md) |
+| Element kinds | the 62 that `api:Elements()` lists, described in [Elements](../reference/elements.md) |
 | `layout` | `VERTICAL`, `HORIZONTAL`, `GRID`, `FLOW`, `NONE` |
 | `move` | `ALWAYS`, `SHIFT`, `HANDLE`, `NONE` |
 | `combat` | `HIDE`, `FADE` |
@@ -530,7 +551,7 @@ All of them are listed in [Errors](../reference/errors.md#kit).
 Sizes, gaps and colors come from the player's skin: see [Skin parameters](../reference/skin-parameters.md#kit).
 
 !!! tip "🎮 Try it"
-    Open the window of the quick example, then pick another **Skin** under **Esc → EbonAPI → Appearance** and press **Reload the interface**: your window takes the new look. Change **Language** on the **General** page: its title and its button follow at once.
+    Open the window of the quick example, then pick another **Skin** under **Esc → EbonAPI → Appearance** and press **Reload the interface**: your window takes the new look.
 
 ## See also
 

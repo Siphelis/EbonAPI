@@ -17,7 +17,7 @@ This is the static database of all echoes. It is not the discovered-echo catalog
 
 ## Entry shape
 
-Entries are the ones of PE (`perks_data.lua:11-21`, where PE documents each field); EbonAPI hands them over unchanged.
+Entries are the ones of PE (`perks_data.lua`, where PE documents each field); EbonAPI hands them over unchanged.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

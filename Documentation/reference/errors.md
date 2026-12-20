@@ -14,8 +14,8 @@ Some problems are not raised. EbonAPI reports them to the same error display and
 | --- | --- |
 | `EbonAPI:NewAddon expects a non-empty addon name, got nil` | pass your addon name as a string |
 | `EbonAPI:NewAddon: addon name "My Addon" must be 1 to 32 letters, digits or "_"` | remove spaces and punctuation, shorten the name |
-| `EbonAPI:NewAddon: "MyAddon": the fourth argument must be a table (icon, updates, url, version), got string` | pass the connection options as a table, or leave the fourth argument out |
-| `EbonAPI:NewAddon: "MyAddon": unknown connection option "link" (known: icon, updates, url, version)` | use one of the options listed |
+| `EbonAPI:NewAddon: "MyAddon": the fourth argument must be a table (globals, icon, updates, url, version), got string` | pass the connection options as a table, or leave the fourth argument out |
+| `EbonAPI:NewAddon: "MyAddon": unknown connection option "link" (known: globals, icon, updates, url, version)` | use one of the options listed |
 | `EbonAPI:NewAddon: "MyAddon": connection option "url" expects a non-empty text, got number` | give `icon`, `url` and `version` as texts; an empty text is refused too, and the message then ends with `got an empty text` |
 | `EbonAPI:NewAddon: "MyAddon": the required major version must be a number, got string` | pass the second and third arguments as numbers, or leave them out; the message says `minor` for the third |
 | `EbonAPI:NewAddon: "MyAddon": connection option "updates" expects a boolean, got string` | pass `true` or `false` |
@@ -86,7 +86,7 @@ Not raised: when the game's own function that opens or copies the link fails, th
 | `EbonAPI: MyAddon: the options table must be a group (type = "group")` | wrap your options in a root group with `args` |
 | `EbonAPI: MyAddon: option "general" must be a table, got string` | every entry of `args` is a table |
 | `EbonAPI: MyAddon: option "general" (group) needs an args table` | give every group an `args` table |
-| `EbonAPI: MyAddon: option "general.volume" has an unknown type "slider" (known: color, description, execute, group, header, input, range, select, toggle)` | use one of the types listed |
+| `EbonAPI: MyAddon: option "general.volume" has an unknown type "slider" (known: color, description, execute, frame, group, header, input, range, select, toggle)` | use one of the types listed |
 | `EbonAPI: MyAddon: option "general.volume" needs a name (string or function), got nil` | give every option a `name` |
 | `EbonAPI: MyAddon: option "sounds" (toggle) needs get and set, on itself or on a parent group` | add `get` and `set` to the option or to a group above it |
 | `EbonAPI: MyAddon: option "general.volume" (range) needs numeric min and max, with min below max` | give `min` and `max` |
@@ -94,11 +94,11 @@ Not raised: when the game's own function that opens or copies the link fails, th
 | `EbonAPI: MyAddon: option "mode" (select) sorting must be a table or a function, got string` | give `sorting` a list of keys, or a function that returns one |
 | `EbonAPI: MyAddon: option "reset" (execute) needs a func, on itself or on a parent group` | give `func` |
 | `EbonAPI: MyAddon: option "sounds" width must be "half", "normal", "double", "full" or a number, got huge` | use one of the widths listed |
-| `EbonAPI: MyAddon: option "list.up" (execute) arrow must be "UP" or "DOWN", got LEFT` | use `"UP"` or `"DOWN"`, or leave `arrow` out for a button with its name |
-| `EbonAPI: MyAddon: option "list" (group) columns must be a whole number of 1 or more, got 0` | give the number of columns of the grid, or leave `columns` out |
-| `EbonAPI: MyAddon: option "list" (group) align must be "LEFT" or "CENTER", got RIGHT` | use `"LEFT"` or `"CENTER"` |
-| `EbonAPI: MyAddon: option "list" (group) align places a grid, it needs columns` | give `columns`, or leave `align` out |
-| `EbonAPI: MyAddon: option "list" (group) has columns, its option "intro" (description) cannot sit in a cell` | move headers, descriptions, titled boxes and multiline inputs out of the grid; the message names `header`, `description`, `titled box` or `multiline input` |
+| `EbonAPI: MyAddon: option "list" columns must be a positive integer, got 0` | give the number of columns of the grid, or leave `columns` out |
+| `EbonAPI: MyAddon: option "sounds" (toggle) columns is only for a group or a page` | move `columns` to the group that holds the option |
+| `EbonAPI: MyAddon: option "sounds" column must be 1 or 2, got 3` | a page has two columns at most |
+| `EbonAPI: MyAddon: option "sounds" indent must be a positive integer, got 0` | give `indent` a whole number from 1 up, or leave it out |
+| `EbonAPI: MyAddon: option "sounds" dock must be "bottom" or "center", got top` | use one of the two values; a group takes no `dock` |
 | `EbonAPI: MyAddon: option "sounds" get must be a function or a method name, got number` | pass a function, or the name of a method of `handler`; the same message exists for `set`, `func`, `disabled`, `hidden` and `values` |
 | `EbonAPI: MyAddon: option "sounds" desc must be a string or a function, got number` | give `desc` a text or a function |
 | `EbonAPI: MyAddon: option "sounds" order must be a number or a function, got string` | give `order` a number or a function |
@@ -130,7 +130,7 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: range expects min lower than max, got min 5 and max 1` | give a `range` a `min` lower than its `max` |
 | `EbonAPI: MyAddon: tip expects a string or a function, got 5` | `tip` and `link` are texts or functions |
 | `EbonAPI: MyAddon: tipKey expects a string, got 5` | give `tipKey` the key of a text of your addon, as a string |
-| `EbonAPI: MyAddon: color expects a palette color, got red (known: bg, bgSoft, ...)` | give `color` the name of a palette color; the message lists all 34 |
+| `EbonAPI: MyAddon: color expects a palette color, got red (known: bg, bgSoft, ...)` | give `color` the name of a palette color; the message lists all 41 |
 | `EbonAPI: MyAddon: badge expects take, daily, active, dailyActive or ready, got x` | give a `card` a `badge` of one of the five values, a function that returns one, or `nil` for none; see [Elements: card](elements.md#card) |
 | `EbonAPI: MyAddon: onClick expects a function, got 5` | every field that starts with `on` and a capital letter, and `preClick`, is a function |
 | `EbonAPI: MyAddon: element "heading" does not handle onClick` | `onClick` and `shortcut` belong to `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`; `menu` to `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `list`, `tree` and `table`. On an `echoTile`, an `itemCell` or a `railDisc`, open the menu from `onClick` with `api:OpenMenu(items)` |
@@ -149,7 +149,7 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: api:Dialog expects a table, got string` | pass the dialog's fields as a table; for a yes or no question, `api:Confirm(text, onYes, onNo)` takes plain arguments |
 | `EbonAPI: MyAddon: api:Dialog choices expects tables with text and value, got x at 1` | make every choice a table with `text` and `value`; the message gives the position of the bad one |
 | `EbonAPI: MyAddon: api:Notify expects a table, got string` | pass the options as a table, or leave the second argument out |
-| `EbonAPI: MyAddon: unknown element "slider" (known: affixSlot, affixTile, arrow, band, bar, bare, boardpaper, boardtravel, buildCard, buildRow, button, card, cardHeader, chart, checkBox, choice, codeBox, color, counter, echoTile, emblem, grid, group, handle, heading, icon, input, list, miniview, model, panel, pill, portrait, progress, railDisc, range, round, saves, secure, select, shortcut, slot, stack, stacked, status, table, tabs, text, tile, timer, tipcard, toggle, tree, treemap, weightRow, zoom)` | use one of the elements listed; `api:Elements()` returns the same list |
+| `EbonAPI: MyAddon: unknown element "slider" (known: affixSlot, affixTile, arrow, band, bar, bare, boardpaper, boardtravel, buildCard, buildRow, button, card, cardHeader, chart, checkBox, choice, codeBox, color, counter, echoTile, emblem, grid, group, handle, heading, icon, iconTabs, input, itemCell, itemSlot, list, medal, miniview, model, panel, pill, portrait, progress, railDisc, range, round, saves, secure, select, shortcut, slot, stack, stacked, status, swatch, tabRow, table, tabs, text, tile, timer, tipcard, toggle, tree, treemap, weightRow, zoom)` | use one of the elements listed; `api:Elements()` returns the same list |
 | `EbonAPI: MyAddon: stack expects kinds, a table of functions that build an element` | give the `stack` its `kinds`: `{ card = function(parent) ... end }` |
 | `EbonAPI: MyAddon: SetItems: item 3 needs a key and a kind` | each item of a `stack` has a `key`, unique, and a `kind` of its `kinds` |
 | `EbonAPI: MyAddon: SetItems: item 4 has the key of item 2` | give each item of a `stack` its own key |
@@ -157,7 +157,7 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: stack item kind "x" is not in kinds` | add the kind to `kinds`, or give the item a kind it has |
 | `EbonAPI: MyAddon: element "button" expects a table, got string` | pass the element's fields as a table, or nothing |
 | `EbonAPI: MyAddon: a secure element cannot be created during combat` | create `secure` elements, and `icon` elements with a `spell`, `item` or `macro`, out of combat; `api:AfterCombat(fn)` runs `fn` once the fight is over |
-| `EbonAPI: MyAddon: list item color "red" is not a palette color (known: bg, bgSoft, card, border, borderDim, button, buttonBorder, buttonHover, buttonDisabledBorder, buttonText, buttonDisabledText, checkbox, checkboxBorder, checked, thumb, selected, selectedText, text, muted, title, heading, menu, shadow, focus, buttonHoverFill, rowHover, headerBg, navBg, pageBg, footerBg, menuBg, success, active, danger, meta)` | give `color` one of the names listed, or leave it out; the error comes when you pass the items, to the element or to `SetItems` or `SetNodes`, and nothing is stored |
+| `EbonAPI: MyAddon: list item color "red" is not a palette color (known: bg, bgSoft, card, border, borderDim, button, buttonBorder, buttonHover, buttonDisabledBorder, buttonText, buttonDisabledText, checkbox, checkboxBorder, checked, thumb, selected, selectedText, text, muted, title, heading, menu, shadow, focus, buttonHoverFill, rowHover, headerBg, navBg, pageBg, footerBg, menuBg, success, danger, caution, well, frameFill, frameInk, readInk, readTitle, woodFill, panelFill)` | give `color` one of the names listed, or leave it out; the error comes when you pass the items, to the element or to `SetItems` or `SetNodes`, and nothing is stored |
 | `EbonAPI: MyAddon: list item tag expects a text or a number, got table` | give `tag` a short text or a number, or leave it out |
 | `EbonAPI: MyAddon: list item tagColor "red" is not a palette color (known: ...)` | give `tagColor` the name of a palette color, or leave it out for the skin's |
 | `EbonAPI: MyAddon: api:SetShortcut expects an id of letters, digits or _, got nil` | pass the same id as the `shortcut` field of the element, letters, digits and `_` only |
@@ -170,6 +170,7 @@ Not raised: `EbonAPI: MyAddon: option "MyAddon.general.mode": method "GetMode" n
 | `EbonAPI: MyAddon: element "window" field "matter" must be "wood", "portrait" or nil` | give `matter` the text `"wood"` or `"portrait"`, or leave it out |
 | `EbonAPI: MyAddon: element "window" field "groundAlpha" must be a number above 0 and up to 1, a function or nil` | give `groundAlpha` a number such as `0.8`, or a function that returns one, or leave it out |
 | `EbonAPI: MyAddon: element "window" field "version" must be a boolean or nil` | give `version` `true` or `false`, or leave it out |
+| `EbonAPI: MyAddon: element "window" field "portrait" must be a boolean or nil` | give `portrait` `true` or `false`, or leave it out; for the round frame of the game's windows, use `matter = "portrait"` |
 | `EbonAPI: MyAddon: element "window" field "subtitle" must be a string, a function or nil` | give `subtitle` a text, or a function that returns it |
 | `EbonAPI: MyAddon: element "window" field "search" must be a table with an onInput function, an optional get function and an optional hint string or function, or nil` | give `search` a table that holds at least `onInput = function(window, text) end`; `get` must be a function and `hint` a text or a function |
 | `EbonAPI: MyAddon: attach expects a table, got string` | pass `attach` as a table; the messages for `attach.frame`, `attach.anchor` and `attach.ancestor` (expect a frame), `attach.side` (`LEFT` or `RIGHT`), `attach.inside` (a boolean), `attach.gap` and `attach.insets.<name>` (numbers) and `attach.insets` (a table) follow the same shape |
@@ -406,11 +407,11 @@ Your functions run under protection: a handler of `api:On` or `api:OnEvent`, a t
 
 ## Messages to the player
 
-These are not errors. They show on screen, in the player's language, through EbonAPI's own translations, and are recorded in the trace: as a notification, except the first one, a refusal, which goes to the game's error frame. None goes to the chat.
+These are not errors. They show on screen, in the player's language, through EbonAPI's own translations, and are recorded in the trace: as an alert or a notification. None goes to the chat.
 
 | Situation | English text |
 | --- | --- |
-| `NewAddon` asked for a newer EbonAPI (error frame; `NewAddon` returns `nil`) | `[EbonAPI] EbonAPI 2.3.0 is too old for MyAddon, which needs 2.4.` |
+| `NewAddon` asked for a newer EbonAPI (alert; `NewAddon` returns `nil`) | `MyAddon needs EbonAPI 2.4, but this is EbonAPI 2.3.0: update EbonAPI` |
 | Some modules shipped with EbonAPI are off (see [Modules](../guides/modules.md#the-notification)) | `Modules come with EbonAPI and some are off. Click to choose them.` |
 | A newer release of an addon was seen | `Version 1.3.0 is available (installed: 1.2.0).` followed by the link |
-| The channel could not be joined after four requests | `channel ebonapi not joined after 4 requests: the client may have no channel slot left; still trying` |
+| The channel could not be joined after four requests (alert) | `The Ebonhold channel is not joined after 4 attempts (31 s)` |

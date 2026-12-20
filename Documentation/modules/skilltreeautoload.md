@@ -17,7 +17,9 @@ The **...** menu of the panel creates a **New save** from the current tree, or a
 
 ## Presets
 
-The **Presets** tab lists saves that come with SkillTreeAutoLoad, in groups: **Combat**, **Survival**, **Crafters and essences** and **Classes**. Examples are **Melee DPS**, **Caster DPS**, **Armor** and **Essences**. Presets are read-only. You activate them like any save, in full or progressive mode. A preset line shows the cost that remains. In the dense view, the nodes of a preset are marked.
+The **Presets** tab lists saves that come with SkillTreeAutoLoad, in groups: **Combat**, **Survival**, **Crafters and essences** and **Classes**. Examples are **Melee DPS**, **Caster DPS**, **Armor** and **Essences**. Presets are read-only. You activate them like any save, in full or progressive mode. A preset line shows the cost that remains.
+
+Click a preset or a save to open it: the dense view moves to its nodes and marks them. To close it, click an empty spot of the tree. Once you move the tree yourself, the view stays where you put it.
 
 ## Share a save
 
@@ -43,7 +45,7 @@ The tree is paid in several currencies: Soul Ashes, Soul Shards, Soul Essence an
 **Activate** is refused, with a message in the game's error frame or on the save's line:
 
 - in combat;
-- while the Skill Tree is not ready, its data not yet received from the server: the line reads `Waiting for the Skill Tree...`;
+- while the Skill Tree is not ready, its data not yet received from the server: wait until it is fully drawn, then try again;
 - when the game's import button is missing; the tooltip of **Activate** says why.
 
 When the server refuses the change after **Apply Changes**, SkillTreeAutoLoad asks it for the tree again: your currencies come back to the server's amounts at once.
@@ -56,7 +58,15 @@ When **Automatic add** is on, SkillTreeAutoLoad places and applies for you, out 
 
 ## The dense view
 
-When the Skill Tree window is open, SkillTreeAutoLoad shows the tree in its own dense view, with a minimap, an **Apply** button, a **Center of the tree** button and **Go to** buttons for each class. A tooltip on a node gives its rank, its cost, and its state: **Active**, **Available**, **Not enough points**, **Locked** or **State unknown**. If the dense view fails, it switches itself off and the game's standard tree comes back, with the reason in the **Problems** page.
+When the Skill Tree window is open, SkillTreeAutoLoad shows the tree in its own dense view, with a minimap, an **Apply** button, a **Center of the tree** button and **Go to** buttons for each class. A tooltip on a node gives its rank, its cost, and its state: **Active**, **Available**, **Not enough points**, **Locked** or **State unknown**.
+
+Two shapes stand out: the nodes you keep after a Prestige are octagons, and the infinite nodes are octagons with spikes.
+
+**Full screen.** Use ProjectEbonhold's own button to enlarge the Skill Tree: the dense view, its bottom bar and the save panel follow.
+
+**Your currencies.** The bottom bar shows four medallions: Soul Ashes, Soul Shards, Soul Essence and Artisan Soul. Each gives your balance on the server; the purchases waiting for **Apply** are not taken off yet. During an expedition, a green `+N` beside the Soul Ashes and the Soul Shards is what you earned since it began.
+
+If the dense view fails, it switches itself off and the game's standard tree comes back, with the reason in the **Problems** page.
 
 ### Nodes SkillTreeAutoLoad leaves to you
 
@@ -64,6 +74,15 @@ When the Skill Tree window is open, SkillTreeAutoLoad shows the tree in its own 
 - A node that **no longer exists in the tree** is ignored when activating, without changing the save. The tooltip shows it, and one notification per save says so at activation.
 
 ## The panel
+
+With the **Azeroth** skin, when the panel is on the right, your saves and presets are round seals on a branch beside the tree:
+
+- point at a seal to read its name and its progress;
+- click it to open the panel on it, or right-click a save for its menu;
+- turn the mouse wheel over the branch, or drag its bead, to see more seals;
+- click the arrow button to open or close the panel.
+
+The settings of the panel:
 
 - **Panel side**: left or right of the tree.
 - **Compact mode**: a narrower panel over the tree. When the screen has no room for the panel beside the tree, SkillTreeAutoLoad uses the compact layout by itself for that time, without changing your setting.
@@ -91,7 +110,7 @@ Saves from the former standalone SkillTreeAutoLoad (variables `SkillTreeAutoLoad
 
 ## License
 
-SkillTreeAutoLoad is licensed under the PolyForm Strict License 1.0.0: see [SkillTreeAutoLoad/LICENSE.md](https://github.com/Siphelis/EbonAPI/blob/main/SkillTreeAutoLoad/LICENSE.md).
+SkillTreeAutoLoad is licensed under the PolyForm Strict License 1.0.0: see [EbonAPI-SkilltreeAutoload/LICENSE.md](https://github.com/Siphelis/EbonAPI/blob/main/EbonAPI-SkilltreeAutoload/LICENSE.md).
 
 ## See also
 

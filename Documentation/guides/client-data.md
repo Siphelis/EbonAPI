@@ -52,7 +52,7 @@ api:Debug(Data.Family("Caster DPS")) -- Caster
 
 **Shared tables, read only.** `Classes()`, `Class()`, `Spec()`, `SpecByKey()`, `Qualities()`, `Quality()` and `Families()` give you EbonAPI's own tables, not copies. Several addons get the same table. Read them, never write in them: a write changes what every other addon sees. To change something, copy it first.
 
-**Names follow the game.** The name of a class, and the name of a quality, come from the game client, so they are in the language of the player. The name of a specialization follows the language of EbonAPI (see [Localization](localization.md)) and is English when that language has no translation. It can change when the player changes the language: read `spec.name` when you show it and do not keep the value.
+**Names follow the game.** The name of a class, and the name of a quality, come from the game client, so they are in the language of the player. The name of a specialization follows the language of EbonAPI (see [Localization](localization.md)) and is English when that language has no translation.
 
 **Values when the client gives nothing.** If the client does not provide a color, an icon position or a name, the field takes a neutral value and nothing fails:
 
@@ -79,6 +79,7 @@ api:Debug(Data.Family("Caster DPS")) -- Caster
 | `Family(raw)` | the clean key of a family |
 | `ZoneName(key)` | the name of a zone in the language of the game, from its `WorldMapAreaId` or its map file, or `nil` |
 | `Dungeon(lfg)` | one dungeon card, or `nil` |
+| `CreatureName(npc)` | the name of a creature in the language of the game, or `nil` until the client has met it |
 | `DungeonNamed(name)` | the LFG number of a dungeon from one of its names, or `nil` |
 | `DungeonHere()` | the LFG number of the dungeon you stand in, or `nil` |
 | `PlaceIn(text)` | the zone and the dungeon a text names: `area, lfg`, each one or both `nil` |
@@ -152,7 +153,7 @@ A text such as `"Druid - Feral Combat"` is not a role. `Family()` gives it back 
 - The icon of a family is `nil` for No family.
 - The service does not give item colors, only the palette of the echoes.
 - Only the 10 classes and the 30 specializations listed above exist. There is no list of the talents.
-- The zones are `nil` while the world map is open, until it closes: reading them moves the map.
+- The very first reading of the zones moves the map: while the world map is open it waits, and the zones are `nil` until the map closes. Once read, they are kept in the account data and answer with the map open too.
 - The dungeons are known once ProjectEbonhold's world map is loaded, and kept once the client gives their LFG names, a moment after login. Before that, `Dungeon(lfg)` gives the English name and the other dungeon functions give `nil`.
 - A text in English on a client in another language (a contract the server did not translate) is recognized by its dungeon, not by its zone: the client gives the zone names in its own language only.
 

@@ -10,7 +10,7 @@ Change the whole look of the interface in one Lua file: colors, fonts, sizes, te
 - The player picks a skin under **Esc → EbonAPI → Appearance**. The EbonAPI window, the pages of the addons, and every window built with the [Kit](kit.md) take its look.
 - A skin can **dress ProjectEbonhold's Hero's Call Board**, the whole window, and give it back as it was. See [Dressing the Hero's Call Board](#dressing-the-heros-call-board).
 
-Three skins come with EbonAPI. **Azeroth** is the default, inside EbonAPI itself; it looks like the game's own windows and leaves the Hero's Call Board as ProjectEbonhold draws it. **Magmathar** and **VSCode** are separate addons (`EbonAPI-Skin-Magmathar`, `EbonAPI-Skin-VSCode`). Each one starts from Azeroth and sets `board.dress` to `true` (Magmathar.lua:958, VSCode.lua:408).
+Three skins come with EbonAPI. **Azeroth** is the default, inside EbonAPI itself; it looks like the game's own windows and leaves the Hero's Call Board as ProjectEbonhold draws it. **Magmathar** and **VSCode** are separate addons (`EbonAPI-Skin-Magmathar`, `EbonAPI-Skin-VSCode`). Each one starts from Azeroth. VSCode sets `board.dress` to `true`; Magmathar leaves it `false`.
 
 ## Quick example
 
@@ -107,8 +107,8 @@ The palette follows the background, the accent and the opacity:
 
 | The player changes | Palette colors |
 | --- | --- |
-| `background` | the background colors take it: `bg`, `bgSoft`, `card`, `checkbox`, `headerBg`, `navBg`, `pageBg`, `footerBg`, `menuBg`; `text`, `muted` and `title` turn white or black, whichever reads better on it |
-| `accent` | every other color takes the new accent, with the same brightness it had against the skin's accent, except `shadow`, `success`, `active`, `danger`, `meta` and `selectedText`, which do not change; `buttonText` and `buttonDisabledText` take the grey of `contrast.light` |
+| `background` | the background colors take it: `bg`, `bgSoft`, `card`, `checkbox`, `headerBg`, `navBg`, `pageBg`, `footerBg`, `well`, `menuBg`; `text`, `muted` and `title` turn white or black, whichever reads better on it |
+| `accent` | every other color takes the new accent, with the same brightness it had against the skin's accent, except `shadow`, `success`, `danger`, `caution`, `selectedText`, `frameFill`, `frameInk`, `readInk`, `readTitle`, `woodFill` and `panelFill`, which do not change; `buttonText` and `buttonDisabledText` take the grey of `contrast.light` |
 | `opacity` | the background colors `bg`, `bgSoft`, `card`, `headerBg`, `navBg`, `pageBg`, `footerBg` and `menuBg` become more or less transparent |
 
 The same rules apply to the values the skin itself sets. When your skin sets `background`, `accent` or `opacity` to something other than its parent does, the palette colors it inherits from that parent follow your values. A palette color your skin sets itself stays as written.
@@ -303,7 +303,7 @@ end)
 
 | Field | Effect |
 | --- | --- |
-| `text`, `key` | the label of the tab: a text, a function that returns it (read again at each refresh of the board and when the language changes), or a key of your translations |
+| `text`, `key` | the label of the tab: a text, a function that returns it (read again at each refresh of the board), or a key of your translations |
 | `tip`, `tipKey` | the text of its tooltip, under the label: a text, a function that returns it, or a key of your translations |
 | `onSelect` | `function(page)`, each time the tab is chosen, by the player or by `page:Select()` |
 | `onLeave` | `function(page)`, when the page gives the window back: a tab of the board was clicked, or `page:Release()` |

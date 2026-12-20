@@ -5,7 +5,7 @@ One window for EbonAPI and the addons that use it, and one set of appearance par
 ## What it does
 
 - EbonAPI has its own window: a column of tabs, pages with titled groups of settings, and a search box that finds an option by name.
-- EbonAPI's own settings live there: the language, the appearance, the connected addons, the modules (a module is on or off as the game's own addon list says, so there is no second switch in EbonAPI), and the diagnostics, which include the performance page. There are no slash commands. Players open the window from the game menu (**Esc → EbonAPI**), from **Interface → AddOns → EbonAPI**, or from the EbonAPI minimap button.
+- EbonAPI's own settings live there: the appearance, the connected addons, the modules (the **Enabled** box of a module and the game's own addon list are one and the same state), the performance page and the problems. There are no slash commands. Players open the window from the game menu (**Esc → EbonAPI**), from **Interface → AddOns → EbonAPI**, or from the EbonAPI minimap button.
 - Your addon can hand all of its interface, or only part of it, to EbonAPI: describe the settings in an options table and EbonAPI draws them in its window. Your addon keeps its logic.
 - Your addon can also keep its own interface and read EbonAPI's appearance parameters, with values of its own.
 - To build that interface, the [Kit](kit.md) gives you windows and elements that follow the player's skin.
@@ -142,7 +142,7 @@ Every callback receives an `info` table first. `info[1]`, `info[2]`, ... are the
 
 **Layout.** The root of your table is your addon's tab. A group directly under the root becomes a tab under it in the column, unless it has `inline = true`; it is then a titled box on your root page. Groups deeper than that are always titled boxes.
 
-**Names in the player's language.** A `name` given as a string does not change. Give a function, as the quick example does, so that the name follows a language change:
+**Names.** A `name` is a string or a function. A string does not change. A function is called each time the page is drawn, so the name can follow your data; the quick example gives functions:
 
 ```lua
 sounds = { type = "toggle", name = function() return L.SOUNDS end },
@@ -166,7 +166,7 @@ Options can share a line, and a page or a box can be split into two columns. `la
   volume = { type = "range", order = 2, name = function() return L.VOLUME end, min = 0, max = 1, step = 0.05, labelLeft = true },
   ```
 
-- `buttonText`, a string on `execute`: the text of the button when `labelLeft` is true. It must be a string, not a function, so it does not follow a language change; the name stays a function.
+- `buttonText`, a string on `execute`: the text of the button when `labelLeft` is true. It must be a string, not a function.
 
   ```lua
   reset = { type = "execute", order = 9, name = function() return L.RESET end, labelLeft = true, buttonText = "Reset", func = resetAll },
@@ -227,6 +227,33 @@ Here `columns` on a page or a group means the number of columns, 1 or 2. It is n
 `api:SetParameter` does not send `PARAMETER_CHANGED`: repaint yourself after you call it.
 
 The event also fires for a few EbonAPI display switches that are not parameters (such as `showFps`). Ignore a name you do not know, or read the parameters again with `api:GetParameters()`.
+
+## Live tooltips
+
+`EbonAPI.Tip` opens the tooltip of your own frames and keeps it up to date while the pointer stays on them. Bind it once, when you create the frame. Here is an item slot whose tooltip follows the item it holds:
+
+```lua
+local slot = CreateFrame("Button", nil, UIParent)
+slot:SetSize(36, 36)
+slot.itemID = 6948
+
+EbonAPI.Tip.bind(slot, {
+    anchor = "ANCHOR_RIGHT",
+    key = function(self)
+        if not self.itemID then
+            return nil
+        end
+        return "item:" .. self.itemID
+    end,
+    fill = function(self, tip)
+        tip:SetHyperlink("item:" .. self.itemID)
+    end,
+})
+```
+
+`Tip.bind` hooks `OnEnter` and `OnLeave` of the frame, so your own scripts stay. While the pointer stays on the slot, EbonAPI calls `key` every 0.2 s and calls `fill` again only when the value changed: set `slot.itemID` to another item and the tooltip changes by itself. When `key` returns `nil` (an empty slot), the tooltip closes, and it opens again when the slot is filled.
+
+The rule: everything `fill` reads must be part of `key`. If `fill` shows a count or a price, put it in the key, for example `"item:" .. id .. ":" .. count`; otherwise the tooltip does not change when that value does. Call `EbonAPI.Tip.refresh(slot)` to check the key at once, after a change you make yourself. The full list of calls and fields is in [Modules](../reference/modules.md#ebonapitip).
 
 ## Limits
 

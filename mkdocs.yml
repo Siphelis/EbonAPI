@@ -1,5 +1,5 @@
 site_name: EbonAPI
-site_description: Developer documentation for EbonAPI, the shared runtime for Ebonhold addons.
+site_description: Documentation for EbonAPI, the shared runtime for Ebonhold addons, and for the modules it ships.
 site_url: https://siphelis.github.io/EbonAPI/
 repo_url: https://github.com/Siphelis/EbonAPI
 repo_name: Siphelis/EbonAPI
@@ -73,6 +73,15 @@ nav:
   - Start:
       - Getting started: getting-started.md
       - Concepts: concepts.md
+  - Modules for players:
+      - modules/index.md
+      - AutoCallboard: modules/autocallboard.md
+      - EbonBuilds: modules/ebonbuilds.md
+      - SkillTreeAutoLoad: modules/skilltreeautoload.md
+      - ActionBars: modules/actionbars.md
+      - EbonVault: modules/ebonvault.md
+      - MerchantTabs: modules/merchanttabs.md
+      - Toolbelt: modules/toolbelt.md
   - Guides:
       - guides/index.md
       - Events: guides/events.md
@@ -83,8 +92,15 @@ nav:
       - Interface: guides/interface.md
       - Kit: guides/kit.md
       - Minimap button: guides/minimap.md
+      - Quest log: guides/quest-log.md
       - Skins: guides/skins.md
       - Server: guides/server.md
+      - Decoders: guides/decoders.md
+      - Client messages: guides/client-messages.md
+      - Actions: guides/actions.md
+      - Echo state: guides/echo-state.md
+      - Echo catalog: guides/echo-catalog.md
+      - Client data: guides/client-data.md
       - ProjectEbonhold: guides/ebonhold.md
       - Channel: guides/channel.md
       - Whispers: guides/whispers.md
@@ -92,6 +108,7 @@ nav:
       - Versions: guides/versions.md
       - Echo profile: guides/echo-profile.md
       - Performance: guides/performance.md
+      - Modules: guides/modules.md
   - Reference:
       - reference/index.md
       - Handle: reference/handle.md
@@ -99,10 +116,27 @@ nav:
       - Elements: reference/elements.md
       - Skin parameters: reference/skin-parameters.md
       - Modules: reference/modules.md
+      - Server data: reference/server-data.md
+      - Opcodes: reference/opcodes.md
+      - Actions:
+          - reference/actions.md
+          - Echoes: reference/actions-echoes.md
+          - Collections: reference/actions-collections.md
+          - Run: reference/actions-run.md
+          - World: reference/actions-world.md
+      - Decoders:
+          - reference/decoders.md
+          - Echoes: reference/decoders-echoes.md
+          - Run, shop and more: reference/decoders-run.md
+          - World: reference/decoders-world.md
+          - Systems: reference/decoders-systems.md
+      - Echo catalog: reference/echo-catalog.md
+      - Client data: reference/client-data.md
       - Limits: reference/limits.md
       - Errors: reference/errors.md
       - Options window: reference/options-window.md
       - Glossary: reference/glossary.md
+      - Changes: reference/changes.md
   - Cookbook:
       - cookbook/index.md
       - Minimal addon: cookbook/minimal-addon.md

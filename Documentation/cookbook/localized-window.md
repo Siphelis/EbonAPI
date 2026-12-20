@@ -72,7 +72,7 @@ api:MinimapButton({
 
 ## What happens
 
-1. `api:Locale({...})` registers your texts, one table per language code, and returns the table `L`. EbonAPI picks the game client's language when some addon has texts for it, and English (`enUS`) otherwise. A key missing in your table falls back to your `enUS` text.
+1. `api:Locale({...})` registers your texts, one table per language code, and returns the table `L`. The language is the game client's: enUS, frFR, deDE or esES (esMX counts as esES); on any other client it is English (`enUS`). Your table for that language is used when it exists. A key missing in your table falls back to your `enUS` text.
 2. `api:Localized(title, "TITLE")` sets the font string's text from the key. It returns the widget. The key must be a string and the widget needs a `SetText` method. Swapping the arguments, as in `api:Localized("TITLE", title)`, raises `Greeter: api:Localized expects a translation key, got table`. Passing a plain table with no `SetText` raises `... expects a widget with SetText for the key 'TITLE', got table`. Same for the close button.
 3. The greeting is built with `string.format`, so it cannot be bound: read `L.HELLO` and set the text yourself. `api:GetLanguage()` returns the code in use.
 4. `api:MinimapButton` adds a button around the minimap. Clicking it shows the frame, or hides it when it is open. `tipKey` is a key of your texts; `tip` takes a plain string instead.

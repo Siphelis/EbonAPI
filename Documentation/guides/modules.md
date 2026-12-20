@@ -144,4 +144,4 @@ Modules emit no event of their own. A module starts on `READY`; see [Events and 
 - [Options window](../reference/options-window.md#modules) for the **Modules** page.
 - [Getting started](../getting-started.md) for `NewAddon`.
 - [Events and tickers](events.md) for `READY`.
-- [Modules for players](../modules/index.md) for AutoCallboard, EbonBuilds and SkillTreeAutoLoad.
+- [Modules for players](../modules/index.md) for the modules shipped with EbonAPI.

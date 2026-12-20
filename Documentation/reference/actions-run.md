@@ -428,7 +428,7 @@ After a drop, the server can offer up to 3 cards and you pick one. These three a
 | Body | `<index>`, for example `1` for the middle card |
 | Result | the server answers with a body starting with `OK\|<entry>` (the item you took). If more offers wait, ask for the next one with `RequestLootCardsOffer` |
 | Problems | `BAD_ARGS`: `the card rank must be an integer from 0 to 2` (for example `PickLootCard(3)` or `PickLootCard("1")`). `NOT_SENT`: queue failure |
-| Notes | The rank starts at 0, not at 1: the first card is `0`. EbonAPI does not check that an offer is open, the server decides. Written in `Server/Actions/LootCards.lua:9` |
+| Notes | The rank starts at 0, not at 1: the first card is `0`. EbonAPI does not check that an offer is open, the server decides. |
 
 ### RequestLootCardsOffer
 
@@ -441,7 +441,7 @@ After a drop, the server can offer up to 3 cards and you pick one. These three a
 | Body | empty |
 | Result | SS 1248 `SEND_LOOT_CARDS_OFFER`. The body looks like `OFFER\|<cards>\|<n>\|<waiting>`: cards are joined by `;`, and `<waiting>` is the number of offers still waiting. `EbonAPI.LootCards.Parse(body)` turns it into `{ cards = { { entry, item, count } ... }, waiting }` (at most 3 cards) |
 | Problems | `NOT_SENT`: queue failure |
-| Notes | Use it to get the next offer after a pick, or to ask again for the current one. Written in `Server/Actions/LootCards.lua:21` |
+| Notes | Use it to get the next offer after a pick, or to ask again for the current one. |
 
 ### SetLootCardsMode
 
@@ -454,4 +454,4 @@ After a drop, the server can offer up to 3 cards and you pick one. These three a
 | Body | `<mode>` |
 | Result | no dedicated reply |
 | Problems | `BAD_ARGS`: `the mode must be an integer from 0 to 2` (for example `SetLootCardsMode(5)`). `NOT_SENT`: queue failure |
-| Notes | EbonAPI itself sends mode `0` when you turn on "Automatic: lower pieces are sold" (`EbonAPI.LootCards.SetSellLower(true)`, `Server/LootCards.lua:81`). What the modes 1 and 2 do is decided by the server and is not confirmed here. Written in `Server/Actions/LootCards.lua:25` |
+| Notes | EbonAPI itself sends mode `0` when you turn on "Automatic: lower pieces are sold" (`EbonAPI.LootCards.SetSellLower(true)`). What the modes 1 and 2 do is decided by the server and is not confirmed here. |

@@ -89,6 +89,8 @@ The rule runs on the receiving side, for your addon's datasets only, and only wh
 
 To retire a dataset for everyone, publish an empty text with a higher state. Every player fetches the empty version.
 
+To let go of many datasets that your addon no longer reads, call `api:ForgetShared(name)` on each one. It erases the text from your copy and keeps the key: your lists stay equal to those of the other players, so nothing is sent and nobody gives you the text back. A player who asks you for such a dataset receives an empty text. A text published later in a higher state arrives as usual.
+
 ## Reading other addons
 
 Datasets are readable across addons. This is how EbonAPI links what each addon knows:
@@ -113,6 +115,7 @@ A **key** is a dataset's name and state, without its text. `api:Share` sets both
 | --- | --- | --- | --- |
 | `api:Share(name, state, text)` | name, whole number, string | `true` when the text or the state changed, `false` when both are the same as before | name invalid, state not a whole number in range, text not a string or over 32,768 bytes |
 | `api:Unshare(name)` | name | `true` if the key existed | |
+| `api:ForgetShared(name)` | name | `true` if a text was erased; the key and its state stay | |
 | `api:GetShared(name, addon?)` | name, optional addon name | `text, state`; `nil` for each one that is missing | |
 | `api:SharedNames(addon?)` | optional addon name | list of names, sorted | |
 | `api:ShareRule(fn)` | `fn(name, theirState, myState)` or `nil` | `true` | fn is neither a function nor `nil` |

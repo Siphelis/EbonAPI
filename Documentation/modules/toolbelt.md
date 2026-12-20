@@ -23,7 +23,7 @@ If ProjectEbonhold is not loaded, the Toolbelt is not available. Its windows say
 ### Vendor window
 
 - **Sell** and **Repair** switch the two automations on or off.
-- **By type** and **By item** choose how items are picked for sale: a whole item type (Weapons, Armor, Trade Goods...) or single items from your bags.
+- The tabs **Type**, **Item** and **Level** choose how items are picked for sale: a whole item type (Weapons, Armor, Trade Goods...), single items from your bags, or equipment below a level.
 - Tips on the buttons: *Sell the selected items*, *Repair equipment*, *Open the merchant*.
 - While the state is not yet known, the window shows *Loading state...*
 - Items sell by themselves a short moment after your bags change, out of combat. Quest items and items of the highest quality are never offered.
@@ -80,6 +80,7 @@ These actions, in `EbonAPI.Actions`, change toolbelt settings or ask for a servi
 
 | Action | What it does |
 | --- | --- |
+| `SetToolbeltAutomation(fields)` | Switches the two automations. `fields` is a table with `sell`, `repair` or both, `true` or `false`. |
 | `SetToolbeltLoot(fields)` | Sets the Scavenger's Eye. `fields` is a table with any of `on`, `minQuality`, `classMask`, `destroy`, `destroyMaxQuality`, `destroyClassMask`. Missing fields keep their current value. |
 | `RepairToolbelt()` | Repairs your equipment. |
 | `OpenToolbeltMerchant()` | Opens the merchant window. |

@@ -110,7 +110,7 @@ end)
 1. `api:Options` hands the whole settings page to EbonAPI. It appears as the **AshAlert** entry under **Addons** in the left column of the EbonAPI window, and the **Settings** button of the AshAlert card under **Connected addons** opens it.
 2. One `get` and one `set` on the root serve every option: `info[#info]` is the key of the option, `enabled`, `threshold`, `sound` or `message`, which is also its key in `db.account`.
 3. The color overrides `get` and `set`, because a color is three numbers (red, green, blue, each from 0 to 1), not one value: `get` returns the three, and `set` receives them after `info`.
-4. Every option's `name` and `desc` is a function (through `T`), so the page changes language with the player. The root `name` is the addon's own name, so a plain string is enough. `values` is a function for the same reason.
+4. Every option's `name` and `desc` is a function (through `T`), so each text is read when the page is drawn, in the language of the game client. The root `name` is the addon's own name, so a plain string is enough. `values` is a function for the same reason.
 5. **Threshold** turns grey while **Enabled** is off, through `disabled`.
 6. **Reset** asks first with `api:Confirm`, which shows a dialog with **Yes** and **No** and runs your function on **Yes**. Its values change outside the page, so it calls `api:RefreshOptions()` to redraw it.
 7. `SERVER_RUN_DATA` fires with each run update. The alert shows once when the ashes reach the threshold, and again only after they went back under it.

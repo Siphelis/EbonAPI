@@ -203,7 +203,7 @@ The reply columns name the SS message; see [Echo decoders](decoders-echoes.md) a
 | Arguments | `spellId`: integer > 0 (checked on both paths); `options`: nil or a table. On the queue path `options = { tome = integer > 0, enable = boolean }` is required |
 | Body (queue) | `<options.tome>\|<1 or 0>` (1 when `enable` is true). `spellId` is checked but is not in this body |
 | Reply | the refreshed discovery list, SS 530 (`SEND_ECHO_DISCOVERY`), see [SS 530](decoders-echoes.md#ss-530) |
-| BAD_ARGS | `the spell id must be a positive integer`; `options must be a table`; on the queue path without a valid `tome`/`enable`: `body not built: Actions.lua:502: without ProjectEbonhold's service, options = { tome = tome spell id, enable = bool } is required` |
+| BAD_ARGS | `the spell id must be a positive integer`; `options must be a table`; on the queue path without a valid `tome`/`enable`: `body not built: <file and line>: without ProjectEbonhold's service, options = { tome = tome spell id, enable = bool } is required` |
 | REFUSED | the service returns `false`: reason `tomes can be enabled or disabled at level 1 only` when `UnitLevel("player")` is not 1, otherwise `the spell is not a tome echo` |
 | Pitfall | the meaning differs between the paths: with the service PE flips the state itself (it reads `PerkDatabase[spellId]`, must see `isTome`, and sends `requiredSpell\|enable` where `enable` is 1 when the tome is currently disabled); on the queue path you decide `enable` and nothing is looked up. The refusal reasons are guessed from the two PE conditions, so when the level is 1 the text says "not a tome echo" |
 

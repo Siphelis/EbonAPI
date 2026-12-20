@@ -51,7 +51,7 @@ When a decoder returns `nil, reason`, no subscriber is called (and a `state` dec
 
 ## SS 1240 `SEND_CALLBOARD_DATA` (Callboard, state) {: #ss-1240 }
 
-The whole Hero's Call Board. PE: `modules/callboard/callboard_service.lua:175-217` (ParseQuest), `:219-264` (ParseBoard), `:284-293` (handler).
+The whole Hero's Call Board. PE: `modules/callboard/callboard_service.lua` (`ParseQuest`, `ParseBoard`).
 
 **Body.** Empty: the board is off. Otherwise sections separated by `|`:
 
@@ -109,9 +109,9 @@ Two fields are computed on top of the 28:
 
 | Point | This decoder | `State.parseCallboard` |
 | --- | --- | --- |
-| Source | tolerant, like PE | strict: reads the 28-field form only |
+| Source | tolerant, like PE | strict: reads the 27- or 28-field form only |
 | Short head or bad number | defaults | head of fewer than 7 whole numbers: board not recognized, with a problem |
-| Quest of fewer than 28 fields | accepted from 18 fields | not recognized |
+| Quest of fewer than 27 fields | accepted from 18 fields | not recognized |
 | Non-numeric number, bad flag, empty or numeric title | default value | not recognized, the problem names the field |
 | Unknown category, cadence or state | kept | left out, counted in `skipped` |
 | `questId` 0 | dropped, counted in `skipped` | skipped silently, not counted |
@@ -121,7 +121,7 @@ Two fields are computed on top of the 28:
 | `level`, `minLevel`, `maxLevel` | `nil` when absent | required numbers |
 | Empty body | `{ enabled = false }` | `nil` |
 
-**Source.** `Interface/AddOns/ProjectEbonhold/modules/callboard/callboard_service.lua:175-264, 284-293`.
+**Source.** `Interface/AddOns/ProjectEbonhold/modules/callboard/callboard_service.lua`.
 
 **Example.**
 
@@ -142,7 +142,7 @@ Two fields are computed on top of the 28:
 
 ## SS 1241 `SEND_CALLBOARD_RESULT` (Callboard, event) {: #ss-1241 }
 
-The one-shot answer to an accept, a claim or a start-zone choice. PE: `callboard_service.lua:295-330`.
+The one-shot answer to an accept, a claim or a start-zone choice. PE: `callboard_service.lua`.
 
 **Body.** Fields separated by `~`. `f1` is `OK` (anything else is a failure); `f2` is the operation, `accept`, `claim` or `startzone`.
 
@@ -169,15 +169,15 @@ The one-shot answer to an accept, a claim or a start-zone choice. PE: `callboard
 
 **Rules and traps.** `ok` is true only for the exact text `OK`; a mistyped status reads as a failure. For `startzone`, see [ChooseCallboardStartZone](actions-world.md#choosecallboardstartzone). The server follows a successful accept or claim with a new board (SS 1240).
 
-**Differences with `State.parseCallboardResult`.** The strict reader requires a status `OK` or `FAIL` and an `op` of `accept`, `claim` or `startzone` (otherwise `nil`, nothing fires); it requires every number to be a whole number and, for a claim, all 12 fields (a claim of 11 fields of an older server is not recognized; this decoder reads it with `outleveled = 0`); a failure needs the 4th field. It never defaults a missing field. Fields and names are the same. The shape per case is in [Call Board](../guides/server.md#call-board).
+**Differences with `State.parseCallboardResult`.** The strict reader requires a status `OK` or `FAIL` and an `op` of `accept`, `claim` or `startzone` (otherwise `nil`, nothing fires); it requires every number to be a whole number and, for a claim, all 12 fields (a claim of 11 fields of an older server is not recognized; this decoder reads it with `outleveled = 0`); an accept or claim failure needs the 4th field. It never defaults a missing field. Fields and names are the same. The shape per case is in [Call Board](../guides/server.md#call-board).
 
-**Source.** `callboard_service.lua:295-330`.
+**Source.** `callboard_service.lua`.
 
 **Example.** `OK~claim~2~30~900~4500~0~7,8~600649:1,19019:2~1~0~0` gives `{ ok = true, op = "claim", count = 2, ashes = 30, xp = 900, copper = 4500, artisan = 0, caches = { 7, 8 }, items = { { entry = 600649, count = 1 }, { entry = 19019, count = 2 } }, orbs = 1, shards = 0, outleveled = 0 }`. `FAIL~accept~Too far~101` gives `{ ok = false, op = "accept", reason = "Too far", questId = 101 }`.
 
 ## Collections: shared reading rules (SS 1100 to 1109)
 
-Source in PE: `modules/collections/core/collections_service.lua`, inbound block `:105-216` (helpers `eachNumber` `:95`, `replaceSet` `:99`).
+Source in PE: `modules/collections/core/collections_service.lua`.
 
 - Integer lists: any whitespace separates tokens; an empty body is a valid empty list; a token that is not an integer (`^%-?%d+$`) rejects the whole body with `bad_token`.
 - PE is more tolerant: `eachNumber` takes every `%-?%d+` it finds and ignores the rest, and some PE handlers skip a bad block instead of failing. EbonAPI rejects so you never act on half a body.
@@ -186,7 +186,7 @@ Source in PE: `modules/collections/core/collections_service.lua`, inbound block 
 
 ## SS 1100 `SEND_COLLECTED_MOUNTS` (Collections, event) {: #ss-1100 }
 
-The mounts the account owns, as a snapshot. PE: `collections_service.lua:111`.
+The mounts the account owns, as a snapshot. PE: `collections_service.lua`.
 
 - **Body.** `spellId spellId ...`.
 - **Result.** `{ spellIds = { number, ... } }`; the list is empty for an empty body.
@@ -195,7 +195,7 @@ The mounts the account owns, as a snapshot. PE: `collections_service.lua:111`.
 
 ## SS 1101 `SEND_COLLECTED_PETS` (Collections, event) {: #ss-1101 }
 
-The companions the account owns, as a snapshot. PE: `collections_service.lua:117`.
+The companions the account owns, as a snapshot. PE: `collections_service.lua`.
 
 - **Body.** `spellId spellId ...`. **Result.** `{ spellIds = { ... } }`.
 - **Rejections.** `not_a_string`; `bad_token`.
@@ -203,16 +203,16 @@ The companions the account owns, as a snapshot. PE: `collections_service.lua:117
 
 ## SS 1102 `SEND_COLLECTED_APPEARANCES` (Collections, event) {: #ss-1102 }
 
-The appearances the account collected, as a snapshot. PE: `collections_service.lua:123`.
+The appearances the account collected, as a snapshot. PE: `collections_service.lua`.
 
 - **Body.** `id id ...`. **Result.** `{ ids = { ... } }`.
 - **Rejections.** `not_a_string`; `bad_token`.
-- **Doubt.** The PE comment (`:277`) says the numbers are item ids, but PE keys `Collections.Appearances` by display id (`collections_service.lua:80`, `[displayID] = true`). The field is therefore called `ids`, not `itemIds`. Compare SS 1106, whose field is `itemId`.
+- **Doubt.** The PE comment says the numbers are item ids, but PE keys `Collections.Appearances` by display id (`collections_service.lua`, `[displayID] = true`). The field is therefore called `ids`, not `itemIds`. Compare SS 1106, whose field is `itemId`.
 - **Example.** `12 40 977` gives `{ ids = { 12, 40, 977 } }`.
 
 ## SS 1103 `SEND_TRANSMOG_SLOTS` (Collections, event) {: #ss-1103 }
 
-The transmog applied to every slot, as a snapshot. PE: `collections_service.lua:128-140`.
+The transmog applied to every slot, as a snapshot. PE: `collections_service.lua`.
 
 - **Body.** `slot:item[:illusion]` repeated. The separator between entries is free (a space in practice); each entry is matched with `(%d+):(%-?%d+):?(%d*)`.
 - **Result.** `{ slots = { { slot, item, illusion }, ... } }`. `slot` is **0-based** (the inventory slot minus one); `item` is a source id, `-1` = cleared (back to the equipped item), `0` = hidden; `illusion` is `0` when absent. An empty body gives an empty list.
@@ -222,7 +222,7 @@ The transmog applied to every slot, as a snapshot. PE: `collections_service.lua:
 
 ## SS 1104 `SEND_MOUNT_LEARNED` (Collections, event) {: #ss-1104 }
 
-A mount was learned (delta). PE: `collections_service.lua:143`.
+A mount was learned (delta). PE: `collections_service.lua`.
 
 - **Body.** `spellId` alone; whitespace around it is allowed (`^%s*(%-?%d+)%s*$`). **Result.** `{ spellId = number }`.
 - **Rejections.** `not_a_string`; `bad_token` (empty, or not a single integer). PE only does `tonumber(body)` and returns silently on failure.
@@ -230,7 +230,7 @@ A mount was learned (delta). PE: `collections_service.lua:143`.
 
 ## SS 1105 `SEND_PET_LEARNED` (Collections, event) {: #ss-1105 }
 
-A companion was learned (delta). PE: `collections_service.lua:151`.
+A companion was learned (delta). PE: `collections_service.lua`.
 
 - **Body.** `spellId`, as SS 1104. **Result.** `{ spellId = number }`.
 - **Rejections.** `not_a_string`; `bad_token`.
@@ -238,7 +238,7 @@ A companion was learned (delta). PE: `collections_service.lua:151`.
 
 ## SS 1106 `SEND_APPEARANCE_LEARNED` (Collections, event) {: #ss-1106 }
 
-An appearance was learned (delta). PE: `collections_service.lua:159`.
+An appearance was learned (delta). PE: `collections_service.lua`.
 
 - **Body.** One integer, as SS 1104. **Result.** `{ itemId = number }`.
 - **Rejections.** `not_a_string`; `bad_token`.
@@ -247,7 +247,7 @@ An appearance was learned (delta). PE: `collections_service.lua:159`.
 
 ## SS 1107 `SEND_TRANSMOG_SLOT_UPDATE` (Collections, event) {: #ss-1107 }
 
-One transmog slot changed. PE: `collections_service.lua:165-181`.
+One transmog slot changed. PE: `collections_service.lua`.
 
 - **Body.** `slot:item[:illusion]`, found with `string.match` and `(%d+):(%-?%d+):?(%d*)`; the match is **not anchored**, so text around it is ignored.
 - **Result.** `{ slot, item, illusion }`; `slot` 0-based; `item` `-1` = cleared (back to equipped, PE then drops the slot), `0` = hidden; `illusion` `0` when absent.
@@ -256,26 +256,26 @@ One transmog slot changed. PE: `collections_service.lua:165-181`.
 
 ## SS 1108 `SEND_TRANSMOG_OUTFITS` (Collections, event) {: #ss-1108 }
 
-The saved outfits, as a snapshot. PE: `collections_service.lua:183-206`.
+The saved outfits, as a snapshot. PE: `collections_service.lua`.
 
 - **Body.** `<activeId>;<max>;<id>|<name>|<slot>:<entry>,<slot>:<entry>;<id2>|...`. Blocks are separated by `;`, the fields of a block by `|`, the pairs by `,`. The third `;` after `<max>` is optional (no outfit).
 - **Result.** `{ activeId, max, outfits = { { id, name, sources = { { slot, entry }, ... } }, ... } }`. `activeId` `255` means no active outfit (kept as `255`; PE turns it into `nil`). `max` is the number of outfits the account may keep. `name` is the server's text and cannot hold `;` or `|`. `sources` is empty for a block without pairs; `slot` is 0-based.
 - **Rejections.** `not_a_string`; `bad_header` (the body does not start with `^(%d+);(%d+);?(.*)$`: PE empties its list in that case, here it is a rejection); `bad_outfit` (a block that is not `id|name|...`, or a pair that is not `slot:entry`; the whole body is rejected, where PE skips the bad block).
-- **Trap.** PE's comments (`collections_service.lua:182` and `projectebonhold.lua:283`) write `max;id|...` without `activeId`; the code reads `activeId;max`. Follow the code, as this decoder does.
+- **Trap.** PE's comments (`collections_service.lua` and `projectebonhold.lua`) write `max;id|...` without `activeId`; the code reads `activeId;max`. Follow the code, as this decoder does.
 - **Example.** `255;10;1|Raid set|0:555,2:777;2|Town|` gives `{ activeId = 255, max = 10, outfits = { { id = 1, name = "Raid set", sources = { { slot = 0, entry = 555 }, { slot = 2, entry = 777 } } }, { id = 2, name = "Town", sources = {} } } }`.
 
 ## SS 1109 `SEND_FORM_LOOK_STATE` (Collections, event) {: #ss-1109 }
 
-The "show the transmog in form" option, as the server holds it. PE: `collections_service.lua:209-212`.
+The "show the transmog in form" option, as the server holds it. PE: `collections_service.lua`.
 
 - **Body.** `1` or anything else (the server sends `1` or `0`). **Result.** `{ hidden = boolean }`: `true` only when the body is exactly `"1"` (no trimming).
 - **Rejections.** Only `not_a_string`.
-- **Doubt.** PE's comment (`projectebonhold.lua:105, 284`) says `1` means the transmog is shown in form, while PE's own variable is called `FormLookHidden` and receives `body == "1"`. The decoder follows the code and the name `hidden`; the meaning of `1` is not settled without the server.
+- **Doubt.** PE's comment (`projectebonhold.lua`) says `1` means the transmog is shown in form, while PE's own variable is called `FormLookHidden` and receives `body == "1"`. The decoder follows the code and the name `hidden`; the meaning of `1` is not settled without the server.
 - **Example.** `1` gives `{ hidden = true }`; `0` gives `{ hidden = false }`.
 
 ## SS 1200 `SEND_PRESTIGE_DATA` (Prestige, event) {: #ss-1200 }
 
-The prestige counters of the account. PE: `modules/prestige/prestige_service.lua:172-198`.
+The prestige counters of the account. PE: `modules/prestige/prestige_service.lua`.
 
 **Body.** Decimal numbers separated by `;`, in four forms (`form` tells which matched; absent fields are `nil`):
 
@@ -293,14 +293,14 @@ The prestige counters of the account. PE: `modules/prestige/prestige_service.lua
 **Rejections.** `not_a_string`; `empty` (empty body; PE ignores it); `bad_form` (none of the four forms matches).
 
 **Traps.**
-- PE's header comment (`prestige_service.lua:7`) documents 6 fields (`...;essenceFromAshes`). The code reads 5, and a 6-field body matches no form: here `bad_form` (PE would fall to its single-value branch and read `0`).
+- PE's header comment (`prestige_service.lua`) documents 6 fields (`...;essenceFromAshes`). The code reads 5, and a 6-field body matches no form: here `bad_form` (PE would fall to its single-value branch and read `0`).
 - `prestigeBonusPct` can be `nil` inside form A or B when the text matches the pattern but is not a number (`-`, `1.2.3`).
 
 **Example.** `3;42000;12.5;7;140` gives `{ form = "A", totalPrestiges = 3, committedSoulAshes = 42000, prestigeBonusPct = 12.5, soulShards = 7, essenceFromShards = 140 }`. `3;42000` gives `{ form = "C", totalPrestiges = 3, committedSoulAshes = 42000 }`.
 
 ## SS 1201 `SEND_PRESTIGE_RESULT` (Prestige, event) {: #ss-1201 }
 
-The answer to a prestige request. PE: `prestige_service.lua:207-225`.
+The answer to a prestige request. PE: `prestige_service.lua`.
 
 - **Body.** `OK,<totalPrestiges>` or `FAIL,<reason>`, matched with `^(%a+),(.*)$`. Reasons PE knows: `gate` ("You have not reached the final Soul Ashes milestone."), `combat` ("You cannot prestige while in combat."), `dead` ("You cannot prestige while dead."); another reason is shown raw by PE.
 - **Result.** `{ ok = true, totalPrestiges = number }` or `{ ok = false, reason = string }` (`reason` is the text as sent, `""` when empty).
@@ -309,7 +309,7 @@ The answer to a prestige request. PE: `prestige_service.lua:207-225`.
 
 ## SS 1210 `SEND_XP_AURA_BONUS_STATE` (Prestige, event) {: #ss-1210 }
 
-Whether the experience bonuses of the aura are switched off. PE: `modules/options/xp_bonus.lua:104-109`.
+Whether the experience bonuses of the aura are switched off. PE: `modules/options/xp_bonus.lua`.
 
 - **Body.** `1` = bonuses switched off; anything else, even an empty body, = active. **Result.** `{ bonusesOff = boolean }`.
 - **Rejections.** Only `not_a_string`.
@@ -318,7 +318,7 @@ Whether the experience bonuses of the aura are switched off. PE: `modules/option
 
 ## SS 1230 `SEND_CLASS_TREE_DATA` (ClassTree, event) {: #ss-1230 }
 
-The class tree of the account. PE: `modules/skillTree/skillTree_classes.lua:429-442` (`CT.ApplyData`).
+The class tree of the account. PE: `modules/skillTree/skillTree_classes.lua` (`CT.ApplyData`).
 
 - **Body.** `<ashes>|<owned>`. Part 1: the cumulative soul ashes of each class, in `classId` order (the first value is `classId` 1, and so on); PE's comment says 11 values, the code accepts any count. Part 2: the owned `nodeId`s. Integers are separated by commas, spaces or `;`. Without `|`, the whole body is part 1 (PE pattern `^([^|]*)|?(.*)$`).
 - **Result.** `{ ashes = { number, ... }, owned = { nodeId, ... } }`. An empty part is a valid empty list; an empty body gives two empty lists. Values are non-negative integers (no sign).
@@ -328,17 +328,17 @@ The class tree of the account. PE: `modules/skillTree/skillTree_classes.lua:429-
 
 ## SS 1231 `SEND_CLASS_NODE_RESULT` (ClassTree, event) {: #ss-1231 }
 
-The verdict on a node purchase. PE: `skillTree_classes.lua:471-505` (`CT.OnBuyResult`).
+The verdict on a node purchase. PE: `skillTree_classes.lua` (`CT.OnBuyResult`).
 
-- **Body.** `OK,<nodeId>,<pool>` or `FAIL,<reason>,<nodeId>`, matched with `^(%u+),([^,]*),?(.*)$`. `pool` is the new ash pool; PE ignores it (the balance comes from another message). Reasons PE knows: `invalid`, `notloaded`, `owned`, `chain`, `level`, `ashes` (`:496-499`); the decoder passes any text.
+- **Body.** `OK,<nodeId>,<pool>` or `FAIL,<reason>,<nodeId>`, matched with `^(%u+),([^,]*),?(.*)$`. `pool` is the new ash pool; PE ignores it (the balance comes from another message). Reasons PE knows: `invalid`, `notloaded`, `owned`, `chain`, `level`, `ashes`; the decoder passes any text.
 - **Result.** `{ ok = true, nodeId = number, pool = number or nil }` or `{ ok = false, reason = string, nodeId = number or nil }`.
 - **Rejections.** `not_a_string`; `bad_node` (`OK` whose second field is not a number); `echo_or_unknown` (the status is not `OK` or `FAIL`).
-- **Trap.** The request (CS 1231, a bare `nodeId`) echoes into this handler, since ProjectEbonhold whispers the player. It is rejected as `echo_or_unknown`: expect that rejection once per purchase; it is not a fault (PE's own comment at `skillTree_classes.lua:473` describes the echo). The status is upper-case letters only, and `OK` without a comma is also `echo_or_unknown`.
+- **Trap.** The request (CS 1231, a bare `nodeId`) echoes into this handler, since ProjectEbonhold whispers the player. It is rejected as `echo_or_unknown`: expect that rejection once per purchase; it is not a fault (PE's own comment at `skillTree_classes.lua` describes the echo). The status is upper-case letters only, and `OK` without a comma is also `echo_or_unknown`.
 - **Example.** `OK,512,3400` gives `{ ok = true, nodeId = 512, pool = 3400 }`; `FAIL,chain,512` gives `{ ok = false, reason = "chain", nodeId = 512 }`.
 
 ## SS 1232 `SEND_CLASS_LEVEL_UP` (ClassTree, event) {: #ss-1232 }
 
-A class reached a new level. PE: `skillTree_classes.lua:452-468` (`CT.OnLevelUp`).
+A class reached a new level. PE: `skillTree_classes.lua` (`CT.OnLevelUp`).
 
 - **Body.** `classId,level,ashes`; the match is a prefix (`^(%d+),(%d+),(%d+)`) and trailing text is ignored, as in PE. **Result.** `{ classId, level, ashes }` (numbers).
 - **Rejections.** `not_a_string`; `bad_format`.
@@ -346,7 +346,7 @@ A class reached a new level. PE: `skillTree_classes.lua:452-468` (`CT.OnLevelUp`
 
 ## SS 1233 `SEND_CLASS_TREE_PROGRESS` (ClassTree, event) {: #ss-1233 }
 
-The ashes of the current class changed. PE: `skillTree_classes.lua:445-450` (`CT.OnProgress`).
+The ashes of the current class changed. PE: `skillTree_classes.lua` (`CT.OnProgress`).
 
 - **Body.** `classId,ashes`, prefix match (`^(%d+),(%d+)`), trailing text ignored. **Result.** `{ classId, ashes }`.
 - **Rejections.** `not_a_string`; `bad_format`.
@@ -354,7 +354,7 @@ The ashes of the current class changed. PE: `skillTree_classes.lua:445-450` (`CT
 
 ## SS 1235 `SEND_REAPER_STATE` (ReaperContracts, state) {: #ss-1235 }
 
-The Reaper gauge. PE: `modules/reaper/reaper.lua:29-43` (`RP.OnData`), registered `:149-150`.
+The Reaper gauge. PE: `modules/reaper/reaper.lua` (`RP.OnData`).
 
 **Body.** 10 fields separated by `;`. A missing or non-numeric field takes PE's default. An empty body gives every default (PE accepts it). Extra fields are ignored; empty fields are kept (they take the default).
 
@@ -379,7 +379,7 @@ The Reaper gauge. PE: `modules/reaper/reaper.lua:29-43` (`RP.OnData`), registere
 
 ## SS 1237 `SEND_CONTRACTS` (ReaperContracts, state) {: #ss-1237 }
 
-The data of the Contracts window. PE: `modules/contracts/contracts.lua:303-340` (parse), `:918` (`CT.OnData`), registered `:1065-1066`.
+The data of the Contracts window. PE: `modules/contracts/contracts.lua` (`CT.OnData`).
 
 **Body.** `<head>|<list>`. PE keeps the first two `|` pieces; a missing list is an empty list.
 

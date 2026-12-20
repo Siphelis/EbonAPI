@@ -1,6 +1,6 @@
 # Elements
 
-The 61 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu` and `shortcut` are listed there apart: 13 kinds take `onClick` and `shortcut`, `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`; the first 8 of them also take `menu`; `link` works on every kind), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
+The 62 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu` and `shortcut` are listed there apart: 14 kinds take `onClick` and `shortcut`, `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs`, `itemCell` and `medal`; the first 8 of them also take `menu`; `link` works on every kind), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
 
 Sizes marked "the skin's" come from the player's skin; the value given is the one of the default skin. A **unit** is the skin's `page.unit`, 170 pixels by default.
 
@@ -357,8 +357,8 @@ win:Add("list", {
 | `text`, `key` | the label |
 | `color` | a palette name for the label, or a color of the game, `{ r = 1, g = 0.82, b = 0 }` (0 to 1), for the label and the prefix; the selected and the disabled rows keep the skin's colors; any other name raises `EbonAPI: MyAddon: list item color "x" is not a palette color (known: ...)`, and a table that is not a color raises `EbonAPI: MyAddon: list item color is not a palette color or an { r, g, b } color (r, g and b are numbers from 0 to 1)`, at creation and in `SetItems` or `SetNodes`, before anything is stored |
 | `prefix` | a short text or a number before the label, after the check box; the prefixes of all the rows share one column, as wide as the widest of them, measured; a row without prefix keeps its label where it was; a prefix of another type raises `EbonAPI: MyAddon: list item prefix expects a text or a number, got <value>` |
-| `suffix` | a text at the right end of the row, the label stops before it; another type raises `EbonAPI: MyAddon: list item suffix expects a text, got <value>` |
-| `suffixColor` | a palette name for the suffix, `muted` by default; any other name raises `EbonAPI: MyAddon: list item suffixColor "x" is not a palette color (known: ...)` |
+| `suffix` | a text or a number at the right end of the row, the label stops before it; another type raises `EbonAPI: MyAddon: list item suffix expects a text or a number, got <type>` |
+| `suffixColor` | a palette name or an `{ r, g, b }` color (0 to 1) for the suffix, `muted` by default; anything else raises `EbonAPI: MyAddon: list item suffixColor expects a palette color or { r, g, b } from 0 to 1, got <value>` |
 | `tag` | a short text or a number in a pill at the right end of the row, such as a count or a state; the suffix moves to its left and the label stops before both; another type raises `EbonAPI: MyAddon: list item tag expects a text or a number, got <value>` |
 | `tagColor` | a palette name for the pill, `kit.tag.color` of the skin by default; its text takes `kit.tag.text`; any other name raises `EbonAPI: MyAddon: list item tagColor "x" is not a palette color (known: ...)` |
 | `checked` | `true` or `false` shows a check box before the label; the list writes the new value back into the item |
@@ -924,7 +924,7 @@ A red strip that appears by itself when your addon has a serious problem (see th
 
 ### portrait
 
-A small picture with an optional ring, round or square (Kit.lua:3800).
+A small picture with an optional ring, round or square.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -941,7 +941,7 @@ A small picture with an optional ring, round or square (Kit.lua:3800).
 
 ### bare
 
-An empty frame that takes the look of the skin (Bare.lua:81).
+An empty frame that takes the look of the skin.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -954,7 +954,7 @@ An empty frame that takes the look of the skin (Bare.lua:81).
 
 ### counter
 
-A small box with a colored dot (or an icon) and a value, like a money line (Counter.lua:155).
+A small box with a colored dot (or an icon) and a value, like a money line.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -962,18 +962,27 @@ A small box with a colored dot (or an icon) and a value, like a money line (Coun
 | `value` | | a text, a number, or a function that returns one |
 | `icon` | | a texture path shown in place of the dot |
 | `label`, `tip` | | title and text of the tooltip |
+| `look` | the plain box | `"medal"` draws a round medal with the icon in its middle, the value beside it and an optional caption under the value; absent keeps the plain box |
+| `caption` | | with the `medal` look, a small text under the value, or a function that returns one |
+| `gain` | | with the `medal` look, a small text after the value, or a function that returns one; `nil` shows nothing |
 
 | Method | Returns | Effect |
 | --- | --- | --- |
 | `element:SetValue(value)` | nothing | changes the value; the box resizes to fit |
-| `element:SetToken(name)` | nothing | changes the color |
+| `element:SetToken(name)` | nothing | changes the color; anything else than a known token raises `counter SetToken expects one of gold, silver, ..., got x` |
 | `element:SetIcon(path)` | nothing | shows an icon; `nil` brings the dot back |
+| `element:SetTip(title, body)` | nothing | changes the title and the text of the tooltip |
+| `element:SetCaption(text)` | nothing | changes the caption of the `medal` look; `nil` empties it |
+| `element:SetGain(text)` | nothing | changes the gain text of the `medal` look; `nil` empties it |
+| `element:SetCompact(on)` | nothing | with `true`, the `medal` look hides its caption and the box gets narrower |
+| `element:SetSmall(on)` | nothing | with `true`, the `medal` look draws its medal at `widgets.counter.medal.smallSize` instead of `size` |
+| `element:Pulse()` | nothing | makes the medal glow and fade; does nothing without the `medal` look or when animations are off |
 | `element:Value()` | text | the shown text |
 | `element:PreferredWidth()` | number | the width the box needs |
 
 ### pill
 
-A small label in a rounded box, hidden while its text is empty (Pill.lua:103).
+A small label in a rounded box, hidden while its text is empty.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -989,7 +998,7 @@ A small label in a rounded box, hidden while its text is empty (Pill.lua:103).
 
 ### round
 
-A round button with an icon or one glyph (Round.lua:155).
+A round button with an icon or one glyph.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1003,9 +1012,21 @@ A round button with an icon or one glyph (Round.lua:155).
 
 Methods, each returning the element: `SetActive(active)`, `SetIcon(path)`, `SetGlyph(text)`, `SetSize(size)` (a number above 0, otherwise `round SetSize expects a positive number, got x`).
 
+### medal
+
+A round medal that looks like the bag buttons of ProjectEbonhold's bag window, with the same ring and the same light. Use it for a button that opens or shows bags. It is empty when ProjectEbonhold's bag window is not there: check `EbonAPI.BagPieces.Available()`, in `hidden` for instance.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `icon` | | a name from `Interface\Icons` or a texture path, or a function that returns it |
+| `count` | | a text or number in the corner, or a function that returns it; `nil` hides it |
+| `checked` | | `true`, or a function that returns it, lights the ring |
+| `size` | the skin's `kit.icon.size`, 32 | width and height |
+| `onClick` | | `function(element, mouseButton)` |
+
 ### tile
 
-A box with a label, a big value, a line under it, and an optional gauge, for a figure on a page (Tile.lua:24). The fields are those of the item below; you can also pass `width`.
+A box with a label, a big value, a line under it, and an optional gauge, for a figure on a page. The fields are those of the item below; you can also pass `width`.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1025,7 +1046,7 @@ A box with a label, a big value, a line under it, and an optional gauge, for a f
 
 ### tipcard
 
-A floating card with a title, a text and lines of two columns. You fill and show it yourself; its only field is `groundAlpha` (any unknown field raises `tipcard has no spec field x`) (TipCard.lua:158).
+A floating card with a title, a text and lines of two columns. You fill and show it yourself; its only field is `groundAlpha` (any unknown field raises `tipcard has no spec field x`).
 
 | Field | Type | Effect |
 | --- | --- | --- |
@@ -1038,9 +1059,20 @@ A floating card with a title, a text and lines of two columns. You fill and show
 | `element:Hide()` | hides it |
 | `element:IsShown()` | `true` or `false` |
 
+### Tooltip service
+
+Every tooltip of EbonAPI and its modules goes through `EbonAPI.Tip` (see [Modules](modules.md#ebonapitip)), so it follows what changes under the pointer.
+
+| Call | Effect |
+| --- | --- |
+| `Bricks.tip(owner, title, body, anchor)` | shows a titled tooltip on `owner` through the service; nothing when both texts are nil |
+| `Bricks.tipText(tooltip, title, body)` | adds the title (heading colour) and the wrapped body (text colour) to a tooltip, to use inside a `fill` function |
+| `Bricks.tipOf(read, anchor)` | a definition for `EbonAPI.Tip.bind`: `read(element)` returns the title and the body; the key is made of both |
+| `Bricks.enterTip(element)`, `Bricks.hideTip()` | show the `tipTitle` and `tipBody` of `element`; close the tooltip |
+
 ### zoom
 
-A `-` button, a percent readout and a `+` button (Zoom.lua:113). Each click multiplies or divides the value by `step`.
+A `-` button, a percent readout and a `+` button. Each click multiplies or divides the value by `step`.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1054,7 +1086,7 @@ Methods: `SetValue(number)`, `Value()`, `SetRange(min, max, step)`. The buttons 
 
 ### miniview
 
-A small map with a movable viewport frame, for a large area you draw yourself (MiniView.lua:226).
+A small map with a movable viewport frame, for a large area you draw yourself.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1072,7 +1104,7 @@ A small map with a movable viewport frame, for a large area you draw yourself (M
 
 ### treemap
 
-Rectangles whose areas follow your values (MapView.lua:216).
+Rectangles whose areas follow your values.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1090,7 +1122,7 @@ A `gray` item gets a shade between two colors of the skin according to `heat` (0
 
 ### stacked
 
-Bars over time, each bar a stack of colored segments, one per module (Stacked.lua:314). The Performance page uses it.
+Bars over time, each bar a stack of colored segments, one per module. The Performance page uses it.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1103,14 +1135,14 @@ Methods: `element:SetSeries(data)`, `element:Modules()` (the colored module name
 
 ### saves
 
-A list of saved items (builds, for example) in groups, with a tool bar, a detail drawer, a status line and the keyboard (Saves.lua:1117).
+A list of saved items (builds, for example) in groups, with a tool bar, a detail drawer, a status line and the keyboard.
 
 | Field | Default | Effect |
 | --- | --- | --- |
 | `view` | | `"list"`, `"grid"` or `"gauge"` |
 | `detail` | | `"inline"` or `"dock"`, where the drawer of the selected item opens |
-| `sort` | | `"name"`, `"pct"` or `"cost"` |
-| `grouped` | | `true` or `false` |
+| `sort` | `"name"` | `"name"`, `"pct"` or `"cost"` |
+| `grouped` | `true` | `true` or `false` |
 | `empty` | | the text shown when there is no item |
 | `width` | | the width |
 | `onActivate`, `onMode`, `onMenu`, `onGroupMenu`, `onHover`, `onLeave`, `onNew`, `onSelect`, `onOpen`, `onView`, `onSort` | | callbacks; each must be a function |
@@ -1120,14 +1152,14 @@ A wrong choice raises, for example, `EbonAPI: MyAddon: saves view expects list, 
 | Method | Effect |
 | --- | --- |
 | `element:SetModel(model)` | gives the data (`model.groups`, each with `items`, each item with an `id`); a bad model is reported to the error display, not raised |
-| `element:SetView(view)`, `SetDetail(detail)`, `SetSort(sort, grouped)` | change the look; a bad name raises `saves: SetView expects list, grid or gauge, got x` |
+| `element:SetView(view)`, `SetDetail(detail)`, `SetSort(sort, grouped)` | change the look; a bad name raises `EbonAPI: saves: SetView expects list, grid or gauge, got x` |
 | `element:SetStatus(message, kind)` | writes the status line; an empty message clears it |
 | `element:Select(id)`, `element:Selected()` | select an item, read the selection |
 | `element:SetHeight(height)`, `SetWidth(width)`, `PreferredWidth()`, `Refresh()` | size and redraw |
 
 ### emblem
 
-A round button with an animated mark drawn by the skin: `get` says whether it is on. It needs a provider of the skin (Emblem.lua:961, 1030).
+A round button with an animated mark drawn by the skin: `get` says whether it is on. It needs a provider of the skin.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1137,15 +1169,15 @@ A round button with an animated mark drawn by the skin: `get` says whether it is
 | `onClick` | | `function()` |
 | `tip` | | the tooltip |
 
-Methods: `element:SetActive(on)`, `element:Refresh()`. Skins add a provider with `EbonAPI.Emblem.register(name, skinName, { build = function(button, size, on) ... end })` (Emblem.lua:43); a bad `name` or `skinName` raises `EbonAPI: Emblem.register: name expects a non-empty string, got x`, and a provider without `build` raises `provider expects a table with a build function`. `EbonAPI.Emblem.available(name)` is `true` when the active skin has one.
+Methods: `element:SetActive(on)`, `element:Refresh()`. Skins add a provider with `EbonAPI.Emblem.register(name, skinName, { build = function(button, size, on) ... end })`; a bad `name` or `skinName` raises `EbonAPI: Emblem.register: name expects a non-empty string, got x`, and a provider without `build` raises `provider expects a table with a build function`. `EbonAPI.Emblem.available(name)` is `true` when the active skin has one.
 
 ### boardtravel and boardpaper
 
-Two pieces the board of Dress builds for itself (Dress.lua:951, 2762): a travel icon on a board button (`SetPicture(path, trim, grey)`) and the paper background of the detail pane. They take no field. Do not use them in your own windows.
+Two pieces the board of Dress builds for itself: a travel icon on a board button (`SetPicture(path, trim, grey)`) and the paper background of the detail pane. They take no field. Do not use them in your own windows.
 
 ### itemSlot
 
-A square slot that shows one item of your bags, your bank or the guild bank: its icon, its count, a border in the color of its quality and its cooldown (ItemSlot.lua:211). EbonVault draws its bags with it. It takes the skin's `kit.icon.*` values: `size`, `inset` (room between the border and the icon), `trim`, `color` (the fill) and `border`.
+A square slot that shows one item of your bags, your bank or the guild bank: its icon, its count, a border in the color of its quality and its cooldown. EbonVault draws its bags with it. It takes the skin's `kit.icon.*` values: `size`, `inset` (room between the border and the icon), `trim`, `color` (the fill) and `border`.
 
 `mode` decides what the slot does:
 
@@ -1220,7 +1252,7 @@ slot:SetZone(0.2, 0.6, 1, { top = true, left = true }, 1)
 
 ### itemCell
 
-A row for one item, like a line of a vendor's list: the icon in a dark box, the name, and the costs at the bottom right (ItemCell.lua:178). EbonAPI-MerchantTabs draws its vendor window with it. The row is `itemCell.height` pixels high (48 by default): give it its width with `width`. Its border turns to the `heading` color while the mouse is over the row or over one of its costs.
+A row for one item, like a line of a vendor's list: the icon in a dark box, the name, and the costs at the bottom right. EbonAPI-MerchantTabs draws its vendor window with it. The row is `itemCell.height` pixels high (48 by default): give it its width with `width`. Its border turns to the `heading` color while the mouse is over the row or over one of its costs.
 
 | Field | Effect |
 | --- | --- |
@@ -1265,7 +1297,7 @@ row:SetItem({
 
 ### iconTabs
 
-A column of square tabs, one icon each, from top to bottom (IconTabs.lua:255). The selected tab and the tab under the mouse light up. The column is as wide as one tab.
+A column of square tabs, one icon each, from top to bottom. The selected tab and the tab under the mouse light up. The column is as wide as one tab.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1287,7 +1319,7 @@ A disabled tab cannot be selected. Its icon turns grey and darker, by the skin's
 
 ### tabRow
 
-A row of text tabs on a line, like the tabs at the top of a window (TabRow.lua:212). The selected tab is filled and drops onto the line. The row is `tabRow.height` pixels high (22 by default). A row that is not anchored yet takes the width of its parent: once you anchor it, set its width with `SetWidth`. When the tabs do not fit, the widest ones shrink to share the room and their text is cut; their tooltip then shows `tip`, or the full text.
+A row of text tabs on a line, like the tabs at the top of a window. The selected tab is filled and drops onto the line. The row is `tabRow.height` pixels high (22 by default). A row that is not anchored yet takes the width of its parent: once you anchor it, set its width with `SetWidth`. When the tabs do not fit, the widest ones shrink to share the room and their text is cut; their tooltip then shows `tip`, or the full text.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1324,7 +1356,7 @@ tabs:Select("buy")
 
 ### swatch
 
-A small square filled with one color (Swatch.lua:10).
+A small square filled with one color.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1383,29 +1415,29 @@ EchoMark.set(tile, nil)
 
 | Call | Effect |
 | --- | --- |
-| `EbonAPI.LivingPage.add(name, page)` | registers a scene; `page` is a table with the functions `build`, `open`, `update` and `close` (UI/LivingPage.lua:1286) |
-| `EbonAPI.LivingPage.page(name, fond, art)` | shows the scene `name` behind a page and hides the one shown before; `nil` or an unknown name hides the scene. `art` is the page's own picture; it moves to the `BORDER` layer while a scene is shown (UI/LivingPage.lua:1290) |
-| `EbonAPI.LivingPage.scene(parts)` | tells the scene which frames of the prestige page it must follow (`page`, `previous`, `next`, `bar`, `circle`, `button`, `emblem`); the keys you give replace the ones given before (UI/LivingPage.lua:545) |
-| `EbonAPI.LivingPage.model(model)` | marks a 3D model as part of the scene (UI/LivingPage.lua:560) |
-| `EbonAPI.LivingPage.closeScene()` | clears the scene and hides its front layer (UI/LivingPage.lua:576) |
-| `EbonAPI.LivingPage.levels()` | puts the front layer just under the page again, after you changed the page's frame level (UI/LivingPage.lua:567) |
-| `EbonAPI.LivingPage.kit` | a table of drawing helpers for scenes: `draw`, `pin`, `media`, `shelf`, `level`, `sparks`, `quench`, `smooth`, `follow`, `moving`, `glowGrid` (UI/LivingPage.lua:1281) |
+| `EbonAPI.LivingPage.add(name, page)` | registers a scene; `page` is a table with the functions `build`, `open`, `update` and `close` |
+| `EbonAPI.LivingPage.page(name, fond, art)` | shows the scene `name` behind a page and hides the one shown before; `nil` or an unknown name hides the scene. `art` is the page's own picture; it moves to the `BORDER` layer while a scene is shown |
+| `EbonAPI.LivingPage.scene(parts)` | tells the scene which frames of the prestige page it must follow (`page`, `previous`, `next`, `bar`, `circle`, `button`, `emblem`); the keys you give replace the ones given before |
+| `EbonAPI.LivingPage.model(model)` | marks a 3D model as part of the scene |
+| `EbonAPI.LivingPage.closeScene()` | clears the scene and hides its front layer |
+| `EbonAPI.LivingPage.levels()` | puts the front layer just under the page again, after you changed the page's frame level |
+| `EbonAPI.LivingPage.kit` | a table of drawing helpers for scenes: `draw`, `pin`, `media`, `shelf`, `level`, `sparks`, `quench`, `smooth`, `follow`, `moving`, `glowGrid` |
 
 Nothing is shown while the active skin has no art folder for it (`page` then does nothing). The prestige reward calls `reward(model)`, `restLine(reward)` and `cast(model, reward, name, view)` belong to the prestige page itself; do not call them.
 
 ### EbonAPI.LivingTree
 
-The scene named `ashTree`, registered with `LivingPage.add` (UI/LivingTree.lua:400). It is the ash tree behind the tree page.
+The scene named `ashTree`, registered with `LivingPage.add`. It is the ash tree behind the tree page.
 
 | Call | Returns | Effect |
 | --- | --- | --- |
-| `EbonAPI.LivingTree.raise(level, strata, trim)` | nothing | lifts the scene to a frame level, so your frames can stand over or under it (UI/LivingTree.lua:244) |
+| `EbonAPI.LivingTree.raise(level, strata, trim)` | nothing | lifts the scene to a frame level, so your frames can stand over or under it |
 | `EbonAPI.LivingTree.layer()` | `strata, level` or nothing | where to put a frame to stand just above the raised scene |
 | `EbonAPI.LivingTree.raised()` | number or `nil` | the raised level while the scene is shown, otherwise `nil` |
 | `EbonAPI.LivingTree.steady()` | `true` or `false` | `true` when the scene sits at the level you asked for |
 | `EbonAPI.LivingTree.frame()` | frame or `nil` | the frame of the scene, once it was built |
 | `EbonAPI.LivingTree.covers(x, y)` | `true` or `false` | `true` when the point is over the raised scene |
-| `EbonAPI.LivingTree.pulse(kind)` | nothing | sends a wave of embers through the tree; `kind` is one of the pulse names of the tree data, an unknown one does nothing, and nothing happens while the scene is hidden or animations are off (UI/LivingTree.lua:385) |
+| `EbonAPI.LivingTree.pulse(kind)` | nothing | sends a wave of embers through the tree; `kind` is one of the pulse names of the tree data, an unknown one does nothing, and nothing happens while the scene is hidden or animations are off |
 
 ```lua
 local Tree = EbonAPI.LivingTree

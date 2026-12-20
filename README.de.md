@@ -8,11 +8,17 @@ Es bietet unter anderem Dienste, um mit dem Server zu kommunizieren, Daten zwisc
 
 Addons können nur die Dienste nutzen, die sie brauchen. Sie behalten ihre Funktionen und Daten und können ihre Oberfläche ganz oder teilweise dem Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) überlassen.
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) wird derzeit genutzt von:
+[EbonAPI](https://github.com/Siphelis/EbonAPI) wird mit sieben Modulen geliefert. Jedes ist ein eigenständiges Addon: Sie schalten nur die ein, die Sie möchten, die anderen werden nie geladen.
 
-[AutoCallboard](https://github.com/Siphelis/autocallboard),
-[EbonBuilds](https://github.com/Siphelis/EbonBuilds),
-[SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)
+| Modul                                                                    | Was es tut                                                                                                            |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| [AutoCallboard](https://github.com/Siphelis/autocallboard)               | Nimmt die Aufträge an, die Sie auf dem Brett des Heldenrufs möchten, bringt Sie dorthin und zeichnet Ihre Routen auf. |
+| [EbonBuilds](https://github.com/Siphelis/EbonBuilds)                     | Bewertet die Echos für Ihre Builds, wählt sie für Sie aus und teilt Ihre Builds mit anderen Spielern.                 |
+| [SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)       | Speichert Ihre Konfigurationen des Aschebaums und stellt eine davon mit einem Klick wieder her.                       |
+| [ActionBars](https://siphelis.github.io/EbonAPI/modules/actionbars/)     | Bis zu zehn zusätzliche Aktionsleisten mit je zwölf Tasten, frei platziert und mit Ihren eigenen Tastenbelegungen.    |
+| [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | Ein Fenster für alle Ihre Taschen und je ein Fenster für jede Ihrer Banken, mit Suche und Filtern.                    |
+| [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Öffnet die Händler mit mehreren Menüs in einem einzigen Fenster: Jedes Menü wird zu einem Reiter.                     |
+| [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Fenster für den Händler und das Auge des Aasfressers des Werkzeugkastens.                                             |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)
 
@@ -82,9 +88,9 @@ Jedes Addon behält dennoch seine eigenen Daten, wenn sie nur seine eigene Funkt
 
 Addons können das Sprachsystem von [EbonAPI](https://github.com/Siphelis/EbonAPI) nutzen.
 
-Die gewählte Sprache wird dann zwischen allen Addons geteilt, die diesen Dienst nutzen.
+Es folgt der Sprache Ihres Spielclients, für jedes Addon, das diesen Dienst nutzt.
 
-Hat ein Addon keine Übersetzung für die gewählte Sprache, verwendet es automatisch Englisch, ohne die Sprache der anderen Addons zu ändern.
+Hat ein Addon keine Übersetzung für diese Sprache, verwendet es automatisch Englisch, ohne die Sprache der anderen Addons zu ändern.
 
 ### Update-Benachrichtigungen
 
@@ -114,14 +120,19 @@ Ihre Wahl hat immer Vorrang vor den Werten, die ein Addon für sich selbst festl
 
 [EbonAPI](https://github.com/Siphelis/EbonAPI) enthält mehrere Werkzeuge, um seine eigene Funktion und die der Addons zu überprüfen, die seine Dienste nutzen.
 
-Die Seite **Diagnose** im Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) zeigt einen Überblick über die verbundenen Addons und den Zustand der verschiedenen Dienste sowie ihren Speicher- und CPU-Verbrauch und die aktiven Frames.
+Die Seite **Leistung** zeigt die CPU-Zeit und den Speicher, die die Oberfläche und ihre Addons verbrauchen.
+
+Die Seite **Probleme** listet auf, was [EbonAPI](https://github.com/Siphelis/EbonAPI) und seine Addons abgelehnt haben oder nicht ausführen konnten.
 
 ## 📦 Installation
 
 1. Laden Sie die neueste Version von [**EbonAPI**](https://github.com/Siphelis/EbonAPI/releases/latest) herunter.
-2. Entpacken Sie den Ordner `EbonAPI` nach:
+2. Entpacken Sie **alle** Ordner des Archivs nach:
    `Interface/AddOns/`
 3. Prüfen Sie im AddOn-Auswahlbildschirm von World of Warcraft, dass **[EbonAPI](https://github.com/Siphelis/EbonAPI)** aktiviert ist.
+4. Öffnen Sie im Spiel das Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) (**Esc → EbonAPI**), Seite **Module**. Aktivieren Sie **Aktiviert** bei den gewünschten Modulen und klicken Sie dann auf **Oberfläche neu laden**.
+
+Der Ordner `EbonAPI` ist das Addon selbst. Die Ordner `EbonAPI-*` sind seine Module sowie zwei weitere Skins, Magmathar und VSCode.
 
 [EbonAPI](https://github.com/Siphelis/EbonAPI) stellt seine Funktionen den installierten Addons zur Verfügung, die sie nutzen möchten. Seine Einstellungen befinden sich in einem eigenen Fenster: siehe [Das EbonAPI-Fenster](#-das-ebonapi-fenster).
 
@@ -133,18 +144,21 @@ Kompatible Addons erkennen [EbonAPI](https://github.com/Siphelis/EbonAPI) und k�
 
 Öffnen Sie es über das Spielmenü (**Esc → EbonAPI**) oder über die Interface-Optionen, Reiter AddOns.
 
-| Seite                 | Inhalt                                                                                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Allgemein**         | Die gemeinsame Sprache, die alle kompatiblen Addons teilen.                                                                                               |
-| **Erscheinungsbild**  | Farben, Skalierung, Deckkraft, Schatten unter Fenstern, Ecken, Reiter links oder rechts, Fensterpositionen sperren.                                       |
-| **Verbundene Addons** | Die Addons, die [EbonAPI](https://github.com/Siphelis/EbonAPI) nutzen, und ihre Versionen.                                                                |
-| **Diagnose**          | Der Zustand von [EbonAPI](https://github.com/Siphelis/EbonAPI) und seinen Diensten, das Protokoll, die gespeicherten Daten, Debug-Meldungen und Leistung. |
+| Seite                  | Inhalt                                                                                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Allgemein**          | Die Minimap-Schaltfläche von [EbonAPI](https://github.com/Siphelis/EbonAPI), die Anzeigeoptionen des Journals von ProjectEbonhold sowie Laufgeschwindigkeit und Bilder pro Sekunde im Fenster von [AutoCallboard](https://github.com/Siphelis/autocallboard). |
+| **Erscheinungsbild**   | Der Skin und seine Animationen, die Farben, die Skalierung, die Deckkraft, der Schatten unter den Fenstern, die Ecken, die Reiter links oder rechts, die Sperre der Fenster.                                                                                  |
+| **Verbundene Addons**  | Die Addons, die [EbonAPI](https://github.com/Siphelis/EbonAPI) nutzen, und ihre Versionen.                                                                                                                                                                    |
+| **Module**             | Die Module, die mit [EbonAPI](https://github.com/Siphelis/EbonAPI) geliefert werden, mit einem Kästchen zum Ein- und Ausschalten jedes Moduls.                                                                                                                |
+| **Leistung**           | Die CPU-Zeit und der Speicher, die die Oberfläche und ihre Addons verbrauchen.                                                                                                                                                                                |
+| **Sendewarteschlange** | Die Nachrichten, die auf den Versand warten, und die bereits gesendeten.                                                                                                                                                                                      |
+| **Probleme**           | Was [EbonAPI](https://github.com/Siphelis/EbonAPI) und seine Addons abgelehnt haben oder nicht ausführen konnten.                                                                                                                                             |
 
 Addons, die ihre Einstellungen [EbonAPI](https://github.com/Siphelis/EbonAPI) überlassen, haben einen eigenen Reiter unter **Addons**. Das Suchfeld oben findet eine Einstellung in allen Reitern.
 
-Um ein Problem zu melden, fügen Sie bitte einen Screenshot der Seite **Diagnose** bei, nachdem Sie auf **Status** und danach auf **Protokoll** geklickt haben.
+Um ein Problem zu melden, fügen Sie bitte einen Screenshot der Seite **Probleme** bei.
 
-Diese Angaben helfen dabei, den Zustand von [EbonAPI](https://github.com/Siphelis/EbonAPI), die genutzten Dienste und die mögliche Ursache des Problems leichter zu erkennen.
+Er zeigt, welches Addon betroffen ist, seine Version und was schiefgelaufen ist.
 
 ## 🧠 Code-Aufbau — wie es funktioniert
 
@@ -171,11 +185,11 @@ Addons, die [EbonAPI](https://github.com/Siphelis/EbonAPI) nutzen, können sich 
 - Deutsch
 - Spanisch
 
+Die Sprache ist die Ihres Spielclients: Sie müssen nichts wählen. Bei einem Client in einer anderen Sprache wird [EbonAPI](https://github.com/Siphelis/EbonAPI) auf Englisch angezeigt.
+
 Es bietet außerdem einen Sprachdienst, den andere Addons nutzen können.
 
-Die im Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) (**Allgemein → Sprache**) oder im Sprachmenü eines Addons, das diesen Dienst nutzt, gewählte Sprache wird mit den anderen kompatiblen Addons geteilt.
-
-Hat ein Addon keine Übersetzung für die gewählte Sprache, verwendet es automatisch seine englische Fassung.
+Hat ein Addon keine Übersetzung für Ihre Sprache, verwendet es automatisch seine englische Fassung.
 
 ## 📜 Lizenz & Danksagung
 

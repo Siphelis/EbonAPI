@@ -90,4 +90,4 @@ api:MinimapButton({
 7. `api:MinimapButton` puts a button around the minimap. A left-click shows the counter. A right-click opens a menu with one entry, which resets the counter. The tooltip shows your addon's name and version, then the text of `BUTTON_TIP`.
 
 !!! tip "🎮 Try it"
-    Left-click the MyAddon button on the minimap: the counter shows at the top of the screen. Right-click it and choose **Reset the counter**. Choose French under **General → Language**: the tooltip and the menu entry change language.
+    Left-click the MyAddon button on the minimap: the counter shows at the top of the screen. Right-click it and choose **Reset the counter**. On a French game client, the tooltip and the menu entry are in French.

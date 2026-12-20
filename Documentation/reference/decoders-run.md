@@ -59,7 +59,7 @@ SS 12 has no built-in parser: see [its section](#ss-12).
 
 ## SS 1 — SEND_SHOP_DATA {#ss-1}
 
-Family `Shop`, mode `event`. The list of the Donation Points (DP) shop articles. Source: `modules/shop/shop_service.lua:179` (handler), parsing `splitData :130` and `parseData :138`.
+Family `Shop`, mode `event`. The list of the Donation Points (DP) shop articles. Source: `modules/shop/shop_service.lua`, parsers `splitData` and `parseData`.
 
 **Body.** Entries separated by `-`, each entry a list of fields separated by `#`:
 
@@ -82,7 +82,7 @@ PE's own pattern is `[^%-%-%-]+`, which looks like a split on `---` but is a cha
 | `discount` | number or `nil` | field 7; `"NULL"` or missing gives `nil` |
 | `discountEnd` | number or `nil` | end of the discount (field 8); `"NULL"` or missing gives `nil`. Unit not specified by PE |
 
-The name, description and icon are **not** in the body: PE takes them from a local table by article id (`shop_service.lua:6-77`).
+The name, description and icon are **not** in the body: PE takes them from a local table by article id (`shop_service.lua`).
 
 **Skipped.** An entry whose field 1 is not a number is dropped (PE would keep it with an `id` of `nil`). An empty body gives `{ entries = {} }`.
 
@@ -99,7 +99,7 @@ The name, description and icon are **not** in the body: PE takes them from a loc
 
 ## SS 2 — SEND_ACCOUNT_DP {#ss-2}
 
-Family `Shop`, mode `event`. The account's DP balance. Source: `modules/shop/shop_service.lua:200`; PE then calls `ModernShopDPSetAmount` (`modules/shop/shop.lua:119`). PE asks for it with CS 3 when the shop opens (`shop.lua:95`).
+Family `Shop`, mode `event`. The account's DP balance. Source: `modules/shop/shop_service.lua`; PE then calls `ModernShopDPSetAmount` (`modules/shop/shop.lua`). PE asks for it with CS 3 when the shop opens (`shop.lua`).
 
 **Body.** The balance as a number: `"1250"`.
 
@@ -113,7 +113,7 @@ Family `Shop`, mode `event`. The account's DP balance. Source: `modules/shop/sho
 
 ## SS 3 — SEND_LOADOUTS {#ss-3}
 
-Family `Loadouts`, mode `event`. The account skill-tree loadouts and the Soul Ash totals. Source: `modules/skillTree/skillTree_service.lua:128`, parser `parseLoadoutData :7-77`; PE passes the result to `Addon.ApplyLoadoutsFromServer` (`skillTree.lua:1401`). PE asks with CS 5 (`skillTree_service.lua:124`).
+Family `Loadouts`, mode `event`. The account skill-tree loadouts and the Soul Ash totals. Source: `modules/skillTree/skillTree_service.lua`, parser `parseLoadoutData`; PE passes the result to `Addon.ApplyLoadoutsFromServer` (`skillTree.lua`). PE asks with CS 5 (`skillTree_service.lua`).
 
 **Body.** `<global>_<loadouts>`, split at the **first** `_` (a name may contain `_` after that).
 
@@ -168,19 +168,19 @@ Family `Loadouts`, mode `event`. The account skill-tree loadouts and the Soul As
 
 ## SS 4 — SEND_CREATED_LOADOUT {#ss-4}
 
-Family `Loadouts`, mode `event`. A loadout was created. Source: `skillTree_service.lua:139`; the PE handler is empty and the body is **not specified**.
+Family `Loadouts`, mode `event`. A loadout was created. Source: `skillTree_service.lua`; the PE handler is empty and the body is **not specified**.
 
 **Returns** `{ raw = body }`, whatever the body is (even a non-string or an empty text). Never rejects.
 
 ## SS 5 — SEND_UPDATED_LOADOUT {#ss-5}
 
-Family `Loadouts`, mode `event`. A loadout was updated. Source: `skillTree_service.lua:135`; the PE handler is empty and the body is **not specified**.
+Family `Loadouts`, mode `event`. A loadout was updated. Source: `skillTree_service.lua`; the PE handler is empty and the body is **not specified**.
 
 **Returns** `{ raw = body }`. Never rejects.
 
 ## SS 6 — SEND_SKILL_TREE_UPDATE_SPELL_CAST_RESULT {#ss-6}
 
-Family `Loadouts`, mode `event`. The result of applying the skill-tree changes. Source: `skillTree_service.lua:143`; PE calls `ProjectEbonhold.SkillTree.OnApplyChangesResult(nil, ok)` (`skillTree.lua:1317`).
+Family `Loadouts`, mode `event`. The result of applying the skill-tree changes. Source: `skillTree_service.lua`; PE calls `ProjectEbonhold.SkillTree.OnApplyChangesResult(nil, ok)` (`skillTree.lua`).
 
 **Body.** `"1"` = the changes were applied, `"0"` = they failed.
 
@@ -194,7 +194,7 @@ Family `Loadouts`, mode `event`. The result of applying the skill-tree changes. 
 
 ## SS 9 — SEND_INSTANCE_ENTERED {#ss-9}
 
-Family `Instance`, mode `event`. The player entered a dungeon that has a follow-up. Source: `modules/instanceFollowup/instance_followup_service.lua:11` (PE looks the id up in `addon.INSTANCE_FOLLOWUP_DATA` and prints the bosses).
+Family `Instance`, mode `event`. The player entered a dungeon that has a follow-up. Source: `modules/instanceFollowup/instance_followup_service.lua` (PE looks the id up in `addon.INSTANCE_FOLLOWUP_DATA` and prints the bosses).
 
 **Body.** The dungeon id, as a number.
 
@@ -208,7 +208,7 @@ Family `Instance`, mode `event`. The player entered a dungeon that has a follow-
 
 ## SS 10 — SEND_INSTANCE_ENCOUNTERS_COMPLETED {#ss-10}
 
-Family `Instance`, mode `event`. The encounters already completed in the current dungeon. Source: `instance_followup_service.lua:28` (PE ignores it when it has no current dungeon id).
+Family `Instance`, mode `event`. The encounters already completed in the current dungeon. Source: `instance_followup_service.lua` (PE ignores it when it has no current dungeon id).
 
 **Body.** Encounter ids separated by `,`.
 
@@ -222,15 +222,15 @@ Family `Instance`, mode `event`. The encounters already completed in the current
 
 ## SS 11 — SEND_INSTANCE_ENCOUNTERS_HIDE {#ss-11}
 
-Family `Instance`, mode `event`. Hide the encounter follow-up (PE resets its current dungeon id to `nil`). Source: `instance_followup_service.lua:79`. The body is **not specified** (PE does not read it).
+Family `Instance`, mode `event`. Hide the encounter follow-up (PE resets its current dungeon id to `nil`). Source: `instance_followup_service.lua`. The body is **not specified** (PE does not read it).
 
 **Returns** `{ raw = body }`. Never rejects.
 
 ## SS 12 — SEND_JUNK_SOLD {#ss-12}
 
-Family `RunDeath`, mode `event`. Junk items were sold. Sources: `modules/itemUtils/item_utils_service.lua:16` and `modules/scrap/scrap_service.lua:274`.
+Family `RunDeath`, mode `event`. Junk items were sold. Sources: `modules/itemUtils/item_utils_service.lua` and `modules/scrap/scrap_service.lua`.
 
-**Two handlers in PE.** Both register on this opcode. The item-utils one reads the body `<itemsSold>|<copper>` (an empty body means the sale failed); the scrap one does not read the body, it only refreshes the scrap button. PE keeps one handler per opcode (`ServerHandlers[id] = fn`, `projectebonhold.lua:352`): the last one registered wins, and the load order was not verified. EbonAPI registers a single decoder that understands the item-utils form and keeps everything else as raw text. The built-in state of EbonAPI has no parser for this opcode.
+**Two handlers in PE.** Both register on this opcode. The item-utils one reads the body `<itemsSold>|<copper>` (an empty body means the sale failed); the scrap one does not read the body, it only refreshes the scrap button. PE keeps one handler per opcode (`ServerHandlers[id] = fn`, `projectebonhold.lua`): the last one registered wins, and the load order was not verified. EbonAPI registers a single decoder that understands the item-utils form and keeps everything else as raw text. The built-in state of EbonAPI has no parser for this opcode.
 
 **Body.** `<itemsSold>|<copper>`: two integers, the number of items sold and the copper earned.
 
@@ -249,7 +249,7 @@ Family `RunDeath`, mode `event`. Junk items were sold. Sources: `modules/itemUti
 
 ## SS 13 — SEND_PLAYER_RUN_DATA {#ss-13}
 
-Family `RunDeath`, mode `event`. The numbers of the current run: Soul Points, resurrections, rerolls, banishes, freezes, shards. Source: `modules/playerRun/player_run_service.lua:475`, parser `ParsePlayerRunData :225`. PE asks with CS 14 (`player_run_ui.lua:2150`).
+Family `RunDeath`, mode `event`. The numbers of the current run: Soul Points, resurrections, rerolls, banishes, freezes, shards. Source: `modules/playerRun/player_run_service.lua`, parser `ParsePlayerRunData`. PE asks with CS 14 (`player_run_ui.lua`).
 
 **Body.** Fields separated by `;`. PE accepts 25-, 21-, 20-, 19-, 18-, 16-, 15- and 14-field forms and rejects any other count. Field order:
 
@@ -312,7 +312,7 @@ A non-empty text that is not a number is read as `0`, not rejected.
 
 ## SS 14 — SEND_PLAYER_SOUL_POINTS_MULTIPLIER {#ss-14}
 
-Family `RunDeath`, mode `event`. The Soul Ash multiplier. Source: `player_run_service.lua:480`. PE asks with CS 15 (`player_run_ui.lua:2151`).
+Family `RunDeath`, mode `event`. The Soul Ash multiplier. Source: `player_run_service.lua`. PE asks with CS 15 (`player_run_ui.lua`).
 
 **Body.** The multiplier as a number.
 
@@ -333,7 +333,7 @@ PE ignores an empty body and reads a non-number as `0`; EbonAPI rejects both so 
 
 ## SS 15 — SEND_PLAYER_UPDATED_COMMITTED_SOUL_POINTS {#ss-15}
 
-Family `RunDeath`, mode `event`. The Soul Ash totals, and since 2026-09 the other currency pools. Source: `modules/skillTree/skillTree_service.lua:162`; PE calls `SkillTree.UpdateTotalSoulPoints`.
+Family `RunDeath`, mode `event`. The Soul Ash totals, and since 2026-09 the other currency pools. Source: `modules/skillTree/skillTree_service.lua`; PE calls `SkillTree.UpdateTotalSoulPoints`.
 
 **Body.** Every run of digits is one number (`%d+`); any non-digit separates them. Signs and decimals are **not** read (`-5` reads as `5`, `1.5` as two numbers). Order: `[1]` spendable, `[2]` committed; with **8 numbers**, spendable/banked pairs follow: shard `[3,4]`, essence `[5,6]`, artisan `[7,8]`.
 
@@ -357,7 +357,7 @@ With 3 to 7 numbers, `pools` is absent and the extra numbers are ignored. Beyond
 
 ## SS 21 — SEND_PLAYER_ITEMS_SAVED {#ss-21}
 
-Family `RunDeath`, mode `event`. The items saved by the knowledge base after a death. Source: `modules/knowledgeBase/knowledgeBase_service.lua:12`. PE asks with CS 20 (`knowledgeBase_service.lua:56`) and recovers an item with CS 19 (`:79`).
+Family `RunDeath`, mode `event`. The items saved by the knowledge base after a death. Source: `modules/knowledgeBase/knowledgeBase_service.lua`. PE asks with CS 20 (`knowledgeBase_service.lua`) and recovers an item with CS 19.
 
 **Body.** Objects separated by `;`, each `guid,entry,count` (pattern `^([^,]+),([^,]+),([^,]+)$`). An empty body is a valid empty list.
 
@@ -371,7 +371,7 @@ Family `RunDeath`, mode `event`. The items saved by the knowledge base after a d
 
 ## SS 100 — SEND_CONTENT_VOID_STORAGE {#ss-100}
 
-Family `VoidStorage`, mode `event`. The content of one void storage tab. Source: `modules/voidStorage/voidStorage_service.lua:16` (PE writes `VoidStorageService.voidStorageItems[tab][slot] = {entry, count}` and refreshes `VoidStorageFrame`; it also prints a "Loaded" line at each message, `voidStorage_service.lua:~60`). PE announces the open tab with CS 50 and asks a tab with CS 52.
+Family `VoidStorage`, mode `event`. The content of one void storage tab. Source: `modules/voidStorage/voidStorage_service.lua` (PE writes `VoidStorageService.voidStorageItems[tab][slot] = {entry, count}` and refreshes `VoidStorageFrame`; it also prints a "Loaded" line at each message). PE announces the open tab with CS 50 and asks a tab with CS 52.
 
 **Body.** `tabIndex;itemEntry;count;itemEntry;count;...`, separated by `;`. `tabIndex` is 1 or more. Each `itemEntry;count` pair is one slot; the slot number is the rank of the pair (1-based).
 
@@ -394,7 +394,7 @@ Family `VoidStorage`, mode `event`. The content of one void storage tab. Source:
 
 ## SS 520 — SEND_GM_TICKET_CREATE_RESULT {#ss-520}
 
-Family `GmTicket`, mode `event`. The result of a custom GM ticket. Source: `modules/customTicket/customTicket.lua:60` (PE calls `GetGMTicket()` on success). The ticket text goes out with CS 320 (`customTicket.lua:51`).
+Family `GmTicket`, mode `event`. The result of a custom GM ticket. Source: `modules/customTicket/customTicket.lua` (PE calls `GetGMTicket()` on success). The ticket text goes out with CS 320 (`customTicket.lua`).
 
 **Body.** Pattern `^([^,]+),?(.*)$`: `OK,<ticket id>` or `FAIL,<reason>`. Any status other than exactly `OK` (case-sensitive) is a failure. Everything after the first comma is the detail, commas included.
 
@@ -417,7 +417,7 @@ Family `GmTicket`, mode `event`. The result of a custom GM ticket. Source: `modu
 
 ## SS 800 — SEND_CHECKPOINTS_DATA {#ss-800}
 
-Family `Checkpoints`, mode `event`. The waystones the account (and the group) discovered. Source: `modules/checkpoint/checkpoint_service.lua:337`, parser `ParseCheckpointData :257`. PE asks with CS 800 (`checkpoint_service.lua:279`) at login, on a group change and when the map opens.
+Family `Checkpoints`, mode `event`. The waystones the account (and the group) discovered. Source: `modules/checkpoint/checkpoint_service.lua`, parser `ParseCheckpointData`. PE asks with CS 800 (`checkpoint_service.lua`) at login, on a group change and when the map opens.
 
 **Body.** Tokens separated by `;`, whitespace removed inside each token. `<id>` = waystone discovered by the account; `g<id>` = dungeon waystone found by a group member (usable while grouped). An empty body is a valid empty result. A token that is not numeric after the optional `g` is ignored (as PE does); the `g` is lowercase only.
 
@@ -433,13 +433,13 @@ Family `Checkpoints`, mode `event`. The waystones the account (and the group) di
 
 ## SS 900 — SEND_PLAYER_IS_BLOCKED {#ss-900}
 
-Family `RunDeath`, mode `event`. The server says the player is stuck: PE marks the player blocked and shows the death frame (the "Unstuck" button then sends CS 202). Source: `modules/playerRun/deathFrame.lua:1069`. The body is **not specified** (not read).
+Family `RunDeath`, mode `event`. The server says the player is stuck: PE marks the player blocked and shows the death frame (the "Unstuck" button then sends CS 202). Source: `modules/playerRun/deathFrame.lua`. The body is **not specified** (not read).
 
 **Returns** `{ raw = body }`. Never rejects.
 
 ## SS 950 — SEND_RAID_BOSS_OVERFLOW_HEALTH {#ss-950}
 
-Family `Instance`, mode `event`. The overflow health pool of raid bosses. Source: `modules/overflowHealth/overflow_health_service.lua:70` (an answer to CS 1310, sent with the unit GUID, `:63`).
+Family `Instance`, mode `event`. The overflow health pool of raid bosses. Source: `modules/overflowHealth/overflow_health_service.lua` (an answer to CS 1310, sent with the unit GUID).
 
 **Body.** Pairs `GUIDHEX:pool` (pattern `([^:;]+):(%d+)`), separated by `;`. A leading `*` means "clear the cache first, then read the rest". A pool of `0` means the unit has no reserve.
 
@@ -455,7 +455,7 @@ Family `Instance`, mode `event`. The overflow health pool of raid bosses. Source
 
 ## SS 1293 — SEND_INSTANCE_TRACKER {#ss-1293}
 
-Family `Instance`, mode `event`. The instance tracker: the bosses of the current dungeon or raid, the Torment level and the rewards. Source: `modules/instanceTracker/instance_tracker.lua:385`, parser `Parse :366`, format comment `:12-15`. PE asks with CS 1293 (`instance_tracker.lua:414`) 0.5 s after entering the world or a group change, only inside an instance.
+Family `Instance`, mode `event`. The instance tracker: the bosses of the current dungeon or raid, the Torment level and the rewards. Source: `modules/instanceTracker/instance_tracker.lua`, parser `Parse`. PE asks with CS 1293 (`instance_tracker.lua`) 0.5 s after entering the world or a group change, only inside an instance.
 
 **Body.** Nine fields separated by `|`:
 

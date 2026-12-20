@@ -58,7 +58,7 @@ local r = A.send({}, "")
 
 What each one means for you:
 
-- **`ACTION.BAD_ARGS`.** Fix the call. Examples taken from the tests of the platform: `BanishEcho(3)` (the card index is 0, 1 or 2), `LockEcho(0)` (a spell id is a positive integer), `CreateWishlist("n", { { spellId = 1, stacks = 0 } })` (a stack count is 1 or more), `CreateWishlist("L", {})` (the list must not be empty), `ToggleTome(555)` with no service in PE (the queue path needs `{ tome = ..., enable = ... }`). The body that cannot be built is also reported here, as `body not built: ...`.
+- **`ACTION.BAD_ARGS`.** Fix the call. Examples: `BanishEcho(3)` (the card index is 0, 1 or 2), `LockEcho(0)` (a spell id is a positive integer), `CreateWishlist("n", { { spellId = 1, stacks = 0 } })` (a stack count is 1 or more), `CreateWishlist("L", {})` (the list must not be empty), `ToggleTome(555)` with no service in PE (the queue path needs `{ tome = ..., enable = ... }`). The body that cannot be built is also reported here, as `body not built: ...`.
 - **`ACTION.REFUSED`.** Not an error in your code: the situation does not allow it right now. The `reason` fact says which, for instance "a reroll is already in flight" for `RerollEchoes`, or `ProjectEbonhold is busy with another build action (guard of 3 s)` for `CreateWishlist`. Try again later or tell the player.
 
 A refusal is not always a `problem`. For the anvil actions `QueryLegendaryUpgrade(bag, slot)` and `UpgradeLegendary(bag, slot)` (CS 316 and 317), the call is only sent. If the player stands too far from the Enchanted Anvil, the server refuses in its reply (SS 516/517), and the decoded result carries `pattern = "anvilTooFar"`. See [Actions: collections](../reference/actions-collections.md#querylegendaryupgrade).
@@ -70,7 +70,7 @@ A refusal is not always a `problem`. For the anvil actions `QueryLegendaryUpgrad
 
 On the queue path, a message of up to 240 bytes (the opcode as digits, the tab and the body together) goes as one message. A longer body is not refused: it is cut into **slices of 180 bytes** and each slice goes through the queue, in order, as its own message. The messages are contiguous and follow the pace of the queue, so a long body takes as many turns as it has slices (`ceil(length / 180)`).
 
-The only refusal is a body that needs **more than 4095 slices** (737,100 bytes). The action then returns `ACTION.NOT_SENT`, nothing is queued, and the reason names the size and the limit. From the test `ebonapi_entrees_actions`, with `A = EbonAPI.Actions`:
+The only refusal is a body that needs **more than 4095 slices** (737,100 bytes). The action then returns `ACTION.NOT_SENT`, nothing is queued, and the reason names the size and the limit. With `A = EbonAPI.Actions`:
 
 ```lua
 r = A.send("REQUEST_REROLL", string.rep("x", 300))
@@ -136,7 +136,7 @@ r = A.send("REQUEST_REROLL", "")
 r = A.send(30, "99")
 ```
 
-Both are accepted by the test `ebonapi_entrees_actions`. For the real requests prefer the action, which checks the arguments and uses the service of PE when there is one.
+For the real requests prefer the action, which checks the arguments and uses the service of PE when there is one.
 
 ## See also
 

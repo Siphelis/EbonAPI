@@ -7,7 +7,7 @@ One page per service. Each page starts with what the service does and a short ex
 | [Events and tickers](events.md) | React to `READY`, to what EbonAPI learns, to the game client, or run code every few seconds or once after a delay |
 | [Logging](logging.md) | Talk to the player with notifications on screen, report refusals, keep debug output in the trace |
 | [Storage](storage.md) | Save settings per account or per character, apply defaults, migrate old data |
-| [Localization](localization.md) | Translate your addon and follow the language the player chose |
+| [Localization](localization.md) | Translate your addon and follow the language of the game client |
 | [Connecting your addon](connection.md) | Give your icon and project link, and open links in the player's browser |
 | [Interface](interface.md) | Put your settings in the EbonAPI window, or follow the player's appearance in your own |
 | [Kit](kit.md) | Build your own windows from EbonAPI's elements |

@@ -30,7 +30,7 @@ Things to know:
 - **One name per number.** `nameSS`/`nameCS`, `list`, `rows` and `counts` work on numbers. If two names ever share a number, the name that sorts first alphabetically is the one shown. The tables below have one line per name; today every number has exactly one name (90 SS numbers, 134 CS numbers), so no number is shared and the rule does not apply to any line.
 - **PE wins.** The catalogue is static because EbonAPI loads before PE. `sync()` runs once when the file loads and again whenever you call it: for every string name with a numeric value in `ProjectEbonhold.SS` / `.CS`, PE's number replaces EbonAPI's, then the tables are rebuilt. Names that PE lacks are kept, never removed.
 - **Aliases.** The old EbonAPI names (`PLAYER_RUN_DATA`, `BUILD_LIST`, ...) still resolve in `EbonAPI.SS` / `EbonAPI.CS` so that code written for them keeps working, but they are transitory: they are left out of `nameSS`, `nameCS`, `list`, `rows` and `counts`, and an alias never overrides a real name. Use PE's names in new code. Aliases are listed in the **Alias** column.
-- **Removed numbers.** SS 30, 31 and 701, and SS 101 and 102, no longer exist in the catalogue: `nameSS` returns `nil` for them and `describe` prints `opcode 30`. EbonAPI's own state tracker still listens to SS 30 and SS 701 as raw numbers, so a server that sends them still reaches it.
+- **Removed numbers.** SS 30, 31 and 701, and SS 101 and 102, no longer exist in the catalogue: `nameSS` returns `nil` for them and `describe` prints `opcode 30`.
 - **Decoded column.** `decoder` means a decoder registered in `EbonAPI.Decoders` for this number (the file and its mode, `event` or `state`, are given); `State` means EbonAPI's state tracker listens to it and turns it into the events of the **Event** column; `both` is both; `no` means neither. All CS lines are `no`: EbonAPI decodes server answers only, requests are built by [actions](../guides/server.md).
 - **Event column.** `SERVER_*` events are emitted by the state tracker (see [Events catalog](events.md)). `(WatchEchoes)` marks events emitted only after `Handle:WatchEchoes` ([Echo state](../guides/echo-state.md)). Decoders emit no event: they call the functions given to `SubscribeServer`, except the `Portals` family (SS 1294 to 1297), whose built-in subscriber emits `SERVER_PORTALS` and `SERVER_PORTAL_USED` (see [Events catalog](events.md)).
 - **Family** is the grouping of the PE survey (one per module of PE); decoders of a family are documented in [Decoder catalogue](decoders.md).
@@ -66,7 +66,7 @@ What this means: none of these SS has a decoder (their lines say `no`), so `Subs
 
 ## SS: server to client (90)
 
-Source: `Interface/AddOns/ProjectEbonhold/projectebonhold.lua`, table `SS` (line 210).
+Source: `Interface/AddOns/ProjectEbonhold/projectebonhold.lua`, table `SS`.
 
 | No. | PE name | Family | Decoded | Alias | Event | Note |
 | ---: | --- | --- | --- | --- | --- | --- |
@@ -163,7 +163,7 @@ Source: `Interface/AddOns/ProjectEbonhold/projectebonhold.lua`, table `SS` (line
 
 ## CS: client to server (134)
 
-Source: `Interface/AddOns/ProjectEbonhold/projectebonhold.lua`, table `CS` (line 8). Aliases below are accepted by name only.
+Source: `Interface/AddOns/ProjectEbonhold/projectebonhold.lua`, table `CS`. Aliases below are accepted by name only.
 
 | No. | PE name | Family | Decoded | Alias | Event | Note |
 | ---: | --- | --- | --- | --- | --- | --- |

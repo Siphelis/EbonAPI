@@ -1,6 +1,6 @@
 # Actions: world
 
-The reference of the 26 `EbonAPI.Actions` that drive the Hero's Call Board, the class tree, the contracts, the Dungeon Finder, the Raid Finder, the GM ticket, the instance tracker and the specializations. For the principle and the common mechanism, see [Actions](actions.md) and the guide [Actions](../guides/actions.md).
+The reference of the 27 `EbonAPI.Actions` that drive the Hero's Call Board, the class tree, the contracts, the Dungeon Finder, the Raid Finder, the GM ticket, the instance tracker and the specializations. For the principle and the common mechanism, see [Actions](actions.md) and the guide [Actions](../guides/actions.md).
 
 [Back to Actions](actions.md)
 

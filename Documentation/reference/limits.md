@@ -37,7 +37,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 | --- | --- |
 | Parameters | `background` and `accent` 0x000000 to 0xFFFFFF, `scale` 0.2 to 1.4, `opacity` 0.25 to 1, `shadow` 0 to 1, `corners` 0 to 16 whole, `tabs` `LEFT` or `RIGHT`, `locked` boolean |
 | Slider steps in the EbonAPI window | `scale` 0.05, `opacity` 0.01, `shadow` 0.05, `corners` 1 |
-| Option types | `group`, `header`, `description`, `toggle`, `range`, `select`, `color`, `execute`, `input` |
+| Option types | `group`, `header`, `description`, `toggle`, `range`, `select`, `color`, `execute`, `input`, `frame` |
 | Option width | `half`, `normal`, `double`, `full`, or a number |
 | Option order | 100 when `order` is missing or is not a number |
 | Inherited from the parent group | `handler`, `get`, `set`, `func`, `disabled`, `hidden`. For the first four, the nearest group wins. A group with `disabled` or `hidden` true applies it to everything inside, and a child cannot cancel it |
@@ -48,7 +48,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 | Control width unit | the skin's `page.unit`, 170 pixels in Azeroth, from 60 to 600 |
 | Pages remembered for back and forward | 50 |
 | Tabs open at once in the page strip | the skin's `page.strip.tabs`, 1 to 12, 1 in Azeroth. With 1, no tab is remembered. When there are more, the oldest other tab closes |
-| Kit elements | 29, listed in [Elements](elements.md) |
+| Kit elements | 62, listed in [Elements](elements.md) |
 | Kit `layout` | `VERTICAL`, `HORIZONTAL`, `GRID`, `FLOW`, `NONE` |
 | Kit `move` | `ALWAYS`, `SHIFT`, `HANDLE`, `NONE` |
 | Kit `combat` | `HIDE`, `FADE` |
@@ -66,7 +66,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 
 | | Limit |
 | --- | --- |
-| Skin parameters | 503, listed in [Skin parameters](skin-parameters.md): 8 player settings, 35 palette colors and 460 others |
+| Skin parameters | 1129, listed in [Skin parameters](skin-parameters.md): 8 player settings, 41 palette colors and 1080 others |
 | Brick slots | 34 |
 | Colors | whole number 0x000000 to 0xFFFFFF; palette transparency 0 to 1 |
 | Contrast | `contrast.minimum` 1 to 21 (4.5 in Azeroth), `contrast.light` 0 to 1 (0.96), `contrast.dark` 0 to 1 (0.04) |

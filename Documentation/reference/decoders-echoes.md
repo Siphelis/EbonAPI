@@ -39,7 +39,7 @@ The SS number is the opcode the server sends; the PE name is the constant in Pro
 
 The echo choice currently offered to the player (the cards), plus the pending reroll count and the spec draw. **Mode: state.** Family `Echoes`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:118` (handler `:118-196`; the "4 cards, drop the last" rule is at `:197`, reason not read). The matching request is CS 16 (empty body); CS 349 (memory draw) is probably answered by this message (not confirmed).
+**PE source:** `PE/modules/perks/perks_service.lua` (PE reads 4 cards and drops the last one; the reason is not known). The matching request is CS 16 (empty body); CS 349 (memory draw) is probably answered by this message (not confirmed).
 
 **Body:** `["N|"]card{";"card}[";S,<n>"]`
 
@@ -105,7 +105,7 @@ Flags: `0` normal, `1` frozen, `2` carried over, `3` memory card (the 4th field 
 
 The echoes the player owns. **Mode: state.** Family `Echoes`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:288` (handler `:288-380`). Request: CS 18 (empty body).
+**PE source:** `PE/modules/perks/perks_service.lua`. Request: CS 18 (empty body).
 
 **Body:** `maxSlots{";"perk}` with `perk = spellId,stack,maxStack[,quality,locked]`. An entry has 3 or 5 fields (`locked` `1` means locked).
 
@@ -156,7 +156,7 @@ The echoes the player owns. **Mode: state.** Family `Echoes`.
 
 The index of the player's selected spec. **Mode: event.** Family `Echoes`.
 
-**PE source:** `PE/modules/spec/spec_service.lua:42` (`:29-43`). It feeds `ProjectEbonhold.Spec.UpdateSelectedSpec` (`spec/spec.lua:300`); it is the answer to CS 23 / CS 24.
+**PE source:** `PE/modules/spec/spec_service.lua`. It feeds `ProjectEbonhold.Spec.UpdateSelectedSpec` (`spec/spec.lua`); it is the answer to CS 23 / CS 24.
 
 **Body:** the spec index in decimal.
 
@@ -178,7 +178,7 @@ The index of the player's selected spec. **Mode: event.** Family `Echoes`.
 
 The reply to a banish request: the card that replaces the banished one. **Mode: event.** Family `Echoes`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:390` (`:390-440`). Request: CS 203 (card index 0..2).
+**PE source:** `PE/modules/perks/perks_service.lua`. Request: CS 203 (card index 0..2).
 
 **Body:** `spellId,quality`, or `spellId` alone (old format, quality `0`). An empty body or an id of `0` means the banish was refused.
 
@@ -212,7 +212,7 @@ The reply to a banish request: the card that replaces the banished one. **Mode: 
 
 The result of a freeze request. **Mode: event.** Family `Echoes`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:466` (`:466-480`). Request: CS 207 (card index 0..2).
+**PE source:** `PE/modules/perks/perks_service.lua`. Request: CS 207 (card index 0..2).
 
 **Body:** `"1"` means the freeze is confirmed; anything else (including empty) is a failure.
 
@@ -228,7 +228,7 @@ The result of a freeze request. **Mode: event.** Family `Echoes`.
 
 The result of choosing a card. **Mode: event.** Family `Echoes`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:247` (`:247-290`). Request: CS 17 (spell id).
+**PE source:** `PE/modules/perks/perks_service.lua`. Request: CS 17 (spell id).
 
 **Body:** a number; `1` or more means the choice was accepted.
 
@@ -255,7 +255,7 @@ The result of choosing a card. **Mode: event.** Family `Echoes`.
 
 The charges of the Orb of Lost Memories. **Mode: state.** Family `Echoes`.
 
-**PE source:** `PE/modules/perks/orb_of_lost_memories.lua:734` (`:734-760`; `strsplit(",")` at `:744`). Request: CS 1220 (empty body).
+**PE source:** `PE/modules/perks/orb_of_lost_memories.lua`. Request: CS 1220 (empty body).
 
 **Body:** `charges[,appliedDelta[,pendingOffers]]`
 
@@ -305,7 +305,7 @@ The echoes the player has banished. **Mode: state.** Family `Echoes`.
 
 The echoes the player has discovered (the catalog), with how many times each was found and whether its tome is disabled. **Mode: state.** Family `EchoLoadouts`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:508` (`:508-530`). It replaces `Perks.discoveredEchoes` and `ProjectEbonholdDB.echoDiscovery[charKey]`. Request: CS 330 (empty body); CS 347 (tome toggle) is answered by this message.
+**PE source:** `PE/modules/perks/perks_service.lua`. It replaces `Perks.discoveredEchoes` and `ProjectEbonholdDB.echoDiscovery[charKey]`. Request: CS 330 (empty body); CS 347 (tome toggle) is answered by this message.
 
 **Body:** `entry{","entry}` with `entry = spellId[:count[:enabled]]`, matched by `^(%d+):?(%d*):?(%d*)$`. `enabled` set to `0` means the tome is disabled.
 
@@ -355,7 +355,7 @@ The echoes the player has discovered (the catalog), with how many times each was
 
 The echo builds shared by other players. **Mode: event.** Family `EchoLoadouts`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:612` (`:612-640`; echo parsing `DeserializeEchoes` at `:581`). Requests: CS 331 (class filter), CS 332 (publish), CS 333 (unpublish).
+**PE source:** `PE/modules/perks/perks_service.lua` (echo parsing `DeserializeEchoes`). Requests: CS 331 (class filter), CS 332 (publish), CS 333 (unpublish).
 
 **Body:** `build{";"build}`
 
@@ -401,7 +401,7 @@ The echo builds shared by other players. **Mode: event.** Family `EchoLoadouts`.
 
 The player's server-side builds (slots), with prices and the active one. **Mode: state.** Family `EchoLoadouts`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:1149` (`:1149-1250`; record pattern `:1190-1192`). Request: CS 340 (empty body); also sent again when SS 542 arrives while the slots are unknown.
+**PE source:** `PE/modules/perks/perks_service.lua`. Request: CS 340 (empty body); also sent again when SS 542 arrives while the slots are unknown.
 
 **Body:** an empty body means the feature is disabled. Otherwise records separated by `;`.
 
@@ -487,13 +487,13 @@ The empty body gives `{ enabled = false, active = 1, design = 0, maxSlots = 0, u
 
 The result of a build operation (switch, upload, unlock, delete...). **Mode: event.** Family `EchoLoadouts`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:1254` (`:1254-1300`; pattern `^([^,]+),([^,]+),(.*)$` at `:1258`). The handler shows a message on `UIErrorsFrame` and clears its pending request on every message. Requests: CS 341 to 346 (341 and 348 are declared but never sent by PE).
+**PE source:** `PE/modules/perks/perks_service.lua` (pattern `^([^,]+),([^,]+),(.*)$`). The handler shows a message on `UIErrorsFrame` and clears its pending request on every message. Requests: CS 341 to 346 (341 and 348 are declared but never sent by PE).
 
 **Body:** `status,op,detail`, matched by `^([^,]+),([^,]+),(.*)$`. `detail` takes everything after the second comma (so it can contain commas).
 
 - `status`: `OK` or `FAIL` (case sensitive). Any other status: PE ignores the message.
 - `op` names PE tests: `delete`, `switch`, `unlock`, `upload`. The server's other operations are not named by PE (it reads their body as "not read"), so treat `op` as a free string.
-- On `FAIL`, `detail` is a reason. Reasons PE knows (`:1268-1281`): `disabled`, `slot`, `empty`, `same`, `combat`, `dead`, `locked`, `max`, `money`, `invalid`, `full`. An unknown reason shows "Loadout <op> failed (<detail>)".
+- On `FAIL`, `detail` is a reason. Reasons PE knows: `disabled`, `slot`, `empty`, `same`, `combat`, `dead`, `locked`, `max`, `money`, `invalid`, `full`. An unknown reason shows "Loadout <op> failed (<detail>)".
 - On `OK`: for `switch` and `unlock`, `detail` is the slot number; for `upload`, `slot` or `slot,skipped` (`skipped` = echoes the class cannot use).
 
 **Returns** (exact shape, no other field):
@@ -532,7 +532,7 @@ The result of a build operation (switch, upload, unlock, delete...). **Mode: eve
 
 The active build slot and design. **Mode: event.** Family `EchoLoadouts`.
 
-**PE source:** `PE/modules/perks/perks_service.lua:1308` (`:1308-1322`). Pushed at login and at each change; if PE has no slots yet it asks again with CS 340.
+**PE source:** `PE/modules/perks/perks_service.lua`. Pushed at login and at each change; if PE has no slots yet it asks again with CS 340.
 
 **Body:** `active|design`, or `active` alone. Both parts are digits.
 

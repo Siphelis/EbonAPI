@@ -7,7 +7,7 @@ Complete addons, small enough to read in one go and ready to paste. Each one is 
 | [Minimal addon](minimal-addon.md) | the handle, saved data with defaults, translations, a version, a minimap button that shows a summary |
 | [Run tracker](run-tracker.md) | server events, the server state, snapshots, number formatting, a summary window opened by the minimap button |
 | [Shared dataset](shared-dataset.md) | publishing a dataset, a state, a rule, reacting to what arrives |
-| [Localized window](localized-window.md) | a frame opened by the minimap button, whose labels follow the language, with buttons to change it |
+| [Localized window](localized-window.md) | a frame opened by the minimap button, whose labels follow the language of the game client |
 | [Update notice](update-notice.md) | declaring a version from the `.toc`, reacting to `UPDATE_AVAILABLE`, a minimap button that shows the release link |
 | [Addon window](addon-window.md) | a Kit window, a list with menus, a prompt, a notification, a minimap button with a badge |
 | [Settings page](settings-page.md) | every setting in the EbonAPI window with `api:Options`, names in the player's language, a reset with confirmation |

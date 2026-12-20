@@ -50,7 +50,7 @@ Your handler receives the event name first, then the arguments, as in the exampl
 
 ### In the quest log
 
-The **Multi-select** switch sits at the top of the quest log, between the search field and the settings wheel. It hides while the log is empty and is greyed while a batch runs. Its label and its tooltip follow the language the player chose in EbonAPI.
+The **Multi-select** switch sits at the top of the quest log, between the search field and the settings wheel. It hides while the log is empty and is greyed while a batch runs. Its label and its tooltip follow the language of the game client.
 
 Switched on, each quest's tracking box is replaced by a selection box in the same place, on its right, and each category title gets a box of its own, so the titles, the `+` and `-` signs and the text stay where the game puts them. The box of a category title checks or unchecks all its quests, those of a collapsed category too, without opening it; it is half filled when only some of them are checked. The boxes follow their quests when the log scrolls.
 

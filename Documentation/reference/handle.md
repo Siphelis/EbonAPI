@@ -217,6 +217,7 @@ Guide: [Sharing](../guides/sharing.md).
 | --- | --- | --- |
 | `api:Share(name, state, text)` | `true` when the text or the state changed, `false` when both are the same as before | `name` or `state` is invalid, `text` is not a string or is over 32,768 bytes, or the `state` is the same as before and the `text` is different (raise the state to share a new text) |
 | `api:Unshare(name)` | `true` if the dataset existed | never |
+| `api:ForgetShared(name)` | `true` if a text was erased. The share key stays: nothing is sent to the other players | never |
 | `api:GetShared(name, addon?)` | `text, state`. `text` is `nil` when only a share key exists (`api:SetShareKey`). Both are `nil` when nothing is stored. The state is a string of digits. `addon` defaults to your addon | never |
 | `api:SharedNames(addon?)` | sorted list of the names of your datasets and share keys. `addon` defaults to your addon | never |
 | `api:ShareRule(fn)` | `true`. `fn(name, theirs, mine)` returns a true value to fetch the data of another player. `theirs` is the state they offer and `mine` your state (or `nil`), both as strings of digits. Pass `nil` to restore the default rule | `fn` is neither `nil` nor a function |

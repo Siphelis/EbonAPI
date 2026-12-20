@@ -11,7 +11,7 @@ Get the object with `api:ClientData()` (it returns `EbonAPI.ClientData`) or read
 - **No failure.** The service never reports a problem and never returns a reason. When the client gives no value, you get the neutral value.
 - **Wrong argument.** A value of the wrong type, an unknown token or key, or an index out of range gives `nil`. No error is raised.
 - **Neutral values.** The client provides class names, class colors, icon positions and quality names. When it does not provide one, the field takes the neutral value in the table below.
-- **Language.** Class names and quality names are the ones of the game client. The name of a specialization follows the language of EbonAPI, and is English when that language is not translated. It can change when the language changes: do not keep it. Use the key to find a specialization, never the name.
+- **Language.** Class names and quality names are the ones of the game client. The name of a specialization follows the language of EbonAPI, and is English when that language is not translated. A player can start the game in another language: do not save it. Use the key to find a specialization, never the name.
 
 | Field | Neutral value |
 | --- | --- |
@@ -97,8 +97,9 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 | `Quality(q)` | `q`: a whole number from 0 to 4 | The quality card, or `nil` for any other value (5, -1, 2.5, a text, `nil`). *Shared* |
 | `Families()` | none | A list of the 7 family cards, in this order: Tank, Survivability, Healer, Caster, Melee, Ranged, No family. *Shared* |
 | `Family(raw)` | `raw`: a family text, or `nil` | The clean key (see below) |
-| `ZoneName(key)` | `key`: a `WorldMapAreaId` (number) or a map file (string, `"Hellfire"`) | The name of the zone in the language of the game, or `nil` when unknown, or while the world map is open |
+| `ZoneName(key)` | `key`: a `WorldMapAreaId` (number) or a map file (string, `"Hellfire"`) | The name of the zone in the language of the game, or `nil` when unknown, or while the world map is open if the zones were never read on this account |
 | `Dungeon(lfg)` | `lfg`: an LFG number | The dungeon card, or `nil`. *Shared* |
+| `CreatureName(npc)` | `npc`: the number of a creature | Its name as the client knows it, in the language of the game, or `nil`. The client only knows the creatures met since its cache was last cleared, and this call asks the server nothing |
 | `DungeonNamed(name)` | `name`: a name of the dungeon, exactly | Its LFG number, or `nil` |
 | `DungeonHere()` | none | The LFG number of the instance the player stands in, or `nil` |
 | `OpenMap(file)` | `file`: a map file, with its floor number when it has one (`"Hellfire"`, `"Dalaran1"`) | `true` once the world map is open on that zone. `false` when the file is not a zone of the game. `false` and the message of the client (`ERR_NOT_IN_COMBAT`) in combat while the map is closed: the client then forbids opening it. An open map changes zone in combat too |
@@ -121,7 +122,7 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 
 `FRAME_ART` (string): the folder of the ProjectEbonhold frame art, ending with a backslash. Add a file name to get a texture path.
 
-`EbonAPI.DungeonNames` (table): `[locale][lfg]`, the names of the instances (`Map.dbc`) that the LFG names do not contain, for `frFR`, `deDE` and `esES`. Generated from the client data by `Data/Client/outils/generer_noms_donjons.py`; do not edit it.
+`EbonAPI.DungeonNames` (table): `[locale][lfg]`, the names of the instances (`Map.dbc`) that the LFG names do not contain, for `frFR`, `deDE` and `esES`. Generated from the client data; do not edit it.
 
 ### Examples
 

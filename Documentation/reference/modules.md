@@ -9,14 +9,16 @@ A module is an addon in a folder `EbonAPI-<Name>` whose `.toc` has `## X-EbonAPI
 | Folder | Name (`X-EbonAPI-Name`) | Does |
 | --- | --- | --- |
 | `EbonAPI-ActionBars` | `ActionBars` | up to ten action bars of twelve buttons, placed where you want and bound to your own keys |
-| `EbonAPI-AutoCallboard` | `AutoCallboard` | automates Call Board rolling and the choice of wanted contracts; saves and switches between several selections |
+| `EbonAPI-AutoCallboard` | `AutoCallboard` | takes and claims the contracts the player wants on the Hero's Call Board; saves and switches between several selections |
 | `EbonAPI-EbonBuilds` | `EbonBuilds` | the builds window |
+| `EbonAPI-EbonVault` | `EbonVault` | the windows of the bags, the bank, the Extended Bank, the Warband Bank and the guild bank |
+| `EbonAPI-MerchantTabs` | `MerchantTabs` | the merchants with several menus, in one window with tabs |
 | `EbonAPI-SkilltreeAutoload` | `SkillTreeAutoLoad` | saves and restores Skill Tree configurations |
 | `EbonAPI-Toolbelt` | `Toolbelt` | the Toolbelt |
 
 The name is what the module gives to `EbonAPI:NewAddon`. When the `.toc` has no `X-EbonAPI-Name`, the folder name is used. The skin addons (`EbonAPI-Skin-*`) are not modules.
 
-Whether a module is on or off is the game's state: the one of the addon list. EbonAPI keeps no switch of its own. Turn a module on or off there (or with the calls below); the change applies at the next reload.
+Whether a module is on or off is the game's state: the one of the addon list. EbonAPI keeps no switch of its own. Turn a module on or off there, on the **Modules** page of the EbonAPI window, or with the calls below; the change applies at the next reload.
 
 | Call | Returns |
 | --- | --- |
@@ -63,7 +65,7 @@ Also returned by `api:State()`. Guide: [Server](../guides/server.md).
 | `State.HasServer()` | `true` once ProjectEbonhold is present or a message was received |
 | `State.snapshot(name)` | a deep copy of `"run"`, `"intensity"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |
 | `State.GetIntensity()` | obsolete: the last intensity message, else the intensity ProjectEbonhold publishes, else `nil`; the current server sends none |
-| `State.RUN_FIELDS` | the list of the 19 run field names, in the order the server sends them; a message needs at least `State.RUN_FIELDS_REQUIRED` (14) of them |
+| `State.RUN_FIELDS` | the list of the 21 run field names, in the order the server sends them; a message needs at least `State.RUN_FIELDS_REQUIRED` (14) of them |
 | `State.MAX_ASH` | the largest ash amount the server can send, as a string: `"18446744073709551615"` |
 | `State.CALLBOARD_STATE` | the states of a contract, as ProjectEbonhold names them: `{ AVAILABLE = 0, ACCEPTED = 1, COMPLETE = 2, EXHAUSTED = 3 }` |
 | `State.CALLBOARD_CADENCE` | how often a contract comes back: `{ DAILY = 0, WEEKLY = 1, ONCE = 2 }`; once is once per account |
@@ -117,6 +119,7 @@ Text formatting, in the shared language where it matters.
 | --- | --- | --- |
 | `Format.number(value)` | `Format.number(1234567)` | `1 234 567`, rounded to a whole number |
 | `Format.compact(value)` | `Format.compact(12345)` | `12.3k`; `1.23M` from a million, `1.23G` from a billion, the unit being chosen after rounding (`Format.compact(999999)` is `1.00M`); below 10000 the number as `Format.number` writes it, such as `5 000`; a negative value keeps a leading `-` |
+| `Format.short(value)` | `Format.short(193730184)` | `194M`; three digits at most before the unit: `12.3k`, `194k`, `1.94M`, `19.4M`; below 10000 the number as `Format.number` writes it; a negative value keeps a leading `-` |
 | `Format.percent(value)` | `Format.percent(12.34)` | `12.3%` |
 | `Format.pair(current, maximum)` | `Format.pair(150, 300)` | `150 / 300`, each number as `Format.compact` writes it |
 | `Format.rate(value)` | `Format.rate(12345)` | `12.3k/h`, the `/h` in the shared language |
@@ -183,6 +186,76 @@ The registry of the server-message decoders; see the [decoders guide](../guides/
 | `Decoders.get(opcode)` | the decoded last message of a `state` opcode, and its raw body; `nil` otherwise |
 | `Decoders.has(opcode)` | `true` when the opcode has a decoder |
 | `Decoders.register(opcode, spec)` | adds a decoder; `false` when the opcode has one already |
+
+## `EbonAPI.Tip`
+
+The one service that opens tooltips. An element declares what fills its tooltip and a short key that says what the tooltip describes; the service fills the tooltip again only when the key changes, every 0.2 s at most while the pointer stays on the element.
+
+| Call | Effect |
+| --- | --- |
+| `Tip.bind(element, def)` | hooks `OnEnter` and `OnLeave` of `element` once and stores `def`; returns `element` |
+| `Tip.show(element, def)` | opens the tooltip now (`def` defaults to the bound one) |
+| `Tip.hide(element)` | closes it; without `element`, closes whatever is open |
+| `Tip.refresh(element)` | checks the key now and redraws if it changed, when `element` is the one under the pointer |
+| `Tip.skin()` | applies the skin colours to `GameTooltip`, when the `widgets.tooltip.skinned` option is on; done at each fill |
+
+`def` fields:
+
+| Field | Effect |
+| --- | --- |
+| `key` | `function(element)` returning a short text or number that identifies what the tooltip describes; omitted, the tooltip is filled once |
+| `fill` | `function(element, tooltip)` adds the lines to `GameTooltip`, which is placed again before each call; returning `false` closes the tooltip. With a `card`, `fill(element)` returns the data for `card:Show(element, data)`, and `nil` or `false` hides the card |
+| `anchor` | an anchor name or `function(element)` returning one; the `widgets.tooltip.anchor` option by default |
+| `gap` | pixels between the element and the tooltip; used only when the anchor is `ANCHOR_LEFT` or `ANCHOR_RIGHT` |
+| `card` | an object with `Show(element, data)`, `Hide()` and `IsShown()`, such as a `tipcard`, used instead of `GameTooltip`; same key and rhythm |
+
+**The key.** `key` is called on every check and compared with the previous one by `~=`. The tooltip is filled again only when the value changes, so it must be cheap and must change whenever what `fill` shows would change. Everything `fill` reads must be part of `key`. A key left out of `def` is never "changed": the tooltip is filled once, when the pointer enters.
+
+**An empty key.** When `key` returns `nil`, `false` or `""`, the tooltip is closed. It opens again, filled, at the next check that gets a non-empty key while the element is still shown.
+
+**Rhythm.** While the pointer stays on the element, the key is checked every 0.2 s (`TOOLTIP_UPDATE_TIME` when the client defines it). The shared clock runs only while it is needed: a `card` is open, the key is empty, the last fill left the tooltip hidden, or the element has an `UpdateTooltip` of its own (that one is kept and the clock polls instead). Otherwise the service sets `element.UpdateTooltip` and the client's own tooltip update drives the check. `Tip.hide` stops the clock. An open tooltip whose element is no longer visible is closed at the next check.
+
+## `EbonAPI.BagPieces`
+
+The pieces of ProjectEbonhold's bag window, for an addon that draws its own bags. EbonAPI uses ProjectEbonhold's own frames, pictures and animation; nothing is copied. When that bag window is not there, `Available()` returns `false` and the other calls return `nil`. Call them after the login. In a Kit window, use the window field `portrait` and the element [medal](elements.md#medal) instead of `Portrait` and `Medal`.
+
+| Call | Returns |
+| --- | --- |
+| `BagPieces.Available()` | `true` when the pieces can be used |
+| `BagPieces.Portrait(parent)` | the player's round portrait, which opens the character window; `portrait:SetSpot(corner, x, y, size)` puts its centre at `x`, `y` from a corner of `parent` |
+| `BagPieces.Medal(parent)` | one round bag button without any script; `medal:Dress(icon, count, lit, alpha, r, g, b)` draws it and `medal:Press(down)` draws it pressed in |
+| `BagPieces.Column(parent, spec)` | the column of bag buttons with its cascade animation, hidden at first |
+| `BagPieces.PITCH`, `BagPieces.VEILED` | the height of one button of the column with its gap (36), and the opacity of a button whose bag is hidden (0.45) |
+
+`spec` of a column:
+
+| Field | Effect |
+| --- | --- |
+| `hidden` | `function(bag)` returning `true` when the slots of that bag are hidden |
+| `onToggle` | `function(bag)`, called when the player clicks a bag: show or hide its slots, then call `column:Refresh()` |
+| `onHover` | `function(bag)`, called when the mouse is on a bag button, and with `nil` when it leaves |
+| `onClosed` | `function()`, called at the end of the closing animation |
+| `dress`, `wire` | for bags the game does not know, such as those of an extended bank: `wire(medal)` sets the scripts of a new medal once, and `dress(medal, id)` draws it at each refresh. Without them, the column holds the game's own bag buttons |
+
+| Method | Effect |
+| --- | --- |
+| `column:Fill(ids)` | the bags to show, in order; `medal.bagId` holds the id of each button |
+| `column:Refresh()` | draws every button again |
+| `column:SetLight(test)` | lights only the bags for which `test(bag)` is `true`, for a search; `nil` goes back to the usual light |
+| `column:Place(height)` | places the buttons in a column, then in more columns when `height` is too small for all of them; returns the width and the height used |
+| `column:Span(height)` | the width `Place(height)` would use |
+| `column:Slide(open)` | plays the animation that opens (`true`) or closes the column; it is skipped when the player turned the animations off |
+| `column:Closing()` | `true` while the closing animation plays |
+
+## `EbonAPI.BagSort`
+
+The sorting of bags, done by ProjectEbonhold's own sorter. `kind` is `"bags"`, `"bank"` or `"guild"`.
+
+| Call | Returns |
+| --- | --- |
+| `BagSort.Available(kind)` | `true` when ProjectEbonhold can sort that kind |
+| `BagSort.Run(kind)` | starts the sorting; `false` when it cannot |
+| `BagSort.Icon()` | the path of ProjectEbonhold's broom picture, for a sort button |
 
 ## Colors
 

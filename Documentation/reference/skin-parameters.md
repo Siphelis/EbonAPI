@@ -18,10 +18,10 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 | [Footer](#footer) | 14 |
 | [Column](#column) | 45 |
 | [Page](#page) | 47 |
-| [Controls](#controls) | 384 |
-| [Kit](#kit) | 200 |
-| [Board](#board) | 77 |
-| [Skill tree and journal](#skill-tree-and-journal) | 119 |
+| [Controls](#controls) | 409 |
+| [Kit](#kit) | 207 |
+| [Board](#board) | 60 |
+| [Skill tree and journal](#skill-tree-and-journal) | 122 |
 
 ## Player settings
 
@@ -710,6 +710,31 @@ Pieces the Kit and the modules draw: summary tiles, pills, tiles, counters, roun
 | `widgets.counter.inset` | whole number, 0 to 12 | `3` |
 | `widgets.counter.trim` | number, 0 to 0.45 | `0.07` |
 | `widgets.counter.tint` | color `0xRRGGBB` | `0xFFFFFF` |
+| `widgets.counter.medal.size` | whole number, 16 to 64 | `34` |
+| `widgets.counter.medal.smallSize` | whole number, 16 to 64 | `26` |
+| `widgets.counter.medal.gap` | whole number, 0 to 24 | `6` |
+| `widgets.counter.medal.lineGap` | whole number, -8 to 8 | `0` |
+| `widgets.counter.medal.rise` | whole number, -16 to 16 | `-2` |
+| `widgets.counter.medal.gainGap` | whole number, 0 to 24 | `4` |
+| `widgets.counter.medal.gainLift` | whole number, -8 to 8 | `1` |
+| `widgets.counter.medal.icon` | number, 0.3 to 1 | `0.86` |
+| `widgets.counter.medal.ringScale` | number, 1 to 2 | `4 / 3` |
+| `widgets.counter.medal.cell` | number, 0.05 to 1 | `0.125` |
+| `widgets.counter.medal.column.ash` | whole number, 0 to 7 | `0` |
+| `widgets.counter.medal.column.shard` | whole number, 0 to 7 | `1` |
+| `widgets.counter.medal.column.essence` | whole number, 0 to 7 | `2` |
+| `widgets.counter.medal.column.artisan` | whole number, 0 to 7 | `3` |
+| `widgets.counter.medal.disc.column` | whole number, 0 to 7 | `7` |
+| `widgets.counter.medal.disc.row` | whole number, 0 to 7 | `2` |
+| `widgets.counter.medal.disc.scale` | number, 1 to 2 | `1.1` |
+| `widgets.counter.medal.pulse` | number, 0.1 to 1 | `0.8` |
+| `widgets.counter.medal.glowAlpha` | number, 0 to 1 | `0.9` |
+| `widgets.counter.medal.amount.font` | font role | `"large"` |
+| `widgets.counter.medal.caption.font` | font role | `"small"` |
+| `widgets.counter.medal.gain.font` | font role | `"small"` |
+| `widgets.counter.medal.amount.color` | palette name | `"text"` |
+| `widgets.counter.medal.caption.color` | palette name | `"muted"` |
+| `widgets.counter.medal.gain.color` | palette name | `"success"` |
 | `widgets.counter.token.gold` | palette name | `"caution"` |
 | `widgets.counter.token.silver` | palette name | `"muted"` |
 | `widgets.counter.token.copper` | palette name | `"danger"` |
@@ -917,6 +942,13 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.version.gap` | whole number, 0 to 40 | `6` |
 | `kit.version.y` | number, -20 to 20 | `0` |
 | `kit.search.icon` | texture path, or `""` for none | `"Interface\\Common\\UI-Searchbox-Icon"` |
+| `kit.portrait.size` | whole number, 20 to 96 | `48` |
+| `kit.portrait.out` | number, 0 to 0.5 | `0.15` |
+| `kit.grip.size` | whole number, 8 to 40 | `16` |
+| `kit.grip.level` | whole number, 1 to 40 | `12` |
+| `kit.grip.color` | palette name | `"heading"` |
+| `kit.grip.up` | texture path | `"Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"` |
+| `kit.grip.down` | texture path | `"Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down"` |
 | `kit.icon.size` | whole number, 12 to 96 | `32` |
 | `kit.icon.inset` | whole number, 0 to 12 | `2` |
 | `kit.icon.trim` | number, 0 to 0.2 | `0.08` |
@@ -1051,7 +1083,7 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 
 `kit.slot.zone.tint` and `kit.slot.zone.edge` draw the zones of [item slots](elements.md#itemslot), set by `SetZone`. `tint` is the opacity of the zone color laid over an empty slot: 0 shows no color, 1 hides the slot under it. `edge` is the thickness, in pixels, of the lines drawn along the sides of the zone. `kit.slot` itself is the height of the [slot](elements.md#slot) element, not of item slots.
 
-`kit.version.*` is EbonAPI's version number, shown after the title of a window created with `version = true`: its font, its color, its opacity, the room in pixels between it and the title (`gap`), and how many pixels it moves up or down (`y`). `kit.search.icon` is the magnifier that opens the search box of a window created with a `search` field. `kit.swatch.size` is the size of a [swatch](elements.md#swatch) that has no `size` field.
+`kit.version.*` is EbonAPI's version number, shown after the title of a window created with `version = true`: its font, its color, its opacity, the room in pixels between it and the title (`gap`), and how many pixels it moves up or down (`y`). `kit.search.icon` is the magnifier that opens the search box of a window created with a `search` field. `kit.portrait.*` is the round portrait of a window created with `portrait = true`: its size, and the part of it that goes past the side of the window (`out`, 0.15 for 15%). `kit.grip.*` is the [resize grip](../guides/kit.md#resize-grip): its size, its pictures (`up`, and `down` while the player pulls it), its color, and how many levels above the window it is drawn (`level`, used for the portrait too). `kit.swatch.size` is the size of a [swatch](elements.md#swatch) that has no `size` field.
 
 ### Tabs and item rows
 
@@ -1212,7 +1244,8 @@ The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) 
 | `tree.piece.fill` | palette key | `"bg"` |
 | `tree.piece.barBorder` | palette key; the same key as the bar back draws no frame | `"bg"` |
 | `tree.bottom.frame` | `FRAME` | `"FLAT"` |
-| `tree.bottom.height` | whole number, 16 to 100 | `40` |
+| `tree.bottom.height` | whole number, 16 to 100 | `48` |
+| `tree.bottom.wideHeight` | whole number, 16 to 100 | `56` |
 | `tree.bottom.edge` | whole number, 0 to 40 | `0` |
 | `tree.bottom.fill` | palette key | `"bgSoft"` |
 | `tree.bottom.border` | palette key | `"borderDim"` |
@@ -1261,6 +1294,7 @@ The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) 
 | --- | --- | --- |
 | `tree.dense.pad` | whole number, 0 to 20 | `4` |
 | `tree.dense.gap` | whole number, 0 to 20 | `4` |
+| `tree.dense.counterGap` | whole number, 0 to 60 | `16` |
 | `tree.dense.zoomMargin` | whole number, 0 to 40 | `8` |
 | `tree.dense.viewMargin` | whole number, 0 to 200 | `24` |
 | `tree.dense.minZoom` | number, 0.01 to 1 | `0.09` |
@@ -1273,6 +1307,7 @@ The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) 
 | `tree.dense.centerIcon` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01"` |
 | `tree.dense.hubRing` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring"` |
 | `tree.dense.hubIcon` | texture path | `"Interface\\TargetingFrame\\UI-Classes-Circles"` |
+| `tree.dense.nodeKeptTex` | texture path | `"Interface\\AddOns\\EbonAPI\\Media\\Octagon"` |
 | `tree.dense.nodeHaloTex` | texture path | `"Interface\\Buttons\\WHITE8x8"` |
 | `tree.dense.normalHaloTex` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring_glow"` |
 | `tree.dense.currencyAsh` | texture path | `"Interface\\Icons\\inv_soulash"` |
@@ -1325,4 +1360,4 @@ The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) 
 
 EbonAPI 2.3.0 no longer reads the `chat` section, which held the colors of `EbonAPI.Log.COLOR`. A skin written for an older version that still has one loads all the same: the section is ignored. Messages now take the palette's `success` color and the warning icon `media.warning`.
 
-The ten `chat.*` keys (`prefix`, `text`, `error`, `warn`, `success`, `highlight`, `muted`, `gold`, `silver`, `copper`) are still declared in the Catalog (Catalog.lua lines 973-982) but have no effect.
+The ten `chat.*` keys (`prefix`, `text`, `error`, `warn`, `success`, `highlight`, `muted`, `gold`, `silver`, `copper`) are still declared in the Catalog but have no effect.

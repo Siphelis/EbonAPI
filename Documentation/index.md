@@ -4,9 +4,9 @@
 
 EbonAPI 3.1.0 · World of Warcraft 3.3.5a (Interface 30300) · Lua 5.1
 
-EbonAPI is an addon that other addons build on. It does, once and for all of them, what every Ebonhold addon would otherwise rewrite: read what the server sends, talk to the other players, save data, follow the player's language, draw windows and settings, announce updates, and help you find what went wrong. Your addon asks for a **handle** and reaches every service through it.
+EbonAPI is an addon that other addons build on. It does, once and for all of them, what every Ebonhold addon would otherwise rewrite: read what the server sends, talk to the other players, save data, follow the language of the game, draw windows and settings, announce updates, and help you find what went wrong. Your addon asks for a **handle** and reaches every service through it.
 
-These pages are written for developers. Players should read the [addon README on GitHub](https://github.com/Siphelis/EbonAPI#readme), and the guides of the modules shipped with EbonAPI: [AutoCallboard, EbonBuilds and SkillTreeAutoLoad](modules/index.md). All guides are also listed in the [guides index](guides/index.md).
+These pages are written for developers. Players should read the [addon README on GitHub](https://github.com/Siphelis/EbonAPI#readme), and the guides of the modules shipped with EbonAPI: [Modules for players](modules/index.md). All guides are also listed in the [guides index](guides/index.md).
 
 ## Start here
 
@@ -66,7 +66,7 @@ Every service hangs off the handle returned by `EbonAPI:NewAddon`. Use only the 
 | 🌍 Localization | One language for every addon, English fallback, self-refreshing widgets | [Localization](guides/localization.md) |
 | 🔌 Connection | Your icon and project link, your card in the EbonAPI window, links opened for the player | [Connecting your addon](guides/connection.md) |
 | 🪟 Interface | Your settings in the EbonAPI window, shared appearance parameters for your own | [Interface](guides/interface.md) |
-| 🧱 Kit | Windows and 61 elements for your own interface, dialogs, menus, notifications, shortcuts | [Kit](guides/kit.md) |
+| 🧱 Kit | Windows and 62 elements for your own interface, dialogs, menus, notifications, shortcuts | [Kit](guides/kit.md) |
 | 🧭 Minimap button | A button around the minimap that the player places, groups or hides | [Minimap button](guides/minimap.md) |
 | 📜 Quest log | Several quests abandoned at once from the game's quest log, after one confirmation; quests read, checked and abandoned by number | [Quest log](guides/quest-log.md) |
 | 🎨 Skins | The whole look of the interface, and of ProjectEbonhold's Hero's Call Board, chosen by the player, written in a Lua file | [Skins](guides/skins.md) |
@@ -91,7 +91,7 @@ Every service hangs off the handle returned by `EbonAPI:NewAddon`. Use only the 
 | [Reference index](reference/index.md) | All reference pages, including the actions, decoders and echo catalog pages |
 | [Handle](reference/handle.md) | Every method of the handle, grouped by service |
 | [Events catalog](reference/events.md) | Every event, its arguments, and whether it is sticky |
-| [Elements](reference/elements.md) | The 61 elements of the Kit, their fields and methods |
+| [Elements](reference/elements.md) | The 62 elements of the Kit, their fields and methods |
 | [Skin parameters](reference/skin-parameters.md) | Every parameter a skin can set |
 | [Modules](reference/modules.md) | `EbonAPI.State`, `EbonAPI.Ebonhold`, `EbonAPI.Profile`, `EbonAPI.Format`, `EbonAPI.Lib`, opcodes, constants |
 | [Server data](reference/server-data.md) | `EbonAPI.Character`, `EbonAPI.Affixes` and `EbonAPI.BuildSlots`: character stats, item affixes, server build slots |

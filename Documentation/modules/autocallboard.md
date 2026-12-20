@@ -81,11 +81,11 @@ The option **Claim finished contracts automatically** (tab **General** of AutoCa
 
 EbonAPI does all the quest abandoning. AutoCallboard keeps no abandon queue and no detection of its own.
 
-- The board's **Abandon (n)** button (`UI/BoardWindow.lua:1235`) abandons several contracts at once through `AbandonQuests(ids)` of EbonAPI. EbonAPI asks you to confirm.
-- AutoCallboard listens to the `QUEST_ABANDONED(questId, title)` event (`Automation/Accept.lua:684`). A contract you abandon is not taken again before the next reset. Any other quest is ignored.
+- The board's **Abandon (n)** button abandons several contracts at once through `AbandonQuests(ids)` of EbonAPI. EbonAPI asks you to confirm.
+- AutoCallboard listens to the `QUEST_ABANDONED(questId, title)` event. A contract you abandon is not taken again before the next reset. Any other quest is ignored.
 - Leaving the zone with the box ticked abandons the contracts in progress of that zone through `AbandonQuests(ids, true)`: the window of AutoCallboard was the confirmation.
-- When you die, AutoCallboard calls `CancelAbandon()` (`Automation/Accept.lua:547`): an abandon batch in progress stops.
-- Problems it can report (`Problems/Callboard.lua:10-13`):
+- When you die, AutoCallboard calls `CancelAbandon()`: an abandon batch in progress stops.
+- Problems it can report:
   - `ABANDON.API_MISSING`: this EbonAPI has no `AbandonQuests`; update EbonAPI.
   - `ABANDON.NO_SELECTION`: you clicked **Abandon** with no contract selected.
   - `ABANDON.GRAFT_LOST`: the board window changed after an update, so the button could not act.
@@ -99,7 +99,7 @@ Daily and weekly contracts come back at the reset. AutoCallboard asks for the ne
 
 ### The status line
 
-In the bottom bar of the board's window, refreshed every second: what AutoCallboard does and why, then the contracts wanted, in progress and ready to claim, the time to the next reset and the Torment tier (in an instance, the instance's). When it does not fit, it is cut with `...`; its tooltip gives the whole text. The bar is as wide as its buttons, down to the room its title needs, even with a single button: that line is cut with `...` when it does not fit, its tooltip giving the whole text, and **Show character speed** puts the speed under it when both do not fit on one line.
+In the bottom bar of the board's window, refreshed every second: what AutoCallboard does and why, then the contracts wanted, in progress and ready to claim, the time to the next reset and the Torment tier (in an instance, the instance's). When it does not fit, it is cut with `...`; its tooltip gives the whole text. The bar is as wide as its buttons, down to the room its title needs, even with a single button: that line is cut with `...` when it does not fit, its tooltip giving the whole text, and **Show running speed** puts the speed under it when both do not fit on one line.
 
 ## In the board's window
 
@@ -150,7 +150,7 @@ The collections made before ProjectEbonhold 37 name the old objectives (ids 6006
 
 ## Travel
 
-**Quest travel button** shows a button, **Travel to the contract** (`Travel: <contract>` once a contract is chosen), that takes you to the contract selected in the Hero's Call Board window, else the contract in progress, the last one taken first. It picks the meeting stone of its dungeon or raid (a Torment contract too), else the checkpoint nearest its exact camp (`poiArea` and its coordinates, read by number when ProjectEbonhold knows that map), else the checkpoint nearest the entrance of its dungeon, else a checkpoint in or near its zone, among the ones you unlocked. The dungeon and the zone are read from the contract's title and objectives by EbonAPI, in the four languages of the game (see [Client data: places and dungeons](../guides/client-data.md#places-and-dungeons)). When its own place is not unlocked, it leads to your **Default destination**: Automatic (Dalaran, else your race's capital) or a capital you pick. If the checkpoint service is not there, the button says so: "The checkpoint service is not available."
+The **Travel** button of the bar shows a button, **Travel to the contract** (`Travel: <contract>` once a contract is chosen), that takes you to the contract selected in the Hero's Call Board window, else the contract in progress, the last one taken first. It picks the meeting stone of its dungeon or raid (a Torment contract too), else the checkpoint nearest its exact camp (`poiArea` and its coordinates, read by number when ProjectEbonhold knows that map), else the checkpoint nearest the entrance of its dungeon, else a checkpoint in or near its zone, among the ones you unlocked. The dungeon and the zone are read from the contract's title and objectives by EbonAPI, in the four languages of the game (see [Client data: places and dungeons](../guides/client-data.md#places-and-dungeons)). When its own place is not unlocked, it leads to your **Default destination**: Automatic (Dalaran, else your race's capital) or a capital you pick. If the checkpoint service is not there, the button says so: "The checkpoint service is not available."
 
 **Travel automatically** needs the travel button turned on. It teleports you as soon as a new contract is taken, without asking, when its place is unlocked. It never goes to a capital (so never to the default destination), never in combat and never while dead. It does not move you when you are already in the zone of the contract, or inside its dungeon or raid: that contract is then settled, and leaving the dungeon does not send you back to its meeting stone. Your zone is read by its map number, never by its name. While the world map is open, or while your position is not known yet, AutoCallboard waits: it decides once the map is closed.
 
@@ -164,7 +164,7 @@ You choose a quest by clicking it: its line or its badge in the quest list of th
 
 A route is a run you record: the NPCs you talk to, the dialogue choices, the quests taken and handed in, the checkpoints and the Toolbelt's Waystones used, with the position of each step. Played back, an arrow points at the next step and AutoCallboard does the recorded interactions it can; moving is up to you. **Routes** is not on the bar by default: add it from the **Main bar** tab of the settings. Routes can be shared with other players through EbonAPI and fetched from the **Library**.
 
-The library goes through [Sharing](../guides/sharing.md). Each shared route is one dataset of AutoCallboard: its name is `r` followed by the route's fingerprint (with `(` written `_0` and `)` written `_1`, since a dataset name allows only letters, digits and `_`), its state is the server day of its entry (plus 1 when the route changes the same day), and its text is the library entry, a `|`, then the route's code. Every player therefore holds every shared route's entry and code as soon as the sharing has caught up: **Fetch** reads the code from the dataset without asking its author. A route shown greyed in the library is one whose code is not in your local dataset yet (`RT.IsRouteAvailable`, `Features/RouteShare.lua:142-152`; `LibraryState`, `UI/RouteBrowsers.lua:159-165`). It becomes usable once the sharing has caught up. The routes you share are published at start-up (5 seconds after loading, `START_DELAY`) and each time you share, unshare or change a route, not on a timer. Entries older than 180 days (`ROUTE_LIBRARY_TTL_DAYS`) are purged once at start-up, unless you hold the route.
+The library goes through [Sharing](../guides/sharing.md). Each shared route is one dataset of AutoCallboard: its name is `r` followed by the route's fingerprint (with `(` written `_0` and `)` written `_1`, since a dataset name allows only letters, digits and `_`), its state is the server day of its entry (plus 1 when the route changes the same day), and its text is the library entry, a `|`, then the route's code. Every player therefore holds every shared route's entry and code as soon as the sharing has caught up: **Fetch** reads the code from the dataset without asking its author. A route shown greyed in the library is one whose code is not in your local dataset yet. It becomes usable once the sharing has caught up. The routes you share are published at start-up (5 seconds after loading, `START_DELAY`) and each time you share, unshare or change a route, not on a timer. Entries older than 180 days (`ROUTE_LIBRARY_TTL_DAYS`) are purged once at start-up, unless you hold the route.
 
 A checkpoint the server merged into another is followed under its new id. A checkpoint that no longer exists stops the playback, with a message in the error frame that names it, or gives its number (`#59`) when its name is not known.
 
@@ -178,18 +178,16 @@ In the EbonAPI window, tab **AutoCallboard** under **Addons**, or a right-click 
 
 | Tab | Settings |
 | --- | --- |
-| General | Box **Call Board contracts**: **Auto Current Instance** (off by default), **Auto Current Zone** (off by default), **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests). Box **Travel and arrow**: **Quest travel button** (on by default), **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Quest arrow**. Box **Demon Portals**: **Follow the Demon Portals** (greyed out while the travel button is off), **Automatic teleport to the next portal**, **Show the number of open portals**. Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button** |
-| Appearance | the route arrow: **Arrow size**, **Arrow text size**, and **Browse styles**, a gallery of the arrow's styles; **Defaults** puts them back |
-| Help | the help text of AutoCallboard |
-| Main bar | which buttons the bar shows, and in which order (the arrows after each name move it up or down), per character (by default **Builds**, **Callboard**, **Start**; at least one: the last one ticked cannot be unticked); **Lists** and **Help** are no longer buttons of the bar: the **?** of the bar's title opens the help |
+| General | Box **Call Board contracts**: **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests). Box **Travel and portals**: **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**. Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button** |
+| Appearance | the route arrow: **Arrow size**, **Arrow text size**, and a gallery of the arrow's styles (hover a style to preview it); **Defaults** puts them back |
+| Main bar | a preview of the bar: click an element to show or hide it, drag an icon to move it (the last button shown stays). The running speed and the frames per second are shown or hidden on EbonAPI's **General** page |
 
-Colors, scale, opacity, window lock and language are EbonAPI's, in its **Appearance** and **General** pages. **Show character speed** is also a setting of EbonAPI (`EbonAPI/UI/Settings.lua:835`), not of this tab. The setting `showOffBoard` (`Core/Core.lua:50`, read in `UI/BoardWindow.lua:780`) decides whether the group **Not on the board now** is shown; this module has no switch for it.
+Colors, scale, opacity and window lock are EbonAPI's, in its **Appearance** page. **Show running speed** and **Show frames per second** are on EbonAPI's **General** page, in the box **AutoCallboard window**. The setting `showOffBoard` decides whether the group **Not on the board now** is shown; this module has no switch for it.
 
 ## Commands
 
 AutoCallboard registers no slash command of its own. There is no `/acb` and no `/acbe`: typing them does nothing. Use the interface instead:
 
-- The help: click the **?** in the title of AutoCallboard's bar, or open the **Help** tab of the settings.
 - The board window: the **Callboard** button, or ProjectEbonhold's own `/callboard`.
 - The Echo shortcut keys: the game's **Key Bindings** menu.
 
@@ -197,7 +195,8 @@ AutoCallboard never writes in the chat: its messages are on its status line, in 
 
 ## Saved data
 
-`EbonAPIAutoCallboardDB` (settings, known contracts, collections, routes; `showOffBoard` for **Not on the board now**), `EbonAPIAutoCallboardQuestDB` and `EbonAPIAutoCallboardEternalsDB` (`EbonAPI-AutoCallboard.toc:11`). The old names `AutoCallboardDB`, `AutoCallboardQuestDB` and `AutoCallboardEternalsDB` are the legacy names the .toc maps to the new ones (`X-EbonAPI-Legacy-Variables`, `.toc:13`). The known contracts keep the fields of older versions, and the settings that no longer exist (the rerolls, their speed and count, the gold page...) are kept untouched but no longer read. Each known contract keeps its quest text, the text of ProjectEbonhold's detail panel (`description`), so a contract the board no longer posts can still be shown with it. A board whose text is empty leaves the known one as it is; a new text replaces it.
+`EbonAPIAutoCallboardDB` (settings, known contracts, collections, routes; `showOffBoard` for **Not on the board now**), `EbonAPIAutoCallboardQuestDB` and `EbonAPIAutoCallboardEternalsDB`. The old names `AutoCallboardDB`, `AutoCallboardQuestDB` and `AutoCallboardEternalsDB` are the legacy names the .toc maps to the new ones (`X-EbonAPI-Legacy-Variables`). The known contracts keep the fields of older versions, and the settings that no longer exist (the rerolls, their speed and count, the gold page...) are kept untouched but no longer read. Each known contract keeps its quest text, the text of ProjectEbonhold's detail panel (`description`), so a contract the board no longer posts can still be shown with it. A board whose text is empty leaves the known one as it is; a new text replaces it.
+
 ## Known limits
 
 - Some behaviors of the server could not be checked outside the game: whether taking a contract from a distance opens the quest's own window, the order of the server's answers, its answer for a checkpoint that no longer exists, and the titles of the profession contracts for the Eternals.
@@ -254,7 +253,7 @@ They are built on `CALLBOARD_UI_CREATED`, once, each one only when the piece of 
 
 ## License
 
-AutoCallboard is licensed under the PolyForm Noncommercial License 1.0.0: see [AutoCallboard/LICENSE](https://github.com/Siphelis/EbonAPI/blob/main/AutoCallboard/LICENSE).
+AutoCallboard is licensed under the PolyForm Noncommercial License 1.0.0: see [EbonAPI-AutoCallboard/LICENSE](https://github.com/Siphelis/EbonAPI/blob/main/EbonAPI-AutoCallboard/LICENSE).
 
 ## See also
 

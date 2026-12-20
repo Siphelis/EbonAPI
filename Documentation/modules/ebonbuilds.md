@@ -2,70 +2,163 @@
 
 **Module of EbonAPI** (it has EbonAPI's version) · needs ProjectEbonhold · made for ProjectEbonhold 37
 
-EbonBuilds rates the echoes for the builds you describe, and picks for you at each echo offer of a run: select, banish, reroll or freeze, as your build says, or as the other players' builds say when you have no active build. It also hunts a given echo with your Orbs of Lost Memories, shows your loadouts and those of other players, and turns a build you like into a wishlist in the game.
+EbonBuilds rates the echoes for your class, and picks for you at each echo offer of a run: select, banish, reroll or freeze. It follows the weights and thresholds of your build, or what other players run when you have none. It also hunts a given echo with your Orbs of Lost Memories, shows your builds and those of other players, and turns a build you like into a wishlist in the game.
 
 ## Getting started
 
 1. Turn EbonBuilds on in the EbonAPI window, page **Modules**, then reload the interface.
-2. Open its window with `/ebb`, `/ebonbuilds` or its minimap button.
-3. Click **+ New Build**. **Wizard Mode** walks you through the settings; **Pro Mode** goes straight to the editor.
-4. Make it your active build: during a run, the automation follows it while **Automation** is **ON** on its overview. Without an active build, the automation plays all the same, on the community matrix (see below).
+2. Open the game's Echoes journal, or click EbonBuilds' minimap button: it opens and closes the journal. EbonBuilds adds its own tabs and a column of builds to that window.
+3. Click **+** at the end of the column of builds, name your build and click **Create**. The name holds 32 letters at most. The build you just created becomes the one the automation follows on this character.
+4. Set its weights and its automation on the page **Priorities**: EbonAPI window, tab **EbonBuilds** under **Addons**.
 
-## Builds and automation
+You can skip steps 3 and 4: without a build, the automation plays with the default settings.
 
-A build tells EbonBuilds how much each echo is worth to you:
+## In the Echoes journal
 
-- **Echoes**: a weight per echo;
-- **Bonus**: quality and family bonuses;
-- **Automation**: the score source (the **Community matrix**, rated from what other players ran and refused, or your **Manual weights**), the thresholds of auto-banish, auto-reroll, reroll guard and auto-freeze, the families protected from banish, and the echoes always banished.
+| Tab | What it shows |
+| --- | --- |
+| **Echoes** | the game's journal, with EbonBuilds' filters on the right |
+| **Affixes** | your gear, the affixes you know, level up, extraction and engraving: see [Affixes](#affixes-level-up-and-extraction) |
+| **Player builds** | your builds, your favorites and the builds of other players: see [Player builds](#player-builds) |
 
-At each offer of the run, the automation scores the cards and acts with the run's charges: it banishes, rerolls, freezes, or picks the best card. A banish or a pick the server refuses brings the offer back on screen: the choice is yours again. Each decision shows in a notification of EbonBuilds, and in the **Logbook** of the build.
+### The column of builds
 
-The automation needs no build. Without an active build, it plays with the default settings: the **Community matrix** rates the cards, with no weight and the default thresholds. A build with **Automation** **OFF** holds it off, and so does the **Hunt** switch (see below).
+It lists the live loadouts your character has on the server.
 
-Whatever the build, the automation first banishes the echoes that are not for your character: an echo your class cannot take, or, on the community matrix, an echo that no build of your class holds and that your build gives no weight. Once the banishes are spent, it picks among the other cards when it can.
+- **Click** one to look at its echoes. This does not activate it. Click it again to go back to your active build.
+- The check mark in the header, shown while you look at another build, activates it after a question.
+- **Right-click** one to change its name and icon. The icon is yours only, kept for this character. **Default icon** puts the game's one back.
 
-The **Logbook** keeps one session per run. Switching to another live loadout, at any level, closes the session and opens a new one: each loadout has its own echoes and charges. The switch counts neither as a finished run nor as a reset one, and highlighting a wishlist starts no session. Loadouts belong to a character: logging in on another character of the account leaves the session as it is. An offer paid with an orb is left to you (see below), so the Logbook records nothing for it.
+### Filters
 
-The **Community matrix** calculates an inclusion score from builds of your class. It averages each player's builds, then weights them by how closely their echoes match the echoes you own in the current run. When data is sparse, it smooths the score toward the class average, scaled by echo quality. The current matrix score is `3 × inclusion rate − 5 × ban-vote rate`. Ban votes are included only when at least three players have supplied a ban list. The automation uses this score when the matrix is selected.
+**Search**, **Class** and its specializations (**My class only** is ticked at first), **Rarity**, **Wishes**, **Banned Echoes**, **Family**, **Tomes** (all, tomes only, known, enabled or disabled) and **Discovery** (discovered or not). **Reset filters** puts them back.
 
-Echo stars rank matrix scores for playable echoes that appear in class builds, divided into five equal percentile bands. A ban-vote rate of at least 50% gives an echo zero stars. Otherwise, an echo for your specialization or reserved to your class and the family of your specialization role gets five stars. Build stars rank the average matrix score of the build's echoes against the builds included for that class.
+### Reset build
 
-EbonBuilds reads the classes of an echo as the game does: an echo the game opens to no class gets no rating, and it is left out of the echo list of each class and of the echoes a build still misses.
+While you look at your active build, the header has a **Reset build** button. It forgets the echoes you own that you neither armed for the hunt nor have in your targeted build, so that you can search again. It costs 1 orb per echo forgotten. A window lists the **Echoes forgotten**, the **Echoes kept** and the cost before you confirm. Locked echoes are never forgotten.
 
-What the automation never does:
+### Stars
 
-- **It never touches an offer paid with an orb.** When an orb opens an offer, the game's own window shows, with the **Hunt** panel under it.
-- **It never draws on a souvenir step.** When a draw opens on the souvenir of a finished build (a card marked as guaranteed), the choice is left to you. Turn on **Keep the souvenir** in the build's settings (off by default) to have the automation take the souvenir. It never clicks **Draw** in its place, which would lose the souvenir.
+An echo you point at in the journal shows **Interest for** your class, from zero to five stars, and the echoes it **goes well with**. The cards of an offer carry the same stars, and so do the builds of the **Player builds** tab.
 
-### The Hunt switch
+- Echoes are ranked by their score in the common matrix (see below) among the echoes that the builds of your class hold, in five equal groups.
+- An echo that at least half of the ban lists refuse gets zero stars.
+- An echo of your specialization, or reserved to your class and of the family of your role, gets five stars.
+- A build is ranked by the average score of its echoes, among the builds known for its class.
 
-A switch named **Hunt** sits at the top right of the game's Echoes journal. While it is on, the automation is held off on every draw: every pick is yours. It hides itself on the journal's Mounts and Tree tabs.
+## Priorities
+
+This page of the EbonAPI window holds everything the automation follows. On the left, your EbonBuilds builds: click the one to set. In the middle, the echoes. On the right, four tabs.
+
+Above, **Search an Echo**, **Show** (all, modified, wanted or banned echoes), **Sort** (by name or by weight), and two switches for the build:
+
+- **Automation**: EbonBuilds plays the offers of your runs. On for a new build.
+- **Manage souvenirs**: it also decides on the souvenir of a finished build. On for a new build. When it is off, an offer that holds a souvenir is left to you, with a box **Don't ask again** that turns the switch on.
+
+### Weights
+
+Click an echo in the grid, then set its **Weight**, from 0 to 116. **Default value** puts it back. An echo of your class starts at 1, plus its rarity, plus 2 when its family is the one of your specialization. An echo your class cannot take starts at 0.
+
+**Bonus by rarity** and **Bonus by family** add to the score of every echo of that rarity or family. Their switch multiplies the score instead of adding to it.
+
+### Automation
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Score source** | **Common matrix**: what other players run and refuse. **Weights**: your own weights only | Common matrix |
+| **Banish mode** | when every card is on your ban list: the best score, or one at random | best score |
+| **Protected families** | echoes of these families are never banished | none |
+| **Ban below** | banish a card whose score is lower | -2, or 20 % |
+| **Reroll below** | reroll when the offer is worth less | 0, or 120 % |
+| **Reroll guard** | never reroll when a card reaches this score | 0, or 90 % |
+| **Freeze above** | freeze a card that scores more, when two cards or more do | 2, or 80 % |
+| **Weight factor** | how much your weights count next to the matrix | 1 |
+| **Banned Echoes** | the echoes always banished. **Ban** adds the echo selected in the grid | empty |
+
+The first default is for the common matrix, the second for the weights. The percentages compare with the best echo your build can get. **Weight factor** exists with the common matrix only.
+
+### Wishes
+
+The echoes armed for the hunt, shared by all the builds of the character. Add the echo selected in the grid, set the lowest rarity you accept for each, set the **Draws budget**, and open the hunt window with **Hunt Echoes**.
+
+### Delays
+
+For the whole account, from 0.1 to 3 seconds: **Action delay**, the pause before each automatic action (2 by default), and **Banner duration**, how long a notification stays (3 by default).
+
+## The automation
+
+At each offer of the run, EbonBuilds scores the cards and does the first of these that applies, with the charges of the run:
+
+1. The souvenir of a finished build is taken when its score is good enough, and declined otherwise.
+2. An echo locked in your build is taken.
+3. An echo your targeted build still needs is taken. When the offer has two, one is frozen first.
+4. A card is banished: one your targeted build avoids, one on your ban list, one your class cannot take, then one under **Ban below**. With the common matrix, an echo that no build of your class holds and that has no weight counts as one your class cannot take.
+5. The offer is rerolled.
+6. A card is frozen.
+7. The best card is taken.
+
+If the server refuses the action, EbonBuilds tries the next one. When nothing is left, the offer shows on screen and the choice is yours.
+
+A notification at the top of the screen shows each decision, the cards with their scores, and the charges left. Click it to pass to the next one; it waits while the mouse is over it.
+
+The automation holds back:
+
+- while the **Hunt** switch is on or a hunt is running: every pick is yours;
+- when the build has **Automation** off.
+
+Without a build, it plays with the default settings above.
+
+### The common matrix
+
+The matrix rates an echo from the builds of your class that EbonAPI shares between players. It averages the builds of each player, then gives more weight to the builds close to the echoes you own in this run. When few builds are known, the score moves toward the average of the class for that rarity.
+
+The score is `3 × share of builds that hold the echo − 5 × share of players who ban it`. Bans count from three ban lists up.
 
 ## Hunting an echo
 
-The hunt redraws an orb offer until one of the echoes you want shows up.
+The hunt redraws an offer until one of the echoes you want shows up.
 
-1. In the game's Echoes journal, **Alt+click** each echo you want: it is armed for the hunt, and a gold glow marks it at once. Alt+click it again to disarm it. (Ctrl+click stays the game's own, to refuse an echo in a wishlist.) The glow follows the journal as it scrolls, as its echoes change and as you switch tabs; after a search or a filter, it catches up within a tenth of a second of the journal's own update.
-2. When an orb offer is on screen, the **Hunt** panel shows under the cards: choose **Orbs to spend** (1 to 10) and, with **Rarity sought**, the lowest rarity that counts for each armed echo.
-3. Click **Hunt (n)**. Each redraw costs **1 orb**, through the game's own reroll, at most one every half second.
+1. Turn the **Hunt** switch on, in the filters of the journal.
+2. **Ctrl+click** each echo you want. It gets a mark, and the window **Hunt for Echoes** opens. Ctrl+click it again to disarm it.
+3. In that window, right-click a wanted echo to set its lowest rarity.
+4. Set the orbs to spend, and **Orbs per draw** (1 to 100).
+5. With no offer on screen, click the echo of your build to replace.
+6. Click **Hunt**.
 
-The hunt stops when an armed echo is dealt (it is never picked for you: it is yours to take), when the budget is spent, when you run out of orbs, when the offer is settled, or when you click **Stop**. If the server does not answer a redraw within 2 seconds, EbonBuilds asks for your orb count again and retries once, then stops.
+Under an offer on screen, three buttons do the same: **Reroll (Orb)** for a single redraw, **Hunt**, and **Rarity sought**.
 
-The hunt is refused on a souvenir step: keep the souvenir or draw first. The panel stays hidden on a server whose orbs cannot redraw an offer. The **Reroll (Orb)** button of older versions is gone: the game's own **Use Orbs** button does the same.
+**The echo it finds is never taken for you.** The hunt stops and the offer opens: pick the card yourself. It also stops when the budget is spent, when you run out of orbs, when you take a card, when the echo taken comes back permanent, and when you click **Stop** or close the window. Draws are at least half a second apart. When the server does not confirm a pick within 8 seconds, the hunt stops and no orb is spent for that draw.
 
-## Your loadouts and other players' builds
+The arrows at the top of the window switch between a compact and a large view.
 
-- **Saved Builds** lists your live loadouts on the server. You never need to open the game's Echoes window for them: when the list has not come yet, after a `/reload`, the tab asks the server for it. A loadout stands for its memory together with its permanent echoes: 60 echoes or more, not only the 3 to 6 permanent ones. Wishlists are not listed.
-- **Player Builds** lists the builds other players run, received through EbonAPI. **Reload** asks the players online. Each player's builds are one shared text (key `p_` and a short fingerprint of the player, format `3`) that carries the loadouts; see [Sharing](../guides/sharing.md). The player's **ban lists** travel apart, in the echo profile of EbonAPI (`Y` message); see [Echo profile](../guides/echo-profile.md). As soon as one of your builds holds a class echo, a player who runs an older EbonBuilds cannot read any of your builds; they get them all once they update.
-- **Add to my wishlist**, on the sheet of another player's build of your class, creates a wishlist in the game with that build's echoes. It goes through the game's own wishlist function, and the game itself confirms with `Build saved.`. Every echo is sent as wanted. A wishlist holds at most 115 echoes: when the build has more, the permanent echoes go first, then the rarest, and a warning on screen says how many were left out.
+A hunt does not start, and says why, when:
+
+| Message | What to do |
+| --- | --- |
+| `No Echo armed. Ctrl+click one in the Echoes journal.` | Arm an echo first. |
+| `Choose the Echo to replace in your build.` | Click an echo of your build in the window, or wait for an offer. |
+| `Turn Ebonhold's "auto-accept loadout echoes" off before hunting.` | That option would take the cards by itself. |
+| `A draw costs %s orbs and you hold %s.` | Lower **Orbs per draw**, or get more orbs. |
+
+## Player builds
+
+On the left, **My builds**, your favorites, then one line per class. Click a role icon to see that role only. The builds of a class come from the players who run EbonBuilds, received through [sharing](../guides/sharing.md). The best rated ones come first.
+
+Click a build to see its echoes and its stars. Then:
+
+- the star keeps it in your favorites;
+- **Wish** makes it your **targeted build**. It is added to your favorites, and the game gets a wishlist with its echoes, 79 at most. The automation then takes the echoes it needs first. Only for a build of your own class. **Stop aiming** ends it;
+- **Export** writes its code: copy it with Ctrl+C.
+
+To import a build, paste its code under **Paste a build code** and click **Import**. The build shows first; **Save** puts it in your favorites. The code has the form `EBH1:echoes:CLASS:name`, the one the game's Echoes window copies too. A code with an unknown class, no readable echo or no name is refused, and the message says why. Echoes this server does not know are left out.
 
 ## Affixes: level up and extraction
 
-The **Affixes** tab of the EbonBuilds window shows the affixes of your gear and the ones you have learned.
+The **Affixes** tab shows the affixes of your gear and the ones you have learned.
 
 - **Worn affixes** shows your character with one tile per equipped slot. Click a slot to select that piece.
-- The affix list shows `n / m learned`. Filter it by **Class** (or **My class only**), **Category** (Offensive, Defensive, Resource, Utility, Mobility), **State** (All, Learned, Not learned) and **Where** (Equipped, In bags, Learned). **Reset filters** clears them, and **Search** finds an affix by name. An affix you have not learned says how to get it: extract it from a piece of gear that carries it.
+- The affix list can be filtered by **Class** (or **My class only**) and by **Category** (Offensive, Defensive, Resource, Utility, Mobility). **Reset filters** clears them, and **Search** finds an affix by name. Point at an affix to read its rank, where you wear or carry it, and the place it was looted most often. An affix you have not learned says how to get it: extract it from a piece of gear that carries it.
+- For the affixes it can measure, the tooltip gives the damage dealt or taken it is worth to you, based on your recent fights.
 
 ### Level up a worn piece
 
@@ -82,7 +175,7 @@ Messages you may see:
 | `Select a worn piece to see its level up.` | No slot is selected yet. |
 | `Reading the quote...` | The server has not answered with the price yet. |
 | `This piece is already at the highest tier.` | Nothing is left to upgrade. |
-| `No Mark for this upgrade.` | The server offers no upgrade for this piece. |
+| `This piece cannot be upgraded. Only legendaries and tier set pieces can be, up to Torment X.` | The server offers no upgrade for this piece. |
 | `You are too far from the Enchanted Anvil.` | Walk to the anvil (in Dalaran) and try again. |
 | `No reply from the server.` | The server did not answer within 5 seconds. Try again. |
 | `The upgrade failed.` | The server refused without a reason. When it gives one, the zone shows that reason instead. |
@@ -104,7 +197,14 @@ You can then engrave a learned affix on a worn piece with **Engrave**, which sho
 The filter menu of the world map gets two switches, **Show Affixes** and **Show Tomes**. Each place shows one icon with the number of affixes or tomes found there; tomes carry a small book. Click the icon to open or close the fan, and point at an icon to read where it drops. A dungeon or raid is shown at its entrance.
 
 - **Affixes** come from the loot recorded by the players who run EbonAPI. The place shown is the one where the affix dropped most often. When several zones have the same chance, the one closest to your character is shown.
-- **Tomes** show only the ones your character has not learned and can use. The source is the boss named by the game's dungeon journal. Otherwise it is the creature, or failing that the zone, where players most often looted the tome, as shared by the EbonTomeHunter addon. EbonBuilds only reads that data.
+- **Tomes** show only the ones your character has not learned and can use. Places and chances come from the server's public database and ship with EbonAPI, so they are the same for everyone from the first login.
+
+A tome can have several places, and each one has its icon. Point at one of them to read them all:
+
+- A tome dropped by a boss or a chest lists every one of them, with its instance and its exact chance.
+- A tome dropped by a kind of enemy shows the chance per enemy and the places where players looted it most often. Only the place you point at also names an enemy: the one players looted the tome from most often there, as recorded by the players who run the EbonTomeHunter addon. That record grows by itself; with no enemy recorded, the place stands alone.
+- The name of the enemy comes from the game once your character has met it. Until then it is the name recorded by the players, in your language when there is one.
+- A tome sold by a vendor shows the vendor and the price.
 
 The map also opens from the lists, on the zone of what you click. The icon then grows and shrinks three times, and the fan opens when the place holds several affixes or tomes.
 
@@ -113,40 +213,24 @@ The map also opens from the lists, on the zone of what you click. The icon then 
 
 What you clicked stays on the map until you close it, even when the tome is already learned or its switch is off. In combat, the game does not let an addon open the map; if it is already open, it changes zone.
 
-## Import and export
+## What it uses from EbonAPI
 
-**Export** gives a text for one build; **Import** reads it back, and also reads an `EBH1` composition copied from the game's Echoes window.
+EbonBuilds decodes no server message. It is an example of a module built on these services:
 
-## What it reads from EbonAPI
-
-EbonBuilds decodes nothing itself. Of the server messages it uses one decoder, the echoes you own (SS 18): `api:ServerState(18)` for the table, `api:SubscribeServer(18, fn)` to follow the number of permanent slots. Everything else comes through EbonAPI's own services: `EbonAPI.State` (the builds and their echoes), `EbonAPI.Actions` (the wishlist) and `EbonAPI.Ebonhold` (the client's functions). It never names an opcode of the loadout messages. The opcodes it relies on are named as ProjectEbonhold names them, such as `SEND_PERK_LOADOUT_RESULT` and `SEND_PLAYER_PERK_GRANTED`; see the [opcode catalogue](../reference/opcodes.md) and the [decoders guide](../guides/decoders.md).
-
-## Settings
-
-In the EbonAPI window, tab **EbonBuilds** under **Addons**, or the gear of EbonBuilds' window: **Action delay** (the pause before each automatic action; very low values may make the automation misbehave) and **Toast duration** (how long its notifications stay). EbonBuilds keeps notifications of its own: they queue up, pause while the mouse is over them, and the line of a running hunt updates in place.
-
-## Commands
-
-| Command | Does |
-| --- | --- |
-| `/ebb`, `/ebonbuilds` | opens or closes the window |
-| `/ebb help` | reminds the command |
+- `api:ServerState` for the echoes your character owns, `EbonAPI.State` for the run, the offer and the loadouts;
+- `EbonAPI.Actions` for everything it asks the server: picks, loadouts, wishlist, orbs, affixes. See [Actions](../guides/actions.md);
+- the [echo profile](../guides/echo-profile.md) and [sharing](../guides/sharing.md) for the builds and ban lists of other players;
+- the echo catalog and the [client data](../guides/client-data.md) for names, classes and colors.
 
 ## Saved data
 
-`EbonBuildsDB` (builds, settings, sessions) and `EbonBuildsCharDB`. The names of echoes written with a typographic apostrophe are now read with the plain one: the weights you set under the old names get a copy under the new ones, and the old keys are kept.
+EbonAPI keeps the builds, favorites and settings in its own saved data, `EbonAPIDB`. `EbonAPIEbonBuildsDB` and `EbonAPIEbonBuildsCharDB` only carry the data of an older EbonBuilds: once it has been taken over, EbonBuilds empties them.
 
-## Known limits
-
-- The place of the **Hunt** switch in the Echoes journal and of the **Hunt** panel under the cards is to be checked in the game against the journal's search box and filter menu.
-- Two rules of the server are not confirmed: when it drops a redraw sent too fast, the hunt retries once then stops; and whether a souvenir step can come from a draw paid with an orb.
-- A pick that ProjectEbonhold makes by its own automatic accept is counted when the server confirms the echoes, not at once.
-- A wishlist sent from a build sheet never marks an echo as refused: a shared build has no refused list.
-- A shared text in the previous format (`2`) is not read: it is counted as a rejected profile (`SYNC.PROFILE_REJECTED`, reason `format`) until its player updates EbonBuilds.
+The builds shared by the players who still use a previous format are erased from your copy at the first login, then as they arrive. Their names and states stay, so this causes no exchange with the other players. Their builds come back once these players update EbonBuilds.
 
 ## License
 
-EbonBuilds is a fork of the EbonOrbReroll addon by Sanavesa (MIT). Its current code is licensed under the PolyForm Noncommercial License 1.0.0: see [EbonBuilds/LICENSE](https://github.com/Siphelis/EbonAPI/blob/main/EbonBuilds/LICENSE).
+EbonBuilds is a fork of the EbonOrbReroll addon by Sanavesa (MIT). Its current code is licensed under the PolyForm Noncommercial License 1.0.0: see [EbonAPI-EbonBuilds/LICENSE](https://github.com/Siphelis/EbonAPI/blob/main/EbonAPI-EbonBuilds/LICENSE).
 
 ## See also
 

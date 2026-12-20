@@ -8,11 +8,17 @@ Proporciona, entre otros, servicios para comunicarse con el servidor, intercambi
 
 Los addons pueden usar solo los servicios que necesitan. Conservan sus funciones y sus datos, y pueden confiar toda o parte de su interfaz a la ventana de [EbonAPI](https://github.com/Siphelis/EbonAPI).
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) lo usan actualmente:
+[EbonAPI](https://github.com/Siphelis/EbonAPI) incluye siete módulos. Cada uno es un addon propio: active los que quiera y los demás nunca se cargan.
 
-[AutoCallboard](https://github.com/Siphelis/autocallboard),
-[EbonBuilds](https://github.com/Siphelis/EbonBuilds),
-[SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)
+| Módulo                                                                   | Qué hace                                                                                                    |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| [AutoCallboard](https://github.com/Siphelis/autocallboard)               | Toma los contratos que quiera del Tablón de Llamada del Héroe, le lleva hasta ellos y graba sus rutas.      |
+| [EbonBuilds](https://github.com/Siphelis/EbonBuilds)                     | Valora los ecos para sus builds, los elige por usted y comparte sus builds con otros jugadores.             |
+| [SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)       | Guarda sus configuraciones del Árbol de Cenizas y restaura una con un solo clic.                            |
+| [ActionBars](https://siphelis.github.io/EbonAPI/modules/actionbars/)     | Hasta diez barras de acción extra de doce botones, colocadas donde quiera y asignadas a sus propias teclas. |
+| [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | Una ventana para todas sus bolsas y otra para cada uno de sus bancos, con búsqueda y filtros.               |
+| [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Abre los mercaderes con varios menús en una sola ventana: cada menú se convierte en una pestaña.            |
+| [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Ventanas para el Vendedor y el Ojo del carroñero del Estuche de herramientas.                               |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)
 
@@ -82,9 +88,9 @@ Aun así, cada addon conserva sus propios datos cuando solo afectan a su funcion
 
 Los addons pueden usar el sistema de idioma que ofrece [EbonAPI](https://github.com/Siphelis/EbonAPI).
 
-El idioma elegido se comparte entonces entre todos los addons que usan este servicio.
+Sigue el idioma de su cliente de juego, para todos los addons que usan este servicio.
 
-Si un addon no tiene traducción al idioma seleccionado, usa automáticamente el inglés sin cambiar el idioma que usan los demás addons.
+Si un addon no tiene traducción a ese idioma, usa automáticamente el inglés sin cambiar el idioma de los demás addons.
 
 ### Avisos de actualización
 
@@ -114,14 +120,19 @@ Sus elecciones siempre prevalecen sobre los valores que un addon define para sí
 
 [EbonAPI](https://github.com/Siphelis/EbonAPI) incluye varias herramientas para comprobar su funcionamiento y el de los addons que usan sus servicios.
 
-La página **Diagnóstico** de la ventana de [EbonAPI](https://github.com/Siphelis/EbonAPI) muestra una vista general de los addons conectados y del estado de sus distintos servicios, así como su uso de memoria, de CPU y los marcos activos.
+La página **Rendimiento** muestra el tiempo de CPU y la memoria que usan la interfaz y sus addons.
+
+La página **Problemas** enumera lo que [EbonAPI](https://github.com/Siphelis/EbonAPI) y sus addons rechazaron o no pudieron hacer.
 
 ## 📦 Instalación
 
 1. Descargue la última versión de [**EbonAPI**](https://github.com/Siphelis/EbonAPI/releases/latest).
-2. Descomprima la carpeta `EbonAPI` en:
+2. Descomprima **todas** las carpetas del archivo en:
    `Interface/AddOns/`
 3. En la pantalla de selección de AddOns de World of Warcraft, compruebe que **[EbonAPI](https://github.com/Siphelis/EbonAPI)** esté activado.
+4. En el juego, abra la ventana de [EbonAPI](https://github.com/Siphelis/EbonAPI) (**Esc → EbonAPI**), página **Módulos**. Marque **Activado** en los módulos que quiera y haga clic en **Recargar la interfaz**.
+
+La carpeta `EbonAPI` es el addon en sí. Las carpetas `EbonAPI-*` son sus módulos y dos skins más, Magmathar y VSCode.
 
 [EbonAPI](https://github.com/Siphelis/EbonAPI) pone sus funciones a disposición de los addons instalados que quieran usarlas. Sus ajustes están en su propia ventana: consulte [La ventana de EbonAPI](#-la-ventana-de-ebonapi).
 
@@ -133,18 +144,21 @@ Los addons compatibles detectan [EbonAPI](https://github.com/Siphelis/EbonAPI) y
 
 Ábrala desde el menú del juego (**Esc → EbonAPI**) o desde las opciones de interfaz, pestaña AddOns.
 
-| Página                | Contenido                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **General**           | El idioma común, compartido por todos los addons compatibles.                                                                                                 |
-| **Apariencia**        | Colores, escala, opacidad, sombra bajo las ventanas, esquinas, pestañas a la izquierda o a la derecha, bloqueo de las ventanas.                               |
-| **Addons conectados** | Los addons que usan [EbonAPI](https://github.com/Siphelis/EbonAPI) y sus versiones.                                                                           |
-| **Diagnóstico**       | El estado de [EbonAPI](https://github.com/Siphelis/EbonAPI) y de sus servicios, las trazas, los datos guardados, los mensajes de depuración y el rendimiento. |
+| Página                | Contenido                                                                                                                                                                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **General**           | El botón de [EbonAPI](https://github.com/Siphelis/EbonAPI) en el minimapa, las opciones de visualización del diario de ProjectEbonhold, y la velocidad de carrera y los fotogramas por segundo en la ventana de [AutoCallboard](https://github.com/Siphelis/autocallboard). |
+| **Apariencia**        | El skin y sus animaciones, colores, escala, opacidad, sombra bajo las ventanas, esquinas, pestañas a la izquierda o a la derecha, bloqueo de las ventanas.                                                                                                                  |
+| **Addons conectados** | Los addons que usan [EbonAPI](https://github.com/Siphelis/EbonAPI) y sus versiones.                                                                                                                                                                                         |
+| **Módulos**           | Los módulos incluidos con [EbonAPI](https://github.com/Siphelis/EbonAPI), con una casilla para activar o desactivar cada uno.                                                                                                                                               |
+| **Rendimiento**       | El tiempo de CPU y la memoria que usan la interfaz y sus addons.                                                                                                                                                                                                            |
+| **Cola de envío**     | Los mensajes en espera de envío y los ya enviados.                                                                                                                                                                                                                          |
+| **Problemas**         | Lo que [EbonAPI](https://github.com/Siphelis/EbonAPI) y sus addons rechazaron o no pudieron hacer.                                                                                                                                                                          |
 
 Los addons que confían sus ajustes a [EbonAPI](https://github.com/Siphelis/EbonAPI) tienen su propia pestaña, en **Addons**. El cuadro de búsqueda, arriba, encuentra un ajuste en todas las pestañas.
 
-Para informar de un problema, adjunte preferiblemente una captura de la página **Diagnóstico** tras hacer clic en **Estado** y luego en **Trazas**.
+Para informar de un problema, adjunte una captura de la página **Problemas**.
 
-Esta información permite identificar más fácilmente el estado de [EbonAPI](https://github.com/Siphelis/EbonAPI), los servicios en uso y el posible origen del problema.
+Muestra qué addon está implicado, su versión y qué salió mal.
 
 ## 🧠 Anatomía del código — cómo funciona
 
@@ -171,11 +185,11 @@ Así, los addons que usan [EbonAPI](https://github.com/Siphelis/EbonAPI) pueden 
 - alemán
 - español
 
+El idioma es el de su cliente de juego: no hay nada que elegir. Con un cliente en otro idioma, [EbonAPI](https://github.com/Siphelis/EbonAPI) se muestra en inglés.
+
 También ofrece un servicio de idioma que pueden usar otros addons.
 
-El idioma seleccionado en la ventana de [EbonAPI](https://github.com/Siphelis/EbonAPI) (**General → Idioma**), o desde el menú de idioma de un addon que use este servicio, se comparte con los demás addons compatibles.
-
-Si un addon no tiene traducción al idioma seleccionado, usa automáticamente su versión en inglés.
+Si un addon no tiene traducción a su idioma, usa automáticamente su versión inglesa.
 
 ## 📜 Licencia y créditos
 

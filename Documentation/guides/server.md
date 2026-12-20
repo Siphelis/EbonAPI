@@ -103,9 +103,11 @@ Every field is a number unless noted. A field the server sent but that is not a 
 | `catchupMultiplierPct` | number sent by the server as it is |
 | `usedFreezes`, `totalFreezes`, `remainingFreezes` | freezes used, granted, remaining |
 | `hasReachedMaxLevel` | `true` once the run reached the level cap, `false` otherwise |
+| `soulShards` | soul shards held, `nil` when the server does not send it |
+| `soulShardsBonusPct` | bonus of the soul shards, in percent, `nil` when the server does not send it |
 | `fieldCount` | how many fields the server sent. Only on a run that came from a server message |
 
-The sent fields are, in order, the 19 names of `State.RUN_FIELDS`; `countCan...` and `remaining...` (except `remainingBanishes`) are computed by EbonAPI as the maximum minus the used count, never negative. The maximum of avoided fatal attacks can be `0`; the count then stays `0`.
+The sent fields are, in order, the 21 names of `State.RUN_FIELDS`; `countCan...` and `remaining...` (except `remainingBanishes`) are computed by EbonAPI as the maximum minus the used count, never negative. The maximum of avoided fatal attacks can be `0`; the count then stays `0`.
 
 **Before the first message.** While no run message arrived this session, `State.GetRun()` returns the run ProjectEbonhold publishes (or its `PlayerRun` service holds), once it read one. That table keeps ProjectEbonhold's own names, and EbonAPI adds the `countCan...` and `remaining...` counts it does not give, computed the same way: a missing maximum or used count counts as `0`. It never holds `fieldCount`.
 

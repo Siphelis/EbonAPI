@@ -1,6 +1,6 @@
 # 🌍 Localization
 
-One language for every addon. Register your translations, read them from one table, and let your texts change language on their own.
+One language for every addon. Register your translations, read them from one table, and let your texts follow the language of the game client.
 
 ## What it does
 

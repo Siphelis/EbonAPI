@@ -117,7 +117,7 @@ The words these pages use. Each has one meaning.
 : An addon's button around the minimap, from `api:MinimapButton`. The player places it, groups it in EbonAPI's button, or hides it.
 
 **Module**
-: An addon shipped in EbonAPI's package. It is on or off as the game says: EbonAPI keeps no switch of its own. Examples: AutoCallboard, EbonBuilds, SkillTreeAutoLoad. See [Modules](../guides/modules.md).
+: An addon shipped in EbonAPI's package. The player turns it on or off on the **Modules** page or in the game's addon list: both show the same state. Examples: AutoCallboard, EbonBuilds, SkillTreeAutoLoad. See [Modules](../guides/modules.md).
 
 **Performance**
 : The EbonAPI window page that measures the memory and running frames of every addon. See [Performance](../guides/performance.md).
