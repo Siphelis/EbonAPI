@@ -42,10 +42,11 @@ local function Defaults(set)
   return {type = "execute", order = 1000, name = T("UI_DEFAULTS"), func = Setter(set)}
 end
 
+local function Box(order, column, key, args, width)
+  return {type = "group", inline = true, order = order, column = column, width = width, name = T(key), args = args}
+end
+
 local function GeneralPage()
-  local function Box(order, column, key, args)
-    return {type = "group", inline = true, order = order, column = column, name = T(key), args = args}
-  end
   local function travelOff() return not RT.state.travelEnabled end
   return {type = "group", order = 1, name = T("UI_GENERAL"), columns = 2, args = {
     contracts = Box(1, 1, "GENERAL_BOX_CONTRACTS", {
@@ -75,7 +76,8 @@ local function GeneralPage()
     }),
     minimapBox = Box(4, 2, "GENERAL_BOX_MINIMAP", {
       minimap = Toggle(1, "MINIMAP_BUTTON_LABEL", "MINIMAP_BUTTON_TOOLTIP",
-        function() return RT.state.minimap.shown and true or false end, RT.SetMinimapShown),
+        function() return RT.IsMinimapShown() end, RT.SetMinimapShown),
+      stowed = Toggle(2, "PANEL_STOW", "PANEL_STOW_TOOLTIP", function() return RT.state.minimap.stowed end, RT.SetStowed),
     }),
   }}
 end
@@ -155,9 +157,27 @@ local function AppearancePage()
 end
 
 local function ToolbarPage()
-  return {type = "group", order = 3, name = T("UI_TOOLBAR"), args = {
-    help = {type = "description", order = 1, name = T("PANEL_BAR_HELP")},
-    panel = {type = "frame", order = 2, dock = "center", build = RT.BuildBarPreview, height = RT.BarPreviewHeight},
+  local bar = {}
+  for index, field in ipairs(RT.COMPACT_FIELDS) do
+    bar[field.key] = {type = "range", order = index, name = T(field.label), labelLeft = true, width = "full",
+      min = field.min, max = field.max, step = field.step, isPercent = field.percent,
+      disabled = function() return not RT.state.compact.on end,
+      get = function() return RT.state.compact[field.key] end,
+      set = Setter(function(_, value) RT.SetCompact(field.key, value) end)}
+  end
+  return {type = "group", order = 3, name = T("UI_TOOLBAR"), columns = 2, args = {
+    window = Box(1, 1, "TOOLBAR_BOX_WINDOW", {
+      mode = {type = "select", order = 1, name = T("PANEL_MODE"), labelLeft = true, width = "full",
+        values = function() return {full = L.PANEL_MODE_FULL, compact = L.PANEL_MODE_COMPACT} end,
+        sorting = {"full", "compact"}, get = RT.PanelMode,
+        set = Setter(function(_, value) RT.SetCompact("on", value == "compact") end)},
+      note = {type = "description", order = 2, name = T("PANEL_MODE_NOTE")},
+    }),
+    bar = Box(2, 2, "TOOLBAR_BOX_COMPACT", bar),
+    buttons = Box(3, nil, "TOOLBAR_BOX_BUTTONS", {
+      help = {type = "description", order = 1, name = T("PANEL_BAR_HELP")},
+      panel = {type = "frame", order = 2, build = RT.BuildBarPreview, height = RT.BarPreviewHeight},
+    }, "full"),
   }}
 end
 

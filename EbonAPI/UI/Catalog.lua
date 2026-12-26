@@ -823,6 +823,11 @@ each("key", {
 add("kit.tag.font", "role")
 whole("kit.tag.padding", 0, 20)
 whole("kit.questlog.check", 8, 32)
+whole("kit.questlog.gap", 0, 20)
+whole("kit.questlog.box.size", 8, 32)
+whole("kit.questlog.box.x", -40, 40)
+whole("kit.questlog.tabs.x", 0, 80)
+whole("kit.questlog.tabs.y", -20, 20)
 whole("kit.progress.height", 4, 60)
 each("key", {
   "kit.progress.color", "kit.progress.background", "kit.progress.border"
@@ -992,6 +997,9 @@ whole("tabRow.pad", 0, 40)
 whole("tabRow.edge", 1, 4)
 whole("tabRow.mark.drop", 0, 4)
 each("color", { "tabRow.frame.rest", "tabRow.frame.mark" })
+number("tabRow.tone.rest", 0, 1)
+number("tabRow.tone.mark", 0, 1)
+number("tabRow.tone.edge", 0, 1)
 
 whole("itemCell.height", 16, 120)
 whole("itemCell.pad", 0, 20)

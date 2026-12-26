@@ -192,6 +192,21 @@ function QuestLog.checkedList()
   end
   return list
 end
+function QuestLog.zoneIds(index)
+  local rank, ids = 0, {}
+  for position = 1, index do
+    local _, _, _, _, isHeader = GetQuestLogTitle(position)
+    if isHeader then rank = rank + 1 end
+  end
+  for _, category in ipairs(known()) do
+    if category.rank == rank then
+      for _, quest in ipairs(category.quests) do
+        ids[#ids + 1] = quest.questID
+      end
+    end
+  end
+  return ids
+end
 function QuestLog.check(ids, on)
   local present = presentSet()
   for _, questID in ipairs(ids or {}) do

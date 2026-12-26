@@ -226,36 +226,43 @@ local function CloseAsk()
   end
 end
 
-local function StopForZone(token)
-  local ids = {}
+local function FollowHere(source)
+  zone.followed, zone.followedName = nil, nil
+  RT.OnZoneMaybeChanged(source)
+end
 
-  if state.zoneAbandon and #(token.ids) > 0 then
-    local still = {}
-
-    for _, quest in ipairs(ZoneContractsInProgress(token.from)) do
-      still[quest.questId] = true
-    end
-
-    for _, questId in ipairs(token.ids) do
-      if still[questId] then
-        ids[#ids + 1] = questId
-      end
-    end
-  end
-
-  RT.Stop()
-
-  if #ids == 0 then
+local function LeaveZone(token)
+  if not state.zoneAbandon or #(token.ids) == 0 then
+    Log("zone", "stopped after leaving")
+    RT.Stop()
     return
   end
 
   if type(RT.api.AbandonQuests) ~= "function" then
-    RT.api:Report(RT.api:Problem("ABANDON.API_MISSING", { count = #ids }))
+    RT.Stop()
+    RT.api:Report(RT.api:Problem("ABANDON.API_MISSING", { count = #(token.ids) }))
     return
   end
 
+  local still, ids = {}, {}
+
+  for _, quest in ipairs(ZoneContractsInProgress(token.from)) do
+    still[quest.questId] = true
+  end
+
+  for _, questId in ipairs(token.ids) do
+    if still[questId] then
+      ids[#ids + 1] = questId
+    end
+  end
+
   Log("zone", "abandon on leaving count=", #ids)
-  RT.api:AbandonQuests(ids, true)
+
+  if #ids > 0 then
+    RT.api:AbandonQuests(ids, true)
+  end
+
+  FollowHere("abandon")
 end
 
 local function Ask()
@@ -277,14 +284,13 @@ local function Ask()
     end
 
     ask = nil
-    zone.followed, zone.followedName = nil, nil
     Log("zone", "kept after leaving")
-    RT.OnZoneMaybeChanged("continue")
+    FollowHere("continue")
   end
 
   local spec = {
     title = L.ZONE_LEFT_TITLE,
-    text = string.format(L.ZONE_LEFT_BODY, zone.followedName or ""),
+    text = string.format(#titles > 0 and L.ZONE_LEFT_BODY_HELD or L.ZONE_LEFT_BODY, zone.followedName or ""),
     accept = L.ZONE_LEFT_YES,
     cancel = L.ZONE_LEFT_NO,
     onAccept = function()
@@ -293,8 +299,7 @@ local function Ask()
       end
 
       ask = nil
-      Log("zone", "stopped after leaving")
-      StopForZone(token)
+      LeaveZone(token)
     end,
     onCancel = token.cancel,
   }
@@ -372,6 +377,10 @@ end
 
 function RT.GetZoneTargetName()
   return zone.current and zone.followedName or nil
+end
+
+function RT.IsZoneLeft()
+  return ask ~= nil
 end
 
 function RT.OnZoneMaybeChanged(source)

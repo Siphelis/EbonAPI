@@ -48,7 +48,6 @@ local DEFAULTS = {
   portalAuto = false,
   questArrow = true,
   travelDefault = "auto",
-  updateHidden = "",
   showOffBoard = true,
   knownQuests = {},
   desiredQuests = {},
@@ -64,14 +63,14 @@ local DEFAULTS = {
     enabled = false,
     maxLog = 120,
   },
-  button = {
-    point = "CENTER",
-    relativePoint = "CENTER",
-    x = 0,
-    y = 0,
+  compact = {
+    on = false,
+    scale = 1,
+    spacing = 7,
+    columns = 10,
   },
   minimap = {
-    shown = true,
+    stowed = false,
     angle = 225,
   },
 }
@@ -228,7 +227,7 @@ function Core.defaultState()
   return copyDefaults()
 end
 
-local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault", "updateHidden" }
+local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault" }
 local MERGE_BOOLEAN = {
   "autoClaim", "autoCurrentInstanceQuest", "autoCurrentZoneQuest", "zoneAbandon", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "questArrow", "showOffBoard",
   "presetsMigrated",
@@ -257,6 +256,14 @@ local function mergeNested(saved, state, spec)
 end
 
 Core.mergeNested = mergeNested
+
+local function copyPoint(point)
+  local copy = {}
+
+  mergeNested(point, copy, { point = "nonEmptyString", relativePoint = "nonEmptyString", x = "number", y = "number" })
+
+  return copy
+end
 
 function Core.mergeState(saved, adopt)
   local state = copyDefaults()
@@ -293,21 +300,16 @@ function Core.mergeState(saved, adopt)
     end
   end
 
-  if type(saved.button) == "table" then
-    mergeNested(saved.button, state.button, {
-      point = "nonEmptyString", relativePoint = "nonEmptyString", x = "number", y = "number",
-    })
-  end
-
   state.appearance = Core.copyAppearance(saved.appearance)
   state.windowPositions = {}
+  if type(saved.button) == "table" then
+    state.windowPositions.AutoCallboardFrame = copyPoint(saved.button)
+  end
   if type(saved.windowPositions) == "table" then
     for name, point in pairs(saved.windowPositions) do
       if type(name) == "string" and name:match("^AutoCallboard") then
         if type(point) == "table" then
-          local copy = {}
-          mergeNested(point, copy, {point = "nonEmptyString", relativePoint = "nonEmptyString", x = "number", y = "number"})
-          state.windowPositions[name] = copy
+          state.windowPositions[name] = copyPoint(point)
         else
           Core.repaired("STATE.REPAIRED", { field = "windowPositions", setting = name, value = type(point) }, point)
         end
@@ -325,7 +327,11 @@ function Core.mergeState(saved, adopt)
   end
 
   if type(saved.minimap) == "table" then
-    mergeNested(saved.minimap, state.minimap, { shown = "boolean", angle = "number" })
+    mergeNested(saved.minimap, state.minimap, { shown = "boolean", stowed = "boolean", angle = "number" })
+  end
+
+  if type(saved.compact) == "table" then
+    mergeNested(saved.compact, state.compact, { on = "boolean", scale = "number", spacing = "number", columns = "number" })
   end
 
   if type(state.accountProfile) ~= "table" or type(state.accountProfile.savedSelections) ~= "table"

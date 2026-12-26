@@ -582,16 +582,101 @@ end
 local function rejectClient(...)
   return rejectAs("ECHOES.CLIENT_BODY", ...)
 end
-local function onPickSent(body)
+local GESTURES = {
+  REQUEST_REROLL = "reroll",
+  REQUEST_BANISH_PERK = "banish",
+  REQUEST_FREEZE_PERK = "freeze",
+  REQUEST_ORB_REROLL = "orbReroll",
+  REQUEST_PERK_MEMORY_DRAW = "memory",
+}
+local gestures = {}
+local function cardsOn(perks)
+  local cards = {}
+  local choices = perks.currentChoice
+  if type(choices) ~= "table" then return cards end
+  for index = 1, #choices do
+    local choice = choices[index]
+    local id = type(choice) == "table" and tonumber(choice.spellId)
+    if id then
+      cards[#cards + 1] = {
+        spellId = id, quality = tonumber(choice.quality) or 0,
+        frozen = choice.isFrozen == true, carried = choice.isCarried == true, memory = choice.isGuaranteed == true,
+      }
+    end
+  end
+  return cards
+end
+function State.GetTable()
+  local ok, perks = pcall(readPerks)
+  return cardsOn(ok and type(perks) == "table" and perks or {})
+end
+local function readWanted(spellId)
+  return _G.ProjectEbonhold.PerkService.WantsMoreOfEcho(spellId)
+end
+local function ebonholdTakes(perks, spellId)
+  local okAuto, autoAccept = pcall(readAutoAccept)
+  if not okAuto or not autoAccept then return false end
+  local okOrb, orbOffer = pcall(readOrbPending)
+  if okOrb and orbOffer then return false end
+  local draw = perks.currentSpecDraw
+  if type(draw) == "table" and draw.chosen == 0 then return false end
+  local ok, wanted = pcall(readWanted, spellId)
+  return ok and wanted and true or false
+end
+local function emitGesture(gesture, origin, index, spellId, addon)
+  local ok, perks = pcall(readPerks)
+  perks = ok and type(perks) == "table" and perks or {}
+  local cards = cardsOn(perks)
+  if gesture == "pick" then
+    for position = 1, #cards do
+      if cards[position].spellId == spellId then
+        index = position
+        break
+      end
+    end
+  elseif index then
+    local card = cards[index]
+    spellId = card and card.spellId
+  end
+  local by = "player"
+  if addon or origin == "queue" or EbonAPI.Actions.acting() then
+    by = "addon"
+  elseif gesture == "pick" and ebonholdTakes(perks, spellId) then
+    by = "ebonhold"
+  end
+  local okOrb, orbOffer = pcall(readOrbPending)
+  local draw = perks.currentSpecDraw
+  EbonAPI:Emit("CLIENT_ECHO_GESTURE", {
+    gesture = gesture, index = index, spellId = spellId, cards = cards, by = by,
+    orb = okOrb and orbOffer == true, specDraw = type(draw) == "table" and tonumber(draw.chosen) or nil,
+  })
+end
+local function onGestureSent(body, opcode, origin)
+  local gesture = gestures[opcode]
+  if not gesture then return end
+  local index
+  if gesture == "banish" or gesture == "freeze" then
+    index = tonumber(match(tostring(body), "^([0-3])$"))
+    if not index then
+      rejectClient(opcode, "not_a_card_index", "index", body)
+      return
+    end
+    index = index + 1
+  end
+  emitGesture(gesture, origin, index)
+end
+local function onPickSent(body, _, origin)
   local spellId = match(tostring(body), "^(%d+)$")
   spellId = spellId and tonumber(spellId)
   if not spellId or spellId <= 0 then
     rejectClient(CS.REQUEST_PLAYER_PERK_SELECTION, "not_a_spell_id", "spellId", body)
     return
   end
+  local addon = pickCaller ~= nil
   pendingPick = spellId
   pendingFacts = pickContext(spellId)
   sentAt = nowMs()
+  emitGesture("pick", origin, nil, spellId, addon)
 end
 local function onOrbSpent(body)
   local orbText, idsText = match(tostring(body), "^(%d+)|(%d+[%d,]*)$")
@@ -674,6 +759,13 @@ function State.enable()
   end
   Bridge.onClient(CS.REQUEST_PLAYER_PERK_SELECTION, onPickSent)
   Bridge.onClient(CS.REQUEST_ORB_CONSUME, onOrbSpent)
+  for name, gesture in pairs(GESTURES) do
+    local opcode = CS[name]
+    if opcode then
+      gestures[opcode] = gesture
+      Bridge.onClient(opcode, onGestureSent)
+    end
+  end
   return true
 end
 function State.disable()
@@ -685,6 +777,10 @@ function State.disable()
   end
   Bridge.offClient(CS.REQUEST_PLAYER_PERK_SELECTION, onPickSent)
   Bridge.offClient(CS.REQUEST_ORB_CONSUME, onOrbSpent)
+  for opcode in pairs(gestures) do
+    Bridge.offClient(opcode, onGestureSent)
+    gestures[opcode] = nil
+  end
   pendingPick = nil
   pendingFacts = nil
   sentAt = nil

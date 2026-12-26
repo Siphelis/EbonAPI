@@ -19,8 +19,6 @@ local function ApplyState(nextState)
 
   RT.RefreshBoardGraft()
 
-  RT.PositionMinimapButton()
-
   RT.RefreshOptions()
 end
 
@@ -51,7 +49,6 @@ end
 local function CommitStateChange()
   RT.TouchState()
   RT.RefreshBoardGraft()
-  RT.PositionMinimapButton()
   RT.RefreshOptions()
 end
 
@@ -194,8 +191,8 @@ local function CreateInterface()
     return
   end
 
-  RT.CreatePanel()
   RT.CreateMinimapButton()
+  RT.CreatePanel()
   RT.ApplyEchoBar()
   RT.RegisterOptions()
   RT.RestoreRouteWindow()
@@ -237,7 +234,6 @@ EVENTS.ADDON_LOADED = function(arg1)
     RT.api:On("READY", EVENTS.ZONE_CHANGED_NEW_AREA)
   end)
   Boot("bindings", RT.RefreshBindingNames)
-  Boot("version", RT.InitVersionWatch)
   Boot("share", RT.InitRouteShare)
   Boot("portals", RT.InitPortals)
   Boot("builds", RT.InitBuilds)

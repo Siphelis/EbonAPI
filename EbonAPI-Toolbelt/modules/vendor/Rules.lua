@@ -44,8 +44,6 @@ function R.SetBit(mask, quality, on)
     return mask
 end
 
-R.Slots = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket", "mainhand", "offhand", "ranged" }
-
 local SLOT_OF = {
     INVTYPE_HEAD = "head",
     INVTYPE_NECK = "neck",

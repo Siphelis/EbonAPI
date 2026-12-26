@@ -3,14 +3,18 @@ local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 local Core = AutoCallboardCore
 
+local BarButtons = EbonAPI.BarButtons
 local Bricks = EbonAPI.Bricks
+local EditMode = EbonAPI.EditMode
 local Lib = EbonAPI.Lib
+local MinimapButtons = EbonAPI.MinimapButtons
 local Palette = EbonAPI.Palette
 local Lines = EbonAPI.Kit.lines
 
 local state = RT.state
 local Log = RT.Log
 
+local NAME = "EbonAPIAutoCallboard"
 local MEDIA = "Interface\\AddOns\\EbonAPI-AutoCallboard\\Media\\"
 local ICONS = {
   builds = "Spell_Holy_AuraOfLight", callboard = "INV_Scroll_04", eternals = "INV_Elemental_Eternal_Life",
@@ -18,68 +22,113 @@ local ICONS = {
   routes = "INV_Misc_Map02", portals = "Spell_Shadow_SummonFelGuard",
 }
 local AIM_QUEST, AIM_PORTAL = "Achievement_Quests_Completed_04", "Spell_Shadow_SummonFelGuard"
-local TRAVEL_MARK = "|TInterface\\Icons\\INV_Misc_Rune_01:13:13:0:0:64:64:5:59:5:59|t "
-local UPDATE_ICON = "Interface\\Icons\\INV_Scroll_05"
+local TRAVEL_ICON = "Interface\\Icons\\INV_Misc_Rune_01"
+local TRAVEL_MARK = "|T" .. TRAVEL_ICON .. ":13:13:0:0:64:64:5:59:5:59|t "
 local MENU_ARROW = "Interface\\Buttons\\Arrow-Down-Up"
 local WIDTH, SMALL, STEP, BIG, FREE = 349, 22, 25, 40, 4
 local TOP_H, FULL_H, LINE_Y, ROW_Y, STATUS_Y, LINK_Y = 40, 69, 44, 48, 22, 2
 local AIM, TRAVEL_W, TRAVEL_TEXT = 20, 127, 91
-local GLYPH, ARROW, GAP, ROOM, MEASURE_GAP, MEASURE_Y, LINK_H = 18, 11, 8, 6, 10, 39, 18
+local GLYPH, ARROW, GAP, ROOM, MEASURE_GAP, MEASURE_Y, LINK_H, SPACING = 18, 11, 8, 6, 10, 39, 18, 7
 local SPEED_INTERVAL, FPS_INTERVAL, FPS_GATE, RUN_SPEED = 0.2, 0.5, 0.4, 7
 local PREVIEW_ALPHA, PREVIEW_FILL, PREVIEW_MAX, DROP_GUARD = 0.35, 0.77, 1.4, 0.3
-local BAND_H, BAND_GAP, BAND_X, BAND_ICON = 26, 2, 7, 18
 
-local controlFrame, live, preview, band, minimapButton
+local lives, previews = {}, {}
+local live, placed
 local arrowTarget, arrowTitle, arrowYards, travelLabel
 local speedShown, fpsShown, fpsDue
-local Paint
+
+function RT.PanelMode()
+  return state.compact.on and "compact" or "full"
+end
 
 local function Bar()
-  local entry = RT.EnsureCharacterState()
+  local entry, mode = RT.EnsureCharacterState(), RT.PanelMode()
+  local field = mode == "full" and "mainBar" or "compactBar"
 
-  if not entry.mainBar then
-    entry.mainBar = Core.copyToolbar()
+  if not entry[field] then
+    entry[field] = Core.copyBar(mode)
   end
 
-  return entry.mainBar
+  return entry[field]
 end
 
 local function Shown(key)
   if key == "arrow" then
     return state.questArrow and true or false
-  elseif key == "travel" then
-    return state.travelEnabled and true or false
+  elseif key == "travel" and not state.travelEnabled then
+    return false
   end
 
   return not Bar().hidden[key]
 end
 
 local function Pinned(key)
-  if (key ~= "start" and not ICONS[key]) or not Shown(key) then
+  local known = Core.BARS[RT.PanelMode()].known
+
+  if not known[key] or not Shown(key) then
     return false
   end
 
-  local count = Shown("start") and 1 or 0
-
-  for _, other in ipairs(Bar().order) do
-    if Shown(other) then
-      count = count + 1
+  for other in pairs(known) do
+    if other ~= key and Shown(other) then
+      return false
     end
   end
 
-  return count == 1
+  return true
 end
 
 local function SetShown(key, shown)
+  local bar = Core.BARS[RT.PanelMode()]
+
   if key == "arrow" then
     RT.SetField("questArrow", shown)
-  elseif key == "travel" then
-    RT.SetTravelEnabled(shown)
-  else
+    return
+  elseif bar.known[key] then
     Bar().hidden[key] = (not shown) or nil
-    RT.TouchState()
-    RT.LayoutPanel()
   end
+
+  if key == "travel" and state.travelEnabled ~= shown and (shown or not bar.known.travel) then
+    RT.SetTravelEnabled(shown)
+    return
+  end
+
+  RT.TouchState()
+  RT.LayoutPanel()
+end
+
+local function Ready(key)
+  if key == "start" then
+    return RT.IsStarted() or RT.IsBoardAvailable()
+  elseif key == "travel" then
+    return travelLabel ~= nil
+  end
+
+  return true
+end
+
+local function Lit(P, key)
+  if not P.live then
+    return false
+  elseif key == "start" then
+    return RT.IsStarted()
+  elseif key == "instance" then
+    return state.autoCurrentInstanceQuest
+  elseif key == "zone" then
+    return state.autoCurrentZoneQuest
+  end
+
+  return key == "portals" and P.compact and state.portalFollow
+end
+
+local function PanelIcon(key)
+  if key == "start" then
+    return MEDIA .. (RT.IsStarted() and "Stop" or "Play")
+  elseif key == "travel" then
+    return TRAVEL_ICON
+  end
+
+  return ICONS[key]
 end
 
 local function SpeedOn()
@@ -222,13 +271,44 @@ local LIVE = {
   end,
 }
 
+local COMPACT = {
+  start = function()
+    local status, color = StatusText()
+    local body = Palette.code(color) .. status .. "|r"
+
+    if state.autoCurrentZoneQuest and state.zoneAbandon then
+      body = L.PANEL_MENU_ABANDON .. "\n" .. body
+    end
+
+    return L.PANEL_SOURCE_TITLE, SourceText(), "heading", body, RT.IsStarted() and L.PANEL_HINT_STOP or L.PANEL_HINT_START
+  end,
+  portals = function()
+    local title, _, _, _, hint = LIVE.arrow()
+    local body = L.PORTAL_COUNT_TIP_TITLE .. " · " .. RT.PortalCountLine()
+
+    if not arrowTitle then
+      return title, state.portalFollow and L.PANEL_NO_PORTAL or L.PANEL_NO_CONTRACT, "muted", body, hint
+    end
+
+    return title, arrowTitle .. (arrowYards and " · " .. string.format(L.ROUTE_ARROW_DISTANCE, arrowYards) or ""), "heading",
+      body, hint
+  end,
+}
+
+local function CompactInfo(key)
+  local own = COMPACT[key]
+  local title, line, color, body, hint = (own or LIVE[key])()
+
+  return title, line, color, own and body, (hint and hint .. "\n" or "") .. L.PANEL_HINT_RIGHT
+end
+
 local NAMES = {
   start = "BUTTON_START", builds = "BUTTON_BUILDS", callboard = "PANEL_CALLBOARD_TITLE", eternals = "UI_ETERNALS",
   settings = "UI_SETTINGS", instance = "AUTO_CURRENT_INSTANCE_LABEL", zone = "AUTO_CURRENT_ZONE_LABEL",
   routes = "BUTTON_ROUTES", portals = "PORTAL_COUNT_TIP_TITLE", arrow = "PANEL_BAR_ARROW", travel = "PANEL_TRAVEL",
 }
 
-local function BarInfo(key)
+local function BarInfo(P, key)
   if key == "source" then
     return L.PANEL_SOURCE_TITLE, L.PANEL_BAR_ALWAYS, "heading", L.PANEL_BAR_SOURCE_BODY
   elseif key == "measures" then
@@ -240,22 +320,24 @@ local function BarInfo(key)
 
   if Pinned(key) then
     hint, color = L.PANEL_BAR_LAST, "caution"
-  elseif ICONS[key] then
+  elseif P.icons[key] then
     hint = hint .. L.PANEL_BAR_DRAG
   end
 
   return L[NAMES[key]], shown and L.PANEL_BAR_SHOWN or L.PANEL_BAR_HIDDEN, shown and "success" or "muted",
-    L["PANEL_BAR_BODY_" .. string.upper(key)], hint, color
+    P.compact and key == "portals" and L.PANEL_BAR_BODY_FOLLOW or L["PANEL_BAR_BODY_" .. string.upper(key)], hint, color
 end
 
 local function TipInfo(self)
   local P, key = self.acbPanel, self.acbKey
 
-  if P.live then
-    return LIVE[key]()
+  if not P.live then
+    return BarInfo(P, key)
+  elseif P.compact then
+    return CompactInfo(key)
   end
 
-  return BarInfo(key)
+  return LIVE[key]()
 end
 
 local BAR_TIP = {
@@ -276,7 +358,9 @@ local BAR_TIP = {
       lines:Add(line, lineColor)
     end
 
-    lines:Add(body, "text", true)
+    if body then
+      lines:Add(body, "text", true)
+    end
 
     if hint then
       lines:Add(hint, hintColor or "muted", true)
@@ -288,22 +372,25 @@ local moving
 
 local function StartMoving()
   if IsShiftKeyDown() and not InCombatLockdown() and not RT.IsInterfaceLocked() then
-    moving = true
-    controlFrame:StartMoving()
+    moving = live.frame
+    moving:StartMoving()
   end
 end
 
 local function StopMoving()
-  if not moving then
+  local frame = moving
+
+  if not frame then
     return
   end
 
   moving = nil
+  frame:StopMovingOrSizing()
 
-  local stop = controlFrame:GetScript("OnDragStop")
-
-  if stop then
-    stop(controlFrame)
+  if frame.onMoved then
+    frame:onMoved()
+  else
+    EditMode.Keep(NAME)
   end
 end
 
@@ -350,14 +437,18 @@ local function MenuItems()
   return items
 end
 
-local function Act(self)
+local function Act(self, mouse)
   local P, key = self.acbPanel, self.acbKey
 
-  if P.live and key == "source" then
+  if P.live and (key == "source" or P.compact and mouse == "RightButton") then
     RT.api:OpenMenu(MenuItems(), self)
     return
   elseif P.live then
-    ACTIONS[key]()
+    if P.compact and key == "portals" then
+      ACTIONS.arrow()
+    elseif Ready(key) then
+      ACTIONS[key]()
+    end
   elseif key == "source" or key == "measures" or (P.droppedAt and GetTime() - P.droppedAt < DROP_GUARD) then
     return
   elseif not Pinned(key) then
@@ -439,7 +530,7 @@ local function PaintStart(P)
   P.start:kitRefresh()
 
   if P.live then
-    P.start:SetDisabledState(not RT.IsStarted() and not RT.IsBoardAvailable())
+    P.start:SetDisabledState(not Ready("start"))
   end
 end
 
@@ -473,7 +564,7 @@ local function PaintTravel(P)
   P.travel:kitRefresh()
 
   if P.live then
-    P.travel:SetDisabledState(not travelLabel)
+    P.travel:SetDisabledState(not Ready("travel"))
   end
 end
 
@@ -505,7 +596,7 @@ local function PaintPreview(P)
   end
 end
 
-Paint = function(P)
+local function Paint(P)
   PaintStart(P)
   PaintSource(P)
   PaintStatus(P)
@@ -604,21 +695,43 @@ local function Layout(P)
   Place(P.travel, travel, width - TRAVEL_W, ROW_Y)
   P.height = lower and FULL_H or TOP_H
 
-  if not P.live then
-    P.parent:SetWidth(width)
-    P.parent:SetHeight(P.height)
+  if P.live then
+    Skin.SizeWindow(P.frame, width, P.height)
+  else
+    P.parent:SetSize(width, P.height)
   end
 
   Paint(P)
 end
 
+local function RefreshStatus(P)
+  PaintStart(P)
+
+  if StatusText() ~= P.statusShown then
+    PaintStatus(P)
+  end
+
+  if SourceText() ~= P.sourceShown then
+    PaintSource(P)
+  end
+end
+
+local FULL = {
+  Layout = Layout,
+  Paint = Paint,
+  Status = RefreshStatus,
+  Destination = PaintDestination,
+  Travel = PaintTravel,
+  Portals = function(P) P.icons.portals:kitRefresh() end,
+}
+
 local function NewPanel(parent, isLive)
-  local P = { live = isLive, parent = parent, icons = {}, list = {} }
+  local P = { draw = FULL, live = isLive, parent = parent, icons = {}, list = {}, size = SMALL, step = STEP }
 
   P.start = Icon(P, "start", BIG, {
-    icon = function() return MEDIA .. (RT.IsStarted() and "Stop" or "Play") end,
-    checked = isLive and function() return RT.IsStarted() end or nil,
-    disabled = isLive and function() return not RT.IsStarted() and not RT.IsBoardAvailable() end or nil,
+    icon = function() return PanelIcon("start") end,
+    checked = function() return Lit(P, "start") end,
+    disabled = isLive and function() return not Ready("start") end or nil,
   })
   P.start.icon:ClearAllPoints()
   P.start.icon:SetPoint("CENTER", P.start, "CENTER", 0, 0)
@@ -654,17 +767,11 @@ local function NewPanel(parent, isLive)
   end
 
   for key, texture in pairs(ICONS) do
-    local spec = { icon = texture }
-
-    if key == "portals" then
-      spec.count = function() return RT.PortalCount() end
-    elseif isLive and key == "instance" then
-      spec.checked = function() return state.autoCurrentInstanceQuest end
-    elseif isLive and key == "zone" then
-      spec.checked = function() return state.autoCurrentZoneQuest end
-    end
-
-    P.icons[key] = Icon(P, key, SMALL, spec)
+    P.icons[key] = Icon(P, key, SMALL, {
+      icon = texture,
+      checked = function() return Lit(P, key) end,
+      count = key == "portals" and RT.PortalCount or nil,
+    })
   end
 
   P.line = parent:CreateTexture(nil, "ARTWORK")
@@ -691,7 +798,7 @@ local function NewPanel(parent, isLive)
   P.travel = Hover(P, RT.api:Create("button", parent, {
     width = TRAVEL_W,
     text = function(self) return TRAVEL_MARK .. Skin.FitText(self.label, travelLabel or L.PANEL_TRAVEL, TRAVEL_TEXT) end,
-    disabled = isLive and function() return not travelLabel end or nil,
+    disabled = isLive and function() return not Ready("travel") end or nil,
     onClick = Act,
   }), "travel")
 
@@ -702,24 +809,25 @@ local function Slot(P)
   local inner = P.parent
   local x = GetCursorPosition() / inner:GetEffectiveScale() - (inner:GetLeft() or 0) - P.first
 
-  return math.max(0, math.min(#Bar().order, math.floor((x + STEP / 2) / STEP))), x
+  return math.max(0, math.min(#Bar().order, math.floor((x + P.step / 2) / P.step))), x
 end
 
 local function Moves(P, slot)
   return slot ~= P.fromSlot and slot ~= P.fromSlot + 1
 end
 
-local function Dragging()
-  local P = preview
+local function Dragging(holder)
+  local P = holder.acbPanel
   local slot, x = Slot(P)
+  local half = P.size / 2
 
   P.ghost:ClearAllPoints()
   P.ghost:SetPoint("TOPLEFT", P.parent, "TOPLEFT",
-    P.first + math.max(-SMALL / 2, math.min(x - SMALL / 2, #Bar().order * STEP - SMALL / 2)), 3)
+    P.first + math.max(-half, math.min(x - half, #Bar().order * P.step - half)), 3)
 
   if Moves(P, slot) then
     P.bar:ClearAllPoints()
-    P.bar:SetPoint("TOPLEFT", P.parent, "TOPLEFT", P.first + slot * STEP - 3, 3)
+    P.bar:SetPoint("TOPLEFT", P.parent, "TOPLEFT", P.first + slot * P.step - (P.step - P.size) / 2 - 1, 3)
     P.bar:Show()
   else
     P.bar:Hide()
@@ -739,9 +847,9 @@ local function BeginDrag(self)
   P.dragging = key
   P.ghost:kitRefresh()
   P.ghost:Show()
-  Grey(self, true)
-  P.holder:SetScript("OnUpdate", Dragging)
-  Dragging()
+  P.draw.Paint(P)
+  P.frame:SetScript("OnUpdate", Dragging)
+  Dragging(P.frame)
 end
 
 local function EndDrag(self)
@@ -759,7 +867,7 @@ local function EndDrag(self)
   P.droppedAt = GetTime()
   P.ghost:Hide()
   P.bar:Hide()
-  P.holder:SetScript("OnUpdate", nil)
+  P.frame:SetScript("OnUpdate", nil)
 
   if Moves(P, slot) then
     table.remove(order, from + 1)
@@ -767,79 +875,206 @@ local function EndDrag(self)
     RT.TouchState()
     RT.LayoutPanel()
   else
-    Paint(P)
+    P.draw.Paint(P)
   end
 end
 
-local function PreviewScale(width)
-  local pad = Bricks.value("kit.padding") + 5
-  local whole = WIDTH + (#Core.TOOLBAR_ICONS - FREE) * STEP + 2 * pad
-
-  return math.min(PREVIEW_MAX, width * PREVIEW_FILL / whole), pad
+local function Draggable(icon)
+  icon:RegisterForDrag("LeftButton")
+  icon:SetScript("OnDragStart", BeginDrag)
+  icon:SetScript("OnDragStop", EndDrag)
 end
 
-local function CreatePreview()
+local function KeepLit(button)
+  button:SetChecked(button.lit)
+end
+
+local function CompactButton(P, key)
+  local button = P.icons[key]
+
+  if button then
+    return button
+  end
+
+  button = BarButtons.Create(NAME .. (P.live and "_" or "Preview_") .. key, P.parent)
+  P.icons[key] = button
+
+  if key == "start" then
+    button.icon:SetTexture(Bricks.media("solid"))
+    Palette.paint(button.icon, "SetVertexColor", "bg")
+    button.glyph = button:CreateTexture(nil, "OVERLAY")
+    button.glyph:SetSize(GLYPH, GLYPH)
+    button.glyph:SetPoint("CENTER", button, "CENTER", 0, 0)
+    Palette.paint(button.glyph, "SetVertexColor", "heading")
+  else
+    button.icon:SetTexture(Lib.icon(PanelIcon(key)))
+  end
+
+  button:SetScript("OnClick", Act)
+  button:SetScript("PostClick", KeepLit)
+  Hover(P, button, key)
+
+  if P.live then
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  else
+    Draggable(button)
+  end
+
+  return button
+end
+
+local function PaintButton(P, key)
+  local button = P.icons[key]
+
+  if not button then
+    return
+  end
+
+  local face = button.glyph or button.icon
+
+  if key == "start" then
+    face:SetTexture(PanelIcon(key))
+  elseif key == "portals" then
+    button.count:SetText(RT.PortalCount() or "")
+  end
+
+  if P.live then
+    face:SetAlpha(Ready(key) and 1 or PREVIEW_ALPHA)
+  else
+    Grey(button, not Shown(key) or P.dragging == key)
+  end
+
+  button.lit = Lit(P, key)
+  KeepLit(button)
+end
+
+local function PaintCompact(P)
+  for key in pairs(P.icons) do
+    PaintButton(P, key)
+  end
+end
+
+local function LayoutCompact(P)
+  local look, list = state.compact, {}
+
+  for _, button in pairs(P.icons) do
+    button:Hide()
+  end
+
+  for _, key in ipairs(Bar().order) do
+    if not P.live or Shown(key) then
+      list[#list + 1] = CompactButton(P, key)
+    end
+  end
+
+  if #list == 0 then
+    list[1] = CompactButton(P, "start")
+  end
+
+  for _, button in ipairs(list) do
+    button:Show()
+  end
+
+  if P.live then
+    P.frame:SetScale(look.scale)
+    BarButtons.Arrange(P.parent, list, look.columns, look.spacing)
+  else
+    P.size = BarButtons.Arrange(P.parent, list, #list, SPACING)
+    P.first, P.step = 0, P.size + SPACING
+    P.width, P.height = P.parent:GetWidth(), P.parent:GetHeight()
+  end
+
+  PaintCompact(P)
+end
+
+local COMPACT_BAR = {
+  Layout = LayoutCompact,
+  Paint = PaintCompact,
+  Status = function(P) PaintButton(P, "start") end,
+  Travel = function(P) PaintButton(P, "travel") end,
+  Portals = function(P) PaintButton(P, "portals") end,
+}
+
+local function NewBar(parent, isLive)
+  return { draw = COMPACT_BAR, compact = true, live = isLive, parent = parent, icons = {} }
+end
+
+local function CreatePreview(mode)
   local holder = CreateFrame("Frame")
   local box = CreateFrame("Frame", nil, holder)
   local inner = CreateFrame("Frame", nil, box)
+  local P = (mode == "full" and NewPanel or NewBar)(inner, false)
 
-  Bricks.frame(box, "large", "bg", "border")
-  preview = NewPanel(inner, false)
-  preview.holder, preview.box, preview.inner = holder, box, inner
+  holder.acbPanel = P
+  P.frame, P.box = holder, box
+  P.draw.Layout(P)
 
-  for key in pairs(ICONS) do
-    local icon = preview.icons[key]
+  if mode == "full" then
+    Bricks.frame(box, "large", "bg", "border")
 
-    icon:RegisterForDrag("LeftButton")
-    icon:SetScript("OnDragStart", BeginDrag)
-    icon:SetScript("OnDragStop", EndDrag)
+    for _, icon in pairs(P.icons) do
+      Draggable(icon)
+    end
   end
 
-  preview.ghost = RT.api:Create("icon", inner, {
-    size = SMALL,
-    icon = function() return ICONS[preview.dragging] or ICONS.builds end,
+  P.ghost = RT.api:Create("icon", inner, {
+    size = P.size,
+    icon = function() return PanelIcon(P.dragging or "builds") end,
   })
-  preview.ghost:EnableMouse(false)
-  preview.ghost:SetCheckedState(true)
-  preview.ghost:SetFrameLevel(inner:GetFrameLevel() + 20)
-  preview.ghost:Hide()
-  preview.bar = inner:CreateTexture(nil, "OVERLAY")
-  preview.bar:SetTexture(Bricks.media("solid"))
-  preview.bar:SetWidth(2)
-  preview.bar:SetHeight(SMALL + 6)
-  Palette.paint(preview.bar, "SetVertexColor", "heading")
-  preview.bar:Hide()
-  holder:SetScript("OnShow", function() RT.LayoutPanel() end)
+  P.ghost:EnableMouse(false)
+  P.ghost:SetCheckedState(true)
+  P.ghost:SetFrameLevel(inner:GetFrameLevel() + 20)
+  P.ghost:Hide()
+  P.bar = inner:CreateTexture(nil, "OVERLAY")
+  P.bar:SetTexture(Bricks.media("solid"))
+  P.bar:SetSize(2, P.size + 6)
+  Palette.paint(P.bar, "SetVertexColor", "heading")
+  P.bar:Hide()
+  holder:SetScript("OnShow", RT.LayoutPanel)
+
+  return P
 end
 
-local function LayoutPreview()
-  local P = preview
-  local scale, pad = PreviewScale(P.room)
+local function Preview()
+  local mode = RT.PanelMode()
 
-  Layout(P)
-  P.inner:ClearAllPoints()
-  P.inner:SetPoint("TOPLEFT", P.box, "TOPLEFT", pad, -pad)
-  P.box:SetWidth(P.width + 2 * pad)
-  P.box:SetHeight(P.height + 2 * pad)
+  previews[mode] = previews[mode] or CreatePreview(mode)
+
+  return previews[mode]
+end
+
+local function PreviewScale(P, width)
+  local pad = P.compact and 0 or Bricks.value("kit.padding") + 5
+
+  return math.min(PREVIEW_MAX, width * PREVIEW_FILL / (P.width + 2 * pad)), pad
+end
+
+local function LayoutPreview(P)
+  P.draw.Layout(P)
+
+  local scale, pad = PreviewScale(P, P.room)
+
+  P.parent:ClearAllPoints()
+  P.parent:SetPoint("TOPLEFT", P.box, "TOPLEFT", pad, -pad)
+  P.box:SetSize(P.width + 2 * pad, P.height + 2 * pad)
   P.box:SetScale(scale)
   P.box:ClearAllPoints()
-  P.box:SetPoint("CENTER", P.holder, "CENTER", Bricks.value("page.gutter") / 2 / scale, 0)
+  P.box:SetPoint("CENTER", P.frame, "CENTER", 0, 0)
 end
 
 function RT.BuildBarPreview(_, width)
-  if not preview then
-    CreatePreview()
-  end
+  local P = Preview()
 
-  preview.room = width
+  P.room = width
 
-  return preview.holder
+  return P.frame
 end
 
 function RT.BarPreviewHeight(width)
-  local scale, pad = PreviewScale(width)
+  local P = Preview()
+  local scale, pad = PreviewScale(P, width)
 
-  return (FULL_H + 2 * pad) * scale
+  return (P.height + 2 * pad) * scale
 end
 
 local function RefreshFps()
@@ -882,165 +1117,30 @@ local function RefreshSpeedDisplay()
 end
 
 local function SyncStatusTask()
-  local interval = controlFrame:IsVisible() and (SpeedOn() and SPEED_INTERVAL or (FpsOn() and FPS_INTERVAL))
+  local interval = not live.compact and live.frame:IsVisible()
+    and (SpeedOn() and SPEED_INTERVAL or (FpsOn() and FPS_INTERVAL))
+
+  speedShown, fpsShown, fpsDue = nil, nil, nil
 
   if interval then
     RT.api:Tick("speed", interval, RefreshSpeedDisplay)
+    RefreshSpeedDisplay()
   else
     RT.api:Untick("speed")
   end
-end
-
-local function PlaceBand()
-  local bottom = controlFrame:GetBottom()
-
-  band:ClearAllPoints()
-
-  if bottom and bottom < BAND_H + 2 * BAND_GAP then
-    band:SetPoint("BOTTOMLEFT", controlFrame, "TOPLEFT", BAND_X, BAND_GAP)
-  else
-    band:SetPoint("TOPLEFT", controlFrame, "BOTTOMLEFT", BAND_X, -BAND_GAP)
-  end
-end
-
-local function AvailableUpdate()
-  local latest, own = RT.GetAvailableUpdate()
-
-  if latest and latest ~= state.updateHidden then
-    return latest, tostring(own)
-  end
-end
-
-local BAND_TIP = {
-  key = function()
-    local latest, own = AvailableUpdate()
-
-    if not latest then
-      return nil
-    end
-
-    return latest .. "\n" .. own .. (RT.LinkTip() and "" or "\n+")
-  end,
-  fill = function(_, tooltip)
-    local latest, own = AvailableUpdate()
-
-    if not latest then
-      return false
-    end
-
-    Bricks.tipText(tooltip, L.UPDATE_BUTTON)
-
-    local lines = Lines(tooltip)
-
-    lines:Add(string.format(L.PANEL_VERSION, latest), "caution")
-    lines:Add(string.format(L.UPDATE_VERSIONS, latest, own), "text", true)
-    lines:Add(L.PANEL_HINT_UPDATE, "muted")
-
-    if not RT.LinkTip() then
-      lines:Add(RT.api:Link(), "muted", true)
-    end
-  end,
-}
-
-local CLOSE_TIP = {
-  key = function() return "close" end,
-  fill = function(_, tooltip)
-    Bricks.tipText(tooltip, L.PANEL_HIDE_UPDATE)
-
-    local lines = Lines(tooltip)
-
-    lines:Add(L.PANEL_HIDE_UPDATE_STATE, "muted")
-    lines:Add(L.PANEL_HIDE_UPDATE_BODY, "text", true)
-    lines:Add(L.PANEL_HINT_HIDE, "muted")
-  end,
-}
-
-local function CreateBand()
-  band = CreateFrame("Frame", nil, controlFrame)
-  band:SetHeight(BAND_H)
-  Bricks.frame(band, "small", Bricks.value("kit.icon.color"), Bricks.value("kit.icon.checked"))
-
-  local open = CreateFrame("Button", nil, band)
-
-  open:SetPoint("TOPLEFT", band, "TOPLEFT", 0, 0)
-  open:SetPoint("BOTTOMLEFT", band, "BOTTOMLEFT", 0, 0)
-  open:SetScript("OnClick", function() RT.OpenUpdatePage() end)
-  open:SetScript("OnEnter", function(self)
-    Palette.paint(band.title, "SetTextColor", "text")
-  end)
-  open:SetScript("OnLeave", function()
-    Palette.paint(band.title, "SetTextColor", "heading")
-  end)
-  EbonAPI.Tip.bind(open, BAND_TIP)
-  band.open = open
-
-  local icon = open:CreateTexture(nil, "ARTWORK")
-
-  icon:SetTexture(UPDATE_ICON)
-  icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  icon:SetWidth(BAND_ICON)
-  icon:SetHeight(BAND_ICON)
-  icon:SetPoint("LEFT", band, "LEFT", BAND_X, 0)
-  band.title = Bricks.text(open, "normal", "heading")
-  band.title:SetPoint("LEFT", icon, "RIGHT", ROOM, 0)
-  band.own = Bricks.text(open, "small", "muted")
-  band.own:SetPoint("LEFT", band.title, "RIGHT", ROOM, 0)
-
-  local close = Bricks.create("close", band)
-
-  close:SetWidth(Bricks.value("header.close.width"))
-  close:SetHeight(math.min(Bricks.value("header.close.size"), BAND_H - 2))
-  close:SetLabel(Bricks.value("header.close.glyph"))
-  close:SetPoint("RIGHT", band, "RIGHT", -3, 0)
-  close.onClick = function()
-    state.updateHidden = AvailableUpdate()
-    RT.TouchState()
-    Bricks.hideTip()
-    RT.RefreshUpdateNotice()
-  end
-  EbonAPI.Tip.bind(close, CLOSE_TIP)
-  band.close = close
-end
-
-function RT.RefreshUpdateNotice()
-  local latest, own = AvailableUpdate()
-
-  if not controlFrame then
-    return
-  elseif not latest then
-    if band then
-      band:Hide()
-    end
-
-    return
-  end
-
-  if not band then
-    CreateBand()
-  end
-
-  band.title:SetText(string.format(L.PANEL_UPDATE_TITLE, Palette.code("text") .. latest .. "|r"))
-  band.own:SetText(string.format(L.PANEL_UPDATE_OWN, own))
-
-  local text = BAND_X + BAND_ICON + ROOM + band.title:GetStringWidth() + ROOM + band.own:GetStringWidth() + GAP
-
-  band.open:SetWidth(text)
-  band:SetWidth(text + band.close:GetWidth() + 3)
-  PlaceBand()
-  band:Show()
 end
 
 function RT.SyncOverlayFrameLevels()
   local referenceFrame = RT.GetBoardWindow()
   local referenceLevel = referenceFrame and referenceFrame:GetFrameLevel() or 20
 
-  if referenceLevel == RT.lastOverlayReferenceLevel or not controlFrame then
+  if referenceLevel == RT.lastOverlayReferenceLevel or not lives.full then
     return
   end
 
   RT.lastOverlayReferenceLevel = referenceLevel
-  controlFrame:SetFrameStrata("HIGH")
-  controlFrame:SetFrameLevel(referenceLevel + 20)
+  lives.full.frame:SetFrameStrata("HIGH")
+  lives.full.frame:SetFrameLevel(referenceLevel + 20)
 end
 
 function RT.SetButtonEnabled(target, enabled)
@@ -1074,40 +1174,21 @@ function RT.UpdateStartButtonState(target, canStart)
   RT.SetButtonEnabled(target, started or canStart)
 end
 
-local function Visible(P)
-  if not P then
-    return false
-  elseif P.live then
-    return controlFrame:IsVisible()
-  end
+local function Run(P, part)
+  local fn = P and P.draw[part]
 
-  return P.holder:IsVisible()
-end
-
-local function Each(fn)
-  if Visible(live) then
-    fn(live)
-  end
-
-  if Visible(preview) then
-    fn(preview)
+  if fn and P.frame:IsVisible() then
+    fn(P)
   end
 end
 
-local function RefreshStatus(P)
-  PaintStart(P)
-
-  if StatusText() ~= P.statusShown then
-    PaintStatus(P)
-  end
-
-  if SourceText() ~= P.sourceShown then
-    PaintSource(P)
-  end
+local function Each(part)
+  Run(live, part)
+  Run(previews[RT.PanelMode()], part)
 end
 
 function RT.RefreshPanelStatus()
-  Each(RefreshStatus)
+  Each("Status")
 end
 
 function RT.UpdateStartButtons()
@@ -1116,15 +1197,11 @@ function RT.UpdateStartButtons()
 end
 
 function RT.RefreshPanel()
-  Each(Paint)
-end
-
-local function RefreshPortals(P)
-  P.icons.portals:kitRefresh()
+  Each("Paint")
 end
 
 function RT.RefreshPanelPortals()
-  Each(RefreshPortals)
+  Each("Portals")
 end
 
 local function TargetTitle(target)
@@ -1153,22 +1230,95 @@ function RT.ShowArrowTarget(target, yards)
   end
 
   arrowYards = yards
-  Each(PaintDestination)
+  Each("Destination")
 end
 
 function RT.ShowTravelTarget(label)
   if label ~= travelLabel then
     travelLabel = label
-    Each(PaintTravel)
+    Each("Travel")
   end
 end
 
-local function Resize()
-  Skin.SizeWindow(controlFrame, live.width, live.height)
+local NEW = {
+  full = function()
+    local frame = Skin.Window("AutoCallboardFrame", {
+      header = false,
+      padding = Bricks.value("kit.padding") + 5,
+      noEsc = true,
+      close = false,
+      movable = true,
+    })
 
-  if band and band:IsShown() then
-    PlaceBand()
+    RT.DressBackdrop(frame)
+    frame:HookScript("OnShow", function()
+      RT.SyncOverlayFrameLevels()
+      SyncStatusTask()
+    end)
+    frame:HookScript("OnHide", SyncStatusTask)
+
+    local P = NewPanel(frame.content, true)
+
+    P.frame = frame
+
+    return P
+  end,
+  compact = function()
+    local frame = CreateFrame("Frame", NAME, UIParent)
+
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+
+    local P = NewBar(frame, true)
+
+    P.frame = frame
+
+    return P
+  end,
+}
+
+RT.COMPACT_FIELDS = {
+  { key = "scale", label = "PANEL_COMPACT_SCALE", min = 0.5, max = 2, step = 0.05, format = "%.2f", percent = true },
+  { key = "spacing", label = "PANEL_COMPACT_SPACING", min = 0, max = 20, step = 1, format = "%d" },
+  { key = "columns", label = "PANEL_COMPACT_COLUMNS", min = 1, max = 10, step = 1, format = "%d" },
+}
+
+function RT.SetCompact(field, value)
+  state.compact[field] = value
+  RT.TouchState()
+  RT.LayoutPanel()
+  RT.RefreshOptions()
+end
+
+local function EditRows()
+  local rows = {
+    {
+      type = "dropdown",
+      key = "mode",
+      label = function() return L.PANEL_MODE end,
+      items = function()
+        return { { value = "full", text = L.PANEL_MODE_FULL }, { value = "compact", text = L.PANEL_MODE_COMPACT } }
+      end,
+      get = RT.PanelMode,
+      set = function(value) RT.SetCompact("on", value == "compact") end,
+    },
+  }
+
+  for _, field in ipairs(RT.COMPACT_FIELDS) do
+    rows[#rows + 1] = EditMode.Slider({
+      key = field.key,
+      label = function() return L[field.label] end,
+      min = field.min,
+      max = field.max,
+      step = field.step,
+      format = field.format,
+      hidden = function() return not state.compact.on end,
+      get = function() return state.compact[field.key] end,
+      set = function(value) RT.SetCompact(field.key, value) end,
+    })
   end
+
+  return rows
 end
 
 function RT.LayoutPanel()
@@ -1176,90 +1326,100 @@ function RT.LayoutPanel()
     return
   end
 
-  Layout(live)
-  Resize()
+  local mode = RT.PanelMode()
+
+  if live ~= lives[mode] then
+    live.frame:Hide()
+    lives[mode] = lives[mode] or NEW[mode]()
+    live = lives[mode]
+    RT.controlFrame = live.frame
+  end
+
+  live.draw.Layout(live)
+
+  if placed then
+    EditMode.Fit(NAME, live.frame)
+  end
+
+  Lib.setShown(live.frame, not state.minimap.stowed)
   SyncStatusTask()
-  speedShown, fpsShown, fpsDue = nil, nil, nil
-  RefreshSpeedDisplay()
 
-  if Visible(preview) then
-    LayoutPreview()
+  local shown = previews[mode]
+
+  if shown and shown.frame:IsVisible() then
+    LayoutPreview(shown)
   end
-end
-
-local function SavedPoint()
-  local saved = state.button
-
-  if type(saved) ~= "table" or not saved.point then
-    return nil
-  end
-
-  return { saved.point, UIParent, saved.relativePoint or saved.point, saved.x or 0, saved.y or 0 }
 end
 
 function RT.CreatePanel()
-  controlFrame = Skin.Window("AutoCallboardFrame", {
-    header = false,
-    padding = Bricks.value("kit.padding") + 5,
-    noEsc = true,
-    close = false,
-    movable = true,
-    point = SavedPoint(),
-  })
-  RT.DressBackdrop(controlFrame)
-  RT.controlFrame = controlFrame
-  live = NewPanel(controlFrame.content, true)
-  controlFrame:HookScript("OnShow", function()
-    RT.SyncOverlayFrameLevels()
-    SyncStatusTask()
-    RefreshSpeedDisplay()
-  end)
-  controlFrame:HookScript("OnHide", SyncStatusTask)
-  controlFrame:HookScript("OnDragStop", function()
-    if band and band:IsShown() then
-      PlaceBand()
-    end
-  end)
-  RT.SyncOverlayFrameLevels()
+  local mode = RT.PanelMode()
+
+  live = NEW[mode]()
+  lives[mode] = live
+  RT.controlFrame = live.frame
   RT.LayoutPanel()
-  RT.RefreshUpdateNotice()
-  controlFrame:Show()
-  RT.api:On("READY", RT.LayoutPanel)
+  EditMode.Add(NAME, {
+    frame = live.frame,
+    title = function() return L.ADDON_NAME_TOOLTIP end,
+    shown = function() return not state.minimap.stowed end,
+    settings = EditRows(),
+  })
+  placed = true
+  state.windowPositions.AutoCallboardFrame = nil
   Log("load", "panel created")
 end
 
-local function MinimapTip(lines)
-  lines:Add(L.MINIMAP_TOOLTIP_RIGHT_CLICK, "text")
-  lines:Add(L.MINIMAP_TOOLTIP_DRAG, "muted")
-end
-
-function RT.PositionMinimapButton()
-  if minimapButton then
-    minimapButton:Refresh()
-  end
+function RT.IsMinimapShown()
+  return MinimapButtons.display(RT.api.addonName) ~= "HIDDEN"
 end
 
 function RT.SetMinimapShown(shown)
-  state.minimap.shown = shown and true or false
-  RT.PositionMinimapButton()
+  MinimapButtons.setDisplay(RT.api.addonName, shown and "BUTTON" or "HIDDEN")
+end
+
+function RT.SetStowed(stowed)
+  state.minimap.stowed = stowed
+
+  if stowed and not RT.IsMinimapShown() then
+    RT.SetMinimapShown(true)
+  end
+
+  RT.TouchState()
+  RT.LayoutPanel()
+  EditMode.Sync()
   RT.RefreshOptions()
 end
 
-function RT.CreateMinimapButton()
-  if minimapButton then
-    RT.PositionMinimapButton()
-    return
-  end
+local function MinimapTip(lines)
+  lines:Add(StatusText())
+  lines:Add(SourceText(), "heading")
+  lines:Add(state.minimap.stowed and L.MINIMAP_TOOLTIP_SHOW or L.MINIMAP_TOOLTIP_STOW, "muted")
+  lines:Add(L.MINIMAP_TOOLTIP_RIGHT_CLICK, "muted")
+  lines:Add(L.MINIMAP_TOOLTIP_DRAG, "muted")
+end
 
-  minimapButton = Skin.Named(RT.api:MinimapButton({
+function RT.CreateMinimapButton()
+  Skin.Named(RT.api:MinimapButton({
     text = function() return L.ADDON_NAME_TOOLTIP end,
     tip = MinimapTip,
-    hidden = function() return not state.minimap.shown end,
     angle = state.minimap.angle,
-    onClick = function(_, mouseButton)
-      if mouseButton == "RightButton" then
+    onClick = function(_, mouse)
+      if mouse == "RightButton" then
         RT.ShowSettings()
+      else
+        RT.SetStowed(not state.minimap.stowed)
       end
     end,
   }), "AutoCallboardMinimapButton")
+
+  if state.minimap.shown == false then
+    RT.SetMinimapShown(false)
+  end
+
+  state.minimap.shown = nil
+  RT.api:On("MINIMAP_DISPLAY", function(_, owner, display)
+    if owner == RT.api.addonName and display == "HIDDEN" and state.minimap.stowed then
+      RT.SetStowed(false)
+    end
+  end)
 end

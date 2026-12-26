@@ -412,7 +412,7 @@ local function choose()
 end
 
 local function memoryCard()
-    if settings.manageSouvenirs == false then return nil end
+    if not ns.Settings.SouvenirsOn() then return nil end
     for i = 1, count do
         if scored[i].memory then return scored[i] end
     end

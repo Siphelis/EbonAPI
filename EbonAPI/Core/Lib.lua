@@ -17,12 +17,8 @@ Lib.min = min
 Lib.concat = concat
 
 function Lib.report(err, owner)
-  local Catch = EbonAPI.Catch
-
   EbonAPI.Log.trace("error", owner, tostring(err))
-  Catch.report(err, owner)
-
-  return Catch.forward(err)
+  EbonAPI.Catch.report(err, owner)
 end
 
 local function upperLatin(second)
@@ -64,7 +60,7 @@ function Lib.safeGet(fn, ...)
 
   if not ok then
     Lib.report(result)
-    return nil, result
+    return nil
   end
 
   return result
@@ -87,11 +83,19 @@ function Lib.bool(value)
 end
 
 function Lib.errorsShown()
+  if not EbonAPI.Problems.errorsShown() then return false end
+
   local frame = rawget(_G, "UIErrorsFrame")
 
   if not frame then return true end
 
   return frame:IsEventRegistered("UI_ERROR_MESSAGE") and true or false
+end
+
+function Lib.errorLine(text)
+  if UIErrorsFrame and Lib.errorsShown() then
+    UIErrorsFrame:AddMessage(text, 1, 0.1, 0.1)
+  end
 end
 
 function Lib.setShown(widget, shown)
@@ -114,6 +118,14 @@ function Lib.textOr(key, fallback)
   end
 
   return fallback
+end
+
+local LOG_CROWD = math.log(2000)
+
+function Lib.backoff(span)
+  local wait = span * (1 + math.log(1 - math.random()) / LOG_CROWD)
+
+  return wait > 0 and wait or 0
 end
 
 function Lib.count(t)

@@ -41,8 +41,6 @@ local content
 local entries = {}
 local defs = {}
 local order = {}
-local floats = {}
-local floatFrames = {}
 local current
 local wanted
 local attached = false
@@ -381,27 +379,6 @@ function Shell.Register(key, def)
     return true
 end
 
-function Shell.RegisterFloat(key, def)
-    if type(key) ~= "string" or type(def) ~= "table" or floats[key] then
-        return false
-    end
-    floats[key] = def
-    return true
-end
-
-function Shell.OpenFloat(key)
-    local def = floats[key]
-    if not def then return false end
-    local float = floatFrames[key]
-    if not float and def.build then
-        float = def.build(UIParent)
-        floatFrames[key] = float
-    end
-    if float then
-        float:Show()
-    end
-    return true
-end
 
 function Shell.OpenOn(key)
     if not EbonAPI.Ebonhold.IsPresent() or not defs[key] then
@@ -444,10 +421,9 @@ function Shell.PlaceHeader(header)
     header:SetPoint("TOPRIGHT", lane, "TOPLEFT", RAIL_WIDTH + MYRUN_WIDTH + 2 * PANEL_PAD, 0)
 end
 
-function Shell.PlaceOnTabs(element)
-    if not lane then return end
-    element:ClearAllPoints()
-    element:SetPoint("RIGHT", lane, "TOPRIGHT", 0, TABS_GAP + tabs.strip:GetHeight() / 2)
+function Shell.PlacePanel(panel)
+    panel:SetPoint("TOPLEFT", lane, "TOPLEFT", RAIL_WIDTH + MYRUN_WIDTH + 2 * PANEL_PAD + M.bar, 0)
+    panel:SetPoint("BOTTOMRIGHT", lane, "BOTTOMRIGHT", -FILTER_WIDTH, 0)
 end
 
 ns.Start("Shell", function()

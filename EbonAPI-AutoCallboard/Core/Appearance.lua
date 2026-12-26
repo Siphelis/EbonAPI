@@ -33,42 +33,53 @@ function Core.copyAppearance(source)
   return result
 end
 
-Core.TOOLBAR_ICONS = {"builds", "callboard", "eternals", "settings", "instance", "zone", "routes", "portals"}
-local TOOLBAR_HIDDEN = {eternals = true, instance = true, zone = true, routes = true}
-local TOOLBAR_KNOWN = {start = true}
-for _, key in ipairs(Core.TOOLBAR_ICONS) do TOOLBAR_KNOWN[key] = true end
+local BARS = {
+  full = {
+    order = {"builds", "callboard", "eternals", "settings", "instance", "zone", "routes", "portals"},
+    hidden = {eternals = true, instance = true, zone = true, routes = true},
+  },
+  compact = {
+    order = {"start", "portals", "travel", "builds", "callboard", "eternals", "settings", "instance", "zone", "routes"},
+    hidden = {builds = true, callboard = true, eternals = true, settings = true, instance = true, zone = true, routes = true},
+  },
+}
+Core.BARS = BARS
+for _, bar in pairs(BARS) do
+  bar.placed, bar.known = {}, {start = true}
+  for _, key in ipairs(bar.order) do bar.placed[key], bar.known[key] = true, true end
+end
 
-local function placeIcons(result, list, seen)
+local function placeIcons(result, list, bar, seen)
   for _, key in ipairs(list) do
-    if TOOLBAR_KNOWN[key] and key ~= "start" and not seen[key] then
+    if bar.placed[key] and not seen[key] then
       result.order[#result.order + 1], seen[key] = key, true
     end
   end
 end
 
-function Core.copyToolbar(source)
+function Core.copyBar(kind, source)
   if source ~= nil and type(source) ~= "table" then
     Core.repaired("STATE.REPAIRED", { field = "toolbar", setting = "toolbar", value = type(source) }, source)
   end
   source = type(source) == "table" and source or {}
-  local result, seen = {order = {}, hidden = {}}, {}
+  local bar, result, seen = BARS[kind], {order = {}, hidden = {}}, {}
   if source.order then
-    placeIcons(result, type(source.order) == "table" and source.order or {}, seen)
+    placeIcons(result, type(source.order) == "table" and source.order or {}, bar, seen)
     for key, hidden in pairs(type(source.hidden) == "table" and source.hidden or {}) do
-      if TOOLBAR_KNOWN[key] and hidden == true then result.hidden[key] = true end
+      if bar.known[key] and hidden == true then result.hidden[key] = true end
     end
   elseif #source > 0 then
-    placeIcons(result, source, seen)
+    placeIcons(result, source, bar, seen)
     local shown = {}
     for _, key in ipairs(source) do shown[key] = true end
-    for key in pairs(TOOLBAR_KNOWN) do
+    for key in pairs(bar.known) do
       if not shown[key] and key ~= "portals" then result.hidden[key] = true end
     end
   else
-    for key in pairs(TOOLBAR_HIDDEN) do result.hidden[key] = true end
+    for key in pairs(bar.hidden) do result.hidden[key] = true end
   end
-  placeIcons(result, Core.TOOLBAR_ICONS, seen)
-  for key in pairs(TOOLBAR_KNOWN) do
+  placeIcons(result, bar.order, bar, seen)
+  for key in pairs(bar.known) do
     if not result.hidden[key] then return result end
   end
   result.hidden.start = nil

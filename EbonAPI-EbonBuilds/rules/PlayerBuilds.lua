@@ -13,10 +13,7 @@ local gen = ns.gen
 local WEAK = { __mode = "k" }
 local EMPTY = {}
 local ANY = "*"
-local NO_FAMILY = "No family"
 
-local roleSet
-local spellRoles = {}
 local entryRoles = setmetatable({}, WEAK)
 local counts = {}
 
@@ -43,27 +40,7 @@ end
 
 local function rolesOf(spellId)
     if spellId == nil then return EMPTY end
-    local roles = spellRoles[spellId]
-    if roles then return roles end
-    if not roleSet then
-        roleSet = {}
-        local families = EbonAPI.ClientData.Families()
-        for i = 1, #families do
-            local key = families[i].key
-            if key and key ~= NO_FAMILY then roleSet[key] = true end
-        end
-    end
-    roles = {}
-    local info = EbonAPI.EchoCatalog.Entry(spellId)
-    local families = info and info.families
-    if type(families) == "table" then
-        for i = 1, #families do
-            local key = ns.NormFamily(families[i])
-            if key and roleSet[key] then roles[key] = true end
-        end
-    end
-    spellRoles[spellId] = roles
-    return roles
+    return EbonAPI.EchoCatalog.Families(spellId)
 end
 
 local function computeRole(entry)
@@ -414,16 +391,19 @@ local function ownBuilds(playerClass, mine)
     local builds = Builds.List()
     for i = 1, #builds do
         local build = builds[i]
-        local class = build.class
-        if not class or class == "" then class = playerClass end
-        created[i] = {
-            kind = "player",
-            source = "ebonbuilds",
-            id = build.id,
-            name = build.title or "",
-            class = class,
-            echoes = Builds.Echoes(build),
-        }
+        local echoes = Builds.Echoes(build)
+        if #echoes > 0 then
+            local class = build.class
+            if not class or class == "" then class = playerClass end
+            created[#created + 1] = {
+                kind = "player",
+                source = "ebonbuilds",
+                id = build.id,
+                name = build.title or "",
+                class = class,
+                echoes = echoes,
+            }
+        end
     end
     sortByScore(created)
     for i = 1, #created do mine[#mine + 1] = created[i] end

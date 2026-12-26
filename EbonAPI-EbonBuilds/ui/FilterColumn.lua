@@ -15,13 +15,9 @@ local WIDTH, PAD = FilterColumn.WIDTH, FilterColumn.PAD
 local INNER = WIDTH - 2 * PAD
 local HEIGHT = 480
 local START_Y = 6
-local SELECT_HEIGHT = 40
-local SEGMENT_HEIGHT = 24
 local SEARCH_DELAY = 0.25
 local SEARCH_INPUT = 10
 local SEARCH_STEP = 41
-local CELL_STEP = 86
-local CELL_WIDTH = 82
 local GAP = 2
 local ROW = 15
 local LABEL_STEP = 14
@@ -30,17 +26,14 @@ local BUTTON_HEIGHT = 20
 local CLASS_ICON = 30
 local CLASS_GAP = 4
 local CLASS_PER_ROW = 5
-local SPEC_PER_CLASS = 3
 local GRID_WIDTH = CLASS_PER_ROW * CLASS_ICON + (CLASS_PER_ROW - 1) * CLASS_GAP
-local SPEC_ROW_WIDTH = SPEC_PER_CLASS * CLASS_ICON + (SPEC_PER_CLASS - 1) * CLASS_GAP
 
 local ICON = 24
 local ICON_GAP = 4
 local ICON_PER_ROW = 6
 
-local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
-local format = string.format
-local pairs, type = pairs, type
+local floor, ceil, min = math.floor, math.ceil, math.min
+local pairs = pairs
 
 local searches = 0
 
@@ -49,11 +42,6 @@ local function kit(kind, parent, spec)
 end
 
 local function noLines() end
-
-local function str(value)
-    if type(value) == "function" then return value() end
-    return value
-end
 
 local function notify(column)
     if column.onChange then column.onChange() end
@@ -77,23 +65,7 @@ local function mark(icon, selected)
     icon.icon:SetDesaturated(not selected)
     icon:SetAlpha(selected and 1 or EbonAPI.Bricks.value("widgets.disabledAlpha"))
 end
-
-local function addNote(column, group, y)
-    if not group.note then return end
-    local note = column.Frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    note:SetPoint("TOPRIGHT", column.Frame, "TOPRIGHT", -PAD, -y)
-    note:Hide()
-    column.refreshers[#column.refreshers + 1] = function()
-        local shown = group.note()
-        if shown and shown ~= "" then
-            note:SetText(shown)
-            note:Show()
-        else
-            note:SetText("")
-            note:Hide()
-        end
-    end
-end
+FilterColumn.Mark = mark
 
 local function buildSearch(column, group, y)
     local frame = column.Frame
@@ -145,7 +117,7 @@ end
 local function buildClasses(column, group, y)
     local frame = column.Frame
     local top = y + title(column, group, y)
-    local icons, indexOf = {}, {}
+    local icons = {}
     local items = group.items
     for i = 1, #items do
         local item = items[i]
@@ -153,7 +125,7 @@ local function buildClasses(column, group, y)
         local icon = kit("icon", frame, {
             size = CLASS_ICON,
             icon = function() return EbonAPI.ClientData.Class(token).texture end,
-            text = function() return str(item.name) end,
+            text = item.name,
             tip = noLines,
             onClick = function()
                 if group.read() == token then
@@ -169,115 +141,28 @@ local function buildClasses(column, group, y)
         icon:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2 + c * (CLASS_ICON + CLASS_GAP),
             -(top + r * (CLASS_ICON + CLASS_GAP)))
         icons[token] = icon
-        indexOf[token] = i
     end
 
     local cursor = top + ceil(#items / CLASS_PER_ROW) * (CLASS_ICON + CLASS_GAP)
-    local specTop = cursor
-    local specSets = {}
-    local specs = group.specs
-
-    local function specSet(token)
-        if specSets[token] then return specSets[token] end
-        local list = specs.of(token)
-        local set = {}
-        for i = 1, min(#list, SPEC_PER_CLASS) do
-            local spec = list[i]
-            local icon = kit("icon", frame, {
-                size = CLASS_ICON,
-                icon = function() return spec.icon end,
-                text = function() return str(spec.name) end,
-                tip = noLines,
-                onClick = function()
-                    local selected = specs.read()
-                    specs.write(spec.key, not (selected[spec.key] == true))
-                    acted(column)
-                end,
-            })
-            icon:Hide()
-            set[i] = { icon = icon, key = spec.key }
-        end
-        specSets[token] = set
-        return set
-    end
-
-    if specs then cursor = cursor + CLASS_ICON + GAP end
-
-    if group.mine then
-        local mine = group.mine
-        local box = kit("checkBox", frame, {
-            text = mine.text,
-            width = INNER - 2,
-            onChange = function(checked)
-                mine.write(checked and true or false)
-                acted(column)
-            end,
-        })
-        box:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2, -cursor)
-        cursor = cursor + ROW + GAP
-        column.refreshers[#column.refreshers + 1] = function()
-            box:SetChecked(mine.read() == true)
-        end
-    elseif not specs then
-        cursor = cursor + GAP
-    end
+    local mine = group.mine
+    local box = kit("checkBox", frame, {
+        text = mine.text,
+        width = INNER - 2,
+        onChange = function(checked)
+            mine.write(checked and true or false)
+            acted(column)
+        end,
+    })
+    box:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2, -cursor)
 
     column.refreshers[#column.refreshers + 1] = function()
+        box:SetChecked(mine.read() == true)
         local current = group.read()
         for token, icon in pairs(icons) do
             mark(icon, token == current)
         end
-        if not specs then return end
-        for _, set in pairs(specSets) do
-            for i = 1, #set do set[i].icon:Hide() end
-        end
-        if not current or not indexOf[current] then return end
-        local set = specSet(current)
-        local selected = specs.read()
-        local centre = PAD + 2 + ((indexOf[current] - 1) % CLASS_PER_ROW) * (CLASS_ICON + CLASS_GAP) + CLASS_ICON / 2
-        local left = max(PAD + 2, min(centre - SPEC_ROW_WIDTH / 2, PAD + 2 + GRID_WIDTH - SPEC_ROW_WIDTH))
-        for i = 1, #set do
-            local icon = set[i].icon
-            icon:ClearAllPoints()
-            icon:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (CLASS_ICON + CLASS_GAP), -specTop)
-            icon:Show()
-            mark(icon, selected[set[i].key] == true)
-        end
     end
-    return cursor
-end
-
-local function buildChecks(column, group, y)
-    local frame = column.Frame
-    local top = y + title(column, group, y)
-    local columns = group.columns or 1
-    local rowHeight = group.height or ROW
-    local width = columns == 1 and INNER - 2 or CELL_WIDTH
-    local items = group.items
-    for i = 1, #items do
-        local item = items[i]
-        local caption = item.text
-        local color = item.color
-        if color then
-            caption = format("|cff%02x%02x%02x%s|r", floor(color[1] * 255 + 0.5), floor(color[2] * 255 + 0.5),
-                floor(color[3] * 255 + 0.5), caption)
-        end
-        local box = kit("checkBox", frame, {
-            text = caption,
-            width = width,
-            height = group.height,
-            onChange = function(checked)
-                item.write(checked and true or false)
-                acted(column)
-            end,
-        })
-        local c, r = (i - 1) % columns, floor((i - 1) / columns)
-        box:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2 + c * CELL_STEP, -(top + r * rowHeight))
-        column.refreshers[#column.refreshers + 1] = function()
-            box:SetChecked(item.read() == true)
-        end
-    end
-    return top + ceil(#items / columns) * rowHeight + GAP
+    return cursor + ROW + GAP
 end
 
 local function border(icon, side, color)
@@ -301,7 +186,6 @@ local function border(icon, side, color)
         line:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
         line:SetWidth(1)
     end
-    return line
 end
 
 local function buildIcons(column, group, y)
@@ -311,24 +195,17 @@ local function buildIcons(column, group, y)
     local count = #items
     for i = 1, count do
         local item = items[i]
-        local color = item.color
         local icon = kit("icon", frame, {
             size = ICON,
-            icon = function() return color and SOLID or item.icon end,
-            text = function() return str(item.name) end,
+            icon = item.icon,
+            text = item.name,
             tip = noLines,
             onClick = function()
                 item.write(not (item.read() == true))
                 acted(column)
             end,
         })
-        if color then icon.icon:SetVertexColor(color[1], color[2], color[3]) end
-        if item.border then
-            icon.borders = {}
-            for side = 1, 4 do
-                icon.borders[side] = border(icon, side, item.border)
-            end
-        end
+        for side = 1, 4 do border(icon, side, item.border) end
         local c, r = (i - 1) % ICON_PER_ROW, floor((i - 1) / ICON_PER_ROW)
         local inRow = min(ICON_PER_ROW, count - r * ICON_PER_ROW)
         local left = PAD + 2 + (GRID_WIDTH - (inRow * ICON + (inRow - 1) * ICON_GAP)) / 2
@@ -339,65 +216,6 @@ local function buildIcons(column, group, y)
     end
     local rows = ceil(count / ICON_PER_ROW)
     return top + rows * (ICON + ICON_GAP) - ICON_GAP + GAP
-end
-
-local function buildDropdown(column, group, y)
-    local frame = column.Frame
-    local titled = title(column, group, y) > 0
-    addNote(column, group, y)
-    local values = {}
-    for i = 1, #group.items do
-        values[i] = { key = group.items[i].value, text = group.items[i].text }
-    end
-    local select = kit("select", frame, {
-        width = INNER,
-        values = values,
-        get = group.read,
-        onChange = function(_, key)
-            group.write(key)
-            acted(column)
-        end,
-    })
-    select:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(titled and y - 3 or y))
-    local height = select:GetHeight()
-    if not height or height < 20 then height = SELECT_HEIGHT end
-    column.refreshers[#column.refreshers + 1] = function()
-        select:SetValue(group.read())
-    end
-    return y + height + GAP
-end
-
-local function buildSegment(column, group, y)
-    local frame = column.Frame
-    local offset = title(column, group, y)
-    addNote(column, group, y)
-    local items = {}
-    for i = 1, #group.items do
-        local item = group.items[i]
-        items[i] = { id = item.value, text = item.text, count = str(item.count) }
-    end
-    local segment = kit("choice", frame, {
-        shape = "segment",
-        items = items,
-        width = INNER,
-        onChange = function(id)
-            group.write(id)
-            acted(column)
-        end,
-    })
-    segment:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(y + offset))
-    local height = segment:GetHeight()
-    if not height or height < 10 then height = SEGMENT_HEIGHT end
-    column.refreshers[#column.refreshers + 1] = function()
-        segment:SetValue(group.read())
-        for i = 1, #group.items do
-            local item = group.items[i]
-            if type(item.count) == "function" then
-                segment:SetCount(item.value, item.count())
-            end
-        end
-    end
-    return y + offset + height + GAP
 end
 
 local function buildReset(column, group, y)
@@ -412,54 +230,11 @@ local function buildReset(column, group, y)
     return y + BUTTON_HEIGHT + GAP
 end
 
-local function raiseSiblings(frame, keep, ...)
-    local base = frame:GetFrameLevel()
-    for i = 1, select("#", ...) do
-        local child = select(i, ...)
-        if child ~= keep and child.GetFrameLevel and child:GetFrameLevel() > base then
-            EbonAPI.Bricks.under(child, 12)
-        end
-    end
-end
-
-local function emblemTip(add)
-    add(ns.Hunt.IsHunting() and ns.L.HUNT_EMBLEM_ON or ns.L.HUNT_EMBLEM_OFF, "text")
-end
-
-local function buildEmblem(column, group, y)
-    local side = min(INNER, (column.Height or HEIGHT) - y - PAD - PAD)
-    if side < 48 and group.fallback then
-        return buildChecks(column, group.fallback, y)
-    end
-    local hunt = ns.Hunt
-    local button = kit("emblem", column.Frame, {
-        name = group.name,
-        size = side,
-        get = hunt.IsHunting,
-        onClick = function()
-            hunt.SetArmed(not hunt.GetArmed())
-            acted(column)
-        end,
-    })
-    local drop = max(0, ((column.Height or HEIGHT) - y - side) / 2)
-    button:SetPoint("TOPLEFT", column.Frame, "TOPLEFT", (WIDTH - side) / 2, -(y + drop))
-    raiseSiblings(column.Frame, button, column.Frame:GetChildren())
-    ns.Widgets.Tip(button, emblemTip, "ANCHOR_TOP")
-    column.refreshers[#column.refreshers + 1] = function()
-        button:Refresh()
-    end
-    return y + side + GAP
-end
-
 local BUILDERS = {
     search = buildSearch,
     classes = buildClasses,
-    checks = buildChecks,
     icons = buildIcons,
-    dropdown = buildDropdown,
-    segment = buildSegment,
     reset = buildReset,
-    emblem = buildEmblem,
 }
 
 function FilterColumn.Create(parent, groups, onChange, side)
@@ -476,7 +251,6 @@ function FilterColumn.Create(parent, groups, onChange, side)
         frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
     end
     column.Frame = frame
-    column.Height = zoneHeight
 
     local function cancelAll()
         for i = 1, #cancels do cancels[i]() end

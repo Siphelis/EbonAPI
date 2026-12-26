@@ -40,10 +40,6 @@ local function isOpen(id)
   return f ~= nil and f.win:IsShown() and true or false
 end
 
-local function refuse(text)
-  UIErrorsFrame:AddMessage(text, 1, 0.1, 0.1, 1)
-end
-
 local function matches(f, link)
   return (searchText == "" or ns.Search.Matches(link, searchText)) and ns.Filters.Matches(f, link)
 end
@@ -238,7 +234,7 @@ local function submitGold(withdraw, copper)
       e.WithdrawGold(copper)
     end
   elseif copper > GetMoney() then
-    refuse(L.EV_EXT_NO_GOLD)
+    EbonAPI.Lib.errorLine(L.EV_EXT_NO_GOLD)
   else
     e.DepositGold(copper)
   end
@@ -336,7 +332,7 @@ end
 
 local function askBuy(f, cost, text, still, send)
   if GetMoney() < cost then
-    refuse(L.EV_EXT_NO_GOLD)
+    EbonAPI.Lib.errorLine(L.EV_EXT_NO_GOLD)
     return
   end
   api:Confirm(text, function()
@@ -379,14 +375,14 @@ local function slotClick(f, medal, button)
       e.PlaceBag(held.bag, held.slot, index)
       ClearCursor()
     else
-      refuse(L.EV_EXT_NOT_A_BAG)
+      EbonAPI.Lib.errorLine(L.EV_EXT_NOT_A_BAG)
     end
   elseif not medal.item then
     return
   elseif button ~= "RightButton" then
     f.column:ToggleBagFilter(index)
   elseif next(snapshotOf(f).cells[index] or {}) ~= nil then
-    refuse(L.EV_EXT_BAG_NOT_EMPTY)
+    EbonAPI.Lib.errorLine(L.EV_EXT_BAG_NOT_EMPTY)
   else
     e.TakeBag(index)
   end

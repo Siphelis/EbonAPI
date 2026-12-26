@@ -15,6 +15,7 @@ local FAMILY_GLOBAL = { Tank = "TANK", Healer = "HEALER", Melee = "MELEE", Range
 local FAMILY_TEXT = {
     Caster = "FAMILY_CASTER",
     Survivability = "FAMILY_SURVIVABILITY",
+    ["No family"] = "FAMILY_NO_FAMILY",
 }
 
 local ACTION_TEXT = {

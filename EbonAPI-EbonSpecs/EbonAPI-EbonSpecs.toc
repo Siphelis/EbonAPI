@@ -1,0 +1,23 @@
+## Interface: 30300
+## Title: EbonAPI - |cffb048f8EbonSpecs|r
+## Notes: Player talent trees in the talents window: the most used by role, import of a talent calculator link from the website, and specialization tabs as icons.
+## Notes-frFR: Arbres de talents des joueurs dans la fenêtre de talents : les plus utilisés par rôle, l'import d'un lien du calculateur du site et des onglets de spécialisation en icônes.
+## Notes-deDE: Talentbäume der Spieler im Talentfenster: die meistgenutzten nach Rolle, der Import eines Links vom Talentrechner der Website und die Spezialisierungsreiter als Symbole.
+## Notes-esES: Árboles de talentos de los jugadores en la ventana de talentos: los más usados por rol, la importación de un enlace de la calculadora del sitio y pestañas de especialización con iconos.
+## X-Part-Of: EbonAPI
+## Dependencies: EbonAPI
+## LoadOnDemand: 1
+## X-EbonAPI-Module: 1
+## X-EbonAPI-Name: EbonSpecs
+
+Init.lua
+Locales\enUS.lua
+Locales\frFR.lua
+Locales\deDE.lua
+Locales\esES.lua
+Rules.lua
+Card.lua
+Glyphs.lua
+Import.lua
+Page.lua
+Tabs.lua

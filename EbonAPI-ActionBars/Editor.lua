@@ -3,6 +3,9 @@ local _, ns = ...
 local Editor = {}
 ns.Editor = Editor
 
+local EditMode = EbonAPI.EditMode
+local Bars, Buttons, L = ns.Bars, ns.Buttons, ns.L
+
 local FADED_ALPHA = 0.4
 local STAGGER_START = 120
 
@@ -12,68 +15,35 @@ local addCounter
 local section
 local sectionGeometry
 local reported = false
-local hooked = false
 local inSet = false
-local present = {}
-local L = ns.L
 
-local function pe()
-  local addon = _G.DragonUI
-
-  if type(addon) ~= "table" or not addon.EditorMode or not addon.EditorSettings or not addon.RegisterEditableFrame then
-    return nil
-  end
-
-  return addon
-end
-
-local findBar = ns.Bars.Find
-
-local function refreshBar(id)
-  local frame = ns.Buttons.Build(id)
-
-  if not frame then
-    return
-  end
-
-  ns.Buttons.Refresh(id)
-
-  local mover = movers[id]
-
-  if mover then
-    mover:SetSize(frame:GetWidth() * frame:GetScale(), frame:GetHeight() * frame:GetScale())
-  end
-end
+local findBar = Bars.Find
 
 local function fade(id)
-  local mover = movers[id]
   local bar = findBar(id)
 
-  if mover and bar then
-    mover:SetAlpha((bar.hidden or bar.visible == false) and FADED_ALPHA or 1)
+  if movers[id] and bar then
+    movers[id]:SetAlpha((bar.hidden or bar.visible == false) and FADED_ALPHA or 1)
   end
 end
 
 local function setLayout(id, key, value)
-  ns.Bars.SetLayout(id, { [key] = value })
-  refreshBar(id)
+  Bars.SetLayout(id, { [key] = value })
+  Buttons.Refresh(id)
+  EditMode.Fit(Buttons.FrameName(id))
   fade(id)
 end
 
-local function isReversed(bar)
-  return bar.order and bar.order[1] == ns.Bars.SLOT_COUNT
-end
-
-local function setting(kind, id, key, labelKey, fields)
+local function setting(kind, key, labelKey, fields)
   fields.type = kind
-  fields.key = ns.Buttons.FrameName(id) .. "." .. key
+  fields.key = key
   fields.label = function() return L[labelKey] end
 
   return fields
 end
 
 local function slider(id, key, labelKey, min, max, step, format)
-  return setting("slider", id, key, labelKey, {
+  return EditMode.Slider(setting("slider", key, labelKey, {
     min = min,
     max = max,
     step = step,
@@ -82,15 +52,12 @@ local function slider(id, key, labelKey, min, max, step, format)
       local bar = findBar(id)
       return bar and bar[key] or min
     end,
-    set = function(value)
-      local snapped = math.floor(value / step + 0.5) * step
-      setLayout(id, key, math.min(max, math.max(min, snapped)))
-    end,
-  })
+    set = function(value) setLayout(id, key, value) end,
+  }))
 end
 
 local function check(id, key, labelKey)
-  return setting("checkbox", id, key, labelKey, {
+  return setting("checkbox", key, labelKey, {
     get = function()
       local bar = findBar(id)
       return bar and bar[key] and true or false
@@ -98,151 +65,51 @@ local function check(id, key, labelKey)
     set = function(value)
       setLayout(id, key, value and true or false)
       if key == "visible" and value then
-        ns.Bars.Show(id)
+        Bars.Show(id)
       end
     end,
   })
 end
 
-local function widgetsOf(addon)
-  local profile = addon.db and addon.db.profile
+local function register(id)
+  local frame = Buttons.Build(id)
 
-  return profile and profile.widgets
-end
-
-local function unregister(addon, id)
-  local name = ns.Buttons.FrameName(id)
-  local mover = movers[id]
-  local widgets = widgetsOf(addon)
-
-  movers[id] = nil
-
-  if widgets then
-    widgets[name] = nil
-  end
-  addon.EditableFrames[name] = nil
-  addon.EditorSettings.frames[name] = nil
-
-  if mover then
-    if addon.selectedEditorFrame == mover and addon.DeselectEditorFrame then
-      addon.DeselectEditorFrame()
-    end
-
-    addon.ShowUIFrame(mover)
-    mover:Hide()
-  end
-end
-
-local function removeRow(id)
-  return setting("button", id, "remove", "Remove bar", {
-    onClick = function()
-      ns.Bars.Remove(id)
-      Editor.Sync()
-    end,
-  })
-end
-
-local function defaultPoint(mover, position)
-  mover:ClearAllPoints()
-  mover:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, STAGGER_START + (position - 1) * mover:GetHeight())
-end
-
-local function placeMover(addon, id, mover, position)
-  local widgets = widgetsOf(addon)
-  local saved = widgets and widgets[ns.Buttons.FrameName(id)]
-
-  if type(saved) == "table" and (saved.anchor or saved.posX or saved.posY) then
-    local point = saved.anchor or "CENTER"
-
-    mover:ClearAllPoints()
-    mover:SetPoint(point, UIParent, point, saved.posX or 0, saved.posY or 0)
-  else
-    defaultPoint(mover, position)
-  end
-end
-
-local function placeAll()
-  local addon = pe()
-
-  if not addon then
+  if not frame then
     return
   end
 
-  for id, mover in pairs(movers) do
-    local _, position = findBar(id)
-
-    if position then
-      placeMover(addon, id, mover, position)
-    end
-  end
-end
-
-local function register(addon, id)
-  local bar, position = findBar(id)
-  local frame = ns.Buttons.Build(id)
-
-  if not bar or not frame then
-    return
-  end
-
-  local name = ns.Buttons.FrameName(id)
-
-  if type(addon.L) == "table" then
-    rawset(addon.L, name, string.format(L["Action bar %d"], id))
-  end
-
-  local mover = addon.CreateUIFrame(frame:GetWidth() * frame:GetScale(), frame:GetHeight() * frame:GetScale(), name)
-
-  movers[id] = mover
-  placeMover(addon, id, mover, position)
-
-  frame:ClearAllPoints()
-  frame:SetPoint("CENTER", mover, "CENTER", 0, 0)
-
-  addon:RegisterEditableFrame({
-    name = name,
-    frame = mover,
-    configPath = { "widgets", name },
-    editorVisible = function() return findBar(id) ~= nil end,
-    hasTarget = function() return findBar(id) ~= nil end,
-    resetPosition = function()
-      local _, current = findBar(id)
-      local widgets = widgetsOf(addon)
-
-      if widgets then
-        widgets[name] = nil
-      end
-
-      defaultPoint(mover, current or position)
-    end,
-    module = Editor,
-  })
-
-  local reversedItems = {
-    { value = "normal", text = L["Normal order"] },
-    { value = "reversed", text = L["Reversed order"] },
-  }
-
-  addon.EditorSettings.Register(name, {
+  movers[id] = EditMode.Add(Buttons.FrameName(id), {
+    frame = frame,
     title = function() return string.format(L["Action bar %d"], id) end,
+    place = function(mover)
+      local _, position = findBar(id)
+
+      mover:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, STAGGER_START + (position - 1) * mover:GetHeight())
+    end,
     settings = {
       slider(id, "scale", "Scale", 0.5, 2.0, 0.01, "%.2f"),
       slider(id, "spacing", "Spacing", 0, 20, 1, "%d"),
       slider(id, "columns", "Columns", 1, 12, 1, "%d"),
       slider(id, "shown", "Shown buttons", 1, 12, 1, "%d"),
-      setting("dropdown", id, "order", "Button order", {
-        items = reversedItems,
+      setting("dropdown", "order", "Button order", {
+        items = {
+          { value = "normal", text = L["Normal order"] },
+          { value = "reversed", text = L["Reversed order"] },
+        },
         get = function()
-          local current = findBar(id)
-          return current and isReversed(current) and "reversed" or "normal"
+          local bar = findBar(id)
+          return bar and bar.order and bar.order[1] == Bars.SLOT_COUNT and "reversed" or "normal"
         end,
-        set = function(value)
-          setLayout(id, "order", ns.Bars.OrderList(value == "reversed"))
-        end,
+        set = function(value) setLayout(id, "order", Bars.OrderList(value == "reversed")) end,
       }),
       check(id, "showKeybind", "Show keybind text"),
       check(id, "visible", "Visible"),
-      removeRow(id),
+      setting("button", "remove", "Remove bar", {
+        onClick = function()
+          Bars.Remove(id)
+          Editor.Sync()
+        end,
+      }),
     },
   })
 
@@ -254,11 +121,11 @@ function Editor.UpdateAddButton()
     return
   end
 
-  local count = ns.Bars.Count()
+  local count = Bars.Count()
 
-  addCounter:SetText(string.format(L["%d / %d"], count, ns.Bars.MAX_BARS))
+  addCounter:SetText(string.format(L["%d / %d"], count, Bars.MAX_BARS))
 
-  if count >= ns.Bars.MAX_BARS then
+  if count >= Bars.MAX_BARS then
     addButton:Disable()
   else
     addButton:Enable()
@@ -266,32 +133,25 @@ function Editor.UpdateAddButton()
 end
 
 function Editor.Sync()
-  local addon = pe()
+  local present, changed = {}, false
 
-  if not addon then
-    return
-  end
+  for _, bar in ipairs(Bars.GetData().bars) do
+    local id = bar.id
 
-  local bars = ns.Bars.GetData().bars
-  local changed = false
-
-  wipe(present)
-
-  for position = 1, #bars do
-    local id = bars[position].id
     present[id] = true
 
-    if not movers[id] then
-      register(addon, id)
-      changed = movers[id] ~= nil or changed
-    else
+    if movers[id] then
       fade(id)
+    else
+      register(id)
+      changed = movers[id] ~= nil or changed
     end
   end
 
   for id in pairs(movers) do
     if not present[id] then
-      unregister(addon, id)
+      movers[id] = nil
+      EditMode.Remove(Buttons.FrameName(id))
       changed = true
     end
   end
@@ -299,22 +159,14 @@ function Editor.Sync()
   Editor.UpdateAddButton()
 
   if changed then
-    addon.EditorSettings.SyncFrames()
-    addon.EditorSettings.Rebuild()
+    EditMode.Sync()
   end
 end
 
 local function reportMissing(what)
-  if reported then
-    return
-  end
-
-  reported = true
-
-  local problems = EbonAPI and EbonAPI.Problems
-
-  if problems and problems.foreign then
-    problems.foreign(ns.Bars.OWNER, "Edit Mode panel of ProjectEbonhold: missing " .. what .. ", the action bars section is not created")
+  if not reported then
+    reported = true
+    EbonAPI.Problems.foreign(Bars.OWNER, "Edit Mode panel of ProjectEbonhold: missing " .. what .. ", the action bars section is not created")
   end
 end
 
@@ -378,18 +230,10 @@ local function placeSection(panel, height)
 end
 
 local function buildSection()
-  local panel = _G.EbonholdEditModePanel
+  local panel = EditMode.Panel()
 
-  if section then
+  if section or not panel then
     return
-  end
-
-  if not panel then
-    if InCombatLockdown() then
-      return
-    end
-
-    return reportMissing("EbonholdEditModePanel")
   end
 
   local required = { "delete", "showGrid", "resetAll", "save", "revert" }
@@ -434,7 +278,7 @@ local function buildSection()
   button:SetPoint("TOPLEFT", frame, "TOPLEFT", geometry.leftX, geometry.rowY - (geometry.checkHeight - buttonHeight) / 2)
   button:SetScript("OnClick", function()
     PlaySound("igMainMenuOptionCheckBoxOn")
-    ns.Bars.Create()
+    Bars.Create()
     Editor.Sync()
   end)
 
@@ -452,42 +296,11 @@ local function buildSection()
   Editor.UpdateAddButton()
 end
 
-local function hookEnter()
-  local manager = ProjectEbonhold and ProjectEbonhold.EditMode
-
-  if not manager or type(manager.Enter) ~= "function" then
-    return reportMissing("ProjectEbonhold.EditMode.Enter")
-  end
-
-  hooksecurefunc(manager, "Enter", buildSection)
-
-  if _G.EbonholdEditModePanel then
-    buildSection()
-  end
-end
-
 function Editor.Init()
-  local addon = pe()
-
-  if not addon or addButton or hooked then
-    return
-  end
-
-  hooked = true
-
-  if addon.ModuleRegistry and addon.ModuleRegistry.Register then
-    addon.ModuleRegistry:Register(ns.Bars.OWNER, Editor, ns.Bars.OWNER, "", {
-      isEnabled = function() return true end,
-      lifecycle = { refresh = function() ns.Bars.Queue(placeAll) end },
-    })
-  end
-
-  for _, name in ipairs({ "ShowMovers", "HideMovers" }) do
-    if type(addon.EditorMode[name]) == "function" then
-      hooksecurefunc(addon.EditorMode, name, ns.Buttons.RefreshGrid)
-    end
-  end
-
-  hookEnter()
+  ns.api:On("EDIT_MODE", function()
+    buildSection()
+    Buttons.RefreshGrid()
+  end)
+  buildSection()
   Editor.Sync()
 end

@@ -1,0 +1,64 @@
+local EbonAPI = EbonAPI
+local Kit = EbonAPI.Kit
+local Lib = EbonAPI.Lib
+
+local unpack = unpack
+
+local GLOW, SHADE = 0.35, 0.55
+local WHOLE = { 0, 1, 0, 1 }
+
+local function paint(self)
+  local on = self.lit and not self.disabledState
+  local light = on and 1 or SHADE
+
+  self.picture:SetDesaturated(not on)
+  self.picture:SetVertexColor(light, light, light)
+  self.glow:SetDesaturated(not on)
+  self.glow:SetAlpha(self.disabledState and 0 or GLOW)
+end
+
+local function show(self, texture)
+  if self.path and self.spec.round then
+    SetPortraitToTexture(texture, self.path)
+  else
+    texture:SetTexture(self.path)
+    texture:SetTexCoord(unpack(self.coords or WHOLE, 1, 4))
+  end
+end
+
+local function build(_, parent, spec)
+  local button = CreateFrame("Button", nil, parent)
+  local size = spec.size or EbonAPI.Bricks.value("kit.icon.size")
+
+  button.picture, button.glow = button:CreateTexture(nil, "ARTWORK"), button:CreateTexture(nil, "HIGHLIGHT")
+  button.picture:SetAllPoints(button)
+  button.glow:SetAllPoints(button)
+  button.glow:SetBlendMode("ADD")
+  button:SetWidth(size)
+  button:SetHeight(size)
+  button:RegisterForClicks("LeftButtonUp")
+  button:SetScript("OnClick", Kit.click)
+
+  function button:SetDisabledState(disabled)
+    self.disabledState = disabled and true or false
+    paint(self)
+  end
+
+  function button:kitRefresh()
+    local own = self.spec
+    local path, coords = Lib.icon(Kit.evaluate(self, own.icon)), Kit.evaluate(self, own.coords)
+
+    if path ~= self.path or coords ~= self.coords then
+      self.path, self.coords = path, coords
+      show(self, self.picture)
+      show(self, self.glow)
+    end
+
+    self.lit = own.lit == nil or Kit.evaluate(self, own.lit) == true
+    paint(self)
+  end
+
+  return button
+end
+
+Kit.addKind("picture", build)

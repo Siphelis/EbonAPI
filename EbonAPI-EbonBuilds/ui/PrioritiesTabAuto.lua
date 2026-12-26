@@ -51,28 +51,6 @@ local function bestMode()
     return (settings().echoBanAllMode or "highestScore") == "highestScore"
 end
 
-local function target()
-    return State.Build() or ns.Builds.GetActive()
-end
-
-function Tab.SouvenirsAvailable()
-    return target() ~= nil
-end
-
-function Tab.SouvenirsOn()
-    local build = target()
-    if not build then return false end
-    return (ns.Settings.Settings(build) or EMPTY).manageSouvenirs ~= false
-end
-
-function Tab.SetSouvenirsOn(value)
-    local build = target()
-    if not build then return end
-    build.settings.manageSouvenirs = value and true or false
-    ns.Builds.Save(build.id, { settings = build.settings })
-    State.Changed()
-end
-
 local function banLess(a, b)
     if a.text ~= b.text then return a.text < b.text end
     return a.spellId < b.spellId

@@ -15,7 +15,6 @@ end
 
 local function Login()
     Step("Data", NS.Data.Init)
-    Step("Update", NS.Update.Init)
     if not EbonAPI.Ebonhold.SkillTreeFrame() then
         Unavailable("ProjectEbonhold")
         return

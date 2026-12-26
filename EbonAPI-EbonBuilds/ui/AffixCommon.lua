@@ -5,9 +5,10 @@ ns.Affix = Affix
 
 local L = ns.L
 local K = ns.K
-local format = string.format
+local format, match = string.format, string.match
 
-Affix.BAG = 255
+local ITEM_FIELD = "item:%d+"
+
 Affix.ICON_SIZE = 46 * 0.8
 
 Affix.CATEGORY_KEYS = { "offensive", "defensive", "resource", "utility", "mobility" }
@@ -57,14 +58,17 @@ local SLOTS = {
 }
 Affix.SLOTS = SLOTS
 
-local SLOT_INDEX, SLOT_LOC = {}, {}
+local SLOT_INDEX = {}
 for index = 1, #SLOTS do
-    local def = SLOTS[index]
-    SLOT_INDEX[def.slot] = index
-    SLOT_LOC[def.slot] = def.loc
+    SLOT_INDEX[SLOTS[index].slot] = index
 end
 Affix.SLOT_INDEX = SLOT_INDEX
-Affix.SLOT_LOC = SLOT_LOC
+
+function Affix.PieceLink(piece)
+    if not piece.bag then return GetInventoryItemLink("player", piece.slot) end
+    local link = GetContainerItemLink(piece.bag, piece.slot)
+    return link and match(link, ITEM_FIELD) == match(piece.itemLink, ITEM_FIELD) and link or nil
+end
 
 function Affix.SlotName(def)
     if def.global then return _G[def.global] end

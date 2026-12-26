@@ -14,7 +14,8 @@ IconWindow.DEFAULT_ICON = DEFAULT_ICON
 
 ns.api:DB({ character = { buildIcons = {} } })
 
-local targetSlot, targetName
+local targetSlot, targetName, targetDone
+local renamed = {}
 
 function IconWindow.Get(slot, name)
     local entry = ns.db.char.buildIcons[slot]
@@ -22,6 +23,44 @@ function IconWindow.Get(slot, name)
         return match(entry.icon, ICON_PATTERN)
     end
     return DEFAULT_ICON
+end
+
+function IconWindow.Reserved(slot)
+    local entry = ns.db.char.buildIcons[slot]
+    if entry and entry.pending then
+        return entry.build, IconWindow.Get(slot, entry.build)
+    end
+end
+
+function IconWindow.Reserve(slot, name, icon)
+    local build = EbonAPI.Actions.sanitize(name or "")
+    if build == "" then build = nil end
+    ns.db.char.buildIcons[slot] = { icon = icon, build = build, pending = true }
+    renamed[slot] = nil
+end
+
+local function settle()
+    local data = EbonAPI.State.GetBuilds()
+    local slots = type(data) == "table" and data.slots
+    if type(slots) ~= "table" then return end
+    local changed = false
+    for slot, entry in pairs(ns.db.char.buildIcons) do
+        local build = entry.pending and slots[slot]
+        if type(build) == "table" and build.kind == "live" then
+            if entry.build == nil or entry.build == build.name then
+                entry.build = build.name
+                entry.pending = nil
+                changed = true
+            elseif not renamed[slot] then
+                renamed[slot] = EbonAPI.Actions.RenamePerkLoadout(slot, entry.build).sent == true
+            end
+        end
+    end
+    if changed then ns.Rail.Refresh() end
+end
+
+local function onServerBuilds()
+    ns.api:After("build-rename", 1, settle)
 end
 
 local function save(icon, name)
@@ -44,16 +83,16 @@ local function save(icon, name)
 end
 
 local function accept(newName, texture)
-    save(match(texture or "", ICON_PATTERN), newName)
+    local icon = match(texture or "", ICON_PATTERN)
+    if targetDone then
+        targetDone(newName, icon)
+        return
+    end
+    save(icon, newName)
 end
 
-local function hide()
-    EbonAPI.IconPicker.Close()
-end
-
-function IconWindow.Open(slot, name)
-    targetSlot, targetName = slot, name
-    ns.Shell.OpenFloat("iconchoice")
+function IconWindow.Open(slot, name, done)
+    targetSlot, targetName, targetDone = slot, name, done
     EbonAPI.IconPicker.Open({
         name = name or "",
         current = ICON_DIR .. IconWindow.Get(slot, name),
@@ -67,4 +106,4 @@ function IconWindow.Open(slot, name)
     })
 end
 
-ns.Shell.RegisterFloat("iconchoice", { hide = hide })
+ns.api:On("SERVER_BUILDS", onServerBuilds)

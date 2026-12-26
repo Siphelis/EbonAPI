@@ -441,6 +441,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     height = 22, first = { inset = 4 }, gap = 2, pad = 12, edge = 1,
     mark = { drop = 1 },
     frame = { rest = 0x595959, mark = 0xE6BF4D },
+    tone = { rest = 0.3, mark = 0.45, edge = 0.7 },
   },
   itemCell = {
     height = 48, pad = 5, icon = { size = 36, gap = 8 }, border = { size = 1 }, cost = { size = 20, coin = 14, gap = 4, spacing = 8 },
@@ -717,7 +718,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     },
     badge = { size = 14, level = 3, color = "focus", text = "selectedText" },
     tag = { color = "borderDim", text = "text", font = "small", padding = 8 },
-    questlog = { check = 18 },
+    questlog = { check = 18, gap = 4, box = { size = 22, x = -10 }, tabs = { x = 20, y = 2 } },
     progress = { height = 14, color = "checked", background = "bgSoft", border = "borderDim" },
     row = 20,
     rows = {
@@ -925,7 +926,7 @@ EbonAPI:RegisterSkin("Azeroth", {
           glow:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
           glow:SetBlendMode("ADD")
           glow:SetAllPoints(box)
-          owner.mark, owner.glow = check, glow
+          owner.face, owner.mark, owner.glow = up, check, glow
 
           return box, size
         end)
@@ -934,6 +935,25 @@ EbonAPI:RegisterSkin("Azeroth", {
           Lib.setShown(self.mark, self.value)
 
           Lib.setShown(self.glow, self.hovered and not self.disabledState)
+        end
+
+        function row:SetTone(key)
+          local inset = B.value("widgets.toggle.mark")
+          local shine = self.box:CreateTexture(nil, "ARTWORK")
+
+          shine:SetTexture(self.face:GetTexture())
+          shine:SetBlendMode("ADD")
+          shine:SetAllPoints(self.box)
+          self.glow:SetDesaturated(true)
+
+          for _, part in ipairs({ self.face, shine, self.glow }) do
+            B.paint(part, "SetVertexColor", key)
+          end
+
+          B.glyph(self.mark, "cross")
+          self.mark:ClearAllPoints()
+          self.mark:SetPoint("TOPLEFT", self.box, "TOPLEFT", inset, -inset)
+          self.mark:SetPoint("BOTTOMRIGHT", self.box, "BOTTOMRIGHT", -inset, inset)
         end
 
         row:SetValue(false)

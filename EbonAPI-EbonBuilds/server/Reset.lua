@@ -2,21 +2,21 @@ local _, ns = ...
 
 local api = ns.api
 local EbonAPI = EbonAPI
+local L = ns.L
 
 local Reset = {}
 ns.Reset = Reset
 
 local GetSpellInfo = GetSpellInfo
-local tostring, sort = tostring, table.sort
+local tostring, sort, tremove = tostring, table.sort, table.remove
 
-local waiting = false
+local PICK_DELAY = 0.4
+local ANSWER_TIMEOUT = 8
+local NEXT, ANSWER = "Reset.next", "Reset.answer"
 
-local function onOrbs()
-    if not waiting then return end
-    waiting = false
-    api:Off("SERVER_ORBS", onOrbs)
-    api:After("Reset.granted", 1, EbonAPI.Actions.RequestGrantedEchoes)
-end
+ns.Domain("reset")
+
+local search
 
 function Reset.Plan()
     local state = EbonAPI.State
@@ -47,14 +47,15 @@ function Reset.Plan()
         end
     end
 
-    local held = orbs.charges or 0
+    if Reset.Running() then
+        wipe(forget)
+        for i = search.sent + 1, #search.list do forget[#forget + 1] = search.list[i] end
+    end
     return {
         forget = forget,
-        kept = #keep,
         keep = keep,
         cost = #forget,
-        orbs = held,
-        enough = held >= #forget,
+        orbs = orbs.charges or 0,
     }
 end
 
@@ -126,19 +127,104 @@ function Reset.ToggleFirst(spellId)
     return on
 end
 
-function Reset.Run()
-    local plan = Reset.Plan()
-    if not plan then return false, "UNKNOWN" end
-    if plan.cost == 0 then return false, "EMPTY" end
-    if not plan.enough then return false, "SHORT_ORBS" end
-    local result = EbonAPI.Actions.SpendOrbs(plan.forget)
-    local sent = result and result.sent == true
-    if sent then
-        waiting = false
-        api:On("SERVER_ORBS", onOrbs)
-        waiting = true
-    end
-    EbonAPI.Actions.RequestOrbCharges()
-    if sent then return true, plan end
-    return false, "NOT_SENT"
+local function finish()
+    search.finished = true
+    api:CancelAfter(NEXT)
+    api:CancelAfter(ANSWER)
+    ns.Changed("reset")
 end
+
+local function lost()
+    api:Notify(L.RESET_LOST, { error = true })
+    finish()
+end
+
+local function owned(spellId)
+    local perks = (EbonAPI.State.GetOwned() or {}).perks or {}
+    for i = 1, #perks do
+        if perks[i].spellId == spellId then return true end
+    end
+    return false
+end
+
+local function forgetNext()
+    if not Reset.Running() then return end
+    local list, owed = search.list, search.sent - search.done
+    if owed > (search.orbs == 1 and search.picking and 1 or 0) then return end
+    while list[search.sent + 1] and not owned(list[search.sent + 1]) do tremove(list, search.sent + 1) end
+    if search.stopping or search.sent >= #list then
+        if owed == 0 then finish() end
+        return
+    end
+    if search.orbs > 1 and #EbonAPI.State.GetTable() > 0 then return end
+    search.sent = search.sent + 1
+    local result = EbonAPI.Actions.SpendOrbs({ list[search.sent] }, search.orbs)
+    if not (result and result.sent) then
+        search.sent = search.sent - 1
+        lost()
+        return
+    end
+    api:After(ANSWER, ANSWER_TIMEOUT, lost)
+    ns.Changed("reset")
+end
+
+local function onOffer()
+    api:CancelAfter(ANSWER)
+end
+
+local function onGesture(_, gesture)
+    if gesture.gesture ~= "pick" or not Reset.Running() then return end
+    search.picking = gesture.orb == true
+    if search.orbs == 1 and search.picking then forgetNext() end
+end
+
+local function onPickResult(_, result)
+    if not Reset.Running() then return end
+    if result.ok and search.picking then search.done = search.done + 1 end
+    search.picking = nil
+    if not result.ok then return end
+    if search.orbs == 1 then forgetNext() else api:After(NEXT, PICK_DELAY, forgetNext) end
+    ns.Changed("reset")
+end
+
+function Reset.Running()
+    return search ~= nil and not search.finished
+end
+
+function Reset.Search()
+    return search
+end
+
+function Reset.Left()
+    return Reset.Running() and not search.stopping and #search.list - search.sent or 0
+end
+
+function Reset.Step(spellId)
+    if Reset.Running() and search.list[search.sent] == spellId then return search.sent, #search.list end
+end
+
+function Reset.Close()
+    if search and search.finished then search = nil end
+end
+
+function Reset.Stop()
+    if not Reset.Running() then return end
+    search.stopping = true
+    if search.sent == search.done then finish() else ns.Changed("reset") end
+end
+
+function Reset.Run(orbs)
+    local plan = Reset.Plan()
+    if Reset.Running() or not plan or plan.cost == 0 or plan.orbs < plan.cost * orbs then return false end
+    if ns.Hunt.State().active then return false, L.RESET_HUNT_FIRST end
+    if #EbonAPI.State.GetTable() > 0 or EbonAPI.Ebonhold.IsOfferPending() then return false, L.RESET_CHOICE_FIRST end
+    search = { list = plan.forget, orbs = orbs, sent = 0, done = 0, reserve = plan.orbs }
+    forgetNext()
+    return true
+end
+
+ns.Start("Reset", function()
+    api:On("SERVER_OFFER", onOffer)
+    api:On("CLIENT_ECHO_GESTURE", onGesture)
+    api:On("SERVER_PICK_RESULT", onPickResult)
+end)

@@ -28,6 +28,7 @@ local sortedIds, sortedSource
 local groupsCache, namesCache, qualitiesCache
 local variantsSource
 local tomeItems, tomeSource
+local familyCache, knownFamilies = {}
 
 function EchoCatalog.Database()
   local database = Ebonhold.PerkDatabase()
@@ -70,6 +71,38 @@ function EchoCatalog.Count()
   end
 
   return count
+end
+
+function EchoCatalog.Families(spellId)
+  if type(spellId) ~= "number" then return {} end
+
+  local cached = familyCache[spellId]
+
+  if cached then return cached end
+
+  local entry = EchoCatalog.Entry(spellId)
+
+  if not entry then return {} end
+
+  if not knownFamilies then
+    knownFamilies = {}
+
+    for _, family in ipairs(EbonAPI.ClientData.Families()) do
+      if family.key ~= "No family" then knownFamilies[family.key] = true end
+    end
+  end
+
+  local set = {}
+
+  for _, raw in ipairs(entry.families or NONE) do
+    local key = EbonAPI.ClientData.Family(raw)
+
+    if knownFamilies[key] then set[key] = true end
+  end
+
+  familyCache[spellId] = set
+
+  return set
 end
 
 function Handle:EchoCatalog()

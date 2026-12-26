@@ -44,5 +44,4 @@ modules\dense_minimap.lua
 modules\dense_chrome.lua
 modules\dense.lua
 modules\ui.lua
-modules\update.lua
 modules\main.lua

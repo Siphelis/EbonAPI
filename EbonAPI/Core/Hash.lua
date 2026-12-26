@@ -3,7 +3,7 @@ EbonAPI.Hash = {}
 
 local Hash = EbonAPI.Hash
 
-local byte, sub, len, concat = string.byte, string.sub, string.len, table.concat
+local byte, sub, len, find, concat = string.byte, string.sub, string.len, string.find, table.concat
 local floor, bxor = math.floor, bit.bxor
 
 local TWO32, LOW24 = 4294967296, 16777216
@@ -33,6 +33,38 @@ function Hash.fnv64(text)
   end
 
   return hi, lo
+end
+
+function Hash.width(value)
+  local width = 0
+
+  repeat
+    value = floor(value / 64)
+    width = width + 1
+  until value == 0
+
+  return width
+end
+
+function Hash.encode(value, width)
+  local text = ""
+
+  for _ = 1, width do
+    text = digits[value % 64] .. text
+    value = floor(value / 64)
+  end
+
+  return text
+end
+
+function Hash.decode(text)
+  local value = 0
+
+  for index = 1, len(text) do
+    value = value * 64 + find(ALPHABET, sub(text, index, index), 1, true) - 1
+  end
+
+  return value
 end
 
 local out = {}

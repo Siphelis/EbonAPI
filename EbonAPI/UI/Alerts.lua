@@ -11,21 +11,17 @@ local Problems = EbonAPI.Problems
 local Lib = EbonAPI.Lib
 local L = EbonAPI.L
 
-local ipairs, pcall, type, pairs = ipairs, pcall, type, pairs
+local ipairs, pcall, type = ipairs, pcall, type
 local max, floor = math.max, math.floor
-local format, sub = string.format, string.sub
+local sub = string.sub
 local sort = table.sort
 
 local S = Skins.value
 
 local MAX_HELD = 20
-local MAX_QUIET_MEMORY = 64
 local ELLIPSIS = "..."
 
 local pool = {}
-local quiet = {}
-local memory = {}
-local memoryCount = 0
 local held = {}
 local waiting = false
 local arrivals = 0
@@ -72,12 +68,6 @@ end
 
 local function dismiss(alert)
   alert:Hide()
-  alert:SetScript("OnUpdate", nil)
-
-  if alert.kind == "quiet" and quiet[alert.addon] == alert then
-    quiet[alert.addon] = nil
-  end
-
   alert.problem = nil
   alert.notice = nil
   stack()
@@ -88,15 +78,7 @@ local function copy(alert)
 
   if not problem then return end
 
-  local text = Problems.copyText(Problems.entry(problem))
-
-  local clip = rawget(_G, "CopyToClipboard")
-
-  if type(clip) == "function" then
-    clip(text)
-  else
-    Handle.CopyBox({ addonName = "EbonAPI" }, text, problem.addon)
-  end
+  Handle.Copy(nil, Problems.copyText(Problems.entry(problem)), problem.addon)
 end
 
 local function act(button, fn)
@@ -178,17 +160,6 @@ local function fit(alert, text, width, unlimited)
   end
 end
 
-local function expire(alert)
-  local left = (alert.expires or 0) - GetTime()
-  local fade = S("kit.toast.fade")
-
-  if left <= 0 then
-    dismiss(alert)
-  elseif left < fade then
-    alert:SetAlpha(left / fade)
-  end
-end
-
 local function render(alert)
   local problem = alert.problem
   local notice = alert.notice
@@ -199,10 +170,9 @@ local function render(alert)
   local left = pad
   local addon = notice and notice.addon or problem.addon
   local icon = EbonAPI:AddonIcon(addon)
-  local quietKind = alert.kind == "quiet"
 
   Bricks.paint(alert, "SetBackdropColor", S("kit.problem.alert.color"))
-  Bricks.paint(alert, "SetBackdropBorderColor", notice and "border" or quietKind and "caution" or "danger")
+  Bricks.paint(alert, "SetBackdropBorderColor", notice and "border" or "danger")
 
   if icon then
     alert.icon:SetTexture(icon)
@@ -234,10 +204,6 @@ local function render(alert)
 
   local text = notice and notice.text or Problems.text(problem)
 
-  if quietKind and alert.n > 1 then
-    text = format(L.ALERT_INTERNAL_ERRORS, alert.n)
-  end
-
   fit(alert, text, width - left - pad, notice)
   alert.view:SetLabel(notice and notice.action or L.ALERT_VIEW)
   alert.view:Fit(max(alert.view:TextWidth(), 0))
@@ -247,7 +213,7 @@ local function render(alert)
   alert.copy:ClearAllPoints()
   alert.copy:SetPoint("LEFT", alert.view, "RIGHT", gap, 0)
 
-  Lib.setShown(alert.copy, not quietKind and not notice)
+  Lib.setShown(alert.copy, not notice)
 
   alert:SetWidth(width)
 
@@ -262,24 +228,15 @@ local function render(alert)
   alert:SetHeight(pad * 2 + max(iconSize, body) + foot)
 end
 
-local function open(problem, kind)
+local function open(problem)
   local alert = frame()
 
   arrivals = arrivals + 1
-  alert.kind = kind
-  alert.addon = problem.addon
+  alert.kind = "block"
   alert.ekey = Problems.keyOf(problem)
   alert.problem = problem
   alert.n = 1
   alert.arrival = arrivals
-  alert:SetAlpha(1)
-
-  if kind == "quiet" then
-    alert.expires = GetTime() + S("kit.problem.discreet.duration")
-    alert:SetScript("OnUpdate", expire)
-    quiet[problem.addon] = alert
-  end
-
   render(alert)
   alert:Show()
   stack()
@@ -290,11 +247,6 @@ end
 local function again(alert, problem)
   alert.problem = problem
   alert.n = alert.n + 1
-
-  if alert.kind == "quiet" then
-    alert.expires = GetTime() + S("kit.problem.discreet.duration")
-    alert:SetAlpha(1)
-  end
 
   render(alert)
   stack()
@@ -320,7 +272,7 @@ local function block(problem)
     dismiss(oldest)
   end
 
-  open(problem, "block")
+  open(problem)
 end
 
 local function showNotice(spec)
@@ -342,63 +294,15 @@ local function showNotice(spec)
   alert.notice = spec
   alert.n = 1
   alert.arrival = arrivals
-  alert:SetAlpha(1)
   render(alert)
   alert:Show()
   stack()
 end
 
-local function forget(now, window)
-  for key, at in pairs(memory) do
-    if now - at >= window then
-      memory[key] = nil
-      memoryCount = memoryCount - 1
-    end
-  end
-end
-
-local function soft(problem)
-  local now = GetTime()
-  local ekey = Problems.keyOf(problem)
-  local window = S("kit.problem.discreet.quiet")
-  local shown = quiet[problem.addon]
-
-  if shown then
-    if memory[ekey] == nil then
-      memoryCount = memoryCount + 1
-    end
-
-    memory[ekey] = now
-
-    return again(shown, problem)
-  end
-
-  local last = memory[ekey]
-
-  if last and now - last < window then return end
-
-  if last == nil then
-    if memoryCount >= MAX_QUIET_MEMORY then
-      forget(now, window)
-    end
-
-    memoryCount = memoryCount + 1
-  end
-
-  memory[ekey] = now
-  open(problem, "quiet")
-end
-
 local function deliver(problem, kind)
   if kind == "notice" then return showNotice(problem) end
 
-  if not Lib.errorsShown() then return end
-
-  if kind == "block" then
-    block(problem)
-  else
-    soft(problem)
-  end
+  if Lib.errorsShown() then block(problem) end
 end
 
 local flush
@@ -430,7 +334,7 @@ flush = function()
 end
 
 function Alerts.show(problem, kind)
-  if (kind == "quiet" or kind == "notice") and InCombatLockdown and InCombatLockdown() then
+  if kind == "notice" and InCombatLockdown and InCombatLockdown() then
     if #held < MAX_HELD * 2 then
       held[#held + 1], held[#held + 2] = problem, kind
       wait()
@@ -475,3 +379,11 @@ local function flushEarly()
 end
 
 Bus.onCore("PLAYER_LOGIN", flushEarly)
+
+EbonAPI:On("ERRORS_SHOWN", function(_, shown)
+  if shown then return end
+
+  for _, alert in ipairs(Alerts.shown()) do
+    if alert.problem then dismiss(alert) end
+  end
+end)

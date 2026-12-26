@@ -8,7 +8,6 @@ local L = ns.L
 local wipe = wipe
 local UnitLevel = UnitLevel
 local FRAME = ns.K.FRAME
-local MAX_LEVEL = 80
 
 local EVAL_STEP = "Automation.eval"
 local MISSING = "AUTOMATION.PERK_UI_MISSING"
@@ -18,9 +17,8 @@ local held, picking = false, false
 local frozen = {}
 local unconfirmed = 0
 local evaluating = false
-local maxLevel = 0
 local missing = false
-local defaultBuild
+local doing
 local drawn = {}
 
 local function hasPerkApi()
@@ -28,15 +26,11 @@ local function hasPerkApi()
 end
 
 local function automatedBuild()
-    if ns.Hunt.HoldsDraw() or not ns.Settings.AutomationOn() then return nil end
-    local build = ns.Builds.GetActive()
-    if not build then
-        if not defaultBuild then
-            defaultBuild = { settings = ns.Builds.DefaultSettings(), echoWeights = {}, lockedEchoes = {} }
-        end
-        return defaultBuild
+    if ns.Hunt.HoldsDraw() then return nil end
+    if not ns.Settings.AutomationOn() and not (ns.Settings.SouvenirsOn() and EbonAPI.Ebonhold.HasMemoryCard()) then
+        return nil
     end
-    return build
+    return ns.Builds.GetActive()
 end
 
 local function shouldAutomate()
@@ -44,11 +38,13 @@ local function shouldAutomate()
 end
 
 local function track(level)
-    if level == 1 and maxLevel > 1 then
-        maxLevel = 1
+    local char = ns.db.char
+    local top = char.runLevel or 0
+    if level == 1 and top > 1 then
+        char.runLevel = 1
         ns.Changed("run")
-    elseif level > maxLevel then
-        maxLevel = level
+    elseif level > top then
+        char.runLevel = level
     end
 end
 
@@ -93,7 +89,7 @@ end
 local function drawsLeft()
     local rolls = EbonAPI.Ebonhold.ServiceFunction("PerkService", "GetPendingRollsCount")
     local orbs = EbonAPI.State.GetOrbs()
-    return UnitLevel("player") < MAX_LEVEL or (rolls and rolls() or 0) > 1 or (orbs and orbs.pendingOffers or 0) > 1
+    return UnitLevel("player") < ns.K.MAX_LEVEL or ns.Reset.Left() > 0 or (rolls and rolls() or 0) > 1 or (orbs and orbs.pendingOffers or 0) > 1
 end
 
 local function describe(dealt)
@@ -119,6 +115,7 @@ local function decide()
             return false
         end
         if action == "Select" then wipe(frozen) end
+        doing = action
         if send(action, index, spellId) then
             picking = action:find("Select", 1, true) == 1
             if offer and not held and not picking then conceal() end
@@ -133,7 +130,7 @@ local function evaluate()
     if evaluating or not hasPerkApi() then return false end
     evaluating = true
     local result = api:Guard("Automation.Decide", decide)
-    evaluating = false
+    evaluating, doing = false, nil
     return result or false
 end
 
@@ -147,11 +144,8 @@ startEval = function()
     api:After(EVAL_STEP, delay, onEval)
 end
 
-function Automation.ManagesSouvenirs()
-    if not shouldAutomate() then return nil end
-    local build = automatedBuild()
-    local settings = build and build.settings
-    return not (settings and settings.manageSouvenirs == false)
+function Automation.Doing()
+    return doing
 end
 
 function Automation.Scored()
@@ -159,8 +153,7 @@ function Automation.Scored()
 end
 
 local function mayAct()
-    if not shouldAutomate() then return false end
-    return Automation.ManagesSouvenirs() or not EbonAPI.Ebonhold.HasMemoryCard()
+    return shouldAutomate() and (ns.Settings.SouvenirsOn() or not EbonAPI.Ebonhold.HasMemoryCard())
 end
 
 local function take(choices)
@@ -172,7 +165,11 @@ local function take(choices)
 end
 
 local function resume()
-    if mayAct() then startEval() end
+    if mayAct() then
+        startEval()
+    elseif held and not picking then
+        reveal()
+    end
 end
 
 local function settled()
@@ -198,14 +195,16 @@ local function release()
     if held and not picking then reveal() end
 end
 
+local function synchronize()
+    if mayAct() then engage() else release() end
+end
+
 local function onSetting(_, key)
-    if key ~= "automation" then return end
-    if ns.Settings.AutomationOn() then engage() else release() end
+    if key == "automation" or key == "souvenirs" then synchronize() end
 end
 
 local function onHunt(_, kind)
-    if kind ~= "guard" then return end
-    if ns.Hunt.HoldsDraw() then release() else engage() end
+    if kind == "guard" then synchronize() end
 end
 
 local function wire()

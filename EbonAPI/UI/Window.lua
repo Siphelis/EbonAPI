@@ -470,36 +470,41 @@ local function columnsOf(list, columns, width)
 
   if columnWidth < S("page.unit") then return nil end
 
-  local split = { {}, {} }
+  local split, spans = { {}, {} }, {}
 
   for _, child in ipairs(list) do
-    local column = child.option.column == 2 and 2 or 1
-    local bucket = split[column]
+    local option = child.option
+    local bucket = option.type == "group" and option.width == "full" and spans or split[option.column == 2 and 2 or 1]
 
     bucket[#bucket + 1] = child
   end
 
-  return split, columnWidth, gapX
+  return split, spans, columnWidth, gapX
 end
 
 local DOCK_SHARE = { bottom = 1, center = 0.5 }
 
 layoutList = function(list, parent, left, top, width, skipNavGroups, pools, columns, minHeight)
-  local split, columnWidth, columnGap = columnsOf(list, columns, width)
+  local split, spans, columnWidth, columnGap = columnsOf(list, columns, width)
 
   if split then
     local filled = (#split[1] > 0 and 1 or 0) + (#split[2] > 0 and 1 or 0)
     local tallest = 0
 
     if filled == 1 then
-      return layoutList(#split[1] > 0 and split[1] or split[2], parent, left, top, width, skipNavGroups, pools, nil, minHeight)
+      tallest = layoutList(#split[1] > 0 and split[1] or split[2], parent, left, top, width, skipNavGroups, pools, nil,
+        #spans == 0 and minHeight or nil)
+    else
+      for index = 1, 2 do
+        local height = layoutList(split[index], parent, left + (index - 1) * (columnWidth + columnGap), top,
+          columnWidth, skipNavGroups, pools)
+
+        tallest = max(tallest, height)
+      end
     end
 
-    for index = 1, 2 do
-      local height = layoutList(split[index], parent, left + (index - 1) * (columnWidth + columnGap), top,
-        columnWidth, skipNavGroups, pools)
-
-      tallest = max(tallest, height)
+    if #spans > 0 then
+      tallest = tallest + layoutList(spans, parent, left, top + tallest, width, skipNavGroups, pools)
     end
 
     return tallest

@@ -3,7 +3,7 @@ local Bricks = EbonAPI.Bricks
 local Palette = EbonAPI.Palette
 local S = EbonAPI.Skins.value
 
-local pairs, ipairs, type, min = pairs, ipairs, type, math.min
+local pairs, ipairs, type, unpack, min = pairs, ipairs, type, unpack, math.min
 
 local instances = setmetatable({}, { __mode = "k" })
 
@@ -18,21 +18,28 @@ local function tint(texture, value)
   Palette.paint(texture, "SetVertexColor", value)
 end
 
+local function wash(tone, share)
+  local r, g, b = unpack(Palette.THEME[tone])
+
+  return Palette.packColor(unpack(Palette.blend({ r, g, b, S("tabRow.tone." .. share) }, Palette.THEME.card)))
+end
+
 local tabs = Kit.tabs
 local state = tabs.state
 
 local function paintCell(self, cell)
-  local mode = state(self, cell)
-  local edge, text, fill
+  local mode, tone = state(self, cell), cell.tone
+  local edge, text
+  local fill = tone and wash(tone, "rest")
 
   if mode == "selected" then
-    edge, text, fill = S("tabRow.frame.mark"), "text", true
+    edge, text, fill = tone or S("tabRow.frame.mark"), "text", tone and wash(tone, "mark") or "card"
   elseif mode == "hover" then
-    edge, text = "buttonBorder", "text"
+    edge, text = tone or "buttonBorder", "text"
   elseif mode == "disabled" then
     edge, text = S("tabRow.frame.rest"), "buttonDisabledText"
   else
-    edge, text = S("tabRow.frame.rest"), "heading"
+    edge, text = tone and wash(tone, "edge") or S("tabRow.frame.rest"), "heading"
   end
 
   tint(cell.top, edge)
@@ -41,7 +48,7 @@ local function paintCell(self, cell)
   Palette.paint(cell.label, "SetTextColor", text)
 
   if fill then
-    Palette.paint(cell.fill, "SetVertexColor", "card")
+    tint(cell.fill, fill)
     cell.fill:Show()
   else
     cell.fill:Hide()
@@ -127,6 +134,10 @@ local function place(self)
     cell.left:SetWidth(line)
     cell.right:SetWidth(line)
     x = x + width + gap
+  end
+
+  if self.used > 0 and self:GetNumPoints() < 2 and self:GetWidth() == 0 then
+    self:SetWidth(x - gap)
   end
 
   local catcher = self.catcher
@@ -225,6 +236,7 @@ local function newTabRow(owner, parent, spec)
 
       cell.id = entry.id
       cell.tip = entry.tip
+      cell.tone = entry.tone
       cell.disabled = entry.disabled and true or false
       cell.label:SetText(entry.text or "")
       cell:Show()

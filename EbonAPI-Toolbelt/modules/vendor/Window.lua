@@ -1,35 +1,26 @@
 local _, ns = ...
 
-local V = {}
+local R, C, T = ns.VendorRules, ns.PresetColumn, ns.Table
+local V = ns.Shell.New({
+    family = "vendor",
+    tool = "vendor",
+    name = "EbonToolbeltVendorFrame",
+    title = "TB_VENDOR_TITLE",
+    icon = "Interface\\Icons\\INV_Misc_Coin_02",
+})
 ns.Vendor = V
 
-local FRAME_NAME = "EbonToolbeltVendorFrame"
-local WIDTH, HEIGHT = 460, 400
-local COL_W, ROW_H, LABEL_W = 56, 28, 176
 local ICON_SIZE = 32
 local ICON_SELL = "Interface\\Icons\\INV_Misc_Coin_01"
 local ICON_REPAIR = "Interface\\Icons\\Trade_BlackSmithing"
 local ICON_MERCHANT = "Interface\\Icons\\INV_Misc_Bag_10"
 local TAB_KEYS = { "type", "item", "level" }
-local TAB_W, TAB_H, TAB_X, TAB_Y = 56, 22, 248, -31
-local frame
-local view
-local levelView
-local subscribed = false
-local pending = false
+local COINS = { "Copper", "Silver", "Gold" }
+local TAB_X, TAB_W, SWITCH_TEXT = 262, 56, 104
 local lastSold = nil
 
-local function Say(text)
-    DEFAULT_CHAT_FRAME:AddMessage(text)
-end
-
-local function Db()
-    EbonAPIToolbeltCharDB = EbonAPIToolbeltCharDB or {}
-    return EbonAPIToolbeltCharDB
-end
-
 local function Live()
-    local db = Db()
+    local db = ns.Db()
     if not db.vendorLive then db.vendorLive = {} end
     return db.vendorLive
 end
@@ -42,12 +33,8 @@ local function Copy(t)
     return c
 end
 
-local ClassName = EbonAPI.Toolbelt.ClassName
-
 function V.Settings()
-    local P = ns.Presets
-    local active = P and P.Active and P.Active("vendor")
-    local src = active or Live()
+    local src = ns.Presets.Active("vendor") or Live()
     return {
         matrix = src.matrix or {},
         items = src.items or {},
@@ -55,31 +42,18 @@ function V.Settings()
     }
 end
 
-function V.Save(key, value)
-    local P = ns.Presets
-    if P and P.Active and P.Active("vendor") then
-        P.Write("vendor", key, value)
-    else
-        Live()[key] = value
-    end
-    V.Refresh()
+local function Save(key, value)
+    if not ns.Presets.Write("vendor", key, value) then Live()[key] = value end
+    V:Refresh()
     ns.SellSoon()
 end
 
-function V.SetSell(on)
-    Db().vendorSell = on
-    if on and EbonAPI and EbonAPI.Actions and EbonAPI.Actions.SetToolbeltAutomation then
-        EbonAPI.Actions.SetToolbeltAutomation({ sell = false })
-    end
+local function SetSell(on)
+    ns.Db().vendorSell = on
     if on then
+        EbonAPI.Actions.SetToolbeltAutomation({ sell = false })
         lastSold = nil
         ns.SellSoon()
-    end
-end
-
-function V.SetRepair(on)
-    if EbonAPI and EbonAPI.Actions and EbonAPI.Actions.SetToolbeltAutomation then
-        EbonAPI.Actions.SetToolbeltAutomation({ repair = on })
     end
 end
 
@@ -100,19 +74,19 @@ local function SellIds(ids, bag, allowOpen)
 end
 
 function V.Preview()
-    local _, count, copper = ns.VendorRules.Compute(EbonAPI.Toolbelt.BagItems(), V.Settings())
+    local _, count, copper = R.Compute(EbonAPI.Toolbelt.BagItems(), V.Settings())
     return count, copper
 end
 
 function V.SellNow()
     local bag = EbonAPI.Toolbelt.BagItems()
-    SellIds((ns.VendorRules.Compute(bag, V.Settings())), bag, true)
+    SellIds((R.Compute(bag, V.Settings())), bag, true)
 end
 
 function V.AutoSell()
-    if not Db().vendorSell or not ns.Owned("vendor") then return end
+    if not ns.Db().vendorSell or not ns.Owned("vendor") then return end
     local bag = EbonAPI.Toolbelt.BagItems()
-    local ids, count = ns.VendorRules.Compute(bag, V.Settings())
+    local ids, count = R.Compute(bag, V.Settings())
     if #ids == 0 then
         lastSold = nil
         return
@@ -124,38 +98,34 @@ function V.AutoSell()
     SellIds(ids, bag, false)
 end
 
-local function SetMatrixBit(classID, q, on)
-    local R = ns.VendorRules
-    local s = V.Settings()
-    local m = Copy(s.matrix)
-    m[classID] = R.SetBit(m[classID] or 0, q, on)
-    V.Save("matrix", m)
-end
-
-local function ToggleColumn(q)
-    local R = ns.VendorRules
-    local s = V.Settings()
-    local all = true
-    for _, id in ipairs(R.ClassIds) do
-        if not R.Has(s.matrix[id], q) then all = false break end
+local function Full(ids, first, last)
+    local matrix = V.Settings().matrix
+    for _, id in ipairs(ids) do
+        for q = first, last do
+            if not R.Has(matrix[id], q) then return false end
+        end
     end
-    local m = Copy(s.matrix)
-    for _, id in ipairs(R.ClassIds) do
-        m[id] = R.SetBit(m[id] or 0, q, not all)
+    return true
+end
+
+local function Flip(ids, first, last)
+    local on = not Full(ids, first, last)
+    local matrix = Copy(V.Settings().matrix)
+    for _, id in ipairs(ids) do
+        for q = first, last do
+            matrix[id] = R.SetBit(matrix[id], q, on)
+        end
     end
-    V.Save("matrix", m)
+    Save("matrix", matrix)
 end
 
-local function Tip(b, key)
-    EbonAPI.Tip.bind(b, {
-        anchor = "ANCHOR_RIGHT",
-        key = function() return ns.L[key] end,
-        fill = function(_, tip) tip:SetText(ns.L[key]) end,
-    })
+local function ClickText(ids, first, last)
+    return Full(ids, first, last) and ns.L.TB_SELL_NONE or ns.L.TB_SELL_ALL
 end
 
-local function IconButton(parent, texture, tipKey, onClick)
+local function IconButton(parent, texture, right, tipKey, onClick)
     local b = CreateFrame("Button", nil, parent)
+    b:SetPoint("TOPLEFT", parent, "TOPRIGHT", -right, -61)
     b:SetSize(ICON_SIZE, ICON_SIZE)
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(b)
@@ -165,7 +135,6 @@ local function IconButton(parent, texture, tipKey, onClick)
     tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
     tex:SetTexture(texture)
     tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.icon = tex
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(tex)
     hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
@@ -174,295 +143,185 @@ local function IconButton(parent, texture, tipKey, onClick)
     n:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 2)
     b.count = n
     b:SetScript("OnClick", onClick)
-    Tip(b, tipKey)
+    C.Tip(b, function() return ns.L[tipKey] end, "ANCHOR_RIGHT")
     return b
 end
 
-local function Cell(parent, x, y, onClick)
-    local b = CreateFrame("CheckButton", nil, parent)
-    b:SetSize(34, 22)
-    b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    local mark = b:CreateTexture(nil, "ARTWORK")
-    mark:SetSize(18, 18)
-    mark:SetPoint("CENTER", b, "CENTER", 0, 0)
-    mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    local function Paint(on)
-        ns.PresetColumn.PaintCell(b, on and "keep" or "none")
-        if on then mark:Show() else mark:Hide() end
-    end
-    local setChecked = b.SetChecked
-    b.SetChecked = function(self, v)
-        setChecked(self, v)
-        Paint(v and true or false)
-    end
-    Paint(false)
-    b:SetScript("OnClick", function(self)
-        local v = self:GetChecked() and true or false
-        Paint(v)
-        onClick(v)
-    end)
-    return b
-end
-
-local function BuildTable(parent)
-    local R = ns.VendorRules
-    local C = ns.PresetColumn
-    local t = CreateFrame("Frame", nil, parent)
-    t:SetAllPoints(parent)
-    t.head = {}
-    t.cells = {}
-    t.rows = {}
-    t.icons = {}
-    for q = 0, 4 do
-        local x = LABEL_W + q * COL_W
-        C.QualityHeader(t, q, x, -104)
-        t.head[q] = C.Check(t, x + 5, -120, function()
-            ToggleColumn(q)
-        end)
-    end
-    for i, id in ipairs(R.ClassIds) do
-        local y = -147 - (i - 1) * ROW_H
-        t.icons[id], t.rows[id] = C.TypeRow(t, id, y, ROW_H, 24, ClassName(id))
-        t.cells[id] = {}
-        for q = 0, 4 do
-            t.cells[id][q] = Cell(t, LABEL_W + q * COL_W, y - 3, function(on)
-                SetMatrixBit(id, q, on)
-            end)
-        end
-    end
-    return t
-end
-
-local function Values()
+function V.values()
     local s = V.Settings()
     return { matrix = Copy(s.matrix), items = Copy(s.items), levels = Copy(s.levels) }
 end
 
-local function Build()
-    local C = ns.PresetColumn
-    local f = C.Window(FRAME_NAME, WIDTH, HEIGHT, ns.L.TB_VENDOR_TITLE, "Interface\\Icons\\INV_Misc_Coin_02")
-    f.col = C.Create(f, { family = "vendor", getValues = Values, onActivate = V.Refresh })
-    C.Place(f.col, f)
-
-    f.swSell = C.Switch(f, 68, -34, function(on)
-        V.SetSell(on)
-        V.Refresh()
-    end)
-    C.SwitchLabel(f.swSell, ns.L.TB_SW_SELL)
-    f.swRepair = C.Switch(f, 157, -34, function(on)
-        V.SetRepair(on)
-        V.Refresh()
-    end)
-    C.SwitchLabel(f.swRepair, ns.L.TB_SW_REPAIR, f.swSell)
-    f.tabs = {}
-    for i, key in ipairs(TAB_KEYS) do
-        local b = C.Tab(f, TAB_W, TAB_H, TAB_X + (i - 1) * (TAB_W + 2), TAB_Y)
-        local t = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        t:SetPoint("CENTER", b, "CENTER", 0, 0)
-        t:SetText(ns.L["TB_TAB_" .. string.upper(key)])
-        b.label = t
-        b:SetScript("OnClick", function()
-            Db().vendorTab = key
-            V.Refresh()
-        end)
-        f.tabs[key] = b
-    end
-
-    local area = CreateFrame("Frame", nil, f)
-    area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -98)
-    area:SetSize(352, 277)
-    f.area = area
-    f.tbl = BuildTable(f)
-
-    f.merchant = IconButton(f, ICON_MERCHANT, "TB_TIP_MERCHANT", function()
-        EbonAPI.Actions.OpenToolbeltMerchant()
-    end)
-    f.merchant:SetPoint("TOPLEFT", f, "TOPLEFT", 402, -61)
-    f.repair = IconButton(f, ICON_REPAIR, "TB_TIP_REPAIR", function()
-        EbonAPI.Actions.RepairToolbelt()
-    end)
-    f.repair:SetPoint("TOPLEFT", f, "TOPLEFT", 364, -61)
-    f.sell = IconButton(f, ICON_SELL, "TB_TIP_SELL", V.SellNow)
-    f.sell:SetPoint("TOPLEFT", f, "TOPLEFT", 326, -61)
-
-    f.coin = {}
-    local anchor = nil
-    for _, k in ipairs({ "copper", "silver", "gold" }) do
+local function AddCoins(f)
+    f.coins = {}
+    local previous
+    for i, name in ipairs(COINS) do
         local icon = f:CreateTexture(nil, "ARTWORK")
         icon:SetSize(16, 16)
-        icon:SetTexture("Interface\\MoneyFrame\\UI-" .. (k == "copper" and "Copper" or k == "silver" and "Silver" or "Gold") .. "Icon")
-        local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        fs:SetJustifyH("RIGHT")
-        if anchor then
-            icon:SetPoint("RIGHT", anchor, "LEFT", -8, 0)
-        else
-            icon:SetPoint("RIGHT", f, "TOPLEFT", 322, -77)
-        end
-        fs:SetPoint("RIGHT", icon, "LEFT", -3, 0)
-        anchor = fs
-        f.coin[k] = { icon = icon, text = fs }
+        icon:SetTexture("Interface\\MoneyFrame\\UI-" .. name .. "Icon")
+        if previous then icon:SetPoint("RIGHT", previous, "LEFT", -8, 0) end
+        local text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        text:SetPoint("RIGHT", icon, "LEFT", -3, 0)
+        previous = text
+        f.coins[i] = { icon = icon, text = text }
     end
+end
+
+local function SetCoins(f, copper)
+    for i, coin in ipairs(f.coins) do
+        local unit = 100 ^ (i - 1)
+        local amount = math.floor(copper / unit)
+        coin.text:SetText(tostring(i == #COINS and amount or amount % 100))
+        if i == 1 or copper >= unit then
+            coin.icon:Show()
+            coin.text:Show()
+        else
+            coin.icon:Hide()
+            coin.text:Hide()
+        end
+    end
+end
+
+local function EditField(field, change)
+    local value = Copy(V.Settings()[field])
+    change(value)
+    Save(field, value)
+end
+
+local VIEWS = {
+    item = function(area)
+        return ns.VendorBag.Create(area, {
+            setItem = function(itemID, on)
+                EditField("items", function(items) items[itemID] = on or nil end)
+            end,
+            clearType = function(itemIDs)
+                EditField("items", function(items)
+                    for _, itemID in ipairs(itemIDs) do items[itemID] = nil end
+                end)
+            end,
+        })
+    end,
+    level = function(area)
+        return ns.VendorLevel.Create(area, {
+            setLevel = function(key, n)
+                EditField("levels", function(levels) levels[key] = n > 0 and n or nil end)
+            end,
+        })
+    end,
+}
+
+function V.build(f)
+    f.sell = C.Switch(f, ns.L.TB_SW_SELL, nil, function(on)
+        SetSell(on)
+        V:Refresh()
+    end)
+    f.repair = C.Switch(f, ns.L.TB_SW_REPAIR, f.sell, function(on)
+        EbonAPI.Actions.SetToolbeltAutomation({ repair = on })
+        V:Refresh()
+    end)
+
+    f.tabs = {}
+    for i, key in ipairs(TAB_KEYS) do
+        local tab = C.Tab(f, TAB_W, 22, function()
+            ns.Db().vendorTab = key
+            V:Refresh()
+        end)
+        if i > 1 then tab:SetPoint("LEFT", f.tabs[TAB_KEYS[i - 1]], "RIGHT", 2, 0) end
+        tab.label = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        tab.label:SetPoint("CENTER", tab, "CENTER", 0, 0)
+        tab.label:SetText(ns.L["TB_TAB_" .. string.upper(key)])
+        C.Fit(tab.label, TAB_W - 4)
+        f.tabs[key] = tab
+    end
+
+    f.area = CreateFrame("Frame", nil, f)
+    f.views = {}
+    f.table = T.Create(f, {
+        ids = R.ClassIds, rowY = 147, rowH = 28, icon = 24, headY = 119, headH = 26, cellH = 22, check = 18,
+        rowTip = function(id) return ClickText({ id }, 0, 4) end,
+        onRow = function(id) Flip({ id }, 0, 4) end,
+        headTip = function(q) return ClickText(R.ClassIds, q, q) end,
+        onHead = function(q) Flip(R.ClassIds, q, q) end,
+        onCell = function(id, q) Flip({ id }, q, q) end,
+    })
+
+    f.sellNow = IconButton(f, ICON_SELL, 134, "TB_TIP_SELL", V.SellNow)
+    f.repairNow = IconButton(f, ICON_REPAIR, 96, "TB_TIP_REPAIR", function()
+        EbonAPI.Actions.RepairToolbelt()
+    end)
+    IconButton(f, ICON_MERCHANT, 58, "TB_TIP_MERCHANT", function()
+        EbonAPI.Actions.OpenToolbeltMerchant()
+    end)
+    AddCoins(f)
 
     local soon = CreateFrame("Frame")
     soon:Hide()
     soon:SetScript("OnUpdate", function(self)
         self:Hide()
-        V.Refresh()
+        V:Refresh()
     end)
-    f.soon = soon
-
-    f:SetScript("OnEvent", function()
-        if f:IsShown() then soon:Show() end
-    end)
-    f:SetScript("OnShow", function(self)
-        self:RegisterEvent("BAG_UPDATE")
-    end)
-    f:SetScript("OnHide", function(self)
+    f:SetScript("OnEvent", function() soon:Show() end)
+    f:HookScript("OnShow", function(self) self:RegisterEvent("BAG_UPDATE") end)
+    f:HookScript("OnHide", function(self)
         self:UnregisterEvent("BAG_UPDATE")
         soon:Hide()
     end)
-
-    return f
 end
 
-local function EnsureView()
-    if view then return view end
-    view = ns.VendorBag.Create(frame.area, {
-        setItem = function(itemID, on)
-            local items = Copy(V.Settings().items)
-            items[itemID] = on and true or nil
-            V.Save("items", items)
-        end,
-        clearType = function(_, itemIDs)
-            local items = Copy(V.Settings().items)
-            for _, itemID in ipairs(itemIDs) do
-                items[itemID] = nil
-            end
-            V.Save("items", items)
-        end,
-    })
-    return view
+function V.layout(f, shift)
+    local wide = shift == 0 and f.sell.label:GetStringWidth() + f.repair.label:GetStringWidth() <= SWITCH_TEXT
+    local first = f.tabs[TAB_KEYS[1]]
+    first:ClearAllPoints()
+    f.coins[1].icon:ClearAllPoints()
+    f.area:ClearAllPoints()
+    if wide then
+        first:SetPoint("TOPLEFT", f, "TOPLEFT", TAB_X, -31)
+        f.coins[1].icon:SetPoint("RIGHT", f, "TOPRIGHT", -138, -77)
+        f.area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -98)
+        f.area:SetSize(352, 277)
+    else
+        first:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -66)
+        f.coins[1].icon:SetPoint("RIGHT", f, "TOPRIGHT", -26, -106)
+        f.area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -115)
+        f.area:SetSize(352 + shift, 270)
+    end
 end
 
-local function EnsureLevel()
-    if levelView then return levelView end
-    levelView = ns.VendorLevel.Create(frame.area, {
-        setLevel = function(key, n)
-            local levels = Copy(V.Settings().levels)
-            levels[key] = n > 0 and n or nil
-            V.Save("levels", levels)
-        end,
-    })
-    return levelView
-end
-
-function V.Refresh()
-    if not frame or not frame:IsShown() then return end
-    local R = ns.VendorRules
+function V.refresh(f)
     local s = V.Settings()
     local bag = EbonAPI.Toolbelt.BagItems()
     local _, count, copper = R.Compute(bag, s)
-
     local auto = EbonAPI.Toolbelt.GetAutomation()
-    frame.swSell:SetChecked(Db().vendorSell and true or false)
-    frame.swRepair:SetChecked(auto and auto.repair and true or false)
-    local tab = Db().vendorTab
-    if tab ~= "item" and tab ~= "level" then tab = "type" end
-    for key, b in pairs(frame.tabs) do
-        ns.PresetColumn.TabLook(b, key == tab)
-        if key == tab then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(0.6, 0.6, 0.6) end
+    local durability = EbonAPI.Toolbelt.Durability()
+    local current = ns.Db().vendorTab or "type"
+
+    f.sell:SetChecked(ns.Db().vendorSell)
+    f.repair:SetChecked(auto and auto.repair)
+    f.sellNow.count:SetText(tostring(count))
+    f.repairNow.count:SetText(durability and tostring(math.floor(durability + 0.5)) or "")
+    SetCoins(f, copper)
+
+    for key, tab in pairs(f.tabs) do
+        local shade = key == current and 1 or 0.6
+        C.TabLook(tab, key == current)
+        tab.label:SetTextColor(shade, shade, shade)
+    end
+    for key, view in pairs(f.views) do
+        if key ~= current then view.frame:Hide() end
     end
 
-    local total = copper or 0
-    local parts = { gold = math.floor(total / 10000), silver = math.floor(total / 100) % 100, copper = total % 100 }
-    for k, c in pairs(frame.coin) do
-        c.text:SetText(tostring(parts[k]))
-        local show = k == "copper" or (k == "silver" and total >= 100) or (k == "gold" and total >= 10000)
-        if show then c.icon:Show() c.text:Show() else c.icon:Hide() c.text:Hide() end
-    end
-    frame.sell.count:SetText(tostring(count or 0))
-    local pct = EbonAPI.Toolbelt.Durability()
-    frame.repair.count:SetText(pct and tostring(math.floor(pct + 0.5)) or "")
-
-    if tab ~= "item" and view then view:Hide() end
-    if tab ~= "level" and levelView then levelView:Hide() end
-    if tab ~= "type" then frame.tbl:Hide() end
-    if tab == "item" then
-        local v = EnsureView()
-        v:Show()
-        v:Refresh(bag, s)
-    elseif tab == "level" then
-        local v = EnsureLevel()
-        v:Show()
-        v:Refresh(s)
-    else
-        frame.tbl:Show()
-        for q = 0, 4 do
-            local all = true
-            for _, id in ipairs(R.ClassIds) do
-                local on = R.Has(s.matrix[id], q)
-                frame.tbl.cells[id][q]:SetChecked(on)
-                if not on then all = false end
-            end
-            frame.tbl.head[q]:SetChecked(all)
-        end
+    if current == "type" then
+        f.table.frame:Show()
         for _, id in ipairs(R.ClassIds) do
-            local any = false
+            f.table:SetRow(id, (s.matrix[id] or 0) > 0)
             for q = 0, 4 do
-                if R.Has(s.matrix[id], q) then any = true end
+                f.table:SetCell(id, q, R.Has(s.matrix[id], q) and T.LOOT or T.LEAVE)
             end
-            local icon = frame.tbl.icons[id]
-            if icon.SetDesaturated then icon:SetDesaturated(not any) end
         end
-    end
-    frame.col:Refresh()
-end
-
-local function Show()
-    if not frame then frame = Build() end
-    ns.PresetColumn.Show(frame)
-    V.Refresh()
-end
-
-local function Decide(owned)
-    if owned == true then
-        Show()
-    elseif owned == false then
-        Say(ns.L.TB_ERR_NOT_OWNED)
-    end
-end
-
-function V.Open()
-    if not ns.Present() then
-        Say(ns.L.TB_ERR_NO_PE)
         return
     end
-    local owned = EbonAPI.Toolbelt.Owned("vendor")
-    if owned == nil then
-        if not subscribed then
-            subscribed = true
-            EbonAPI.Decoders.subscribe(1270, function()
-                local o = EbonAPI.Toolbelt.Owned("vendor")
-                if pending and o ~= nil then
-                    pending = false
-                    Decide(o)
-                elseif frame and frame:IsShown() then
-                    V.Refresh()
-                end
-            end)
-        end
-        pending = true
-        EbonAPI.Actions.RequestToolbeltState()
-        Say(ns.L.TB_PENDING)
-        return
-    end
-    Decide(owned)
-end
-
-function V.Close()
-    if frame then HideUIPanel(frame) end
-end
-
-function V.IsShown()
-    return frame ~= nil and frame:IsShown() and true or false
+    f.table.frame:Hide()
+    f.views[current] = f.views[current] or VIEWS[current](f.area)
+    f.views[current].frame:Show()
+    f.views[current]:Refresh(bag, s)
 end

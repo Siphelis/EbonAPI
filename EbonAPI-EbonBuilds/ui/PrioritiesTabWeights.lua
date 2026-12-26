@@ -72,7 +72,7 @@ local function textNoEcho() return tx("prio.panel.noecho") end
 local function textHeader()
     local build = State.Build()
     if not build then return "" end
-    local classToken, specToken = build.class, build.spec
+    local classToken, specToken = build.class, build.spec or ns.Spec()
     local data = EbonAPI.ClientData
     local card = classToken and data and data.Class and data.Class(classToken)
     local specCard = classToken and data and data.Spec and data.Spec(classToken, specToken)

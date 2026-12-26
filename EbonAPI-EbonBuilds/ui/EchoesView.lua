@@ -4,15 +4,18 @@ local EchoesView = {}
 ns.EchoesView = EchoesView
 
 local PAD = 3
+local GLYPH_SHARE = 0.8
+local FOOT_GAP, DUO_GAP = 8, 27
 local SOLID = ns.K.SOLID
+local WIDTH = ns.FilterColumn.WIDTH
 
-local view
+local view, foot
 local header
 local title
-local button
-local reset
-local auto
+local activator
 local dirty
+local opened
+local panels, order = {}, {}
 
 local function placeButton(object, shown, offset)
     if not shown then
@@ -29,8 +32,12 @@ local function refreshHeader()
     local Rail = ns.Rail
     local offset = PAD
     local inactive = Rail.CanActivate()
-    offset = placeButton(button, inactive, offset)
-    offset = placeButton(reset, not inactive, offset)
+    offset = placeButton(activator, inactive, offset)
+    for i = #order, 1, -1 do
+        local panel = order[i]
+        offset = placeButton(panel.button, not (panel.active and inactive), offset)
+        panel.button:SetSelected(opened == panel)
+    end
     title:SetContent(Rail.DisplayedName() or "", header:GetWidth() - offset - PAD * 2, "medium")
 end
 
@@ -42,21 +49,36 @@ local function activate()
     ns.Rail.Activate()
 end
 
-local function openReset()
-    ns.Rail.OpenReset()
-end
-
 local function activateTip(add)
     add(ns.L.RAIL_ACTIVATE, "text")
 end
 
-local function border(anchor, relative, offset)
-    local texture = header:CreateTexture(nil, "ARTWORK")
+local update
+
+function EchoesView.Line(parent, anchor, relative, offset)
+    local texture = parent:CreateTexture(nil, "ARTWORK")
     texture:SetTexture(SOLID)
     EbonAPI.Bricks.paint(texture, "SetVertexColor", "border")
     texture:SetHeight(1)
     texture:SetPoint("BOTTOMLEFT", anchor, relative .. "LEFT", 0, offset)
     texture:SetPoint("BOTTOMRIGHT", anchor, relative .. "RIGHT", 0, offset)
+end
+
+local function newButton(icon, onClick, tip)
+    local side = ns.Shell.HeaderButton()
+    local button = EbonAPI.Bricks.create("tab", header)
+    button:EnableMouse(false)
+    button:SetWidth(side)
+    button:SetHeight(side)
+    ns.Widgets.Picture(button, { icon = ns.K.MEDIA .. icon, size = side * GLYPH_SHARE, onClick = onClick }, tip)
+        :SetPoint("CENTER", button, "CENTER", 0, 0)
+    return button
+end
+
+local function newPanelButton(panel)
+    return newButton(panel.icon, function()
+        EchoesView.Open(opened ~= panel and panel.name or nil)
+    end, ns.Widgets.Hint(panel.title, panel.tip))
 end
 
 local function buildHeader(parent)
@@ -70,26 +92,14 @@ local function buildHeader(parent)
     title = ns.api:Create("text", header, { width = 80, size = "medium", color = "heading" })
     title:SetPoint("LEFT", header, "LEFT", PAD, 0)
 
-    button = ns.Widgets.Kit("button", header, {
-        glyph = "check", width = Shell.HeaderButton(), height = Shell.HeaderButton(),
-        onClick = activate,
-    })
-    button:SetPoint("RIGHT", header, "RIGHT", -PAD, 0)
-    ns.Widgets.Tip(button, activateTip, "ANCHOR_TOP")
+    activator = newButton("Activate", activate, activateTip)
+    for i = 1, #order do order[i].button = newPanelButton(order[i]) end
 
-    reset = ns.api:Create("icon", header, {
-        icon = ns.Rail.ResetIcon(),
-        size = Shell.HeaderButton(),
-        key = "RESET_TIP_TITLE",
-        tipKey = "RESET_TIP_TEXT",
-        onClick = openReset,
-    })
-
-    border(header, "BOTTOM", 0)
-    border(inset, "TOP", Shell.RowGap())
+    EchoesView.Line(header, header, "BOTTOM", 0)
+    EchoesView.Line(header, inset, "TOP", Shell.RowGap())
 
     header:SetScript("OnShow", refreshHeader)
-    dirty = ns.Painter("EchoesView", headerShown, refreshHeader)
+    dirty = ns.Painter("EchoesView", headerShown, update)
     ns.Watch("rail", dirty)
 end
 
@@ -98,16 +108,84 @@ local function build(parent)
     view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints(parent)
     ns.EchoesFilters.Create(view)
+    foot = ns.AutomationSwitch.Foot(view)
     buildHeader(view)
-    auto = ns.AutomationSwitch.Create(view)
     return view
+end
+
+function EchoesView.Back()
+    EchoesView.Open(nil)
+end
+
+function EchoesView.Duo(side, first, firstTip, second, secondTip)
+    local duo = ns.api:Create("bar", side, { spacing = DUO_GAP })
+    first.size = ns.Shell.HeaderButton() * GLYPH_SHARE
+    second.size = first.size
+    ns.Widgets.Picture(duo, first, firstTip)
+    ns.Widgets.Picture(duo, second, secondTip)
+    return duo
+end
+
+local buildPanel = ns.Lowered(function(panel)
+    local main = CreateFrame("Frame", nil, view)
+    ns.Shell.PlacePanel(main)
+    local side = CreateFrame("Frame", nil, view)
+    side:SetWidth(WIDTH)
+    side:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
+    side:SetPoint("BOTTOM", foot, "TOP", 0, FOOT_GAP)
+    EchoesView.Line(main, main, "TOP", -ns.Shell.HeaderHeight())
+    panel.main, panel.side = main, side
+    panel.build(main, side)
+end)
+
+function EchoesView.Register(name, panel)
+    panel.name = name
+    panels[name] = panel
+    order[#order + 1] = panel
+end
+
+function EchoesView.Shown(name)
+    return opened == panels[name] and opened.main:IsVisible()
+end
+
+local function display()
+    if opened and not opened.main then buildPanel(opened) end
+    for i = 1, #order do
+        local panel = order[i]
+        if panel.main then
+            if panel == opened then
+                panel.main:Show()
+                panel.side:Show()
+            else
+                panel.main:Hide()
+                panel.side:Hide()
+            end
+        end
+    end
+    ns.EchoesFilters.SetShown(opened == nil)
+    ns.Journal.Catalog(opened == nil)
+end
+
+function EchoesView.Open(name)
+    if not header then return end
+    ns.Reset.Close()
+    opened = panels[name]
+    display()
+    if opened then opened.open() end
+    refreshHeader()
+end
+
+function update()
+    if opened and opened.active and ns.Rail.CanActivate() then opened = nil end
+    display()
+    if opened then opened.refresh() end
+    refreshHeader()
 end
 
 local function refresh()
     if not view then return end
     ns.EchoesFilters.Refresh()
-    ns.Shell.PlaceOnTabs(auto)
-    if header then refreshHeader() end
+    if header then update() end
 end
 
 ns.Shell.Register("echoes", {

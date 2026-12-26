@@ -51,12 +51,27 @@ local function importCharacter(store, legacy)
     return true
 end
 
-local function importAutomation(store)
-    local char = store.char
-    local build = store.account.builds[char.activeBuildId or ""]
-    if build and build.automationEnabled == false then char.automation = false end
-    return true
+local function importFlag(key, former)
+    return function(store)
+        local char = store.char
+        local build = store.account.builds[char.activeBuildId or ""]
+        if build and former(build) == false then char[key] = false end
+        return true
+    end
 end
+
+local function formerAutomation(build)
+    return build.automationEnabled
+end
+
+local function formerSouvenirs(build)
+    local settings = build.settings
+    if type(settings) ~= "table" then return nil end
+    return settings.manageSouvenirs
+end
+
+local importAutomation = importFlag("automation", formerAutomation)
+local importSouvenirs = importFlag("souvenirs", formerSouvenirs)
 
 local function releaseThresholds(store)
     for _, build in pairs(store.account.builds) do
@@ -81,6 +96,7 @@ ns.Start("Legacy", function()
     ns.db:MigrateOnce("legacy-account", EbonAPIEbonBuildsDB, importAccount)
     ns.db:MigrateOncePerCharacter("legacy-character", EbonAPIEbonBuildsCharDB, importCharacter)
     ns.db:MigrateOncePerCharacter("automation-character", nil, importAutomation)
+    ns.db:MigrateOncePerCharacter("souvenirs-character", nil, importSouvenirs)
     ns.db:MigrateOnce("star-thresholds", nil, releaseThresholds)
     release("EbonAPIEbonBuildsDB", "EbonBuildsDB", "legacy-account")
     release("EbonAPIEbonBuildsCharDB", "EbonBuildsCharDB", "legacy-character", true)

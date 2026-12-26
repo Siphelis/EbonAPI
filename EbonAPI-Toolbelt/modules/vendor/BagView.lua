@@ -2,7 +2,7 @@ local _, ns = ...
 
 local B = {}
 
-local R = ns.VendorRules
+local R, C, T = ns.VendorRules, ns.PresetColumn, ns.Table
 
 local ICON = 36
 local GAP = 2
@@ -13,9 +13,9 @@ local TAB_W = 30
 local TAB_H = 28
 local TAB_ICON = 26
 local TAB_STEP = 30
-local TAB_X = 332
-local TAB_Y = 6
-local SCROLL_W = 318
+local TAB_TOP = 271
+local TAB_RIGHT = 20
+local SCROLL_RIGHT = 34
 local BAR_W = 3
 local BAG_TEXTURE = "Interface\\Icons\\INV_Misc_Bag_10"
 local NEUTRAL = "Interface\\Buttons\\WHITE8X8"
@@ -90,16 +90,15 @@ function B.Create(parent, opts)
     local scroll = CreateFrame("ScrollFrame", nil, frame)
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     scroll:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    scroll:SetWidth(SCROLL_W)
     scroll:EnableMouseWheel(true)
 
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(SCROLL_W, 1)
+    content:SetHeight(1)
     scroll:SetScrollChild(content)
 
     local track = CreateFrame("Frame", nil, frame)
-    track:SetPoint("TOPLEFT", frame, "TOPLEFT", SCROLL_W + 6, 0)
-    track:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", SCROLL_W + 6, 0)
+    track:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6 - SCROLL_RIGHT, 0)
+    track:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", 6 - SCROLL_RIGHT, 0)
     track:SetWidth(BAR_W)
     local trackTex = track:CreateTexture(nil, "BACKGROUND")
     trackTex:SetAllPoints(track)
@@ -168,7 +167,7 @@ function B.Create(parent, opts)
     clearButton:Hide()
     clearButton:SetScript("OnClick", function()
         if type(current) == "number" and opts.clearType then
-            opts.clearType(current, typeItems(current, lastSettings or {}))
+            opts.clearType(typeItems(current, lastSettings or {}))
         end
     end)
 
@@ -268,10 +267,9 @@ function B.Create(parent, opts)
     end
 
     local function columns()
-        local w = content:GetWidth()
-        if not w or w < ICON then
-            w = 320
-        end
+        local w = parent:GetWidth() - SCROLL_RIGHT
+        scroll:SetWidth(w)
+        content:SetWidth(w)
         return math.max(1, math.floor((w - GRID_X + GAP) / STEP))
     end
 
@@ -313,7 +311,7 @@ function B.Create(parent, opts)
                 titleIndex = titleIndex + 1
                 t:ClearAllPoints()
                 t:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-                t:SetText(EbonAPI.L["ITEM_QUALITY_" .. quality])
+                t:SetText(T.QualityName(quality))
                 local qr, qg, qb = 0.8, 0.8, 0.8
                 if GetItemQualityColor then
                     qr, qg, qb = GetItemQualityColor(quality)
@@ -361,40 +359,13 @@ function B.Create(parent, opts)
 
     local function refreshTabs()
         for key, btn in pairs(tabs) do
-            ns.PresetColumn.TabLook(btn, key == current)
-            if btn.icon then
-                setGray(btn.icon, key ~= current)
-            end
+            C.TabLook(btn, key == current)
+            setGray(btn.icon, key ~= current)
         end
     end
 
     local function makeTab(key, index)
-        local btn = ns.PresetColumn.Tab(frame, TAB_W, TAB_H, TAB_X, -(TAB_Y + (index - 1) * TAB_STEP))
-        if key == BAG_TAB then
-            local tex = btn:CreateTexture(nil, "ARTWORK")
-            tex:SetSize(TAB_ICON, TAB_ICON)
-            tex:SetPoint("CENTER", btn, "CENTER", 0, 0)
-            tex:SetTexture(BAG_TEXTURE)
-            btn.icon = tex
-        else
-            local tex = btn:CreateTexture(nil, "ARTWORK")
-            tex:SetSize(TAB_ICON, TAB_ICON)
-            tex:SetPoint("CENTER", btn, "CENTER", 0, 0)
-            tex:SetTexture(ns.PresetColumn.CLASS_ICON[key])
-            btn.icon = tex
-        end
-        EbonAPI.Tip.bind(btn, {
-            anchor = "ANCHOR_LEFT",
-            key = function()
-                if key ~= BAG_TAB then
-                    return typeName(key)
-                end
-            end,
-            fill = function(_, tip)
-                tip:SetText(typeName(key))
-            end,
-        })
-        btn:SetScript("OnClick", function()
+        local btn = C.Tab(frame, TAB_W, TAB_H, function()
             if current ~= key then
                 scroll:SetVerticalScroll(0)
             end
@@ -404,6 +375,14 @@ function B.Create(parent, opts)
                 view:Refresh(lastBag, lastSettings)
             end
         end)
+        btn:SetPoint("TOPLEFT", frame, "BOTTOMRIGHT", -TAB_RIGHT, TAB_TOP - (index - 1) * TAB_STEP)
+        btn.icon = btn:CreateTexture(nil, "ARTWORK")
+        btn.icon:SetSize(TAB_ICON, TAB_ICON)
+        btn.icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
+        btn.icon:SetTexture(key == BAG_TAB and BAG_TEXTURE or T.CLASS_ICON[key])
+        C.Tip(btn, function()
+            return key ~= BAG_TAB and typeName(key) or nil
+        end, "ANCHOR_LEFT")
         tabs[key] = btn
     end
 
@@ -416,26 +395,12 @@ function B.Create(parent, opts)
     function view:Refresh(bag, settings)
         lastBag = bag or {}
         lastSettings = settings or {}
-        for classID, btn in pairs(tabs) do
-            if btn.label then
-                btn.label:SetText(typeName(classID))
-            end
-        end
-        clearButton:SetText(ns.L.TB_CLEAR_TYPE)
         local byItem, order = aggregate(lastBag)
         if current == BAG_TAB then
             drawBag(order, lastSettings)
         else
             drawType(current, byItem, lastSettings)
         end
-    end
-
-    function view:Show()
-        frame:Show()
-    end
-
-    function view:Hide()
-        frame:Hide()
     end
 
     return view

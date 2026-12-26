@@ -15,8 +15,6 @@ ns.HuntWindow = HuntWindow
 
 ns.api:DB({ character = { huntCompact = false } })
 
-local ORB_ICON = "Interface\\Icons\\INV_Enchant_VoidSphere"
-local ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 local FALLBACK_ICON = ns.K.UNKNOWN_ICON
 local RULE_TEXTURE = ns.K.SOLID
 local PAD = 18
@@ -46,12 +44,6 @@ local drawList = {}
 local buildList, buildPool, buildCount = {}, {}, 0
 local lockedSet, seenSet = {}, {}
 
-local function skip() end
-
-local function number(n)
-    return EbonAPI.Format.number(n)
-end
-
 local function modeOf(st)
     if st.active then return "running" end
     if st.endReason then return "ended" end
@@ -73,17 +65,13 @@ local function statusText()
     return Hunt.Blocked() or L.HUNT_STATE_READY_BODY
 end
 
-local function orbText(n)
-    return format(n == 1 and L.HUNT_ORB_ONE or L.HUNT_ORB_MANY, number(n))
-end
-
 local function bigText()
     local remaining = Hunt.Remaining()
-    return format(remaining == 1 and L.HUNT_SPEND_ONE or L.HUNT_SPEND_MANY, number(remaining))
+    return format(remaining == 1 and L.HUNT_SPEND_ONE or L.HUNT_SPEND_MANY, EbonAPI.Format.number(remaining))
 end
 
 local function bigTextCompact()
-    return orbText(Hunt.Remaining())
+    return ns.Widgets.OrbText(Hunt.Remaining())
 end
 
 local function orbsText()
@@ -100,7 +88,7 @@ local function drawsLine()
     else
         text = one and L.HUNT_DRAWS_ONE or L.HUNT_DRAWS_MANY
     end
-    return format(text, planned, orbText(Hunt.Cost()))
+    return format(text, planned, ns.Widgets.OrbText(Hunt.Cost()))
 end
 
 local function buttonText()
@@ -154,15 +142,6 @@ local function slot(list, i)
     return entry
 end
 
-local function newEchoTile(parent, spec)
-    local tile = ns.Widgets.Kit("echoTile", parent, spec)
-    tile:SetWidth(spec.width)
-    tile:SetHeight(spec.width)
-    tile.SetWidth = skip
-    tile.SetHeight = skip
-    return tile
-end
-
 local function onEntryClick(self, mouse)
     if mouse == "RightButton" and self._row and not Hunt.State().active then
         ns.HuntButtons.OpenFloorMenu(self._row)
@@ -172,7 +151,7 @@ end
 local function newEntry(row, wanted)
     local cfg = view.cfg
     local tile
-    tile = newEchoTile(row, {
+    tile = ns.Widgets.EchoTile(row, {
         icon = FALLBACK_ICON,
         width = cfg.side,
         size = cfg.side - cfg.margin,
@@ -299,7 +278,7 @@ end
 
 local function newBuildTile()
     local tile
-    tile = newEchoTile(view.parts.buildGrid, {
+    tile = ns.Widgets.EchoTile(view.parts.buildGrid, {
         icon = FALLBACK_ICON,
         width = view.cfg.buildSide,
         size = view.cfg.buildSide - view.cfg.buildMargin,
@@ -393,7 +372,7 @@ local function buildBalance(parts, parent, width)
     parts.before = kit("text", parts.balance, { text = reserveText, color = "muted", width = 56 })
     parts.before:SetPoint("LEFT", parts.balance, "LEFT", 0, 0)
     view.arrow = parts.balance:CreateTexture(nil, "OVERLAY")
-    view.arrow:SetTexture(ARROW_ICON)
+    view.arrow:SetTexture(ns.K.ARROW_ICON)
     view.arrow:SetWidth(ARROW_SIZE)
     view.arrow:SetHeight(ARROW_SIZE)
     parts.after = kit("text", parts.balance, { text = afterText, color = "muted", width = 56 })
@@ -487,7 +466,7 @@ local function buildLayout(compact)
     parts.wanted = kit("bar", left, { layout = "FLOW", width = inner, spacing = ENTRY_GAP })
     parts.rule1 = rule(left, inner)
     parts.budget = kit("bar", left, { layout = "HORIZONTAL", width = inner })
-    kit("icon", parts.budget, { icon = ORB_ICON, width = ORB_SIZE, size = ORB_SIZE })
+    kit("icon", parts.budget, { icon = ns.K.ORB_ICON, width = ORB_SIZE, size = ORB_SIZE })
     local lines = kit("bar", parts.budget, { layout = "VERTICAL", width = textWidth, spacing = 0 })
     parts.big = kit("text", lines, { text = bigText, size = "large", color = "heading", width = textWidth })
     buildBalance(parts, lines, textWidth)

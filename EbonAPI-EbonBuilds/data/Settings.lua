@@ -78,12 +78,24 @@ function Settings.AutomationOn()
     return ns.db.char.automation
 end
 
-function Settings.SetAutomation(value)
+local function setCharacterFlag(key, value)
     local char = ns.db.char
     local wanted = value and true or false
-    if char.automation == wanted then return end
-    char.automation = wanted
-    ns.Changed("settings", "automation")
+    if char[key] == wanted then return end
+    char[key] = wanted
+    ns.Changed("settings", key)
+end
+
+function Settings.SetAutomation(value)
+    setCharacterFlag("automation", value)
+end
+
+function Settings.SouvenirsOn()
+    return ns.db.char.souvenirs
+end
+
+function Settings.SetSouvenirs(value)
+    setCharacterFlag("souvenirs", value)
 end
 
 function Settings.ToggleScoreSource(build)

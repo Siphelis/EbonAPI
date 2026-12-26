@@ -6,11 +6,14 @@ local Affixes, Bus = EbonAPI.Affixes, EbonAPI.Bus
 local type, tonumber, gsub, pcall = type, tonumber, string.gsub, pcall
 local sub, match, format = string.sub, string.match, string.format
 
-local MIN_ENCHANT, CHANGE_ID, CHANGE_DELAY, OPCODE_LEARNED = 10000, "affixes-changed", 0.2, 513
+local MIN_ENCHANT, MIN_QUALITY = 10000, 3
+local CHANGE_ID, CHANGE_DELAY, APPLIED_DELAY = "affixes-changed", 0.2, 0.5
+local OPCODE_APPLIED, OPCODE_LEARNED = 512, 513
 local ENCHANT_FIELD = "^[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]*)"
 
 local learnedReceived, learnedSpells, learnedFamilies, linePrefixes = false, nil, {}, {}
 local bagLinks, bagCount = {}, nil
+local NO_AFFIX = {}
 
 local function database()
   local pe = _G.ProjectEbonhold
@@ -40,12 +43,14 @@ local function resolve(index, key)
   return { familyId = ref.familyId, rank = ref.rank, family = family, entry = family.ranks and family.ranks[ref.rank] }
 end
 
+local function propertyOf(link)
+  return type(link) == "string" and tonumber(match(link, ENCHANT_FIELD)) or 0
+end
+
 local function enchantOf(link)
-  if type(link) ~= "string" then return nil end
+  local enchantId = propertyOf(link)
 
-  local enchantId = tonumber(match(link, ENCHANT_FIELD))
-
-  if not enchantId or enchantId < MIN_ENCHANT then return nil end
+  if enchantId < MIN_ENCHANT then return nil end
 
   return enchantId
 end
@@ -208,6 +213,20 @@ function Affixes.AllowedCategories(equipLoc)
   if type(source) == "table" then return source[equipLoc] end
 end
 
+function Affixes.EngraveRules(link)
+  local _, _, quality, _, _, _, _, _, equipLoc = GetItemInfo(link)
+
+  if (quality or 0) < MIN_QUALITY then return nil, "quality" end
+
+  local property = propertyOf(link)
+
+  if property ~= 0 and not reference("byEnchant", property) then return nil, "random" end
+
+  local allowed = Affixes.AllowedCategories(equipLoc)
+
+  return allowed, not allowed and "slot" or nil
+end
+
 function Affixes.GetEquipped()
   local result = {}
 
@@ -223,7 +242,7 @@ function Affixes.GetEquipped()
   return result
 end
 
-function Affixes.GetBagged()
+local function inBags(keep)
   local result = {}
 
   for bag = 0, 4 do
@@ -231,7 +250,8 @@ function Affixes.GetBagged()
       local link = GetContainerItemLink(bag, slot)
       local info = link and describe(link)
 
-      if info then
+      if link and keep(link, info) then
+        info = info or NO_AFFIX
         result[#result + 1] = { bag = bag, slot = slot, itemLink = link, familyId = info.familyId, rank = info.rank, enchantId = info.enchantId, spellId = info.spellId }
       end
     end
@@ -240,7 +260,21 @@ function Affixes.GetBagged()
   return result
 end
 
+local function hasAffix(_, info)
+  return info
+end
+
+function Affixes.GetBagged()
+  return inBags(hasAffix)
+end
+
+function Affixes.GetEngravable()
+  return inBags(Affixes.EngraveRules)
+end
+
 function Affixes.ServerPosition(bag, slot)
+  if not bag then return 255, slot - 1 end
+
   if bag == 0 then return 255, 22 + slot end
 
   return 18 + bag, slot - 1
@@ -439,20 +473,26 @@ local function onLearned(value)
   changed()
 end
 
-local function subscribeLearned()
+local function onApplied(value)
+  if value.ok then Bus.after(CHANGE_ID, APPLIED_DELAY, emitChanged) end
+end
+
+local function subscribe()
   local Decoders = EbonAPI.Decoders
 
   if not (Decoders and Decoders.subscribe) then return false end
+
+  Decoders.subscribe(OPCODE_APPLIED, onApplied)
 
   return Decoders.subscribe(OPCODE_LEARNED, onLearned)
 end
 
 local function retrySubscribe()
-  subscribeLearned()
+  subscribe()
 end
 
 local function onPlayerLogin()
-  if subscribeLearned() then return end
+  if subscribe() then return end
 
   Bus.after("affixes-learned-sub", 1, retrySubscribe)
 end

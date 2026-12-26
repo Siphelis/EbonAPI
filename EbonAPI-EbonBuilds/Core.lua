@@ -12,7 +12,7 @@ ns.db = api:DB({
     account = {
         settings = { evalDelay = 2, toastDuration = 3, huntBudget = 10 },
     },
-    character = { automation = true },
+    character = { automation = true, souvenirs = true },
 })
 
 local L = api:Locale({ enUS = {} })
@@ -22,14 +22,17 @@ local FRAME = 0.01
 
 ns.K = {
     SAVED_SLOTS = 10,
-    LOCKED_SLOTS = 6,
+    LOCKED_SLOTS = EbonAPI.Profile.BUILD_LOCKED,
     SPECS = 3,
-    TOTAL_STACKS = 85,
+    MAX_LEVEL = 80,
     REPLY_DELAY = 5,
     FRAME = FRAME,
     UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark",
     EMPTY_SLOT = "Interface\\Buttons\\UI-EmptySlot",
     SOLID = "Interface\\Buttons\\WHITE8X8",
+    ORB_ICON = "Interface\\Icons\\INV_Enchant_VoidSphere",
+    ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow",
+    MEDIA = "Interface\\AddOns\\" .. folder .. "\\Media\\",
     ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" },
     GOLD = "|cffFFD100",
     RED = "|cffff5555",
@@ -150,18 +153,6 @@ function ns.NormFamily(family)
     local key = data.Family(family)
     if families[key] then return key end
     return nil
-end
-
-function ns.CompleteBuild(echoesText, lockedText)
-    local profile = EbonAPI.Profile
-    if not profile then return false end
-    local ids, stacks, count = profile.DecodeBuild(echoesText)
-    if not ids then return false end
-    local total = 0
-    for i = 1, count do total = total + stacks[i] end
-    if total ~= ns.K.TOTAL_STACKS then return false end
-    local locked, lockedCount = profile.DecodeLocked(lockedText)
-    return locked ~= nil and lockedCount == ns.K.LOCKED_SLOTS
 end
 
 local starters, steps = {}, {}

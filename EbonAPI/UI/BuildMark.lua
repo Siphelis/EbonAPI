@@ -31,7 +31,7 @@ function BuildMark.radius(size, r)
   return r * size / 40
 end
 
-function BuildMark.attach(button, anchor, size)
+function BuildMark.attach(button, anchor, size, ticks, quarters)
   local mark = marks[button]
 
   if not mark then
@@ -53,6 +53,8 @@ function BuildMark.attach(button, anchor, size)
 
   mark.anchor = anchor or button
   mark.size = size or mark.size or 32
+  mark.ticks = ticks
+  mark.quarters = quarters
 
   return mark
 end
@@ -79,14 +81,14 @@ function BuildMark.set(button, selected, active)
     end
 
     mark.engine = provider.build(mark)
-  elseif selected == mark.selected and active == mark.active then
+  elseif selected == mark.selected and active == mark.active and not mark.quarters then
     return true
   end
 
   mark.selected = selected
   mark.active = active
   mark.engine.set(selected, active)
-  relist()
+  relist(mark)
   EbonAPI.LivingPage.wake()
 
   return true

@@ -34,10 +34,11 @@ local MUTE_BASE = 300
 local SLOW_TTL = 900
 local SLOW_MAX = EbonAPI.Pace and EbonAPI.Pace.LIMIT_MAX or 180
 local MUTE_MAX = 1800
-local LEVEL = 3
-local OPS = { beacon = "A", line = "J", reply = "j", packets = "P" }
+local LEVEL = 4
+local OPS = { beacon = "C", line = "M", reply = "m", packets = "T", fine = "t", refs = "r", names = "a", list = "L" }
 local SUFFIX = ";" .. LEVEL
 local PACKETS = Keys.PACKETS
+local WORTH = { EbonBuilds = EbonAPI.Profile.isWorthSharing }
 Share.PREFIX = PREFIX
 Share.TEXT_MAX = TEXT_MAX
 Share.JOIN_DELAY = 2
@@ -47,7 +48,7 @@ Share.DIRECT_BUDGET = DIRECT_BUDGET
 Share.DIRECT_WINDOW = DIRECT_WINDOW
 Share.ANNOUNCE_HOLD = ANNOUNCE_HOLD
 Share.MANUAL_COOLDOWN = 30
-Share.REPLY_MAX = 5
+Share.REPLY_MAX = 16
 Share.ROUND_INTERVAL = ROUND_INTERVAL
 Share.FETCH_TIMEOUT = FETCH_TIMEOUT
 Share.ACK_MAX = ACK_MAX
@@ -78,6 +79,7 @@ local waiting = {}
 local wKey = {}
 local holders, delayed, loads = {}, {}, {}
 local serving, servedTo = {}, {}
+local lists = {}
 local cohort = {}
 local wFirst, wLast = 1, 0
 local recent = {}
@@ -87,7 +89,10 @@ local slow = {}
 local differing = {}
 local asked = {}
 local digits = {}
-local rules = {}
+local rules, bare = {}, {}
+local followed = nil
+local near = {}
+local partner, partnerAt = nil, nil
 local Hooks = {}
 local outbox, outOrder, outCount = {}, {}, 0
 local outAt = nil
@@ -162,6 +167,11 @@ function Share.set(addon, name, state, text)
     changed = true
   end
   return changed
+end
+
+function Share.nextState(previous)
+  local current, last = time(), tonumber(previous)
+  return (last and last >= current) and last + 1 or current
 end
 
 function Share.forget(addon, name)
@@ -311,23 +321,22 @@ function Share.pack()
 end
 end
 
-local function line(budget)
+local function followedItem()
+  return followed and followed .. "=" .. (Keys.part(followed) or "-") or ""
+end
+
+local function line(joined)
   local addons = Keys.addons()
-  local room = budget and budget - len(SUFFIX)
   local out = {}
-  local size = -1
   for i = 1, #addons do
-    local item = addons[i] .. "=" .. Keys.part(addons[i])
-    size = size + len(item) + 1
-    if room and size > room then
-      break
-    end
-    out[i] = item
+    out[i] = addons[i] .. "=" .. Keys.part(addons[i])
+  end
+  if joined then
+    out[#out + 1] = followedItem()
   end
   return concat(out, ",") .. SUFFIX
 end
 
-Share.line = line
 local function throttled(peer, kind)
   local key = peer .. ":" .. kind
   local current = now()
@@ -339,6 +348,7 @@ local function throttled(peer, kind)
   return false
 end
 
+local ready = false
 local tick
 local pump
 local enqueue
@@ -358,7 +368,7 @@ local function announce()
     announceAt = nil
     return false
   end
-  local body = (EbonAPI.Version.line() or "") .. ";" .. Keys.globalDigest() .. SUFFIX
+  local body = (EbonAPI.Version.line() or "") .. ";" .. Keys.globalDigest() .. ";" .. followedItem() .. SUFFIX
   if not Channel.say(NAME, OPS.beacon, body) then
     return false
   end
@@ -380,6 +390,19 @@ local function advance(old, new)
   end
 end
 
+function Share.follow(addon, rule)
+  bare[addon], rules[addon], followed = true, rule, addon
+end
+
+function Share.learn(addon, name, state, sender)
+  local before = Keys.globalDigest()
+  inbound = true
+  Keys.put(addon, name, state)
+  inbound = false
+  advance(before, Keys.globalDigest())
+  EbonAPI:Emit("SHARE_RECEIVED", addon, name, state, sender)
+end
+
 local function release(slot)
   slot.peer = nil
   freeCount = freeCount + 1
@@ -395,6 +418,7 @@ local function close(key)
   loads[slot.peer] = count > 0 and count or nil
   if not loads[slot.peer] then
     lost[slot.peer] = nil
+    ready = true
   end
   if not slot.queued then
     release(slot)
@@ -511,8 +535,8 @@ local function push(field, peer, op, id, body, addon, done)
   end
   return ok
 end
-local function whisperLine(peer, op)
-  return push("lines", peer, op, nil, line()) and true or false
+local function whisperLine(peer, op, joined)
+  return push("lines", peer, op, nil, line(joined)) and true or false
 end
 
 do
@@ -520,6 +544,18 @@ local function escape(text)
   return (string.gsub(text, "[%c|`]", function(char)
     return format("`%02x", string.byte(char))
   end))
+end
+
+local function directBody(key, state, text)
+  return key .. ":" .. state .. ":" .. escape(text)
+end
+
+function Share.fits(addon, name, state, text)
+  state = Keys.check(addon, name, state, 3)
+  if type(text) ~= "string" then
+    error(format('EbonAPI: %s: share "%s": text must be a string, got %s', addon, name, type(text)), 3)
+  end
+  return Channel.fits(NAME, "U", directBody(addon .. "." .. name, state, text))
 end
 
 local function idle()
@@ -554,7 +590,7 @@ local function flushOutbox()
     local held, state = Share.get(addon, name)
     local keep = state ~= nil
     if keep and not blocked then
-      local body = key .. ":" .. state .. ":" .. escape(held or "")
+      local body = directBody(key, state, held or "")
       local op = "U"
       local lines = Channel.packets(NAME, op, body)
       if not lines then
@@ -609,7 +645,8 @@ tick = function()
   for peer, at in pairs(replies) do
     if current >= at then
       replies[peer] = nil
-      whisperLine(peer, OPS.line)
+      whisperLine(peer, OPS.line, near[peer])
+      near[peer] = nil
     end
   end
   for key, fetch in pairs(fetching) do
@@ -693,14 +730,19 @@ end
 do
 local REPLY_MIN = 1
 local REPLY_MAX = Share.REPLY_MAX
+local REPLY_LATER = 8
 
-function Share.hear(sender, digest, level)
+function Share.hear(sender, digest, level, item)
   if not digest then
     return
   end
   remember(sender, digest, level)
-  if digest ~= Keys.globalDigest() and not busy() then
-    replies[sender] = now() + REPLY_MIN + random() * (REPLY_MAX - REPLY_MIN)
+  local addon = item and match(item, "^([%w_]+)=")
+  local same = addon ~= nil and addon == followed
+  near[sender] = same and item ~= followedItem() or nil
+  if (near[sender] or digest ~= Keys.globalDigest()) and not busy() then
+    local later = addon and not same and REPLY_LATER or 0
+    replies[sender] = now() + later + REPLY_MIN + Lib.backoff(REPLY_MAX - REPLY_MIN)
     arm()
   end
 end
@@ -735,16 +777,16 @@ end
 
 do
 local function parseBeacon(body)
-  return match(body, "^([^;]*);([%w%-_]+);(%d+)$")
+  return match(body, "^([^;]*);([%w%-_]+);([%w%-_=]*);(%d+)$")
 end
 
 function Hooks.onChannelLine(sender, body)
-  local versions, digest, level = parseBeacon(body)
+  local versions, digest, item, level = parseBeacon(body)
   if not digest then
     return
   end
   EbonAPI.Version.onBeacon(sender, versions)
-  Share.hear(sender, digest, tonumber(level))
+  Share.hear(sender, digest, tonumber(level), item)
 end
 end
 
@@ -774,31 +816,23 @@ local function parseLine(body)
   return parts
 end
 
-local function compare(theirs)
-  local wanted, any = {}, false
-  local addons = Keys.addons()
-  local mine = {}
-  for i = 1, #addons do
-    local addon = addons[i]
-    mine[addon] = Keys.part(addon)
-    if not theirs[addon] then
-      any = true
-    end
-  end
+local function compare(theirs, joined)
+  local wanted = {}
   for addon, part in pairs(theirs) do
-    if mine[addon] ~= part then
+    if Keys.part(addon) ~= part and (not Keys.isApart(addon) or joined and addon == followed) then
       wanted[#wanted + 1] = addon
-      any = true
     end
   end
   sort(wanted, Hash.before)
-  return wanted, any
+  return wanted
 end
 
 local function digestOf(parts)
   local addons = {}
   for addon in pairs(parts) do
-    addons[#addons + 1] = addon
+    if not Keys.isApart(addon) then
+      addons[#addons + 1] = addon
+    end
   end
   sort(addons, Hash.before)
   for i = 1, #addons do
@@ -859,21 +893,31 @@ local function shareList(peer, addon, part)
   return true
 end
 
+local function claim(peer)
+  local current = now()
+  if partner and partner ~= peer and current - partnerAt < ASK_TTL then
+    return false
+  end
+  partner, partnerAt = peer, current
+  return true
+end
+
 function Hooks.onLineStream(sender, body, _, op)
   local parts = parseLine(body)
+  local joined = followed ~= nil and match("," .. body, "," .. followed .. "=") ~= nil and (op == OPS.reply or claim(sender))
   remember(sender, digestOf(parts), lineLevel(body))
   if op == OPS.line then
     if serveUntil and now() <= serveUntil then
       Channel.say(NAME, "S", "")
     end
     serveUntil = nil
-    whisperLine(sender, OPS.reply)
+    whisperLine(sender, OPS.reply, joined)
   end
-  local addons = compare(parts)
+  local addons = compare(parts, joined)
   local count = 0
   for i = 1, #addons do
     local addon = addons[i]
-    if not shareList(sender, addon, parts[addon]) then
+    if addon == followed or not shareList(sender, addon, parts[addon]) then
       count = count + 1
       addons[count] = addon
     end
@@ -887,7 +931,7 @@ function Hooks.onLineStream(sender, body, _, op)
   end
   if requestPackets(sender, addons, op == OPS.line) then
     for i = 1, count do
-      if not (op == OPS.line and Keys.part(names[i])) then
+      if names[i] ~= followed and not (op == OPS.line and Keys.part(names[i])) then
         askedFor(sender, names[i], parts[names[i]])
       end
     end
@@ -921,26 +965,104 @@ local function streamFits(addon, op, id, body)
   return Queue.fits(addon, Whisper.partCount(PREFIX, op, id, body))
 end
 
-local function sendKeys(peer, addon, names)
-  local count = #names
-  if count == 0 then
+local function clearDiffering()
+  for number in pairs(differing) do
+    differing[number] = nil
+  end
+end
+
+local sendList
+do
+local LIST_BYTES = 3500
+
+local function sendSlice(id)
+  local list = lists[id]
+  local out, size = {}, 0
+  while list.items[list.at] do
+    size = size + len(list.items[list.at]) + 1
+    if size > LIST_BYTES then
+      break
+    end
+    out[#out + 1] = list.items[list.at]
+    list.at = list.at + 1
+  end
+  local body = concat(out, ";")
+  if #out == 0 or not streamFits(list.addon, list.op, list.addon, body)
+      or not push("keys", list.peer, list.op, list.addon, body, list.addon, list.done) then
+    lists[id] = nil
+  end
+end
+
+sendList = function(peer, addon, op, items)
+  if #items == 0 then
     return
   end
-  for i = 1, count do
-    names[i] = names[i] .. "=" .. Keys.get(addon, names[i])
-  end
-  local body = concat(names, ";")
-  if not streamFits(addon, "K", addon, body) then
-    Log.trace("share", nil, "keys deferred", addon)
+  local id = peer .. ":" .. addon .. ":" .. op
+  local list = lists[id]
+  if list then
+    for i = 1, #items do
+      list.items[#list.items + 1] = items[i]
+    end
     return
   end
-  cohortLine(peer, addon)
-  push("keys", peer, "K", addon, body, addon)
+  list = { peer = peer, addon = addon, op = op, items = items, at = 1 }
+  list.done = function(ok)
+    if lists[id] ~= list then
+      return
+    elseif ok then
+      sendSlice(id)
+    else
+      lists[id] = nil
+    end
+  end
+  lists[id] = list
+  if op == OPS.list and not bare[addon] then
+    cohortLine(peer, addon)
+  end
+  sendSlice(id)
+end
 end
 
 do
 local PART = Hash.LENGTH
-local HEX = "0123456789abcdef"
+local REF = Keys.REF
+local FINE = Keys.FINE
+local FINE_PART = 1 + PACKETS * FINE
+local FINE_FROM = 2
+local VOID = string.rep("0", FINE)
+
+local function sendNames(peer, addon, names)
+  for i = 1, #names do
+    names[i] = names[i] .. "=" .. Keys.get(addon, names[i])
+  end
+  sendList(peer, addon, OPS.list, names)
+end
+
+local function group(number, fine)
+  return format(fine and "%02x" or "%x", number)
+end
+
+local function sendRefs(peer, addon, numbers, fine)
+  local names = Keys.namesIn(addon, numbers, fine)
+  local held, items, width = {}, {}, 0
+  for number in pairs(numbers) do
+    held[number] = {}
+  end
+  if not Keys.isApart(addon) then
+    for i = 1, #names do
+      width = math.max(width, Hash.width(Keys.get(addon, names[i])))
+    end
+  end
+  for i = 1, #names do
+    local list = held[fine and Keys.bucketOf(names[i]) or Keys.packetOf(names[i])]
+    list[#list + 1] = Keys.ref(names[i]) .. (width > 0 and Hash.encode(Keys.get(addon, names[i]), width) or "")
+  end
+  for number, list in pairs(held) do
+    items[#items + 1] = group(number, fine) .. width .. ":" .. concat(list)
+  end
+  sort(items)
+  sendList(peer, addon, OPS.refs, items)
+end
 
 function Hooks.onPacketsStream(sender, body, addon)
   if not match(addon, "^[%w_]+$") or len(body) ~= PACKETS * PART or pending(addon)
@@ -948,37 +1070,106 @@ function Hooks.onPacketsStream(sender, body, addon)
     return
   end
   local mine = Keys.packets(addon)
+  local missing = {}
   local count = 0
+  clearDiffering()
   for packet = 0, PACKETS - 1 do
     local at = packet * PART
-    if sub(body, at + 1, at + PART) ~= mine[packet + 1] then
-      count = count + 1
-      digits[count] = sub(HEX, packet + 1, packet + 1)
-      differing[packet] = true
-    else
-      differing[packet] = nil
+    local theirs = sub(body, at + 1, at + PART)
+    if theirs ~= mine[packet + 1] then
+      if theirs == Keys.NOTHING then
+        missing[packet] = true
+      else
+        count = count + 1
+        digits[count] = packet
+        differing[packet] = true
+      end
     end
   end
-  if count == 0 then
-    return
+  if count > 0 and #Keys.namesIn(addon, differing) > count * FINE_FROM then
+    for i = 1, count do
+      digits[i] = group(digits[i]) .. Keys.fine(addon, digits[i])
+    end
+    sendList(sender, addon, OPS.fine, { concat(digits, "", 1, count) })
+  elseif count > 0 then
+    sendRefs(sender, addon, differing)
   end
-  local list = concat(digits, "", 1, count)
-  sendKeys(sender, addon, Keys.namesIn(addon, differing))
-  Channel.whisper(PREFIX, sender, "R:" .. addon .. ":" .. list, nil, addon)
-end
+  sendNames(sender, addon, Keys.namesIn(addon, missing))
 end
 
-function Hooks.onQueryStream(sender, body)
-  if throttled(sender, "K") then
+function Hooks.onFineStream(sender, body, addon)
+  if not match(addon, "^[%w_]+$") or len(body) % FINE_PART ~= 0 or throttled(sender, "F" .. addon) then
     return
   end
-  for addon in gmatch(body, "[%w_]+") do
-    sendKeys(sender, addon, Keys.names(addon))
+  local missing = {}
+  clearDiffering()
+  for from = 1, len(body), FINE_PART do
+    local packet = tonumber(sub(body, from, from), 16)
+    if not packet then
+      return refuse(sender, addon, "fine list does not start with a packet number")
+    end
+    local mine = Keys.fine(addon, packet)
+    for index = 0, PACKETS - 1 do
+      local at = index * FINE
+      local theirs = sub(body, from + at + 1, from + at + FINE)
+      if theirs ~= sub(mine, at + 1, at + FINE) then
+        local list = theirs == VOID and missing or differing
+        list[packet + index * PACKETS] = true
+      end
+    end
   end
+  sendRefs(sender, addon, differing, true)
+  sendNames(sender, addon, Keys.namesIn(addon, missing, true))
+end
+
+function Hooks.onRefsStream(sender, body, addon)
+  if not match(addon, "^[%w_]+$") then
+    return
+  end
+  local theirs, fine = {}, false
+  clearDiffering()
+  for number, width, items in gmatch(body, "(%x+)(%d):([%w_%-]*)") do
+    fine = len(number) == 2
+    differing[tonumber(number, 16)] = true
+    local size = REF + width
+    for at = 1, len(items) - size + 1, size do
+      theirs[sub(items, at, at + REF - 1)] = sub(items, at + REF, at + size - 1)
+    end
+  end
+  local names, news, asks = {}, {}, {}
+  for _, name in ipairs(Keys.namesIn(addon, differing, fine)) do
+    local ref, mine = Keys.ref(name), Keys.get(addon, name)
+    local held = theirs[ref]
+    theirs[ref] = nil
+    local state = held and held ~= "" and Hash.decode(held)
+    if not held or state and tonumber(mine) > state then
+      names[#names + 1] = name
+    elseif state and tonumber(mine) < state then
+      news[#news + 1] = format("%s=%.0f", name, state)
+    end
+  end
+  for ref in pairs(theirs) do
+    asks[#asks + 1] = ref
+  end
+  sort(asks)
+  sendNames(sender, addon, names)
+  sendList(sender, addon, OPS.names, asks)
+  if #news > 0 then
+    Hooks.onKeysStream(sender, concat(news, ";"), addon)
+  end
+end
+
+function Hooks.onNamesStream(sender, body, addon)
+  local names = {}
+  for ref in gmatch(body, "[%w_%-]+") do
+    names[#names + 1] = Keys.named(addon, ref)
+  end
+  sendNames(sender, addon, names)
+end
 end
 
 local function wanted(addon, name, theirs, mine)
-  if mine == theirs then
+  if mine == theirs or Keys.isApart(addon) and not bare[addon] then
     return false
   end
   local rule = rules[addon]
@@ -994,8 +1185,10 @@ local function wanted(addon, name, theirs, mine)
 end
 
 do
+local asks = {}
+
 local function mayAsk(peer)
-  return muteStep[peer] and 1 or FETCH_PER_PEER
+  return (muteStep[peer] or not understands(peer)) and 1 or FETCH_PER_PEER
 end
 
 local function take()
@@ -1024,17 +1217,34 @@ end
 local function start(peer, addon, key)
   local slot = take()
   slot.key, slot.peer, slot.queued, slot.announced, slot.limit = key, peer, true, false, nil
-  if not Channel.whisper(PREFIX, peer, "G:" .. key, slot.done, addon) then
-    slot.key = nil
-    release(slot)
-    return false
-  end
   fetching[key] = slot
   live = live + 1
   loads[peer] = (loads[peer] or 0) + 1
   clearLate(key)
   arm()
-  return true
+  local slots = asks[peer] or { addon = addon }
+  asks[peer] = slots
+  slots[#slots + 1] = slot
+end
+
+local function ask(peer, slots)
+  local addon, names = slots.addon, {}
+  for i = 1, #slots do
+    names[i] = sub(slots[i].key, len(addon) + 2)
+  end
+  local function done(ok)
+    for i = 1, #slots do
+      slots[i].done(ok)
+    end
+  end
+  if not Channel.whisper(PREFIX, peer, "G:" .. addon .. "." .. concat(names, ","), done, addon) then
+    for i = 1, #slots do
+      local key = slots[i].key
+      slots[i].queued = false
+      close(key)
+      holders[key] = nil
+    end
+  end
 end
 
 local function pick(key, addon, name)
@@ -1055,8 +1265,9 @@ local function pick(key, addon, name)
       usable = true
       if held.skip <= current then
         local load = loads[peer] or 0
-        if load < mayAsk(peer) then
-          load = load * 2 + (held.far and 0 or 1)
+        local open = asks[peer] and asks[peer].addon == addon
+        if load == 0 or open and load < mayAsk(peer) then
+          load = open and 0 or held.far and 1 or 2
           if not bestLoad or load < bestLoad then
             best, bestLoad, ties = peer, load, 1
           elseif load == bestLoad then
@@ -1073,6 +1284,10 @@ local function pick(key, addon, name)
 end
 
 pump = function()
+  if live > 0 and not ready then
+    return
+  end
+  ready = false
   local count = wLast - wFirst + 1
   while count > 0 and live < FETCH_WINDOW do
     count = count - 1
@@ -1085,9 +1300,7 @@ pump = function()
       local peer, any, retry = pick(key, addon, name)
       if peer then
         waiting[key] = nil
-        if not start(peer, addon, key) then
-          holders[key] = nil
-        end
+        start(peer, addon, key)
       elseif any then
         wLast = wLast + 1
         wKey[wLast] = key
@@ -1104,6 +1317,10 @@ pump = function()
   if wFirst > wLast then
     wFirst, wLast = 1, 0
   end
+  for peer, slots in pairs(asks) do
+    asks[peer] = nil
+    ask(peer, slots)
+  end
 end
 end
 
@@ -1114,6 +1331,7 @@ enqueue = function(key)
   wLast = wLast + 1
   wKey[wLast] = key
   waiting[key] = true
+  ready = true
 end
 
 do
@@ -1151,7 +1369,10 @@ function Hooks.onKeysStream(sender, body, addon)
       refuse(sender, addon .. "." .. name, reason)
     else
       local mine = Keys.get(addon, name)
-      if wanted(addon, name, state, mine) then
+      local new = wanted(addon, name, state, mine)
+      if new and bare[addon] then
+        Share.learn(addon, name, state, sender)
+      elseif new then
         local key = addon .. "." .. name
         addHolder(key, sender, state)
         local entry = asked[addon]
@@ -1207,65 +1428,72 @@ local function replyDelay()
   return seconds < ACK_MAX and ceil(seconds) or ACK_MAX
 end
 
+local function serve(sender, addon, name)
+  local key = addon .. "." .. name
+  if throttled(sender, "G" .. key) then
+    return
+  end
+  local held, state = Share.get(addon, name)
+  local ok = false
+  if state and (serving[key] or 0) >= SERVE_MAX and understands(sender) then
+    local sent = servedTo[key]
+    local names = {}
+    if sent and sent.state == state then
+      for index = #sent, 1, -1 do
+        if sent[index] ~= sender and #names < SERVED_LIST then
+          names[#names + 1] = sent[index]
+        end
+      end
+    end
+    recent[sender .. ":G" .. key] = nil
+    Channel.whisper(PREFIX, sender, "Y:" .. key .. ":" .. concat(names, ","), nil, addon)
+    return
+  end
+  local body = state and state .. "|" .. (held or "")
+  if state and not streamFits(addon, "D", key, body) then
+    state = nil
+  end
+  if state then
+    local delay = understands(sender) and replyDelay()
+    if delay then
+      Channel.whisper(PREFIX, sender, waitLine(key, delay), nil, addon)
+    end
+    serving[key] = (serving[key] or 0) + 1
+    ok = push("data", sender, "D", key, body, addon, function(sentOk)
+      unserve(key)
+      if sentOk then
+        local sent = servedTo[key]
+        if not sent or sent.state ~= state then
+          sent = { state = state }
+          servedTo[key] = sent
+        end
+        for index = #sent, 1, -1 do
+          if sent[index] == sender then
+            table.remove(sent, index)
+          end
+        end
+        sent[#sent + 1] = sender
+        if #sent > SERVED_KEEP then
+          table.remove(sent, 1)
+        end
+      end
+    end)
+    if not ok then
+      unserve(key)
+    end
+  end
+  if not ok then
+    recent[sender .. ":G" .. key] = nil
+    Channel.whisper(PREFIX, sender, "X:" .. key, nil, addon)
+  end
+end
+
 function Hooks.onWhisper(sender, text)
   local op, rest = match(text, "^(%a):(.*)$")
   if op == "G" then
-    local addon, name = match(rest, "^([%w_]+)%.([%w_]+)$")
-    if not addon or throttled(sender, "G" .. rest) then
-      return
-    end
-    local held, state = Share.get(addon, name)
-    local ok = false
-    if state and (serving[rest] or 0) >= SERVE_MAX and understands(sender) then
-      local sent = servedTo[rest]
-      local names = {}
-      if sent and sent.state == state then
-        for index = #sent, 1, -1 do
-          if sent[index] ~= sender and #names < SERVED_LIST then
-            names[#names + 1] = sent[index]
-          end
-        end
-      end
-      recent[sender .. ":G" .. rest] = nil
-      Channel.whisper(PREFIX, sender, "Y:" .. rest .. ":" .. concat(names, ","), nil, addon)
-      return
-    end
-    local body = state and state .. "|" .. (held or "")
-    if state and not streamFits(addon, "D", rest, body) then
-      state = nil
-    end
-    if state then
-      local delay = understands(sender) and replyDelay()
-      if delay then
-        Channel.whisper(PREFIX, sender, waitLine(rest, delay), nil, addon)
-      end
-      serving[rest] = (serving[rest] or 0) + 1
-      ok = push("data", sender, "D", rest, body, addon, function(sentOk)
-        unserve(rest)
-        if sentOk then
-          local sent = servedTo[rest]
-          if not sent or sent.state ~= state then
-            sent = { state = state }
-            servedTo[rest] = sent
-          end
-          for index = #sent, 1, -1 do
-            if sent[index] == sender then
-              table.remove(sent, index)
-            end
-          end
-          sent[#sent + 1] = sender
-          if #sent > SERVED_KEEP then
-            table.remove(sent, 1)
-          end
-        end
-      end)
-      if not ok then
-        unserve(rest)
-      end
-    end
-    if not ok then
-      recent[sender .. ":G" .. rest] = nil
-      Channel.whisper(PREFIX, sender, "X:" .. rest, nil, addon)
+    local addon, names = match(rest, "^([%w_]+)%.([%w_,]+)$")
+    for name in gmatch(names or "", "[^,]+") do
+      serve(sender, addon, name)
     end
   elseif op == "W" then
     local key, seconds = parseWait(rest)
@@ -1277,18 +1505,6 @@ function Hooks.onWhisper(sender, text)
       fetch.announced = true
       fetch.at = now() + (seconds < ACK_MAX and seconds or ACK_MAX)
     end
-  elseif op == "R" then
-    local addon, list = match(rest, "^([%w_]+):(%x+)$")
-    if not addon or throttled(sender, "R" .. addon) then
-      return
-    end
-    for packet = 0, PACKETS - 1 do
-      differing[packet] = nil
-    end
-    for digit in gmatch(list, "%x") do
-      differing[tonumber(digit, 16)] = true
-    end
-    sendKeys(sender, addon, Keys.namesIn(addon, differing))
   elseif op == "X" then
     local fetch = fetching[rest]
     if fetch and fetch.peer == sender then
@@ -1391,15 +1607,10 @@ local function deliver(sender, addon, name, state, text, key)
   own[name] = text
   dropPacked(addon, name)
   local began = timing and stopwatch() or nil
-  local before = Keys.globalDigest()
-  inbound = true
-  Keys.put(addon, name, state)
-  inbound = false
-  advance(before, Keys.globalDigest())
+  Share.learn(addon, name, state, sender)
   tally(began)
   Share.received = Share.received + 1
   Log.trace("share", nil, key, len(text))
-  EbonAPI:Emit("SHARE_RECEIVED", addon, name, state, sender)
 end
 
 function Hooks.onDataStream(sender, body, id)
@@ -1470,6 +1681,9 @@ function Hooks.onDirectLine(sender, body)
   end
   if not addon or not state or not text or len(text) > TEXT_MAX or not wanted(addon, name, state, Keys.get(addon, name)) then
     Share.refused = Share.refused + 1
+    return
+  end
+  if WORTH[addon] and not Keys.get(addon, name) and not WORTH[addon](name, text) then
     return
   end
   local key = addon .. "." .. name
@@ -1545,8 +1759,17 @@ end
 function Hooks.onPeerOffline(_, name)
   peers[name] = nil
   replies[name] = nil
+  near[name] = nil
+  if partner == name then
+    partner = nil
+  end
   forget(name)
   cohort[name] = nil
+  for id, list in pairs(lists) do
+    if list.peer == name then
+      lists[id] = nil
+    end
+  end
   for key, fetch in pairs(fetching) do
     if fetch.peer == name then
       close(key)
@@ -1689,21 +1912,37 @@ local CHANNEL_HOOKS = {
   { "U", Hooks.onDirectLine }, { "N", Hooks.onAnnounced },
 }
 local STREAM_HOOKS = {
-  { OPS.line, Hooks.onLineStream }, { OPS.reply, Hooks.onLineStream }, { "Q", Hooks.onQueryStream },
-  { OPS.packets, Hooks.onPacketsStream }, { "K", Hooks.onKeysStream }, { "D", Hooks.onDataStream, Hooks.onDataPart },
+  { OPS.line, Hooks.onLineStream }, { OPS.reply, Hooks.onLineStream }, { OPS.packets, Hooks.onPacketsStream },
+  { OPS.fine, Hooks.onFineStream }, { OPS.refs, Hooks.onRefsStream }, { OPS.names, Hooks.onNamesStream },
+  { OPS.list, Hooks.onKeysStream },
+  { "D", Hooks.onDataStream, Hooks.onDataPart },
 }
 local EVENT_HOOKS = {
   { "SHARE_KEY_CHANGED", Hooks.onKeyChanged }, { "PEER_OFFLINE", Hooks.onPeerOffline },
   { "CHANNEL_JOINED", Hooks.onJoined },
 }
 
+local function dropWorthless()
+  for addon, isWorth in pairs(WORTH) do
+    local names = Keys.names(addon)
+    for i = 1, #names do
+      if not isWorth(names[i], (Share.get(addon, names[i]))) then
+        Share.remove(addon, names[i])
+      end
+    end
+  end
+  freeNow()
+  return true
+end
+
 function Share.enable()
   if enabled then
     return false
   end
   enabled = true
-  lastMine = Keys.globalDigest()
   texts()
+  store:MigrateOnce("shares-worth-keeping-" .. EbonAPI.Profile.ERA, nil, dropWorthless)
+  lastMine = Keys.globalDigest()
   for addon in pairs(EbonAPI._addons) do
     Share.unpack(addon)
   end
@@ -1743,10 +1982,11 @@ function Share.disable()
   EbonAPI.Legacy.disable()
   Bus.untick("EbonAPI:share-round")
   Bus.untick("EbonAPI:share")
-  for _, t in ipairs({ peers, replies }) do wipe(t) end
+  for _, t in ipairs({ peers, replies, near }) do wipe(t) end
+  partner = nil
   for key in pairs(fetching) do close(key) end
   for index = wFirst, wLast do wKey[index] = nil end
-  for _, t in ipairs({ waiting, holders, asked, delayed, loads, serving, servedTo, cohort, recent, answered, slow, lost, outbox }) do wipe(t) end
+  for _, t in ipairs({ waiting, holders, asked, delayed, loads, serving, servedTo, cohort, recent, answered, slow, lost, outbox, lists }) do wipe(t) end
   for key in pairs(late) do clearLate(key) end
   for key in pairs(mute) do mute[key], muteStep[key] = nil, nil end
   for index = 1, outCount do outOrder[index] = nil end
@@ -1765,6 +2005,14 @@ end
 
 function Handle:Share(name, state, text)
   return Share.set(self.addonName, name, state, text)
+end
+
+function Handle:NextShareState(previous)
+  return Share.nextState(previous)
+end
+
+function Handle:ShareFits(name, state, text)
+  return Share.fits(self.addonName, name, state, text)
 end
 
 function Handle:Unshare(name)

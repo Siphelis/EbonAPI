@@ -34,30 +34,6 @@ local function GetAddonVersion()
   return EbonAPI.version or "unknown"
 end
 
-local function LinkMethod()
-  return RT.api:LinkMethod()
-end
-
-local function OpenLink(url)
-  if type(url) ~= "string" or url == "" then
-    return nil
-  end
-
-  return RT.api:OpenLink(url)
-end
-
-local function LinkTip()
-  local method = LinkMethod()
-
-  if method == "open" then
-    return L.LINK_TIP_OPEN
-  elseif method == "copy" then
-    return L.LINK_TIP_COPY
-  end
-
-  return nil
-end
-
 local function FormatNumber(value)
   local text = tostring(math.floor(tonumber(value) or 0))
   local out = ""
@@ -365,9 +341,6 @@ RT.Error = Error
 RT.Localized = Localized
 RT.GetQuestCategoryName = GetQuestCategoryName
 RT.GetAddonVersion = GetAddonVersion
-RT.LinkMethod = LinkMethod
-RT.OpenLink = OpenLink
-RT.LinkTip = LinkTip
 RT.FormatNumber = FormatNumber
 RT.FormatDuration = FormatDuration
 RT.SecondsRemaining = SecondsRemaining

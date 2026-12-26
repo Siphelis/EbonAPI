@@ -570,10 +570,7 @@ function BOX:DoubleClick(id)
 
   if why and why ~= "" then
     self:SetStatus(why, "bad")
-
-    if UIErrorsFrame and Lib.errorsShown() then
-      UIErrorsFrame:AddMessage(why, 1, 0.2, 0.2)
-    end
+    Lib.errorLine(why)
   end
 
   return self

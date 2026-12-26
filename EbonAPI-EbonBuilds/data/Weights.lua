@@ -82,24 +82,10 @@ function Weights.Default(entry, classToken, spec)
     return weight
 end
 
-local draft = {}
-
-function Weights.TakeDraft()
-    local taken = draft
-    draft = {}
-    if next(taken) then return taken end
-    return nil
-end
-
 function Weights.Get(echoName, build)
     local source = Weights.ResolveBuild(build)
     if build == nil then source = ns.Builds.GetActive() end
-    local weights
-    if source then
-        weights = source.echoWeights
-    elseif build == nil then
-        weights = draft
-    end
+    local weights = source and source.echoWeights
     local value = weights and weights[echoName]
     if type(value) == "number" then return value end
     local names = EbonAPI.EchoCatalog.Names()
@@ -118,25 +104,18 @@ function Weights.Set(echoName, value, build)
     local target
     if build ~= nil then
         target = Weights.ResolveBuild(build)
-        if not target then return end
     else
         target = ns.Builds.GetActive()
     end
-    local weights
-    if target then
-        weights = target.echoWeights
-        if not weights then
-            weights = {}
-            target.echoWeights = weights
-        end
-    else
-        weights = draft
+    if not target then return end
+    local weights = target.echoWeights
+    if not weights then
+        weights = {}
+        target.echoWeights = weights
     end
     if weights[echoName] == intValue then return end
     weights[echoName] = intValue
-    if not target then
-        ns.Changed("active")
-    elseif target == ns.Builds.GetActive() then
+    if target == ns.Builds.GetActive() then
         ns.Changed("active", target.id)
     end
 end

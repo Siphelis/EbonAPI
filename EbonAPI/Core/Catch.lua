@@ -182,6 +182,8 @@ local function foreignName(message, lm, stack, ls)
 end
 
 local function attribute(message, stack)
+  if not folders then build() end
+
   local lm, ls = lower(message), lower(stack)
   local line = match(stack, "^[^\n]*")
   local name = connectedIn(message, lm) or connectedIn(line, lower(line))
@@ -254,9 +256,6 @@ end
 
 local function reportInternalError(err)
   local text = tostring(err)
-
-  if not folders then build() end
-
   local addon, _, other = attribute(text, "")
 
   if addon then
@@ -304,8 +303,6 @@ local function record(message, stack, owner, own, at)
 
     return
   end
-
-  if not folders then build() end
 
   local addon, triggered, other
 
@@ -399,8 +396,24 @@ function Catch.forward(message)
   return true
 end
 
+local function hidden(message, stack)
+  return not EbonAPI.Lib.errorsShown() and attribute(message, stack) ~= nil
+end
+
 local function catch(message)
-  if not forwarding then capture(tostring(message), debugstack and debugstack(3, 12, 0) or "", nil, false) end
+  if not forwarding then
+    local text, stack = tostring(message), debugstack and debugstack(3, 12, 0) or ""
+
+    capture(text, stack, nil, false)
+
+    local ok, quiet = pcall(hidden, text, stack)
+
+    if not ok then
+      internal(quiet)
+    elseif quiet then
+      return true
+    end
+  end
 
   return Catch.forward(message)
 end

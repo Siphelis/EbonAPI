@@ -633,7 +633,7 @@ function AffixMap.Show(loot)
     local ok, why = EbonAPI.ClientData.OpenMap(loot.zone)
     if not ok then
         forget()
-        if why then UIErrorsFrame:AddMessage(why, 1, 0.1, 0.1) end
+        if why then EbonAPI.Lib.errorLine(why) end
         return
     end
     GameTooltip:Hide()

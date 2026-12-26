@@ -109,13 +109,7 @@ function Center.copyAllText()
 end
 
 function Center.copy(text)
-  local clip = rawget(_G, "CopyToClipboard")
-
-  if type(clip) == "function" then
-    clip(text)
-  else
-    api:CopyBox(text, L.CENTER_TITLE)
-  end
+  api:Copy(text, L.CENTER_TITLE)
 end
 
 local function counters()
@@ -423,6 +417,24 @@ local function controlsBuild(parent, width)
   root.width = width
   controlHosts[parent] = root
 
+  root.shown = Kit.create(NAME, "toggle", root, {
+    text = function()
+      return L.UI_DIAG_SHOWN
+    end,
+    get = function()
+      return Problems.errorsShown()
+    end,
+    onChange = function(_, value)
+      Problems.setErrorsShown(value)
+      root.errors:SetDisabledState(not value)
+    end,
+  })
+  root.shownNote = Kit.create(NAME, "text", root, {
+    width = width, color = "muted",
+    text = function()
+      return L.UI_DIAG_SHOWN_HINT
+    end,
+  })
   root.errors = Kit.create(NAME, "toggle", root, {
     text = function()
       return L.UI_DIAG_ERRORS
@@ -462,12 +474,12 @@ local function controlsBuild(parent, width)
     local gap = EbonAPI.Bricks.value("kit.gap")
     local y = 0
 
-    for _, note in ipairs({ self.errorsNote, self.debugNote }) do
+    for _, note in ipairs({ self.shownNote, self.errorsNote, self.debugNote }) do
       note.spec.width = self.width
       note:Refresh()
     end
 
-    for _, frame in ipairs({ self.errors, self.errorsNote, self.debug, self.debugNote }) do
+    for _, frame in ipairs({ self.shown, self.shownNote, self.errors, self.errorsNote, self.debug, self.debugNote }) do
       frame:ClearAllPoints()
       frame:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
       y = y + (frame:GetHeight() or 0) + gap
@@ -477,10 +489,15 @@ local function controlsBuild(parent, width)
     self:SetHeight(math.max(1, y - gap))
   end
 
-  root:SetScript("OnShow", function(self)
+  function root:Update()
+    self.shown:Refresh()
     self.errors:Refresh()
+    self.errors:SetDisabledState(not Problems.errorsShown())
     self.debug:Refresh()
-  end)
+  end
+
+  root:SetScript("OnShow", root.Update)
+  root:Update()
 
   root:Relayout()
 

@@ -679,13 +679,6 @@ function UI.SetCompact(enabled)
     UI.RefreshList()
 end
 
-function UI.RefreshUpdateNotice()
-    if panel then
-        FitWidth()
-        panel:Refresh()
-    end
-end
-
 local function BuildPanel()
     if panel or not _G.skillTreeFrame then return end
 
@@ -693,14 +686,6 @@ local function BuildPanel()
         matter = "wood",
         text = "", escape = false, band = false, flushHead = true, close = false, width = PanelWidth(),
         attach = { frame = GetTreeWindow(), side = NS.Data.GetPanelSide() },
-        buttons = {
-            {
-                key = "BTN_UPDATE",
-                hidden = function() return not NS.Update.GetAvailable() end,
-                tip = function() return string.format(L.TOOLTIP_UPDATE, NS.Update.GetAvailable() or "") end,
-                onClick = function() NS.Menus.ShowUpdateLink() end,
-            },
-        },
     })
     _G.STAL_Panel = panel
     EbonAPI:On("PROBLEM", function(_, addon) if addon == "STAL" then SyncNotice() end end)

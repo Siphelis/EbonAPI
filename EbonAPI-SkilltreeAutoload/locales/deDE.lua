@@ -70,9 +70,6 @@ L.MSG_EXPORT_NONE = "Es gibt keinen Speicherstand zum Exportieren."
 
 L.MSG_UPDATE_SHRINKS = "Der aktuelle Baum enthält weniger Knoten als der Speicherstand: %d statt %d."
 
-L.BTN_UPDATE = "Update verfügbar"
-L.TOOLTIP_UPDATE = "Version %s ist verfügbar. Klicken, um den Download-Link zu erhalten."
-L.POPUP_UPDATE = "SkillTreeAutoLoad %s ist verfügbar (installiert: %s).\nMit Strg+C den Download-Link kopieren."
 
 L.ERR_NO_GRAPH = "der Baumgraph ist nicht verfügbar"
 L.ERR_READ_TREE = "der Baum konnte nicht gelesen werden"

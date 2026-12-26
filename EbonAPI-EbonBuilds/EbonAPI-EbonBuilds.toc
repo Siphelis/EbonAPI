@@ -47,6 +47,7 @@ server\Draw.lua
 server\Automation.lua
 server\Hunt.lua
 server\Reset.lua
+server\Choices.lua
 pe\Offer.lua
 pe\Journal.lua
 pe\JournalMarks.lua
@@ -57,11 +58,12 @@ ui\Toast.lua
 ui\Shell.lua
 ui\Rail.lua
 ui\IconWindow.lua
-ui\NewBuildWindow.lua
 ui\FilterColumn.lua
 ui\EchoStars.lua
 ui\EchoesFilters.lua
 ui\EchoesView.lua
+ui\ChoicesView.lua
+ui\ResetView.lua
 ui\AffixCommon.lua
 ui\AffixBag.lua
 ui\AffixEngrave.lua
@@ -89,5 +91,4 @@ ui\Options.lua
 ui\HuntWindow.lua
 ui\HuntButtons.lua
 ui\Minimap.lua
-ui\SouvenirPrompt.lua
 Boot.lua

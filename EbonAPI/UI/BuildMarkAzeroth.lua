@@ -2,6 +2,7 @@ if not (EbonAPI and EbonAPI.BuildMark and EbonAPI.BuildMark.register) then retur
 
 local BuildMark = EbonAPI.BuildMark
 
+local ipairs = ipairs
 local cos, sin, ceil, min, max, pi, deg, floor = math.cos, math.sin, math.ceil, math.min, math.max, math.pi, math.deg, math.floor
 
 local TAU = pi * 2
@@ -16,6 +17,10 @@ local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0
 local PALE_R, PALE_G, PALE_B = 1, 0.953, 0.69
 local DARK_R, DARK_G, DARK_B = 0.659, 0.486, 0.039
 local SWEEP_R, SWEEP_G, SWEEP_B = 1, 0.941, 0.667
+local VOID_R, VOID_G, VOID_B = 0.09, 0.063, 0.051
+local WHOLE = { 0, 0 }
+local CORNERS = { { -1, -1 }, { -1, 1 }, { 1, 1 }, { 1, -1 } }
+local BLEND, EDGE = 0.16, 0.08
 
 local function ease(x)
   if x < 0 then x = 0 elseif x > 1 then x = 1 end
@@ -29,6 +34,10 @@ local function wrap(a)
   return a
 end
 
+local function mix(k, r, g, b, r2, g2, b2)
+  return r + (r2 - r) * k, g + (g2 - g) * k, b + (b2 - b) * k
+end
+
 local function build(mark)
   local engine = {}
   local size = mark.size
@@ -38,6 +47,13 @@ local function build(mark)
   local sel, act = 0, 0
   local t, ts = STILL_TIME, STILL_SINCE
   local rings, flash, trail, ticks
+  local quarters, count, folds = mark.quarters, mark.ticks or TICKS, {}
+
+  for q, quarter in ipairs(quarters or folds) do
+    local part = quarter.lit and 1 or 0
+
+    folds[q] = { part = part, target = part, since = STILL_SINCE }
+  end
 
   local radius = function(r) return BuildMark.radius(size, r) end
   local states = {}
@@ -62,8 +78,15 @@ local function build(mark)
     rings, trail, ticks = {}, {}, {}
     for k = 1, #ACTIVE_RADII do rings[k] = make(1, RING, over, "ADD") end
     for k = 1, TRAIL do trail[k] = make(2, BAR, over, "ADD") end
-    for i = 1, TICKS do ticks[i] = make(3, BAR, over) end
+    for i = 1, count do ticks[i] = make(3, BAR, over) end
     flash = make(4, RING, over)
+
+    for q, fold in ipairs(folds) do
+      local left, top = (CORNERS[q][1] + 1) / 4, (1 - CORNERS[q][2]) / 4
+
+      fold.flash = make(4, RING, over)
+      fold.flash:SetTexCoord(left, left + 0.5, top, top + 0.5)
+    end
   end
 
   local function put(texture, x, y, side, turn, r, g, b, a)
@@ -123,7 +146,49 @@ local function build(mark)
     for k = 1, #rings do vanish(rings[k]) end
     vanish(flash)
     for k = 1, TRAIL do vanish(trail[k]) end
-    for i = 1, TICKS do vanish(ticks[i]) end
+    for i = 1, count do vanish(ticks[i]) end
+    for _, fold in ipairs(folds) do vanish(fold.flash) end
+  end
+
+  local function burst(texture, since, share, corner)
+    if since >= 0.4 then return vanish(texture) end
+
+    local p = since / 0.4
+    local side = 2 * radius(FLASH_RADIUS + 13 * ease(p)) / RING_FILL * share
+
+    put(texture, corner[1] * side / 2, corner[2] * side / 2, side, nil, PALE_R, PALE_G, PALE_B, 1 - p)
+  end
+
+  local function tint(q, part)
+    q = q % 4 + 1
+
+    local quarter = quarters[q]
+    local color = quarter.color
+
+    if part < ease(folds[q].part) then
+      return true, mix(quarter.hover and 0.35 or 0, color[1], color[2], color[3], 1, 1, 1)
+    end
+
+    return false, mix(quarter.hover and 0.5 or 0.32, VOID_R, VOID_G, VOID_B, color[1], color[2], color[3])
+  end
+
+  local function shade(a)
+    local turn = wrap(a - pi / 2) / (pi / 2)
+    local q = floor(turn)
+    local part = turn - q
+    local lit, r, g, b = tint(q, part)
+
+    if part < EDGE then
+      local _, r2, g2, b2 = tint(q - 1, 0.999)
+
+      return lit, mix(0.5 - part / BLEND, r, g, b, r2, g2, b2)
+    elseif part > 1 - EDGE then
+      local _, r2, g2, b2 = tint(q + 1, 0)
+
+      return lit, mix((part - 1 + EDGE) / BLEND, r, g, b, r2, g2, b2)
+    end
+
+    return lit, r, g, b
   end
 
   local function draw()
@@ -150,26 +215,28 @@ local function build(mark)
     end
 
     if sel > 0 then
-      local shown = ceil(TICKS * ease(sel))
+      local shown = ceil(count * ease(sel))
       local rot = -t * 0.25 - pi / 2
       local alpha = min(1, sel * 1.5)
       local r1 = radius(SUN_RADIUS)
 
-      for i = 1, TICKS do
+      for i = 1, count do
         local tick = ticks[i]
         if i <= shown then
-          local a = rot + (i - 1) * TAU / TICKS
+          local a = rot + (i - 1) * TAU / count
           local reach = (i - 1) % 6 == 0 and LONG_RAY or SHORT_RAY
           local w = 1.2
-          local r, g, b = GOLD_R, GOLD_G, GOLD_B
+          local lit, r, g, b = true, GOLD_R, GOLD_G, GOLD_B
 
-          if act > 0 then
+          if quarters then lit, r, g, b = shade(a) end
+
+          if act > 0 and lit then
             local d = wrap(sweep - a)
             if d > pi then d = TAU - d end
             local boost = max(0, 1 - d / 0.55) * act
             reach = reach + 3.5 * boost
             w = w + boost
-            if boost > 0.4 then r, g, b = PALE_R, PALE_G, PALE_B end
+            if boost > 0.4 then r, g, b = mix(quarters and 0.7 or 1, r, g, b, PALE_R, PALE_G, PALE_B) end
           end
 
           local length = reach * unit
@@ -181,18 +248,13 @@ local function build(mark)
           vanish(tick)
         end
       end
-
-      if ts < 0.4 then
-        local p = ts / 0.4
-        local rf = FLASH_RADIUS + 13 * ease(p)
-        put(flash, 0, 0, 2 * radius(rf) / RING_FILL, nil, PALE_R, PALE_G, PALE_B, 1 - p)
-      else
-        vanish(flash)
-      end
     else
-      for i = 1, TICKS do vanish(ticks[i]) end
-      vanish(flash)
+      for i = 1, count do vanish(ticks[i]) end
     end
+
+    burst(flash, sel > 0 and ts or STILL_SINCE, 1, WHOLE)
+
+    for q, fold in ipairs(folds) do burst(fold.flash, sel > 0 and fold.since or STILL_SINCE, 0.5, CORNERS[q]) end
   end
 
   function engine.set(isSelected, isActive)
@@ -216,18 +278,35 @@ local function build(mark)
   end
 
   function engine.step(dt)
+    dt = dt or 0
+
     if not (selected or active) then return end
 
     local targetSel = selected and 1 or 0
     local targetAct = active and 1 or 0
 
-    if not dt or dt <= 0 then
+    local still = dt <= 0
+
+    if still then
       sel, act = targetSel, targetAct
       t, ts = STILL_TIME, STILL_SINCE
     else
       t = t + dt
       ts = ts + dt
       sel, act = EbonAPI.BuildMark.glide(sel, act, targetSel, targetAct, dt)
+    end
+
+    for q, fold in ipairs(folds) do
+      local target = quarters[q].lit and 1 or 0
+
+      if quarters[q].replay then
+        quarters[q].replay = nil
+        fold.part, fold.target = 0, 0
+      end
+
+      fold.since = still and STILL_SINCE or target > fold.target and 0 or fold.since + dt
+      fold.target = target
+      fold.part = EbonAPI.BuildMark.glide(fold.part, 0, target, 0, dt)
     end
 
     draw()

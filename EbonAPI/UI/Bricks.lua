@@ -2435,6 +2435,10 @@ local function rangeBox(parent, dress)
 
     if box.dragging then
       bubbleShow(fit(value))
+
+      if box.onSlide then
+        box.onSlide(fit(value))
+      end
     else
       commit(value)
     end
@@ -4311,9 +4315,17 @@ function Bricks.drag(frame)
   return frame
 end
 
-local PORTRAIT_W, PORTRAIT_H = 460, 400
-local PORTRAIT_RIGHT, PORTRAIT_BOTTOM = 400, 380
-local PORTRAIT_PARTS = {
+local portraits = {}
+
+Bricks.PORTRAIT = {
+  title = { left = 76, right = 40, y = 20 },
+  subtitle = { left = 80, right = 28, top = 37, bottom = 71 },
+  close = { size = 32, right = 16, y = 19 },
+  margin = { left = 26, top = 83, right = 24, bottom = 21 },
+}
+
+Bricks.PORTRAIT.sheet = {
+  width = 460, height = 400, right = 400, bottom = 380,
   { -8, "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 29, 444, 365, true },
   { -7, "_UI-Frame", 256, 128, 0, 37, 256, 17, 10, 11, 421, 17, true },
   { -6, "_UI-Frame", 256, 128, 0, 86, 256, 37, 8, 29, 446, 37, true },
@@ -4335,14 +4347,57 @@ local PORTRAIT_PARTS = {
   { -1, "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 74, 3, 313, true },
   { -1, "!UI-Frame", 64, 256, 1, 0, 3, 256, 447, 74, 3, 313, true },
 }
-local portraits = {}
 
-Bricks.PORTRAIT = {
-  title = { left = 76, right = 40, y = 20 },
-  subtitle = { left = 80, right = 28, top = 37, bottom = 71 },
-  close = { size = 32, right = 16, y = 19 },
-  margin = { left = 26, top = 83, right = 24, bottom = 21 },
-}
+function Bricks.drawParts(frame, sheet, parts)
+  local base = EbonAPI.ClientData.FRAME_ART
+  local width, height = frame:GetWidth(), frame:GetHeight()
+  local dx, dy = width - sheet.width, height - sheet.height
+
+  parts = parts or {}
+
+  for index = 1, #sheet do
+    local def = sheet[index]
+    local file, fileW, fileH, sx, sy = def[2], def[3], def[4], def[5], def[6]
+    local x, y, w, h, tile = def[9], def[10], def[11], def[12], def[13]
+
+    if x >= sheet.right then
+      x = x + dx
+    end
+
+    if y >= sheet.bottom then
+      y = y + dy
+    end
+
+    if tile then
+      if w > 40 and h > 40 then
+        w, h = w + dx, h + dy
+      elseif w > h then
+        w = w + dx
+      else
+        h = h + dy
+      end
+    end
+
+    local left, top = max(x, 0), max(y, 0)
+    local right, bottom = min(x + w, width), min(y + h, height)
+    local part = parts[index]
+
+    if not part then
+      part = frame:CreateTexture(nil, def[14] or "BACKGROUND", nil, def[1])
+      parts[index] = part
+    end
+
+    part:ClearAllPoints()
+    part:SetTexture(base .. file, tile)
+    part:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -top)
+    part:SetSize(max(right - left, 1), max(bottom - top, 1))
+    part:SetTexCoord((sx + left - x) / fileW, (sx + right - x) / fileW,
+      (sy + top - y) / fileH, (sy + bottom - y) / fileH)
+    part:Show()
+  end
+
+  return parts
+end
 
 local function layoutPortrait(frame)
   local art = frame.portraitArt
@@ -4371,17 +4426,11 @@ local function layoutPortrait(frame)
     return
   end
 
-  local base = EbonAPI.ClientData.FRAME_ART
-
-  if not art then
-    art = { parts = {} }
+  if art then
+    Bricks.drawParts(frame, Bricks.PORTRAIT.sheet, art.parts)
+  else
+    art = { parts = Bricks.drawParts(frame, Bricks.PORTRAIT.sheet) }
     frame.portraitArt = art
-
-    for index = 1, #PORTRAIT_PARTS do
-      local def = PORTRAIT_PARTS[index]
-
-      art.parts[index] = frame:CreateTexture(nil, def[14] or "BACKGROUND", nil, def[1])
-    end
 
     art.portrait = frame:CreateTexture(nil, "BORDER")
     art.portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, 0)
@@ -4392,44 +4441,6 @@ local function layoutPortrait(frame)
 
   if decor and decor.rim then
     decor.rim:Hide()
-  end
-
-  local dx, dy = width - PORTRAIT_W, height - PORTRAIT_H
-
-  for index = 1, #PORTRAIT_PARTS do
-    local def = PORTRAIT_PARTS[index]
-    local file, fileW, fileH, sx, sy = def[2], def[3], def[4], def[5], def[6]
-    local x, y, w, h, tile = def[9], def[10], def[11], def[12], def[13]
-
-    if x >= PORTRAIT_RIGHT then
-      x = x + dx
-    end
-
-    if y >= PORTRAIT_BOTTOM then
-      y = y + dy
-    end
-
-    if tile then
-      if w > 40 and h > 40 then
-        w, h = w + dx, h + dy
-      elseif w > h then
-        w = w + dx
-      else
-        h = h + dy
-      end
-    end
-
-    local left, top = max(x, 0), max(y, 0)
-    local right, bottom = min(x + w, width), min(y + h, height)
-    local part = art.parts[index]
-
-    part:ClearAllPoints()
-    part:SetTexture(base .. file, tile)
-    part:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -top)
-    part:SetSize(max(right - left, 1), max(bottom - top, 1))
-    part:SetTexCoord((sx + left - x) / fileW, (sx + right - x) / fileW,
-      (sy + top - y) / fileH, (sy + bottom - y) / fileH)
-    part:Show()
   end
 
   art.portrait:Show()

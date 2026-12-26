@@ -71,5 +71,4 @@ UI\ArrowCracks.lua
 UI\ArrowStyles.lua
 UI\RouteWindow.lua
 UI\RouteBrowsers.lua
-Features\Update.lua
 Features\Api.lua

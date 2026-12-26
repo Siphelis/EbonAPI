@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.2.5
+## Version: 3.3.0-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -77,6 +77,7 @@ Server\Data\AffixEffects.lua
 Server\Data\AffixSlots.lua
 Server\Data\DungeonNames.lua
 Server\Data\Tomes.lua
+Server\Data\Glyphs.lua
 Server\Character.lua
 Server\Affixes.lua
 Server\BuildSlots.lua
@@ -112,6 +113,7 @@ Server\Actions\Trials.lua
 Server\Actions\VoidStorage.lua
 Server\Actions\XpAura.lua
 Server\State.lua
+Server\Talents.lua
 
 Net\Channel.lua
 Net\Whisper.lua
@@ -119,6 +121,8 @@ Net\Profile.lua
 Net\Version.lua
 Net\Keys.lua
 Net\Share.lua
+Net\Census.lua
+Net\Talents.lua
 Net\Legacy.lua
 Server\AffixLoot.lua
 Server\GroundMap.lua
@@ -138,6 +142,7 @@ UI\Window.lua
 UI\Kit.lua
 UI\IconPicker.lua
 UI\EchoTile.lua
+UI\EchoSwirl.lua
 UI\AffixTile.lua
 UI\AffixRow.lua
 UI\CheckBox.lua
@@ -193,6 +198,8 @@ UI\Bare.lua
 UI\Counter.lua
 UI\Round.lua
 UI\Medal.lua
+UI\Picture.lua
+UI\Dial.lua
 UI\Grip.lua
 UI\Zoom.lua
 UI\MiniView.lua
@@ -201,6 +208,8 @@ UI\MapView.lua
 UI\PerfModel.lua
 UI\PerfPage.lua
 UI\Minimap.lua
+UI\BarButtons.lua
+UI\EditMode.lua
 UI\Settings.lua
 UI\Center.lua
 UI\AddonList.lua

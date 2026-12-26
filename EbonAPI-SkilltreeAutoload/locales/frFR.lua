@@ -70,9 +70,6 @@ L.MSG_EXPORT_NONE = "Il n'y a aucune sauvegarde à exporter."
 
 L.MSG_UPDATE_SHRINKS = "L'arbre actuel contient moins de nœuds que la sauvegarde : %d contre %d."
 
-L.BTN_UPDATE = "Mise à jour disponible"
-L.TOOLTIP_UPDATE = "La version %s est disponible. Cliquez pour obtenir le lien de téléchargement."
-L.POPUP_UPDATE = "SkillTreeAutoLoad %s est disponible (installée : %s).\nCtrl+C pour copier le lien de téléchargement."
 
 L.ERR_NO_GRAPH = "le graphe de l'arbre est indisponible"
 L.ERR_READ_TREE = "impossible de lire l'arbre"

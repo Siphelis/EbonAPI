@@ -30,10 +30,8 @@ EbonAPI.Decoders.register(1270, {
       },
       loot = {
         on = eq1(fields.on),
-        minQuality = tonumber(fields.q) or 0,
+        qualityActions = tonumber(fields.qa) or 286331153,
         classMask = tonumber(fields.t) or 4294967295,
-        destroy = eq1(fields.d),
-        destroyMaxQuality = tonumber(fields.dq) or 0,
         destroyClassMask = tonumber(fields.dt) or 4294967295,
       },
       repairCost = tonumber(fields.repair) or 0,

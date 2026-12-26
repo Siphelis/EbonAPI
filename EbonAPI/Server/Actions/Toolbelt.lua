@@ -1,7 +1,7 @@
 local Actions = EbonAPI.Actions
 
 local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostring
-local concat, format = table.concat, string.format
+local concat, format, floor = table.concat, string.format, math.floor
 
 local integer = Actions.integer
 
@@ -35,7 +35,7 @@ local function noArguments() end
 
 local function svc(name, cs, fn) Actions.define({ name = name, cs = cs, service = { "ToolbeltService", fn } }) end
 
-local LOOT_FIELDS = { "on", "minQuality", "classMask", "destroy", "destroyMaxQuality", "destroyClassMask" }
+local LOOT_FIELDS = { "on", "qualityActions", "classMask", "destroyClassMask" }
 
 local function knownLoot()
   local state = EbonAPI.Decoders.get(1270)
@@ -82,16 +82,18 @@ svc("OpenToolbeltMail", "REQUEST_TOOLBELT_OPEN_MAIL", "OpenMailbox")
 Actions.define({
   name = "SetToolbeltLoot", cs = "REQUEST_TOOLBELT_LOOT_SET", service = { "ToolbeltService", "SetLoot" },
   check = function(fields)
-    if type(fields) ~= "table" then return "the fields must be a table { on, minQuality, classMask, destroy, destroyMaxQuality, destroyClassMask }" end
+    if type(fields) ~= "table" then return "the fields must be a table { on, qualityActions, classMask, destroyClassMask }" end
 
     if fields.on ~= nil and type(fields.on) ~= "boolean" then return "on must be a boolean" end
 
-    if fields.destroy ~= nil and type(fields.destroy) ~= "boolean" then return "destroy must be a boolean" end
+    local qa = fields.qualityActions
 
-    for _, key in pairs({ "minQuality", "destroyMaxQuality" }) do
-      local value = fields[key]
+    if qa ~= nil then
+      if not mask(qa) then return "qualityActions must be an integer from 0 to 4294967295, 4 bits per item quality" end
 
-      if value ~= nil and (not integer(value) or value < 0) then return key .. " must be an item quality of 0 or more" end
+      for q = 0, 7 do
+        if floor(qa / 16 ^ q) % 16 > 3 then return "qualityActions: each quality takes 0 (leave), 1 (pick up), 2 (disenchant) or 3 (destroy)" end
+      end
     end
 
     for _, key in pairs({ "classMask", "destroyClassMask" }) do
@@ -113,12 +115,10 @@ Actions.define({
       return loot[key]
     end
 
-    return format("on:%d|q:%d|t:%d|d:%d|dq:%d|dt:%d",
+    return format("on:%d|qa:%.0f|t:%.0f|dt:%.0f",
       pick("on") and 1 or 0,
-      pick("minQuality"),
+      pick("qualityActions"),
       pick("classMask"),
-      pick("destroy") and 1 or 0,
-      pick("destroyMaxQuality"),
       pick("destroyClassMask"))
   end,
 })

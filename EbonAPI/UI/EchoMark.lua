@@ -14,6 +14,15 @@ local ROLES = { want = true, drop = true }
 
 local turns = {}
 
+local function animated()
+  local parameters = EbonAPI.Parameters
+  local read = parameters and parameters.animating
+
+  if type(read) ~= "function" then return true end
+
+  return read() ~= false
+end
+
 function EchoMark.core(label, moves)
   local providers = {}
   local marks = setmetatable({}, { __mode = "k" })
@@ -49,13 +58,18 @@ function EchoMark.core(label, moves)
     end
   end
 
-  local function relist()
+  local function relist(changed)
+    local moving = animated()
     local count = 0
 
     for _, mark in pairs(marks) do
       if moves(mark) then
-        count = count + 1
-        live[count] = mark
+        if moving then
+          count = count + 1
+          live[count] = mark
+        elseif changed == nil or changed == mark then
+          mark.engine.step(0)
+        end
       end
     end
 
@@ -77,13 +91,19 @@ function EchoMark.core(label, moves)
     end
   end
 
+  if type(EbonAPI.On) == "function" then
+    EbonAPI:On("PARAMETER_CHANGED", function(_, name)
+      if name == "animationQuality" then relist() end
+    end)
+  end
+
   return providers, marks, relist, register, available
 end
 
 local PROVIDERS, marks, relist
 
 PROVIDERS, marks, relist, EchoMark.register, EchoMark.available = EchoMark.core("EchoMark", function(mark)
-  return mark.role and mark.engine and mark.moving
+  return mark.role and mark.engine
 end)
 
 function EchoMark.turned(degrees)
@@ -105,15 +125,6 @@ function EchoMark.turned(degrees)
   end
 
   return hit[1], hit[2], hit[3], hit[4], hit[5], hit[6], hit[7], hit[8]
-end
-
-local function animated()
-  local parameters = EbonAPI.Parameters
-  local read = parameters and parameters.animating
-
-  if type(read) ~= "function" then return true end
-
-  return read() ~= false
 end
 
 local function dim(mark, on)
@@ -174,15 +185,10 @@ function EchoMark.set(button, role)
   dim(mark, role == "drop")
 
   if mark.engine then
-    mark.moving = role ~= nil and animated()
     mark.engine.set(role)
-
-    if role and not mark.moving then
-      mark.engine.step(0)
-    end
   end
 
-  relist()
+  relist(mark)
 
   return true
 end
@@ -191,24 +197,4 @@ function EchoMark.role(button)
   local mark = marks[button]
 
   return mark and mark.role or nil
-end
-
-if type(EbonAPI.On) == "function" then
-  EbonAPI:On("PARAMETER_CHANGED", function(_, name)
-    if name ~= "animationQuality" then return end
-
-    local moving = animated()
-
-    for _, mark in pairs(marks) do
-      if mark.role and mark.engine then
-        mark.moving = moving
-
-        if not moving then
-          mark.engine.step(0)
-        end
-      end
-    end
-
-    relist()
-  end)
 end

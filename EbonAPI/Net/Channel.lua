@@ -37,7 +37,6 @@ Channel.PACKET_MAX = PACKET_MAX
 Channel.ASSEMBLY_TIMEOUT = ASSEMBLY_TIMEOUT
 
 local listeners = {}
-local wanted = false
 local enabled = false
 local joined = false
 local index = nil
@@ -144,7 +143,6 @@ function Channel.on(addon, op, fn, handle)
   end
 
   if handle then
-    Channel.require()
     Map.own(handle, "_channel", op, fn)
   end
 
@@ -213,7 +211,7 @@ local function lose()
   Log.trace("chan", nil, "lost")
   EbonAPI:Emit("CHANNEL_LOST")
 
-  if enabled and wanted and not tryJoin() then
+  if enabled and not tryJoin() then
     Bus.tick("EbonAPI:channel", JOIN_TICK, tryJoin)
   end
 end
@@ -309,7 +307,7 @@ local function onNotice(kind, _, _, channelString, _, _, _, _, channelBase)
 
   if kind == "YOU_LEFT" or kind == "SUSPENDED" then
     lose()
-  elseif kind == "YOU_JOINED" and wanted and not joined then
+  elseif kind == "YOU_JOINED" and not joined then
     tryJoin()
   end
 end
@@ -317,10 +315,6 @@ end
 local function recheck()
   if enabled then
     guard()
-  end
-
-  if not wanted then
-    return
   end
 
   if not joined then
@@ -340,22 +334,6 @@ local function recheck()
   end
 end
 
-function Channel.require()
-  if wanted then
-    return joined
-  end
-
-  wanted = true
-
-  if enabled and not joined then
-    if not tryJoin() then
-      Bus.tick("EbonAPI:channel", JOIN_TICK, tryJoin)
-    end
-  end
-
-  return joined
-end
-
 function Channel.enable()
   if enabled then
     return false
@@ -369,7 +347,7 @@ function Channel.enable()
   Bus.onCore("PLAYER_ENTERING_WORLD", recheck)
   guard()
 
-  if wanted and not joined and not tryJoin() then
+  if not joined and not tryJoin() then
     Bus.tick("EbonAPI:channel", JOIN_TICK, tryJoin)
   end
 
@@ -400,10 +378,6 @@ function Channel.disable()
   end
 
   return true
-end
-
-function Channel.isWanted()
-  return wanted
 end
 
 function Channel.isJoined()
@@ -650,8 +624,12 @@ end
 
 local slices = {}
 
+local function widest(addon, op)
+  return Channel.LINE_MAX - len(TAG .. ":" .. addon .. ":" .. op .. ":999999/") - 6
+end
+
 function Channel.bodyMax(addon, op)
-  return PACKET_MAX * (Channel.LINE_MAX - len(TAG .. ":" .. addon .. ":" .. op .. ":999999/") - 6)
+  return PACKET_MAX * widest(addon, op)
 end
 
 local function split(coded, budget)
@@ -662,6 +640,10 @@ local function split(coded, budget)
   local _, count = Lib.splitUtf8(coded, budget, slices)
 
   return count <= PACKET_MAX and count or nil
+end
+
+function Channel.fits(addon, op, body)
+  return split(encode(body), widest(addon, op)) ~= nil
 end
 
 function Channel.packets(addon, op, body)
@@ -699,8 +681,6 @@ local function speak(legacy, who, addon, op, body, done)
     error(who .. ": body of " .. len(coded) .. " bytes for " .. addon .. ":"
       .. op .. ", the limit is " .. (PACKET_MAX * budget) .. " bytes", 3)
   end
-
-  Channel.require()
 
   if not joined then
     return false, "not_joined"

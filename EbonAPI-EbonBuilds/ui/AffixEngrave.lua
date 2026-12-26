@@ -7,10 +7,9 @@ local L = ns.L
 local K = ns.K
 local Affix = ns.Affix
 local api = ns.api
-local tonumber, type, match = tonumber, type, string.match
+local type = type
 local max, floor, ceil = math.max, math.floor, math.ceil
-local GetItemInfo, GetInventoryItemLink, GetMoney = GetItemInfo, GetInventoryItemLink, GetMoney
-local GetCoinTextureString = GetCoinTextureString
+local GetMoney, GetCoinTextureString = GetMoney, GetCoinTextureString
 
 local WIDTH = 420
 local MARGIN = 14
@@ -26,22 +25,15 @@ local ROW_GAP = 6
 local BLOCK_GAP = 12
 local EFFECT_MIN = 36
 local BUTTON_WIDTH = 140
-local MIN_QUALITY = 3
 local REQUEST = "AffixEngrave"
-local PROPERTY_PATTERN = "^[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]*)"
+local REFUSALS = { quality = "AFF_ENGRAVE_NOT_RARE", random = "AFF_ENGRAVE_RANDOM", slot = "AFF_ENGRAVE_NOT_ALLOWED" }
 
 local state = {}
 local dirty
 
-local function hasForeignRandomProperty(link)
-    local property = tonumber(match(link, PROPERTY_PATTERN)) or 0
-    if property == 0 then return false end
-    if property < 0 then return true end
-    return EbonAPI.Affixes.GetByEnchant(property) == nil
-end
-
-local function wornSlot()
-    return state.slot or ns.AffixesView.GetWornSlot()
+local function pieceLink()
+    local piece = ns.AffixesView.GetPiece()
+    return piece and Affix.PieceLink(piece)
 end
 
 local function familyName(family, rank)
@@ -126,7 +118,7 @@ local function layout(window)
     window:SetHeight(y + window.button:GetHeight() + MARGIN + inset)
 end
 
-local function evaluate(families, slot, link)
+local function evaluate(families, link, held)
     local familyId, rank = state.familyId, state.rank
     local family = families and families[familyId]
     local entry = family and family.ranks and family.ranks[rank]
@@ -136,23 +128,17 @@ local function evaluate(families, slot, link)
     if not link then
         reason = "AFF_ENGRAVE_NO_PIECE"
     else
-        local _, _, quality, _, _, _, _, _, location = GetItemInfo(link)
-        if (quality or 0) < MIN_QUALITY then
-            reason = "AFF_ENGRAVE_NOT_RARE"
-        elseif hasForeignRandomProperty(link) then
-            reason = "AFF_ENGRAVE_RANDOM"
+        local allowed, refusal = EbonAPI.Affixes.EngraveRules(link)
+        if not allowed then
+            reason = REFUSALS[refusal]
         elseif not isLearned(familyId, rank) then
             reason = "AFF_ENGRAVE_NOT_LEARNED"
-        else
-            local allowed = EbonAPI.Affixes.AllowedCategories(location or Affix.SLOT_LOC[slot])
-            local worn = EbonAPI.Affixes.GetEquipped()[slot]
-            if not (allowed and family and allowed[family.category]) then
-                reason = "AFF_ENGRAVE_NOT_ALLOWED"
-            elseif worn and worn.familyId == familyId and worn.rank == rank then
-                reason = "AFF_ENGRAVE_ALREADY"
-            elseif GetMoney() < cost then
-                reason = "AFF_ENGRAVE_NO_GOLD"
-            end
+        elseif not (family and allowed[family.category]) then
+            reason = "AFF_ENGRAVE_NOT_ALLOWED"
+        elseif held and held.familyId == familyId and held.rank == rank then
+            reason = "AFF_ENGRAVE_ALREADY"
+        elseif GetMoney() < cost then
+            reason = "AFF_ENGRAVE_NO_GOLD"
         end
     end
     return reason, cost
@@ -165,28 +151,27 @@ local function refresh()
     local Affixes = EbonAPI.Affixes
     local families = Affixes.GetFamilies()
     local family = families and families[state.familyId]
-    local slot = wornSlot()
-    local link = slot and GetInventoryItemLink("player", slot) or nil
-    local worn = slot and Affixes.GetEquipped()[slot] or nil
-    local wornFamily = worn and worn.familyId and families and families[worn.familyId] or nil
+    local link = pieceLink()
+    local held = link and Affixes.GetFromLink(link)
+    local heldFamily = held and families and families[held.familyId]
     local paint = EbonAPI.Bricks.paint
 
-    if wornFamily then
-        setTile(window.beforeTile, wornFamily, worn.rank, true, true)
-        window.beforeName:SetText(familyName(wornFamily, worn.rank))
-        window.beforeEffect:SetText(effectText(wornFamily, worn.rank))
+    if heldFamily then
+        setTile(window.beforeTile, heldFamily, held.rank, true, true)
+        window.beforeName:SetText(familyName(heldFamily, held.rank))
+        window.beforeEffect:SetText(effectText(heldFamily, held.rank))
     else
         setTile(window.beforeTile, nil)
         window.beforeName:SetText(link and L.AFF_ENGRAVE_NONE or L.AFF_ENGRAVE_NO_PIECE)
         window.beforeEffect:SetText("")
     end
-    paint(window.beforeName, "SetTextColor", wornFamily and "heading" or "muted")
+    paint(window.beforeName, "SetTextColor", heldFamily and "heading" or "muted")
 
     setTile(window.afterTile, family, state.rank, false, family and isLearned(state.familyId, state.rank))
     window.afterName:SetText(family and familyName(family, state.rank) or "")
     window.afterEffect:SetText(family and effectText(family, state.rank) or "")
 
-    local reason, cost = evaluate(families, slot, link)
+    local reason, cost = evaluate(families, link, held)
     local message = state.result or (reason and L[reason]) or ""
     window.costValue:SetText(GetCoinTextureString(cost, 12))
     paint(window.costValue, "SetTextColor", reason == "AFF_ENGRAVE_NO_GOLD" and "danger" or "text")
@@ -222,12 +207,12 @@ end
 local function engrave()
     local Request = ns.Request
     if Request.Pending(REQUEST) or not state.canEngrave or not state.window:IsShown() then return end
-    local slot = wornSlot()
     local families = EbonAPI.Affixes.GetFamilies()
     local family = families and families[state.familyId]
     local entry = family and family.ranks and family.ranks[state.rank]
-    if not (slot and entry and entry.spellId) then return end
-    local sent = EbonAPI.Actions.ApplyAffix(entry.spellId, Affix.BAG, slot - 1)
+    if not (entry and entry.spellId and pieceLink()) then return end
+    local piece = ns.AffixesView.GetPiece()
+    local sent = EbonAPI.Actions.ApplyAffix(entry.spellId, EbonAPI.Affixes.ServerPosition(piece.bag, piece.slot))
     if not (sent and sent.sent) then
         state.result, state.success = L.AFF_ENGRAVE_NO_REPLY, false
         refresh()
@@ -325,11 +310,10 @@ local function build()
     return window
 end
 
-function Engrave.Open(familyId, rank, anchorTile, slot)
+function Engrave.Open(familyId, rank, anchorTile)
     if not (familyId and rank) then return end
     local window = state.window or build()
     state.familyId, state.rank, state.result = familyId, rank, nil
-    state.slot = slot
     window:ClearAllPoints()
     if anchorTile then
         window:SetPoint("TOPLEFT", anchorTile, "TOPRIGHT", 8, 0)
@@ -342,7 +326,7 @@ end
 
 function Engrave.Close()
     if state.window then state.window:Hide() end
-    state.familyId, state.rank, state.slot = nil, nil, nil
+    state.familyId, state.rank = nil, nil
 end
 
 function Engrave.IsOpen()
@@ -352,17 +336,6 @@ end
 function Engrave.GetFamily()
     if Engrave.IsOpen() then return state.familyId, state.rank end
     return nil
-end
-
-function Engrave.onWornSlotChanged()
-    if not Engrave.IsOpen() then return end
-    state.slot = nil
-    if wornSlot() then
-        state.result = nil
-        refresh()
-    else
-        Engrave.Close()
-    end
 end
 
 function Engrave.onFilterChanged()

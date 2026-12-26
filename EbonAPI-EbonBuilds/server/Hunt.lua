@@ -46,6 +46,7 @@ local FLOW = {
     ["REROLL.PICK_IN_FLIGHT"] = "PICK_IN_FLIGHT",
     ["HUNT.RUNNING_ALREADY"] = "HUNT_RUNNING_ALREADY",
     ["HUNT.PICK_FIRST"] = "HUNT_PICK_FIRST",
+    ["HUNT.RESET_RUNNING"] = "HUNT_RESET_RUNNING",
 }
 
 local snapSource, snapValue = {}, {}
@@ -244,6 +245,7 @@ end
 
 local function canHunt()
     if state.active then return nil, "HUNT.RUNNING_ALREADY" end
+    if ns.Reset.Running() then return nil, "HUNT.RESET_RUNNING" end
     if wantedCount() == 0 then return nil, "HUNT.NOTHING_ARMED" end
     local offer = choices()
     local offered = (offer and #offer > 0) or offerPending()

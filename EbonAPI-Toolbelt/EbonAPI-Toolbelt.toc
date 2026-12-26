@@ -14,9 +14,11 @@ locales/frFR.lua
 locales/deDE.lua
 locales/esES.lua
 modules/presets/Presets.lua
-modules/shared/PresetColumn.lua
-modules/eye/Window.lua
 modules/vendor/Rules.lua
+modules/shared/PresetColumn.lua
+modules/shared/Table.lua
+modules/shared/Shell.lua
+modules/eye/Window.lua
 modules/vendor/BagView.lua
 modules/vendor/LevelView.lua
 modules/vendor/Window.lua

@@ -3,7 +3,7 @@ local _, ns = ...
 local Bar = {}
 ns.PrioritiesBar = Bar
 
-local upper, max, floor = string.upper, math.max, math.floor
+local upper, floor = string.upper, math.floor
 
 local State = ns.PrioritiesState
 local L = ns.L
@@ -12,7 +12,7 @@ local FILTERS = { "all", "modified", "wanted", "banned" }
 local SORTS = { "name", "weight" }
 local MENU_SHARE = 0.31
 
-local row, search, show, sort, column, auto, souvenirs
+local row, search, show, sort, auto
 local showList, sortList
 local version, shownVersion = 0, -1
 local watching
@@ -33,17 +33,12 @@ local function sortValues() return sortList end
 local function onSearch(_, text) State.SetSearch(text) end
 local function onFilter(_, key) State.SetFilter(key) end
 local function onSort(_, key) State.SetSort(key) end
-local function souvenirsOff() return not ns.PrioritiesTabAuto.SouvenirsAvailable() end
-local function souvenirsOn() return ns.PrioritiesTabAuto.SouvenirsOn() end
-local function setSouvenirs(_, value) ns.PrioritiesTabAuto.SetSouvenirsOn(value) end
 
 local function repaint()
     search:Refresh()
     show:Refresh()
     sort:Refresh()
     auto:Refresh()
-    souvenirs:Refresh()
-    column:Layout()
     row:Layout()
 end
 
@@ -72,25 +67,20 @@ function Bar.Build(parent, width)
     search = row:Add("input", { text = L.PRIO_BAR_SEARCH, get = getSearch, onChange = onSearch })
     show = row:Add("select", { text = L.PRIO_BAR_SHOW, values = showValues, get = getFilter, onChange = onFilter })
     sort = row:Add("select", { text = L.PRIO_BAR_SORT, values = sortValues, get = getSort, onChange = onSort })
-    column = row:Add("bar", { layout = "VERTICAL" })
-    auto = ns.AutomationSwitch.Create(column)
-    souvenirs = column:Add("toggle", { text = L.PRIO_AUTO_SOUVENIRS, get = souvenirsOn, disabled = souvenirsOff, onChange = setSouvenirs })
+    auto = ns.AutomationSwitch.Create(row, true)
 
     auto:Refresh()
-    souvenirs:Refresh()
 
-    local columnWidth = max(auto:GetWidth(), souvenirs:GetWidth())
+    local autoWidth = auto:GetWidth()
     local _, _, _, gap = show:GetPoint()
     gap = (gap or search:GetWidth()) - search:GetWidth()
 
-    local usable = width - gap * 3 - columnWidth
+    local usable = width - gap * 3 - autoWidth
     local wShow = floor(usable * MENU_SHARE)
 
     search.spec.width = usable - wShow - wShow
     show.spec.width = wShow
     sort.spec.width = wShow
-    auto.spec.width = columnWidth
-    souvenirs.spec.width = columnWidth
 
     repaint()
     shownVersion = version

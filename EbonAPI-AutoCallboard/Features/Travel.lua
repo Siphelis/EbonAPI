@@ -566,6 +566,7 @@ end
 local selectedQuestId
 
 local autoTarget, autoLocation, autoDungeon, acceptedQuestKey, lastAcceptedQuestKey
+local takenQuestId
 
 function RT.GetAcceptedTravelContract()
   local board = RT.GetBoard()
@@ -575,21 +576,26 @@ function RT.GetAcceptedTravelContract()
   end
 
   local lastID = RT.lastAcceptedQuest and tonumber(RT.lastAcceptedQuest.questID)
-  local first
+  local first, taken
 
   for i = 1, #(board.quests) do
     local quest = board.quests[i]
 
     if quest.state == Core.STATE.ACCEPTED then
       if lastID and quest.questId == lastID then
-        return quest
+        takenQuestId = lastID
+        return quest, true
+      end
+
+      if quest.questId == takenQuestId then
+        taken = quest
       end
 
       first = first or quest
     end
   end
 
-  return first
+  return taken or first, taken ~= nil
 end
 
 function RT.GetTravelContract()
@@ -618,12 +624,17 @@ local function AutoTravelBlocked()
 end
 
 local SendTravel
-local roamAt, roamFrom, roamDestination
+local roamAt, workedArea
+local starting = true
 
 RT.AutoTravelBlocked = AutoTravelBlocked
 
+local function InTargetDungeon()
+  return autoDungeon ~= nil and EbonAPI.ClientData.DungeonHere() == autoDungeon
+end
+
 local function AlreadyThere()
-  if autoDungeon and EbonAPI.ClientData.DungeonHere() == autoDungeon then
+  if InTargetDungeon() then
     return true
   end
 
@@ -638,11 +649,11 @@ local function AlreadyThere()
   return zone ~= nil and here == zone.mapId - 1
 end
 
-function MaybeAutoTravel(questKey)
+function MaybeAutoTravel(questKey, taken)
   if RT.IsStoppedByDeath() then
     return false
   end
-  if not RT.IsTravelAutoEnabled() then
+  if not RT.IsTravelAutoEnabled() or not taken or RT.IsZoneLeft() then
     autoQuestKey = questKey
     return false
   end
@@ -820,7 +831,7 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
   end
 
   local questKey = ContractKey(contract)
-  local accepted = RT.GetAcceptedTravelContract()
+  local accepted, taken = RT.GetAcceptedTravelContract()
   local acceptedKey = accepted and ContractKey(accepted) or ""
   acceptedQuestKey = acceptedKey
 
@@ -843,7 +854,7 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
       and lastTravelCheckpoints == checkpoints and lastTravelUnlockedCount == unlocked
       and lastTravelLocation == location and lastTravelDungeon == lfg then
     if not skipAuto then
-      MaybeAutoTravel(acceptedKey)
+      MaybeAutoTravel(acceptedKey, taken)
     end
     return suggestion
   end
@@ -880,7 +891,7 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
   suggestionQuestKey = questKey
   RT.ShowTravelTarget(suggestion and Core.travelCheckpointLabel(suggestion))
   if not skipAuto then
-    MaybeAutoTravel(acceptedKey)
+    MaybeAutoTravel(acceptedKey, taken)
   end
 
   return suggestion
@@ -938,16 +949,49 @@ RT.SendTravel = SendTravel
 
 local ROAM_MIN_INTERVAL = 60
 
-function RT.MaybeTravelAround()
-  if not RT.IsTravelAutoEnabled() then
-    return false
+local function TargetArea()
+  local mapId = autoTarget and tonumber(autoTarget.mapId)
+
+  return mapId and mapId - 1
+end
+
+local function NoteArrival(here)
+  if starting and RT.RefreshZoneTarget("travel") ~= here and not RT.IsZoneLeft() then
+    workedArea = here
+  elseif workedArea ~= here then
+    workedArea = nil
   end
 
-  if not RT.IsStarted() then
+  starting = false
+end
+
+local function HasContractAt(board, here)
+  if TargetArea() == here then
+    return true
+  end
+
+  for _, contract in ipairs(board.accepted) do
+    local point = RT.ContractWorldPoint(contract)
+
+    if point and point.area == here then
+      return true
+    end
+  end
+
+  return false
+end
+
+function RT.MaybeTravelAround()
+  if not RT.IsTravelAutoEnabled() or not RT.IsStarted() then
+    starting = true
     return false
   end
 
   if IsInInstance and IsInInstance() then
+    if InTargetDungeon() then
+      workedArea = TargetArea()
+    end
+
     return false
   end
 
@@ -963,12 +1007,15 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  for _, contract in ipairs(board.accepted) do
-    local point = RT.ContractWorldPoint(contract)
+  NoteArrival(here)
 
-    if point and point.area == here then
-      return false
-    end
+  if HasContractAt(board, here) then
+    workedArea = here
+    return false
+  end
+
+  if workedArea ~= here or RT.IsBoardWorking() then
+    return false
   end
 
   local contract, point = RT.NearestContractTarget()
@@ -977,14 +1024,9 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  local destination = point.area
   local now = GetTime and GetTime() or 0
 
   if roamAt and now - roamAt < ROAM_MIN_INTERVAL then
-    return false
-  end
-
-  if roamDestination == destination and roamFrom == here then
     return false
   end
 
@@ -1004,7 +1046,7 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  roamAt, roamFrom, roamDestination = now, here, destination
+  roamAt, workedArea = now, nil
   Log("travel", "nothing left around ", here, ", going to ", tostring(point.zone))
 
   return SendTravel(target, "around")

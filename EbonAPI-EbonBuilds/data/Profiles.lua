@@ -231,11 +231,6 @@ local function bars(value)
     return bar, bar2, bar3
 end
 
-local function fresh(text, locked)
-    if type(text) ~= "string" or type(locked) ~= "string" then return false end
-    return ns.CompleteBuild(text, locked)
-end
-
 local function complete(text, locked)
     if type(text) ~= "string" or type(locked) ~= "string" then return false end
     local byLocked = verdicts[text]
@@ -245,7 +240,7 @@ local function complete(text, locked)
     end
     local v = byLocked[locked]
     if v == nil then
-        v = ns.CompleteBuild(text, locked)
+        v = Codec.IsComplete(text, locked)
         byLocked[locked] = v
     end
     return v
@@ -330,6 +325,10 @@ end
 
 local function store(name, player)
     merged[name] = nil
+    if next(player.h) == nil and (player.x or "") == "" then
+        ns.db.account.players[name] = nil
+        return
+    end
     local text, why = encode(player)
     if text then
         ns.db.account.players[name] = text
@@ -341,10 +340,7 @@ end
 
 local function playerOf(name, class)
     local value = ns.db.account.players[name]
-    if value then return decode(value) end
-    local player = { c = class, h = {}, e = {} }
-    store(name, player)
-    return player
+    return value and decode(value) or { c = class, h = {}, e = {} }
 end
 
 local function detach(name, player)
@@ -439,7 +435,7 @@ local function onBuild(_, sender, class, slot, hash, text, locked)
         and holds(value, slot .. "," .. hash .. ",") then
         return
     end
-    if not fresh(text, locked) then return end
+    if not Codec.IsComplete(text, locked) then return end
     if locked == EMPTY_L then
         api:Reject("PROFILE.REJECTED", { sender = sender, reason = "reserved", sample = locked })
         return
@@ -469,6 +465,7 @@ local function onBans(_, sender, class, hash, text)
         return
     end
     local value = ns.db.account.players[sender]
+    if not value and text == "" then return end
     if type(value) == "string" and type(hash) == "string" and classOf(value) == class then
         local _, _, bar3 = bars(value)
         if bar3 and #value - bar3 == #hash and find(value, hash, bar3 + 1, true) == bar3 + 1 then return end
@@ -509,7 +506,7 @@ function Profiles.Merge(name, class, builds, sig)
         if slot > SAVED_SLOTS then
             accepted = true
             api:Reject("PROFILE.REJECTED", { sender = name, reason = "slot_limit", sample = "slot " .. tostring(slot) })
-        elseif fresh(b.echoes, b.locked) then
+        elseif Codec.IsComplete(b.echoes, b.locked) then
             accepted = true
             kept[slot] = b
         else
@@ -697,6 +694,17 @@ local function onBuilds()
     sendBans()
 end
 
+local function forgetRetired()
+    for name, value in pairs(ns.db.account.players) do
+        local player = decode(value)
+        for slot, text in pairs(player.e) do
+            if Codec.IsRetired(text) then dropSlot(player, slot) end
+        end
+        store(name, player)
+    end
+    return true
+end
+
 ns.Start("Profiles", function()
     local account = ns.db.account
     if account.playersFormat ~= FORMAT then
@@ -706,6 +714,7 @@ ns.Start("Profiles", function()
         end
         account.playersFormat = FORMAT
     end
+    ns.db:MigrateOnce("retired-builds-" .. Codec.ERA, nil, forgetRetired)
 
     api:On("PROFILE_SLOTS", onSlots)
     api:On("PROFILE_BUILD", onBuild)

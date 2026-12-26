@@ -70,47 +70,14 @@ StaticPopupDialogs["STAL_CONFIRM"] = {
     preferredIndex = 3,
 }
 
-local function ResetLink(editBox)
-    if editBox:GetText() ~= NS.Update.URL then editBox:SetText(NS.Update.URL) end
-    editBox:HighlightText()
-end
-
-StaticPopupDialogs["STAL_UPDATE_LINK"] = {
-    hasEditBox = true,
-    hasWideEditBox = true,
-    maxLetters = 0,
-    OnShow = function(self)
-        ResetLink(self.wideEditBox)
-        self.wideEditBox:SetFocus()
-    end,
-    EditBoxOnTextChanged = ResetLink,
-    EditBoxOnEnterPressed = function(self)
-        self:GetParent():Hide()
-    end,
-    EditBoxOnEscapePressed = function(self)
-        self:GetParent():Hide()
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    preferredIndex = 3,
-}
-
 function Menus.Localize()
-    local input, confirm, link =
-        StaticPopupDialogs["STAL_INPUT_TEXT"], StaticPopupDialogs["STAL_CONFIRM"], StaticPopupDialogs["STAL_UPDATE_LINK"]
+    local input, confirm = StaticPopupDialogs["STAL_INPUT_TEXT"], StaticPopupDialogs["STAL_CONFIRM"]
 
     input.button1, input.button2 = L.POPUP_OK, L.POPUP_CANCEL
     confirm.button1, confirm.button2 = L.POPUP_YES, L.POPUP_NO
-    link.text, link.button1 = L.POPUP_UPDATE, L.POPUP_OK
 end
 
 Menus.Localize()
-
-function Menus.ShowUpdateLink()
-    local version, installed = NS.Update.GetAvailable()
-    if version then StaticPopup_Show("STAL_UPDATE_LINK", version, installed) end
-end
 
 function Menus.PromptText(prompt, default, onAccept)
     StaticPopup_Show("STAL_INPUT_TEXT", prompt, nil,

@@ -260,10 +260,6 @@ local function wrapOrb()
   wrapOrbMethod(orb, "SpendOn")
 end
 
-local SWIRL_TEXTURE = "Interface\\Cooldown\\star4"
-local SWIRL_SCALE = 1.7 / 1.2
-local SWIRL_ALPHA = 0.6
-local SWIRL_TURN = 8
 local SWIRL_SCROLLS = { "ProjectEbonholdEchoJournalScroll", "ProjectEbonholdEchoJournalMyRunScroll" }
 local swirlSet = nil
 local swirlButtons = setmetatable({}, { __mode = "k" })
@@ -300,26 +296,6 @@ local function swirlMembers()
   return swirlSet
 end
 
-local function newSwirl(button)
-  local base = button.iconBase
-  local swirl = button:CreateTexture(nil, "BACKGROUND", nil, 2)
-  local side = (base:GetWidth() or 0) * SWIRL_SCALE
-  swirl:SetTexture(SWIRL_TEXTURE)
-  swirl:SetBlendMode("ADD")
-  swirl:SetWidth(side)
-  swirl:SetHeight(side)
-  swirl:SetPoint("CENTER", base, "CENTER", 0, 0)
-  local group = swirl:CreateAnimationGroup()
-  local turn = group:CreateAnimation("Rotation")
-  group:SetLooping("REPEAT")
-  turn:SetDuration(SWIRL_TURN)
-  turn:SetDegrees(360)
-  turn:SetOrigin("CENTER", 0, 0)
-  group:Play()
-  button.ebonSwirl = swirl
-  return swirl
-end
-
 local function paintSwirl(button)
   if button.tomeSwirl then button.tomeSwirl:Hide() end
   local swirl = button.ebonSwirl
@@ -334,9 +310,11 @@ local function paintSwirl(button)
     if swirl then swirl:Hide() end
     return
   end
-  swirl = swirl or newSwirl(button)
-  swirl:SetVertexColor(quality.r, quality.g, quality.b, SWIRL_ALPHA)
-  swirl:Show()
+  if not swirl then
+    swirl = EbonAPI.EchoSwirl.new(button, button.iconBase, button.iconBase:GetWidth() or 0)
+    button.ebonSwirl = swirl
+  end
+  EbonAPI.EchoSwirl.show(swirl, quality)
 end
 
 local function adoptButton(button)

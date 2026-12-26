@@ -12,14 +12,14 @@ local S = EbonAPI.Skins.value
 local type, ipairs = type, ipairs
 
 local OWNER = EbonAPI.name
+local TRACK, ABANDON = "track", "abandon"
 
 local installed = false
 local reported = false
 local active = false
 local wasBusy = false
 local waiting = false
-local reserved = 0
-local panel, scroll, child, search, settings, toggle, bar, abandonButton, cancelButton, abandonProxy, cancelProxy
+local panel, scroll, child, tabs, abandonButton, abandonProxy, cancelProxy, setInset
 
 local function api(name)
   return rawget(_G, name)
@@ -71,39 +71,6 @@ local function isRow(frame)
   return frame.track ~= nil and frame.badge ~= nil
 end
 
-local function readZoneIds(header, ids)
-  local total = GetNumQuestLogEntries()
-  local index = (header._index or 0) + 1
-
-  while index <= total do
-    local _, _, _, _, head, _, _, _, questID = GetQuestLogTitle(index)
-
-    if head then break end
-
-    if questID then ids[#ids + 1] = questID end
-
-    index = index + 1
-  end
-end
-
-local function zoneIds(header)
-  local ids = {}
-
-  if not header._clientCollapsed then
-    readZoneIds(header, ids)
-    return ids
-  end
-
-  local headerIndex = header._index
-
-  ExpandQuestHeader(headerIndex)
-  local ok, err = pcall(readZoneIds, header, ids)
-  CollapseQuestHeader(headerIndex)
-
-  if not ok then error(err, 0) end
-  return ids
-end
-
 local function zoneChecked(ids)
   if #ids == 0 then return false end
 
@@ -113,54 +80,34 @@ local function zoneChecked(ids)
   return true
 end
 
-local function sized(box, reference)
-  local width, height = reference:GetSize()
+local function newBox(frame, anchor, at, x, tip, onChange)
+  local size = S("kit.questlog.box.size")
+  local box = Kit.create(OWNER, "toggle", frame, {
+    tone = "danger",
+    width = size,
+    height = size,
+    tip = tip,
+    onChange = onChange,
+  })
 
-  if not width or width <= 0 then
-    width = S("kit.questlog.check")
-    height = width
-  end
-
-  box:SetSize(width, height)
+  box:SetFrameLevel(frame:GetFrameLevel() + 2)
+  box:SetPoint("CENTER", anchor, at, x, 0)
+  box.box:ClearAllPoints()
+  box.box:SetAllPoints(box)
+  frame.ebonapiSelect = box
+  return box
 end
 
 local function questBox(row)
-  local box = row.ebonapiSelect
-
-  if box then return box end
-
-  box = Kit.create(OWNER, "toggle", row, {
-    onChange = function(self, value)
-      if row._questID then QuestLog.check({ row._questID }, value) end
-    end,
-  })
-
-  box:SetFrameLevel(row:GetFrameLevel() + 2)
-  box:ClearAllPoints()
-  box:SetPoint("TOPRIGHT", row.track, "TOPRIGHT", 0, 0)
-  sized(box, row.track)
-  row.ebonapiSelect = box
-  return box
+  return row.ebonapiSelect or newBox(row, row.track, "CENTER", 0, nil, function(_, value)
+    if row._questID then QuestLog.check({ row._questID }, value) end
+  end)
 end
 
 local function zoneBox(header)
-  local box = header.ebonapiSelect
-
-  if box then return box end
-
-  box = Kit.create(OWNER, "toggle", header, {
-    tip = L.QUESTLOG_SELECT_ZONE,
-    onChange = function(self, value)
-      QuestLog.check(zoneIds(header), value)
-    end,
-  })
-
-  box:SetFrameLevel(header:GetFrameLevel() + 2)
-  box:ClearAllPoints()
-  box:SetPoint("RIGHT", header, "RIGHT", -2, 0)
-  box:SetSize(S("kit.questlog.check"), S("kit.questlog.check"))
-  header.ebonapiSelect = box
-  return box
+  return header.ebonapiSelect or newBox(header, header, "RIGHT", S("kit.questlog.box.x"), L.QUESTLOG_SELECT_ZONE, function(_, value)
+    QuestLog.check(QuestLog.zoneIds(header._index), value)
+  end)
 end
 
 local function release(frame)
@@ -178,7 +125,7 @@ local function decorate(frame)
   if isHeader(frame) then
     local box = zoneBox(frame)
 
-    box:SetValue(zoneChecked(zoneIds(frame)))
+    box:SetValue(zoneChecked(QuestLog.zoneIds(frame._index)))
     box:Show()
   elseif isRow(frame) then
     if frame._questID then
@@ -205,51 +152,36 @@ local function sweep()
   end
 end
 
-local function reserve(height)
-  if reserved == height then return end
-
-  reserved = height
-  DragonUI.WorldMap.SetListInset(height)
+local function arrange()
+  if scroll:IsShown() then
+    setInset(active and abandonButton:GetHeight() + S("kit.questlog.gap") or 0, -tabs:GetHeight())
+  end
 end
 
-local function refreshBar()
-  local show = active and QuestLogSelection.count() > 0
-
-  if not show then
-    bar:Hide()
-    reserve(0)
-    return
-  end
-
-  bar:Show()
-  QuestLogSelection.refresh(abandonProxy, cancelProxy, true)
-  reserve(bar:GetHeight())
+local function refresh()
+  sweep()
+  QuestLogSelection.refresh(abandonProxy, cancelProxy, active)
+  arrange()
 end
 
 local function setMode(on)
-  on = on and true or false
-
   if on == active then return end
 
   active = on
   wasBusy = false
-  toggle:SetValue(on)
+  tabs:Select(on and ABANDON or TRACK)
 
-  if on then
-    sweep()
-    refreshBar()
-    return
-  end
+  if not on then QuestLog.clear() end
 
-  sweep()
-  QuestLog.clear()
-  refreshBar()
+  refresh()
 end
 
 local function changed()
-  if not active then return end
-
   local busy = QuestLogSelection.busy()
+
+  tabs:SetDisabled(busy)
+
+  if not active then return end
 
   if wasBusy and not busy then
     setMode(false)
@@ -257,60 +189,48 @@ local function changed()
   end
 
   wasBusy = busy
-  sweep()
-  refreshBar()
+  refresh()
 end
 
-local function buildToggle()
-  toggle = Kit.create(OWNER, "toggle", panel, {
-    tip = L.QUESTLOG_SELECT_MODE,
-    get = function()
-      return active
-    end,
-    onChange = function(self, value)
-      setMode(value)
+local function buildTabs(list)
+  local x, y = S("kit.questlog.tabs.x"), S("kit.questlog.tabs.y")
+
+  tabs = Kit.create(OWNER, "tabRow", scroll, {
+    onSelect = function(_, id)
+      setMode(id == ABANDON)
     end,
   })
 
-  local at, relative, relativeAt, x, y
-
-  for index = 1, search:GetNumPoints() do
-    local point, target, targetPoint, px, py = search:GetPoint(index)
-
-    if point == "TOPRIGHT" then at, relative, relativeAt, x, y = point, target, targetPoint, px, py end
-  end
-
-  toggle:ClearAllPoints()
-  toggle:SetPoint(at, relative, relativeAt, x, y)
-  toggle:SetHeight(search:GetHeight())
-  search:SetPoint("TOPRIGHT", toggle, "TOPLEFT", -S("kit.gap"), 0)
+  tabs:SetPoint("BOTTOMLEFT", list, "TOPLEFT", x, y)
+  tabs:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", -x, y)
+  tabs:SetFrameLevel(panel:GetFrameLevel() + 6)
+  tabs.rule:Hide()
+  tabs:SetTabs({
+    { id = TRACK, text = L.QUESTLOG_TRACK },
+    { id = ABANDON, text = L.QUESTLOG_ABANDON, tone = "danger" },
+  })
+  tabs:Select(TRACK)
 end
 
-local function buildBar()
-  bar = Kit.create(OWNER, "bar", panel, { frame = "SMALL", layout = "HORIZONTAL" })
+local function newButton(list, from, to, left, right, spec)
+  local gap = S("kit.questlog.gap")
+  local button = Kit.create(OWNER, "button", scroll, spec)
 
-  abandonButton = Kit.create(OWNER, "button", bar, {
-    text = function()
-      return QuestLogSelection.label()
-    end,
-  })
+  button:SetPoint("TOPLEFT", list, from, left * gap, -gap)
+  button:SetPoint("TOPRIGHT", list, to, right * gap, -gap)
+  button:SetFrameLevel(panel:GetFrameLevel() + 6)
+  button:Hide()
+  return button
+end
 
-  cancelButton = Kit.create(OWNER, "button", bar, { text = L.UI_CANCEL })
-
+local function buildButtons(list)
+  abandonButton = newButton(list, "BOTTOMLEFT", "BOTTOM", 1, -0.5, { text = QuestLogSelection.label })
   abandonProxy = proxy(abandonButton)
-  cancelProxy = proxy(cancelButton)
+  cancelProxy = proxy(newButton(list, "BOTTOM", "BOTTOMRIGHT", 0.5, -1, { text = L.UI_CANCEL }))
 
   QuestLogSelection.bind(abandonProxy, cancelProxy, function()
     setMode(false)
   end)
-
-  local list = DragonUI.WorldMap.listFrame
-
-  bar:ClearAllPoints()
-  bar:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, 0)
-  bar:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, 0)
-  bar:SetFrameLevel(panel:GetFrameLevel() + 6)
-  bar:Hide()
 end
 
 local function awaitPanel()
@@ -332,8 +252,6 @@ function QuestLogSelect.install()
 
   panel = api("DragonUIWorldMapQuestLog")
   scroll = api("DragonUIWorldMapQuestList")
-  search = api("DragonUIWorldMapQuestSearch")
-  settings = api("DragonUIWorldMapQuestSettings")
 
   local manager = api("DragonUI")
   local map = manager and manager.WorldMap
@@ -345,10 +263,6 @@ function QuestLogSelect.install()
 
   if not scroll then
     missing = "DragonUIWorldMapQuestList"
-  elseif not search then
-    missing = "DragonUIWorldMapQuestSearch"
-  elseif not settings then
-    missing = "DragonUIWorldMapQuestSettings"
   elseif not map or not map.listFrame then
     missing = "DragonUI.WorldMap.listFrame"
   elseif type(map.SetListInset) ~= "function" then
@@ -366,9 +280,13 @@ function QuestLogSelect.install()
 
   installed = true
   child = scroll:GetScrollChild()
+  setInset = map.SetListInset
 
-  buildToggle()
-  buildBar()
+  buildTabs(map.listFrame)
+  buildButtons(map.listFrame)
+  arrange()
+  hooksecurefunc(map, "SetListInset", arrange)
+  scroll:HookScript("OnShow", arrange)
 
   local previous = QuestLog.onChange
 
@@ -385,6 +303,6 @@ function QuestLogSelect.install()
   end)
 
   panel:HookScript("OnHide", function()
-    if active then setMode(false) end
+    setMode(false)
   end)
 end

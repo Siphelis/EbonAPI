@@ -7,8 +7,6 @@ local L = ns.L
 local K = ns.K
 local api = ns.api
 local SOLID = K.SOLID
-local HINT_X, HINT_Y = 6, 4
-local HINT_EVENTS = { "OnTextChanged", "OnEditFocusGained", "OnEditFocusLost" }
 local NO_CLASS = { texture = K.UNKNOWN_ICON, coords = { 0, 1, 0, 1 } }
 local RESIZE = { width = "SetWidth", height = "SetHeight" }
 local TIP_COLORS = {
@@ -17,9 +15,18 @@ local TIP_COLORS = {
     muted = { 0.6, 0.6, 0.6 },
     faint = { 0.5, 0.5, 0.5 },
     error = { 1, 0.3, 0.3 },
+    warning = { 1, 0.5, 0 },
 }
 
-local floor, max = math.floor, math.max
+local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0
+local TILE_PAD = 4
+local ROW_INSET = 7
+local TAB_HEIGHT = 22
+Widgets.RARITIES = { "ECH_RA_RARITY_COMMON", "ECH_RA_RARITY_UNCOMMON", "ECH_RA_RARITY_RARE", "ECH_RA_RARITY_EPIC" }
+local FILLET = { { 0.25, 0, 1 }, { 0.5, 1, 1 }, { 0.25, 1, 0 } }
+local FILLET_R, FILLET_G, FILLET_B = 0.604, 0.455, 0.188
+
+local floor, max, min = math.floor, math.max, math.min
 local format = string.format
 local concat = table.concat
 local wipe, unpack = wipe, unpack
@@ -80,21 +87,6 @@ function Widgets.SetRing(ring, quality)
     local c = data.Quality(quality) or data.Quality(0)
     ring:SetVertexColor(c.r, c.g, c.b, 1)
     ring:Show()
-end
-
-function Widgets.Field(parent, spec, hintKey)
-    local field = Widgets.Kit("input", parent, spec)
-    local edit, box = field.edit, field.field
-    local hint = api:Create("status", box, { key = hintKey, width = field:GetWidth() - 2 * HINT_X })
-    hint:SetPoint("TOPLEFT", box, "TOPLEFT", HINT_X, -HINT_Y)
-    local function follow()
-        if edit:GetText() == "" and not edit:HasFocus() then hint:Show() else hint:Hide() end
-    end
-    edit:SetScript("OnEscapePressed", edit.ClearFocus)
-    for _, event in ipairs(HINT_EVENTS) do edit:HookScript(event, follow) end
-    hooksecurefunc(field, "SetValue", follow)
-    follow()
-    return field
 end
 
 local function write(text, tone, wrap)
@@ -253,6 +245,196 @@ end
 
 function Widgets.ScrollTo(scroll, value)
     scroll.kitScroll:SetOffset(value)
+end
+
+function Widgets.OrbText(n)
+    return format(n == 1 and L.HUNT_ORB_ONE or L.HUNT_ORB_MANY, EbonAPI.Format.number(n))
+end
+
+function Widgets.Count(name, n)
+    return format(L[name .. (n > 1 and "_MANY" or "_ONE")], n)
+end
+
+function Widgets.Rarity(quality)
+    return format("|cff%s%s|r", ns.QualityHex(quality), L[Widgets.RARITIES[quality + 1]])
+end
+
+function Widgets.Hint(title, text)
+    return function(add)
+        add(L[title], "title")
+        add(L[text], "text", true)
+    end
+end
+
+function Widgets.Text(parent, role, color, justify)
+    local text = EbonAPI.Bricks.text(parent, role, color)
+    text:SetJustifyH(justify or "LEFT")
+    return text
+end
+
+function Widgets.Picture(parent, spec, tip, anchor)
+    local button = Widgets.Kit("picture", parent, spec)
+    if tip then Widgets.Tip(button, tip, anchor) end
+    return button
+end
+
+function Widgets.Fillet(parent, width)
+    local fillet, x = CreateFrame("Frame", nil, parent), 0
+    fillet:SetWidth(width)
+    fillet:SetHeight(1)
+    for i = 1, #FILLET do
+        local share, from, to = unpack(FILLET[i])
+        local line = fillet:CreateTexture(nil, "ARTWORK")
+        line:SetTexture(SOLID)
+        line:SetWidth(width * share)
+        line:SetHeight(1)
+        line:SetPoint("LEFT", fillet, "LEFT", x, 0)
+        line:SetGradientAlpha("HORIZONTAL", FILLET_R, FILLET_G, FILLET_B, from, FILLET_R, FILLET_G, FILLET_B, to)
+        x = x + width * share
+    end
+    return fillet
+end
+
+function Widgets.Tabs(parent, items, onPick, pad)
+    local box, tabs, width = CreateFrame("Frame", nil, parent), {}, 0
+    for i = 1, #items do
+        local tab = EbonAPI.Bricks.create("tab", box)
+        tab.value = items[i][1]
+        tab.onClick = function() onPick(tab.value) end
+        tab:SetLabel(L[items[i][2]])
+        tab:SetHeight(TAB_HEIGHT)
+        tab:Fit(tab.label:GetStringWidth() + pad)
+        tab:SetPoint("LEFT", box, "LEFT", width, 0)
+        width = width + tab:GetWidth()
+        tabs[i] = tab
+    end
+    box:SetWidth(width)
+    box:SetHeight(TAB_HEIGHT)
+    function box:Select(value)
+        for i = 1, #tabs do tabs[i]:SetSelected(tabs[i].value == value) end
+    end
+    return box
+end
+
+function Widgets.GoldBox(frame, fill, edge)
+    frame:SetBackdrop({ bgFile = SOLID, edgeFile = SOLID, edgeSize = 1 })
+    return function(shown)
+        frame:SetBackdropColor(GOLD_R, GOLD_G, GOLD_B, shown and fill or 0)
+        frame:SetBackdropBorderColor(GOLD_R, GOLD_G, GOLD_B, shown and edge or 0)
+    end
+end
+
+local function skip() end
+
+function Widgets.EchoTile(parent, spec)
+    local tile = Widgets.Kit("echoTile", parent, spec)
+    tile:SetWidth(spec.width)
+    tile:SetHeight(spec.width)
+    tile.SetWidth = skip
+    tile.SetHeight = skip
+    return tile
+end
+
+local function starOn(holder)
+    local tile = holder.tile
+    local quality = EbonAPI.ClientData.Quality(holder.quality or 0)
+    tile.star = tile.star or EbonAPI.EchoSwirl.new(tile, tile.icon, tile.disc:GetWidth())
+    EbonAPI.EchoSwirl.show(tile.star, quality)
+end
+
+local function starOff(holder)
+    if holder.tile.star then holder.tile.star:Hide() end
+end
+
+function Widgets.EchoHolder(parent, across, fill)
+    local holder = CreateFrame("Frame", nil, parent)
+    local size = floor(across / EbonAPI.Bricks.number("widgets.echoTile.iconScale", 1) + 0.5)
+    holder.tile = Widgets.EchoTile(holder, { icon = K.UNKNOWN_ICON, width = size + TILE_PAD, size = size })
+    holder.tile:EnableMouse(false)
+    holder:EnableMouse(true)
+    Widgets.Tip(holder, fill, "ANCHOR_RIGHT")
+    holder:HookScript("OnEnter", starOn)
+    holder:HookScript("OnLeave", starOff)
+    return holder
+end
+
+function Widgets.ShowEcho(holder, spellId, quality, shade)
+    if holder.spellId == spellId and holder.quality == quality and holder.shade == shade then return end
+    holder.spellId, holder.quality, holder.shade = spellId, quality, shade
+    local tile, light = holder.tile, shade or 1
+    starOff(holder)
+    tile:SetData({ icon = select(3, GetSpellInfo(spellId)) or K.UNKNOWN_ICON, quality = quality and quality + 1 or 0 })
+    tile.icon:SetDesaturated(shade ~= nil)
+    tile.icon:SetVertexColor(light, light, light)
+end
+
+function Widgets.EchoName(spellId, quality)
+    local name = GetSpellInfo(spellId) or tostring(spellId)
+    return quality and format("|cff%s%s|r", ns.QualityHex(quality) or "ffffff", name) or name
+end
+
+function Widgets.ViewScroll(parent, width, height)
+    local scroll = EbonAPI.Bricks.create("scroll", parent)
+    scroll:SetMode("VERTICAL")
+    scroll:SetWidth(width)
+    scroll:SetHeight(height)
+    scroll:SetView(width, height)
+    return scroll
+end
+
+function Widgets.BarRoom()
+    return EbonAPI.Bricks.number("widgets.scroll.width", 8)
+end
+
+local Rows = {}
+Rows.__index = Rows
+
+local function newRow(list)
+    local row = EbonAPI.Bricks.create("row", list.scroll.child)
+    row:SetHeight(list.height)
+    row:RegisterForClicks("LeftButtonUp")
+    row.onClick = list.pick
+    row.title = Widgets.Text(row, "normal", "text")
+    row.title:SetPoint("LEFT", row, "LEFT", ROW_INSET, 0)
+    row.info = Widgets.Text(row, "normal", "muted", "RIGHT")
+    row.info:SetPoint("RIGHT", row, "RIGHT", -ROW_INSET, 0)
+    return row
+end
+
+function Widgets.Rows(parent, width, height, onPick)
+    local list = { height = height, rows = {} }
+    function list.pick(row) onPick(row.value) end
+    list.scroll = Widgets.ViewScroll(parent, width, 1)
+    list.width = width
+    return setmetatable(list, Rows)
+end
+
+function Rows:Set(items, most)
+    local total = #items * self.height
+    local seen = max(1, min(total, most))
+    local scroll, width = self.scroll, total > most and self.width - Widgets.BarRoom() or self.width
+    scroll:SetHeight(seen)
+    scroll:SetView(self.width, seen)
+    scroll:SetContentHeight(total)
+    for i = 1, #items do
+        local item, row = items[i], self.rows[i]
+        if not row then
+            row = ns.Lowered(newRow)(self)
+            self.rows[i] = row
+            Widgets.Put(row, scroll.child, 0, (i - 1) * self.height)
+        end
+        row.value = item.value
+        row:SetWidth(width)
+        row.info:SetText(item.info or "")
+        row.title:SetWidth(width - 2 * ROW_INSET - row.info:GetStringWidth())
+        row.title:SetHeight(select(2, row.title:GetFont()))
+        row.title:SetText(item.text)
+        row:SetSelected(item.selected == true)
+        row:SetDisabledState(item.disabled == true)
+        row:SetAlpha(item.disabled and EbonAPI.Bricks.value("widgets.disabledAlpha") or 1)
+        row:Show()
+    end
+    for i = #items + 1, #self.rows do self.rows[i]:Hide() end
 end
 
 function Widgets.FormatScore(v)

@@ -60,7 +60,6 @@ function Kit.fail(code, err, owner, facts)
   problem.key = problem.where or problem.key
   problem.stack = debugstack and debugstack(2, 8, 0) or nil
   Problems.report(problem)
-  EbonAPI.Catch.forward(err)
 end
 
 local function report(err, owner, element, name)
@@ -750,7 +749,7 @@ end
 local SCROLLS = { NONE = true, VERTICAL = true, HORIZONTAL = true, BOTH = true }
 local SCROLLING = { bar = true, grid = true, group = true, panel = true, window = true }
 local CONTAINERS = { bar = true, grid = true, group = true, panel = true, window = true }
-local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, medal = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true }
+local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, medal = true, picture = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true }
 local MENUS = { list = true, tree = true, table = true }
 local RIGHT_MENU = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, list = true, tree = true, table = true }
 local NAMED = { secure = true, icon = true }
@@ -1503,6 +1502,10 @@ KINDS.toggle = function(owner, parent, spec)
     callback(toggle, "onChange", value)
   end
 
+  if spec.tone and toggle.SetTone then
+    toggle:SetTone(spec.tone)
+  end
+
   function toggle:kitRefresh()
     local value = evaluate(self, self.spec.get)
 
@@ -1529,6 +1532,10 @@ KINDS.range = function(owner, parent, spec)
 
   range.onCommit = function(value)
     callback(range, "onChange", value)
+  end
+
+  range.onSlide = function(value)
+    callback(range, "onSlide", value)
   end
 
   function range:kitRefresh()
@@ -7353,6 +7360,11 @@ local function toastFrame()
 end
 
 function Kit.notify(owner, text, spec)
+  if spec and spec.error and not Lib.errorsShown() then
+    EbonAPI.Log.trace("error", owner, tostring(text))
+    return
+  end
+
   local toast = toastFrame()
   local pad = S("kit.padding")
   local width = S("kit.toast.width")
@@ -7448,10 +7460,10 @@ do
 local function problemsChanged(event, addon)
   for view, kind in pairs(problemViews) do
     if kind == "band" then
-      if view.addonName == addon then
+      if not addon or view.addonName == addon then
         view:Refresh()
       end
-    elseif view.owner == addon and view.head then
+    elseif (not addon or view.owner == addon) and view.head then
       headBadge(view)
     end
   end
@@ -7459,6 +7471,7 @@ end
 
 EbonAPI:On("PROBLEM", problemsChanged)
 EbonAPI:On("PROBLEM_CLOSED", problemsChanged)
+EbonAPI:On("ERRORS_SHOWN", function() problemsChanged() end)
 end
 
 do
@@ -7610,6 +7623,20 @@ end
 
 function Handle:CopyBox(text, title)
   return Kit.openDialog({ text = title or "", copy = tostring(text or ""), accept = L.UI_CLOSE })
+end
+
+function Handle:Copy(text, title)
+  local clip = rawget(_G, "CopyToClipboard")
+
+  if type(clip) ~= "function" then
+    Handle.CopyBox(self, text, title)
+
+    return false
+  end
+
+  clip(text)
+
+  return true
 end
 
 function Handle:Notify(text, spec)

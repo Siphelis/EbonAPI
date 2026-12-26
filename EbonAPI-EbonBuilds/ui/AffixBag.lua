@@ -6,7 +6,7 @@ ns.AffixBag = AffixBag
 local L = ns.L
 local K = ns.K
 local format, floor, max, min, ceil = string.format, math.floor, math.max, math.min, math.ceil
-local type, sort, wipe, select = type, table.sort, wipe, select
+local type, sort, concat, select = type, table.sort, table.concat, select
 local GetItemInfo, GetContainerItemInfo, GetContainerItemLink = GetItemInfo, GetContainerItemInfo, GetContainerItemLink
 local GetItemQualityColor = GetItemQualityColor
 
@@ -14,15 +14,16 @@ local ICON_SIZE = 44
 local ICON_GAP = 4
 local STEP = ICON_SIZE + ICON_GAP
 local PAD = 5
-local TITLE_Y = 9
+local MODE_SIZE = 30
+local MODE_TOP = 2
+local TOP = MODE_TOP + MODE_SIZE + 6
 local COST = "AffixBag.cost"
 local RESULT = "AffixBag.result"
 
 AffixBag.WIDTH = 2 * ICON_SIZE + ICON_GAP + 2 * PAD
 
-local state = { icons = {}, entries = {} }
-local entries = state.entries
-local icons = state.icons
+local state = {}
+local icons = {}
 
 local function setMessage(text)
     local message = state.message
@@ -40,6 +41,7 @@ end
 
 local function markTarget()
     local target = state.marked
+    if state.mode.select then target = ns.AffixesView.GetPiece() end
     local SelectMark = EbonAPI.SelectMark
     for i = 1, #icons do
         local icon = icons[i]
@@ -135,10 +137,8 @@ local function onResult(payload)
     ns.Request.Close(RESULT, true, payload)
 end
 
-local function onClick(icon)
+local function extract(entry)
     if isPending() then return end
-    local entry = icon.entry
-    if not entry then return end
     setMessage(nil)
     local target = { bag = entry.bag, slot = entry.slot, itemLink = entry.itemLink, enchantId = entry.enchantId }
     state.target = target
@@ -155,23 +155,64 @@ local function onClick(icon)
     ns.Request.Open(COST, onCostDone, K.REPLY_DELAY)
 end
 
+local function extractable()
+    local Affixes = EbonAPI.Affixes
+    local pieces = Affixes.GetBagged()
+    for i = 1, #pieces do
+        pieces[i].unknown = not Affixes.IsLearned(pieces[i].enchantId)
+    end
+    return pieces
+end
+
+local MODES = {
+    {
+        icon = "Interface\\Icons\\INV_Enchant_Disenchant",
+        title = "AFF_BAG_EXTRACT", tip = "AFF_BAG_TIP", hint = "AFF_BAG_CLICK",
+        list = extractable,
+        pick = extract,
+    },
+    {
+        icon = "Interface\\Icons\\Trade_Engraving",
+        title = "AFF_ENGRAVE_BUTTON", tip = "AFF_BAG_ENGRAVE_TIP", hint = "AFF_BAG_ENGRAVE_CLICK",
+        list = EbonAPI.Affixes.GetEngravable,
+        pick = function(entry) ns.AffixesView.PickBag(entry) end,
+        select = true,
+    },
+}
+state.mode = MODES[1]
+
+local function onClick(icon)
+    if icon.entry then state.mode.pick(icon.entry) end
+end
+
+local function cancel()
+    if state.target and not isPending() then
+        EbonAPI.Kit.closeDialog(false)
+    end
+    state.target = nil
+end
+
+local function setMode(mode)
+    if state.mode == mode then return end
+    cancel()
+    setMessage(nil)
+    state.mode = mode
+    state.scroll:SetVerticalScroll(0)
+    ns.AffixesView.PickBag(nil)
+    AffixBag.Refresh()
+end
+
 local ICON_TIP = {
     anchor = "ANCHOR_LEFT",
     key = function(icon)
         local entry = icon.entry
-        return entry and (entry.bag .. ":" .. entry.slot .. ":" .. tostring(entry.itemLink))
+        return entry and concat({ state.mode.hint, entry.bag, entry.slot, entry.itemLink }, ":")
     end,
     fill = function(icon, tip)
         local entry = icon.entry
         tip:SetBagItem(entry.bag, entry.slot)
-        tip:AddLine(L.AFF_BAG_CLICK, HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
+        tip:AddLine(L[state.mode.hint], HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
     end,
-}
-
-local TITLE_TIP = {
-    anchor = "ANCHOR_LEFT",
-    key = function() return L.AFF_BAG_TIP end,
-    fill = function(_, tip) tip:SetText(L.AFF_BAG_TIP, 1, 1, 1, 1, true) end,
 }
 
 local function onWheel(scroll, delta)
@@ -186,6 +227,17 @@ local function getIcon(index)
     EbonAPI.Tip.bind(icon, ICON_TIP)
     icons[index] = icon
     return icon
+end
+
+local function newButton(parent, mode)
+    local button = ns.Widgets.Kit("icon", parent, {
+        size = MODE_SIZE, icon = mode.icon, onClick = function() setMode(mode) end,
+    })
+    ns.Widgets.Tip(button, function(add)
+        add(L[mode.title], "title")
+        add(L[mode.tip], "text", true)
+    end, "ANCHOR_LEFT")
+    return button
 end
 
 local function sorter(a, b)
@@ -206,12 +258,9 @@ function AffixBag.Create(column)
     scroll:SetScript("OnMouseWheel", onWheel)
     state.scroll, state.content = scroll, content
 
-    local title = ns.Widgets.Kit("heading", column.Frame, { text = L.AFF_BAG_TITLE, width = inner })
-    title:ClearAllPoints()
-    title:SetPoint("TOPLEFT", column.Frame, "TOPLEFT", PAD, -TITLE_Y)
-    title:EnableMouse(true)
-    EbonAPI.Tip.bind(title, TITLE_TIP)
-    state.title = title
+    for i = 1, #MODES do
+        MODES[i].button = newButton(column.Frame, MODES[i])
+    end
 
     local message = ns.Widgets.Kit("text", content, { text = "", width = inner })
     message:Hide()
@@ -227,35 +276,30 @@ AffixBag.Refresh = ns.Lowered(function()
     if not column or not column.Frame then return end
     local width = column.Width or AffixBag.WIDTH
     local inner = width - 2 * PAD
-    local top = column.Bottom or 0
-    local visible = max(1, (column.Height or 0) - top - PAD)
+    local visible = max(1, (column.Height or 0) - TOP - PAD)
     local scroll, content = state.scroll, state.content
 
     scroll:ClearAllPoints()
-    scroll:SetPoint("TOPLEFT", column.Frame, "TOPLEFT", 0, -top)
+    scroll:SetPoint("TOPLEFT", column.Frame, "TOPLEFT", 0, -TOP)
     scroll:SetSize(width, visible)
     content:SetWidth(width)
 
-    local Affixes = EbonAPI.Affixes
-    local roman = K.ROMAN
-    wipe(entries)
-    local bagged = Affixes.GetBagged()
-    if bagged then
-        for i = 1, #bagged do
-            local piece = bagged[i]
-            piece.unknown = not Affixes.IsLearned(piece.enchantId)
-            entries[i] = piece
-        end
+    local entries
+    local left = PAD + floor((inner - STEP - MODE_SIZE) / 2)
+    for i = 1, #MODES do
+        local mode = MODES[i]
+        local pieces, button = mode.list(), mode.button
+        if mode == state.mode then entries = pieces end
+        button.spec.count = #pieces
+        button:Refresh()
+        ns.FilterColumn.Mark(button, mode == state.mode)
+        ns.Widgets.Put(button, column.Frame, left + (i - 1) * STEP, MODE_TOP)
     end
     sort(entries, sorter)
 
     local columns = max(1, floor((inner + ICON_GAP) / STEP))
     local used = #entries
     local rows = ceil(used / columns)
-    local title = state.title
-    title.spec.text = format("%s (%d)", L.AFF_BAG_TITLE, used)
-    title.spec.width = inner
-    title:Refresh()
     local margin = floor((inner - (columns * ICON_SIZE + (columns - 1) * ICON_GAP)) / 2)
 
     for index = 1, used do
@@ -265,8 +309,7 @@ AffixBag.Refresh = ns.Lowered(function()
         local _, _, quality, _, _, _, _, _, _, texture = GetItemInfo(entry.itemLink)
         icon.entry = entry
         icon.spec.icon = texture or (GetContainerItemInfo(entry.bag, entry.slot))
-        local info = Affixes.GetFromLink(entry.itemLink)
-        icon.spec.count = info and info.rank and (roman[info.rank] or info.rank) or nil
+        icon.spec.count = entry.rank and (K.ROMAN[entry.rank] or entry.rank) or nil
         icon:Refresh()
         icon:SetQuality(quality)
         icon:ClearAllPoints()
@@ -290,9 +333,6 @@ end)
 
 function AffixBag.Hide()
     EbonAPI.Tip.hide()
-    if state.target and not isPending() then
-        EbonAPI.Kit.closeDialog(false)
-    end
-    state.target = nil
+    cancel()
     markTarget()
 end

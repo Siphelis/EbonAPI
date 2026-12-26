@@ -4,6 +4,11 @@ ns.NAME = "Toolbelt"
 ns.FOLDER = folder
 ns.api = EbonAPI and EbonAPI:NewAddon(ns.NAME, 2, 1, { icon = "INV_Misc_Bag_08" }) or nil
 
+function ns.Db()
+    EbonAPIToolbeltCharDB = EbonAPIToolbeltCharDB or {}
+    return EbonAPIToolbeltCharDB
+end
+
 function ns.Present()
     local eh = EbonAPI and EbonAPI.Ebonhold
     return (eh and eh.IsPresent and eh.IsPresent()) and true or false
@@ -72,36 +77,16 @@ loader:SetScript("OnEvent", function(self, event, addonName)
     self:RegisterEvent("BAG_UPDATE")
     self:RegisterEvent("MERCHANT_SHOW")
 
-    EbonAPIToolbeltCharDB = EbonAPIToolbeltCharDB or {}
-
-    local tb = EbonAPI and EbonAPI.Toolbelt
-    if tb and tb.SetOpener then
-        local function Toggler(key)
-            return function()
-                local m = ns[key]
-                if m.IsShown() then
-                    m.Close()
-                else
-                    m.Open()
-                end
-            end
-        end
-        tb.SetOpener("vendor", Toggler("Vendor"))
-        tb.SetOpener("loot", Toggler("Eye"))
-        tb.SetSeller({ preview = ns.Vendor.Preview, sell = ns.Vendor.SellNow })
-    end
+    ns.Shell.Start()
+    EbonAPI.Toolbelt.SetSeller({ preview = ns.Vendor.Preview, sell = ns.Vendor.SellNow })
 
     SLASH_EBTROUSSE1 = "/ebtrousse"
     SlashCmdList["EBTROUSSE"] = function(msg)
         local cmd = string.lower((string.gsub(msg or "", "^%s*(.-)%s*$", "%1")))
         if cmd == "oeil" then
-            if ns.Eye and ns.Eye.Open then
-                ns.Eye.Open()
-            end
+            ns.Eye:Open()
         elseif cmd == "marchand" then
-            if ns.Vendor and ns.Vendor.Open then
-                ns.Vendor.Open()
-            end
+            ns.Vendor:Open()
         else
             DEFAULT_CHAT_FRAME:AddMessage(ns.L.TB_HELP)
         end

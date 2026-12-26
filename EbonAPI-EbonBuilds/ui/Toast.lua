@@ -30,6 +30,11 @@ local queue = {}
 local parts = {}
 local shown = { header = "", echo = "", footer = "" }
 local off = false
+local SECTION = {
+    { on = "AutomationOn", set = "SetAutomation" },
+    { on = "SouvenirsOn", set = "SetSouvenirs" },
+}
+local switched = {}
 local frame, showNext
 
 local function left(run, granted, used)
@@ -111,8 +116,26 @@ local function buttonText()
     return off and L.TOAST_ENABLE or L.TOAST_DISABLE
 end
 
+local function sectionOn()
+    for _, entry in ipairs(SECTION) do
+        if ns.Settings[entry.on]() then return true end
+    end
+    return false
+end
+
 local function switch()
-    ns.Settings.SetAutomation(off)
+    local Settings = ns.Settings
+    if off then
+        local entries = #switched > 0 and switched or SECTION
+        for _, entry in ipairs(entries) do Settings[entry.set](true) end
+        wipe(switched)
+        return
+    end
+    wipe(switched)
+    for _, entry in ipairs(SECTION) do
+        if Settings[entry.on]() then switched[#switched + 1] = entry end
+    end
+    for _, entry in ipairs(switched) do Settings[entry.set](false) end
 end
 
 local function build()
@@ -162,9 +185,9 @@ local function onAuto(_, action, targetIndex)
 end
 
 local function onSetting(_, key)
-    if key ~= "automation" or not (frame and frame:IsShown()) then return end
+    if (key ~= "automation" and key ~= "souvenirs") or not (frame and frame:IsShown()) then return end
     wipe(queue)
-    if ns.Settings.AutomationOn() then showNext() else showOff() end
+    if sectionOn() then showNext() else showOff() end
 end
 
 ns.Start("Toast", function()

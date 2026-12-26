@@ -17,7 +17,6 @@ local DEFAULTS = {
     rerollGuardPct = 90,
     autoFreezePct = 80,
     echoBanAllMode = "highestScore",
-    manageSouvenirs = true,
 }
 local ID_FORMAT = "%08x" .. ("%04x"):rep(4)
 
@@ -190,22 +189,16 @@ function Builds.SetActive(id)
 end
 
 function Builds.Create(data)
-    local weights = data.echoWeights
-    local draft = ns.Weights.TakeDraft()
-    if not (weights and next(weights)) and draft then weights = draft end
     local build = {
         id = Builds.NewObjectId(),
-        title = data.title or "Untitled",
+        title = data.title,
         class = data.class or ns.Class(),
-        spec = data.spec or ns.Spec(),
-        comments = data.comments or "",
-        lockedEchoes = data.lockedEchoes or {},
-        echoWeights = weights or {},
-        settings = data.settings,
+        spec = data.spec,
+        comments = "",
+        lockedEchoes = {},
+        echoWeights = {},
         version = 1,
-        author = data.author or UnitName("player") or "Unknown",
-        lastModified = data.lastModified or date("%Y-%m-%d %H:%M:%S"),
-        copiedFrom = data.copiedFrom,
+        author = UnitName("player"),
     }
     complete(build)
     checksums[build] = checksum(build)
@@ -246,17 +239,6 @@ function Builds.Save(id, data)
     if char.activeBuildId == build.id then ns.Changed("active", build.id) end
     ns.Changed("builds", build.id)
     return build
-end
-
-function Builds.Delete(id)
-    if not id then return end
-    ns.db.account.builds[id] = nil
-    ns.Changed("builds", id)
-    local char = ns.db.char
-    if char.activeBuildId == id then
-        char.activeBuildId = nil
-        ns.Changed("active")
-    end
 end
 
 function Builds.BanLists(class)
@@ -368,5 +350,8 @@ ns.Start("Builds", function()
     for _, build in pairs(ns.db.account.builds) do
         complete(build)
         checksums[build] = checksum(build)
+    end
+    if not Builds.GetActive() then
+        Builds.SetActive(Builds.Create({ title = UnitName("player") }).id)
     end
 end)

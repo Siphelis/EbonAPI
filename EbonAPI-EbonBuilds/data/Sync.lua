@@ -15,15 +15,13 @@ local wipe, unpack = wipe, unpack
 
 local FORMAT = "3"
 local PREFIX = "p_"
-local OLD_NAME = "^" .. string.rep("%x", 24) .. "$"
 local NONE = "-"
 local USAGE_LENGTH = 9
 local SLOT_MAX = 20
 local SAVED_SLOTS = ns.K.SAVED_SLOTS
-local CLASS_MAX = 10
 
 local ownKey
-local ownBuilds, ownName, ownClass, ownText
+local ownBuilds, ownHead, ownText
 local accepted = {}
 local lockedIds, parts = {}, {}
 local parsed, rows = {}, {}
@@ -32,15 +30,31 @@ local function hex(value)
     return format("%04x%04x", floor(value / 65536), value % 65536)
 end
 
-function Sync.KeyFor(name)
+function Sync.KeyFor(name, prefix)
     local hi, lo = Hash.fnv64(name)
-    return PREFIX .. hex(hi) .. hex(lo)
+    return (prefix or PREFIX) .. hex(hi) .. hex(lo)
+end
+
+function Sync.OwnName()
+    local name = UnitName("player")
+    if name and name ~= "" and name ~= UNKNOWNOBJECT then return name end
+end
+
+function Sync.Head(version)
+    local name, class = Sync.OwnName(), Codec.PlayerClass()
+    if name and class then return version .. "|" .. name .. "|" .. class .. "|" end
+end
+
+function Sync.ReadHead(text)
+    local version, name, class, body = match(text, "^(%d+)|([^|]+)|(%d+)|(.*)$")
+    class = tonumber(class)
+    if Codec.ClassToken(class) then return version, name, class, body end
 end
 
 local function ownKeyOf()
     if not ownKey then
-        local name = UnitName("player")
-        if name and name ~= "" and name ~= UNKNOWNOBJECT then ownKey = Sync.KeyFor(name) end
+        local name = Sync.OwnName()
+        if name then ownKey = Sync.KeyFor(name) end
     end
     return ownKey
 end
@@ -57,11 +71,10 @@ local function lockedText(build)
 end
 
 local function ownTextOf()
-    local name = UnitName("player")
-    local class = Codec.PlayerClass()
+    local head = Sync.Head(FORMAT)
     local builds = State.GetBuilds()
-    if not name or not class or not builds or type(builds.slots) ~= "table" then return nil end
-    if builds == ownBuilds and name == ownName and class == ownClass then return ownText end
+    if not head or not builds or type(builds.slots) ~= "table" then return nil end
+    if builds == ownBuilds and head == ownHead then return ownText end
     local limit = math.min(tonumber(builds.maxSlots) or SAVED_SLOTS, SAVED_SLOTS)
     local sorted = State.sortedBuilds()
     wipe(parts)
@@ -71,20 +84,14 @@ local function ownTextOf()
         local echoes = Codec.EncodeEchoes(build.echoes)
         if slot and slot >= 1 and slot <= limit and echoes ~= "" then
             local locked = lockedText(build)
-            if ns.CompleteBuild(echoes, locked) then
+            if Codec.IsComplete(echoes, locked) then
                 parts[#parts + 1] = slot .. "," .. NONE .. ",," .. locked .. "," .. echoes
             end
         end
     end
-    ownBuilds, ownName, ownClass = builds, name, class
-    ownText = FORMAT .. "|" .. name .. "|" .. class .. "|" .. concat(parts, ";")
+    ownBuilds, ownHead = builds, head
+    ownText = head .. concat(parts, ";")
     return ownText
-end
-
-local function stampAfter(previous)
-    local now, last = time(), tonumber(previous)
-    if last and last >= now then return last + 1 end
-    return now
 end
 
 local function publish()
@@ -92,14 +99,13 @@ local function publish()
     local text = key and ownTextOf()
     if not text then return false end
     local shared, stamp = api:GetShared(key)
-    return shared ~= text and api:Guard("sync.publish", api.Share, api, key, stampAfter(stamp), text)
+    if not stamp and not Codec.isWorthSharing(key, text) then return false end
+    return shared ~= text and api:Guard("sync.publish", api.Share, api, key, api:NextShareState(stamp), text)
 end
 
 local function parse(text)
-    local version, name, class, body = match(text, "^(%d+)|([^|]+)|(%d+)|(.*)$")
-    class = tonumber(class)
+    local version, name, class, body = Sync.ReadHead(text)
     if version ~= FORMAT then return nil, "format" end
-    if not class or class < 1 or class > CLASS_MAX then return nil, "format" end
     wipe(parsed)
     for chunk in gmatch(body, "[^;]+") do
         local slot, category, usage, locked, echoes = match(chunk, "^(%d+),([%a%-]),(%d*),([%w%-_]*),([%w%-_]*)$")
@@ -124,30 +130,19 @@ local function parse(text)
     return name, class, parsed
 end
 
-local function outdated(key, text)
-    if sub(key, 1, #PREFIX) ~= PREFIX then return match(key, OLD_NAME) ~= nil end
+local function outdated(text)
     local version = tonumber(match(text, "^(%d+)|"))
     return text == "" or version ~= nil and version < tonumber(FORMAT)
 end
 
-local function forgetOutdated()
-    local names = api:SharedNames()
-    for i = 1, #names do
-        local text = api:GetShared(names[i])
-        if text and outdated(names[i], text) then api:ForgetShared(names[i]) end
-    end
-    return true
-end
-
 local function adopt(key)
-    if key == ownKeyOf() then return false end
+    if key == ownKeyOf() or sub(key, 1, #PREFIX) ~= PREFIX then return false end
     local text = api:GetShared(key)
     if not text then return false end
-    if outdated(key, text) then
+    if outdated(text) then
         api:ForgetShared(key)
         return false
     end
-    if sub(key, 1, #PREFIX) ~= PREFIX then return false end
     local Profiles = ns.Profiles
     if accepted[key] == text then
         local head = match(text, "^%d+|([^|]+)|")
@@ -167,7 +162,7 @@ local function adopt(key)
 end
 
 local function onReceived(_, addon, key)
-    if addon ~= ns.NAME then return end
+    if addon ~= ns.NAME or ns.Draw.Receive(key) then return end
     adopt(key)
 end
 
@@ -191,7 +186,6 @@ ns.Start("Sync", function()
         account.seen = nil
         markRead()
     end
-    ns.db:MigrateOnce("outdated-shares-" .. FORMAT, nil, forgetOutdated)
     local names = unread()
     for i = 1, #names do adopt(names[i]) end
 

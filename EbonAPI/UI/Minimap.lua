@@ -133,8 +133,7 @@ local function scopeOf(button)
   end
 end
 
-local function describe(button, tooltip)
-  local lines = Kit.lines(tooltip)
+local function describe(lines, button)
   local latest = Version.available(button.owner)
   local count = Problems.summary(scopeOf(button), "badge").count
 
@@ -165,27 +164,27 @@ local function describe(button, tooltip)
   end
 
   if type(spec.tip) == "function" then
-    local ok, err = pcall(spec.tip, lines, button)
+    spec.tip(lines, button)
+  end
+end
 
-    if not ok then
-      Lib.report(err)
-    end
+local function write(lines, button)
+  local ok, err = pcall(describe, lines, button)
+
+  if not ok then
+    Lib.report(err)
   end
 end
 
 local TIP = {
   key = function(button)
-    return format("%s\n%s\n%d", tostring(titleOf(button)), tostring(Version.available(button.owner)), Problems.summary(scopeOf(button), "badge").count)
+    return tostring(titleOf(button)) .. "\n" .. Kit.tipText(describe, button)
   end,
   fill = function(button, tooltip)
     Bricks.tipText(tooltip, titleOf(button))
-    describe(button, tooltip)
+    write(Kit.lines(tooltip), button)
   end,
 }
-
-local function showTip(button)
-  EbonAPI.Tip.show(button, TIP)
-end
 
 local function follow(button)
   local frame = button:GetParent()
@@ -241,10 +240,8 @@ local function build(owner)
   button:SetScript("OnDragStop", function(self)
     self:SetScript("OnUpdate", nil)
   end)
-  button:SetScript("OnEnter", showTip)
-  button:SetScript("OnLeave", Bricks.hideTip)
 
-  return button
+  return EbonAPI.Tip.bind(button, TIP)
 end
 
 local function badgeOf(button)
@@ -462,8 +459,10 @@ local function publish(button)
       Kit.click(button, mouse, frame)
     end,
     OnTooltipShow = function(tooltip)
-      Kit.lines(tooltip):Add(titleOf(button), "heading")
-      describe(button, tooltip)
+      local lines = Kit.lines(tooltip)
+
+      lines:Add(titleOf(button), "heading")
+      write(lines, button)
     end,
   }) or false
 end
@@ -561,6 +560,7 @@ end
 
 EbonAPI:On("PROBLEM", problemsChanged)
 EbonAPI:On("PROBLEM_CLOSED", problemsChanged)
+EbonAPI:On("ERRORS_SHOWN", Buttons.refreshAll)
 
 function Buttons.has(owner)
   return buttons[owner] ~= nil
@@ -602,6 +602,7 @@ function Buttons.setDisplay(owner, value)
 
   data.display = value
   Buttons.layout()
+  EbonAPI:Emit("MINIMAP_DISPLAY", owner, displayOf(button))
 
   return true
 end

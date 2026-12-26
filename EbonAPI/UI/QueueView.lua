@@ -15,7 +15,7 @@ local L = EbonAPI.L
 local Format = EbonAPI.Format
 
 local format, floor, ceil, min, max, concat = string.format, math.floor, math.ceil, math.min, math.max, table.concat
-local ipairs, pcall, tostring, type, rawget = ipairs, pcall, tostring, type, rawget
+local ipairs, pcall, tostring, type = ipairs, pcall, tostring, type
 
 local OWNER, ID, TICK = "EbonAPI", "queue", "EbonAPI:queueview"
 local WIDTH = 1000
@@ -667,16 +667,6 @@ local function dump()
   return concat(out, "\n")
 end
 
-local function copy(text)
-  local clip = rawget(_G, "CopyToClipboard")
-
-  if type(clip) == "function" then
-    clip(text)
-  else
-    Handle.CopyBox({ addonName = OWNER }, text, L.QUEUEVIEW_TITLE)
-  end
-end
-
 local function feedAmbience()
   local sent = Queue.sent
 
@@ -892,7 +882,7 @@ local function build()
   buttons:Add("button", {
     key = "QUEUEVIEW_COPY",
     onClick = function()
-      copy(dump())
+      Handle.Copy(nil, dump(), L.QUEUEVIEW_TITLE)
     end,
   })
   buttons:Add("button", {

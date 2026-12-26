@@ -28,6 +28,11 @@ Problems.declare("EbonAPI", "EBONAPI", {
 })
 
 local specs = {}
+local acting = 0
+
+function Actions.acting()
+  return acting > 0
+end
 
 local function probe(fn, ...)
   local ok, value = pcall(fn, ...)
@@ -149,11 +154,13 @@ local function execute(spec, ...)
       outcome = fail("ACTION.REFUSED", { action = action, service = spec.service[2], reason = reason })
     else
       local ok, result
+      acting = acting + 1
       if spec.callArgs then
         ok, result = pcall(function(...) return fn(spec.callArgs(...)) end, ...)
       else
         ok, result = pcall(fn, ...)
       end
+      acting = acting - 1
 
       if not ok then
         outcome = fail("ACTION.NOT_SENT", { action = action, reason = "ProjectEbonhold raised: " .. tostring(result) })

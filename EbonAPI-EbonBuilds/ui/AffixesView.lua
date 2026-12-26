@@ -108,7 +108,7 @@ end
 
 local view = { tiles = {}, headings = {}, scrollY = 0, total = 0 }
 local filters = { search = "", myClass = false, categories = {} }
-local bag = { Bottom = GRID_Y, Height = 0 }
+local bag = { Height = 0 }
 
 local families, equipped, bagged = nil, EMPTY, EMPTY
 local waiting = false
@@ -149,8 +149,18 @@ local function familyName(family)
     return EbonAPI.Affixes.GetFamilyName(family) or ""
 end
 
-function View.GetWornSlot()
-    return filters.wornSlot
+function View.GetPiece()
+    return filters.piece
+end
+
+local function heldAffix()
+    local piece = filters.piece
+    if not piece then return nil end
+    if not piece.bag then return equipped[piece.slot] end
+    for index = 1, #bagged do
+        local entry = bagged[index]
+        if entry.bag == piece.bag and entry.slot == piece.slot then return entry end
+    end
 end
 
 local function classesText(mask)
@@ -312,8 +322,8 @@ local function hideEngravedTip()
 end
 
 local function showEngravedTip()
-    local worn = filters.wornSlot and equipped[filters.wornSlot]
-    if not (worn and worn.familyId and worn.rank) then
+    local held = heldAffix()
+    if not held then
         hideEngravedTip()
         return
     end
@@ -324,7 +334,7 @@ local function showEngravedTip()
         GameTooltip:HookScript("OnHide", hideEngravedTip)
     end
     tip:SetOwner(GameTooltip, "ANCHOR_NONE")
-    if not fillAffixTip(tip, worn.familyId, worn.rank, L.AFF_TIP_ENGRAVED_NOW) then
+    if not fillAffixTip(tip, held.familyId, held.rank, L.AFF_TIP_ENGRAVED_NOW) then
         tip:Hide()
         return
     end
@@ -338,7 +348,7 @@ local function showEngravedTip()
 end
 
 local function mapped(familyId)
-    if filters.wornSlot then return nil end
+    if filters.piece then return nil end
     local best = EbonAPI.AffixLoot.Best(familyId)
     return best and best.zone and best or nil
 end
@@ -351,13 +361,12 @@ end
 local function affixTipKey(tile)
     local familyId = tile.familyId
     if not (familyId and families and families[familyId]) then return nil end
-    local worn = filters.wornSlot and equipped[filters.wornSlot]
+    local held = heldAffix()
     return table.concat({
         familyId,
         highest[familyId] or 0,
-        filters.wornSlot or 0,
-        worn and worn.familyId or 0,
-        worn and worn.rank or 0,
+        held and held.familyId or "",
+        held and held.rank or 0,
         mapped(familyId) and 1 or 0,
         placesSign,
         lootSign(EbonAPI.AffixLoot.Best(familyId)),
@@ -379,8 +388,7 @@ local AFFIX_TIP = { key = affixTipKey, fill = fillAffixTile, anchor = "ANCHOR_RI
 local function onTileClick(tile, button)
     if button and button ~= "LeftButton" then return end
     if not tile.familyId then return end
-    local slot = filters.wornSlot
-    if not slot then
+    if not filters.piece then
         local loot = mapped(tile.familyId)
         if loot then ns.AffixMap.Show(loot) end
         return
@@ -394,7 +402,7 @@ local function onTileClick(tile, button)
             return
         end
     end
-    Engrave.Open(tile.familyId, rank, tile, slot)
+    Engrave.Open(tile.familyId, rank, tile)
 end
 
 local function acquireTile(index)
@@ -567,11 +575,17 @@ local function addClassGroup(class)
     return false
 end
 
+local function allowedOn(piece)
+    if not piece then return nil end
+    local Affixes = EbonAPI.Affixes
+    if piece.bag then return (Affixes.EngraveRules(piece.itemLink)) end
+    return Affixes.AllowedCategories(SLOTS[SLOT_INDEX[piece.slot]].loc)
+end
+
 local function regroup()
     groupCount = 0
     messageText = nil
-    local def = SLOT_INDEX[filters.wornSlot]
-    allowed = def and EbonAPI.Affixes.AllowedCategories(SLOTS[def].loc) or nil
+    allowed = allowedOn(filters.piece)
     needle = lower(filters.search)
     hasCategories = next(filters.categories) ~= nil
 
@@ -753,19 +767,21 @@ local function layout()
 end
 
 local function updateSelection()
-    local slot = filters.wornSlot
-    if view.selectedSlot == slot then return end
-    view.selectedSlot = slot
+    local piece = filters.piece
+    if piece and piece.bag and not Affix.PieceLink(piece) then
+        piece, filters.piece, groupStale = nil, nil, true
+    end
+    if view.selectedPiece == piece then return end
+    view.selectedPiece = piece
     hideEngravedTip()
-    ns.AffixEngrave.onWornSlotChanged()
+    ns.AffixEngrave.Close()
     local previous = view.markedButton
     if previous then
         EbonAPI.SelectMark.set(previous, false)
         view.markedButton = nil
     end
-    local index = slot and WORN_INDEX[slot]
-    if index then
-        local button = view.slotRows[index]
+    if piece and not piece.bag then
+        local button = view.slotRows[WORN_INDEX[piece.slot]]
         view.markedButton = button
         markButton(button)
     end
@@ -808,22 +824,32 @@ local function onFilter()
     update(true)
 end
 
-local function pickSlot(button, mouse)
-    if mouse ~= "LeftButton" then return end
-    local slot = button.inventorySlot
-    if filters.wornSlot == slot then
-        filters.wornSlot = nil
-    elseif SLOT_INDEX[slot] then
-        filters.wornSlot = slot
-    else
-        return
-    end
-    ns.UpgradeZone.SetSlot(filters.wornSlot)
+local function pick(piece)
+    filters.piece = piece
+    ns.UpgradeZone.SetSlot(piece and not piece.bag and piece.slot or nil)
     onFilter()
+end
+
+local function pickSlot(button, mouse)
+    local slot = button.inventorySlot
+    if mouse ~= "LeftButton" or not SLOT_INDEX[slot] then return end
+    local piece = WORN[WORN_INDEX[slot]]
+    pick(filters.piece ~= piece and piece or nil)
+end
+
+function View.PickBag(entry)
+    local piece = filters.piece
+    local held = piece and piece.bag
+    if entry and held == entry.bag and piece.slot == entry.slot then entry = nil end
+    if entry or held then pick(entry) end
 end
 
 local function hideTooltip()
     if view.pieceBox then view.pieceBox:Hide() end
+end
+
+local function pieceShown()
+    return view.pieceBox and view.pieceBox:IsShown() and true or false
 end
 
 local pieceBox = ns.Lowered(function()
@@ -979,7 +1005,7 @@ local function slotShow()
     box:Show()
 end
 
-local SLOT_TIP = { key = slotKey, fill = slotRead, card = { Show = slotShow, Hide = hideTooltip } }
+local SLOT_TIP = { key = slotKey, fill = slotRead, card = { Show = slotShow, Hide = hideTooltip, IsShown = pieceShown } }
 
 local function bindUnit(self)
     if self:GetWidth() > 0 and self:GetHeight() > 0 then
@@ -1070,7 +1096,7 @@ local function resetFilters()
     filters.class = nil
     filters.myClass = false
     wipe(filters.categories)
-    filters.wornSlot = nil
+    filters.piece = nil
     ns.UpgradeZone.SetSlot(nil)
 end
 
@@ -1115,7 +1141,6 @@ local function buildFilters(frame)
     column.Frame:SetHeight(column.Bottom)
     local zone = ns.UpgradeZone.Create(column.Frame)
     zone:SetPoint("TOPLEFT", column.Frame, "TOPLEFT", 0, -(column.Bottom + ZONE_GAP))
-    ns.UpgradeZone.SetSlot(filters.wornSlot)
     bag.Frame = CreateFrame("Frame", nil, frame)
     ns.AffixBag.Create(bag)
 end

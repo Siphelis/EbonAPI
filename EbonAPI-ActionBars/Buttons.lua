@@ -3,6 +3,8 @@ local _, ns = ...
 local Buttons = {}
 ns.Buttons = Buttons
 
+local BarButtons = EbonAPI.BarButtons
+
 local PREFIX = "EbonAPIActionBars_"
 local COUNT = 12
 local RANGE_INTERVAL = 0.2
@@ -17,33 +19,6 @@ local TINTS = {
   noMana = GRAY_FONT_COLOR,
   rangeOut = RED_FONT_COLOR,
 }
-
-local templateSize
-
-local function ButtonSize()
-  local reference = _G.ActionButton1
-  local width = reference and reference:GetWidth()
-
-  if width and width > 0 then
-    return width
-  end
-
-  return templateSize
-end
-
-local function Dress(button)
-  local dragon = _G.DragonUI
-
-  if type(dragon) ~= "table" or dragon.playerOff or type(dragon.SkinIconButton) ~= "function" then
-    return
-  end
-
-  if type(dragon.IsModuleEnabled) == "function" and not dragon:IsModuleEnabled("buttons") then
-    return
-  end
-
-  dragon.SkinIconButton(button, button.icon)
-end
 
 local function Tint(button, state)
   local color = TINTS[state]
@@ -196,11 +171,7 @@ local function ShowAllSlots()
   if SpellBookFrame and SpellBookFrame:IsShown() then
     return true
   end
-  if dragGrid > 0 then
-    return true
-  end
-  local dragon = _G.DragonUI
-  return type(dragon) == "table" and dragon.EditorMode ~= nil and dragon.EditorMode:IsActive() == true
+  return dragGrid > 0 or EbonAPI.EditMode.IsActive()
 end
 
 local function UpdateGrid(barId)
@@ -362,9 +333,7 @@ local function SetContent(button, content)
 end
 
 local function RefuseInCombat()
-  if EbonAPI.Lib.errorsShown() then
-    UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1.0, 0.1, 0.1, 1.0)
-  end
+  EbonAPI.Lib.errorLine(ERR_NOT_IN_COMBAT)
 end
 
 local function Drop(button)
@@ -424,20 +393,13 @@ end
 
 local function CreateButton(parent, barId, index)
   local name = Buttons.FrameName(barId, index)
-  local button = CreateFrame("CheckButton", name, parent, "ActionButtonTemplate, SecureActionButtonTemplate")
+  local button = BarButtons.Create(name, parent, true)
   button.barId, button.index = barId, index
-  templateSize = templateSize or button:GetWidth()
   button:RegisterForClicks("AnyUp")
   button:RegisterForDrag("LeftButton")
 
-  button.icon = _G[name .. "Icon"]
   button.icon:Hide()
-  button.cooldown = _G[name .. "Cooldown"]
-  button.count = _G[name .. "Count"]
-  button.keybind = _G[name .. "HotKey"]
   button.keybindColor = { button.keybind:GetTextColor() }
-
-  Dress(button)
 
   button:SetScript("OnDragStart", Remove)
   button:SetScript("OnReceiveDrag", Drop)
@@ -501,23 +463,14 @@ local function ApplyLayout(barId)
   if not frame or not data then
     return
   end
-  local size = ButtonSize()
-  local columns = math.min(data.columns, data.shown)
-  local rows = math.ceil(data.shown / data.columns)
-  frame:SetScale(data.scale)
-  frame:SetSize(columns * size + (columns - 1) * data.spacing, rows * size + (rows - 1) * data.spacing)
-  for _, button in ipairs(frame.buttons) do
-    button:ClearAllPoints()
-    button:Hide()
-  end
+  local placed = {}
   for position = 1, data.shown do
     local button = frame.buttons[data.order[position]]
-    local column = (position - 1) % data.columns
-    local row = math.floor((position - 1) / data.columns)
-    button:SetSize(size, size)
-    button:SetPoint("TOPLEFT", frame, "TOPLEFT", column * (size + data.spacing), -row * (size + data.spacing))
+    placed[position] = button
     button.keybind:SetText(data.showKeybind and KeybindText(button) or "")
   end
+  frame:SetScale(data.scale)
+  BarButtons.Arrange(frame, placed, data.columns, data.spacing)
   UpdateGrid(barId)
   if data.visible and not data.hidden then
     frame:Show()

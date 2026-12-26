@@ -419,6 +419,14 @@ function Windows.place(frame, initial)
   placeNow(frame, initial)
 end
 
+function Windows.entrust(frame, onMoved, initial)
+  local saved = positions()
+
+  if saved then saved[frame.id] = nil end
+
+  frame.onMoved, frame.placeInitial = onMoved, initial
+end
+
 function Windows.keep(frame)
   local saved = positions()
   local position = saved and frame.id and saved[frame.id]

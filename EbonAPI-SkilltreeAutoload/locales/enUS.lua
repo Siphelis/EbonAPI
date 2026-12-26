@@ -71,9 +71,6 @@ NS.L = EbonAPI.Locale.register("SkillTreeAutoLoad", { enUS = {
 
     MSG_UPDATE_SHRINKS = "The current tree contains fewer nodes than the save: %d versus %d.",
 
-    BTN_UPDATE = "Update available",
-    TOOLTIP_UPDATE = "Version %s is available. Click to get the download link.",
-    POPUP_UPDATE = "SkillTreeAutoLoad %s is available (installed: %s).\nPress Ctrl+C to copy the download link.",
 
     ERR_NO_GRAPH = "tree graph unavailable",
     ERR_READ_TREE = "unable to read the tree",

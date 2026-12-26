@@ -1297,3 +1297,77 @@ end)
 function Handle:Ebonhold()
   return Ebonhold
 end
+
+do
+  local hooksecurefunc, GetSpellInfo, GetItemInfo, GetTime, CreateFrame = hooksecurefunc, GetSpellInfo, GetItemInfo, GetTime, CreateFrame
+  local tonumber, ipairs, format = tonumber, ipairs, string.format
+  local find, sub, lower = string.find, string.sub, string.lower
+  local WAIT, LIMIT = 0.25, 3
+  local asked = {}
+  local tip, box, missing
+
+  local function rarity(entry, quality, hex)
+    local data = EbonAPI.ClientData
+    local card = data.Quality(entry and entry.quality) or data.Quality(quality)
+    if card then return card end
+    hex = hex and lower(hex)
+    for _, each in ipairs(data.Qualities()) do
+      if each.hex == hex then return each end
+    end
+    return data.Quality(0)
+  end
+
+  local function tome(item)
+    local _, itemLink = GetItemInfo(item)
+    if itemLink then return itemLink end
+    local now = GetTime()
+    if not asked[item] then
+      asked[item] = now
+      tip = tip or CreateFrame("GameTooltip", "EbonAPIEchoLinkTip", nil, "GameTooltipTemplate")
+      tip:SetOwner(WorldFrame, "ANCHOR_NONE")
+      tip:SetHyperlink("item:" .. item)
+    end
+    if now - asked[item] < LIMIT then
+      missing = true
+      return false
+    end
+  end
+
+  local function echoLink(spellId, quality, hex)
+    local id = tonumber(spellId)
+    local entry = EbonAPI.EchoCatalog.Entry(id)
+    local item = entry and entry.isTome and entry.requiredSpell
+    if item then
+      local itemLink = tome(item)
+      if itemLink then return itemLink end
+      if itemLink == false then return nil end
+    end
+    local name = GetSpellInfo(id)
+    if not name then return nil end
+    return format("|cff%s|Hspell:%d|h[%s]|h|r", rarity(entry, quality, hex).hex, id, name)
+  end
+
+  local function relink(text)
+    text = text:gsub("{echo:(%d+):(%d+)}", function(id, quality) return echoLink(id, tonumber(quality)) end)
+    return (text:gsub("|c%x%x(%x%x%x%x%x%x)|Hecho:(%d+)|h%[.-%]|h|r", function(hex, id) return echoLink(id, nil, hex) end))
+  end
+
+  local function convert(editBox)
+    local text = editBox:GetText()
+    if not text or not find(text, "echo:", 1, true) then return end
+    missing = false
+    local cursor = editBox:GetCursorPosition()
+    local before = relink(sub(text, 1, cursor))
+    local new = before .. relink(sub(text, cursor + 1))
+    if new ~= text then
+      editBox:SetText(new)
+      editBox:SetCursorPosition(#before)
+    end
+    if missing then
+      box = editBox
+      EbonAPI.Bus.after("EbonAPI:echo.link", WAIT, function() convert(box) end)
+    end
+  end
+
+  hooksecurefunc("ChatEdit_OnTextChanged", convert)
+end

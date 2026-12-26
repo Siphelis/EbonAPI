@@ -311,6 +311,15 @@ function Problems.setNetworkShown(value)
   store.account.showNetwork = value and true or nil
   return true
 end
+function Problems.errorsShown()
+  return store == nil or not store.account.hideErrors
+end
+function Problems.setErrorsShown(value)
+  if not store then return false end
+  store.account.hideErrors = not value or nil
+  EbonAPI:Emit("ERRORS_SHOWN", value and true or false)
+  return true
+end
 function Problems.clear()
   local journal = current()
   local closed = {}
@@ -538,7 +547,7 @@ function Problems.route(problem)
   elseif class == "echec" or class == "partiel" or class == "panne" then
     return "block"
   elseif class == "bug" then
-    return problem.guarded and "block" or "quiet"
+    return problem.guarded and "block" or nil
   elseif class == "reparation" then
     local count = tonumber(problem.facts and problem.facts.lost)
     return count and count > 0 and "block" or nil
@@ -563,9 +572,7 @@ function Problems.show(problem)
   if def and (def.silent or (def.quiet and not Problems.networkShown())) then return end
   local route = Problems.route(problem)
   if route == "line" then
-    if UIErrorsFrame and Problems.option(problem.addon, "line") and EbonAPI.Lib.errorsShown() then
-      UIErrorsFrame:AddMessage(Problems.text(problem), 1.0, 0.1, 0.1)
-    end
+    if Problems.option(problem.addon, "line") then EbonAPI.Lib.errorLine(Problems.text(problem)) end
   elseif route and Problems.option(problem.addon, "alert") then
     local Alerts = EbonAPI.Alerts
     if Alerts and Alerts.ready() then
@@ -780,7 +787,8 @@ function Problems.active(addon)
 end
 function Problems.summary(addon, piece)
   local count, severe, graves, latest, latestSevere = 0, false, 0, nil, nil
-  for _, entry in pairs(active) do
+  local list = (piece == "center" or Problems.errorsShown()) and active or {}
+  for _, entry in pairs(list) do
     if (addon == nil or entry.addon == addon) and (piece == nil or Problems.option(entry.addon, piece)) then
       count = count + 1
       local grave = entry.open or Problems.route(entry) == "block"

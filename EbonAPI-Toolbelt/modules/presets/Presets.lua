@@ -7,11 +7,11 @@ local function Trim(s)
 end
 
 local function famille_de(famille)
-    EbonAPIToolbeltCharDB = EbonAPIToolbeltCharDB or {}
-    local f = EbonAPIToolbeltCharDB[famille]
+    local db = ns.Db()
+    local f = db[famille]
     if not f then
         f = {}
-        EbonAPIToolbeltCharDB[famille] = f
+        db[famille] = f
     end
     if not f.presets then
         f.presets = {}
@@ -29,6 +29,12 @@ local function index_actif(f)
         return a
     end
     return nil
+end
+
+function P.Bar(famille)
+    local f = famille_de(famille)
+    f.bar = f.bar or {}
+    return f.bar
 end
 
 function P.List(famille)

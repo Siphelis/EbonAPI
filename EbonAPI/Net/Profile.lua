@@ -13,7 +13,7 @@ local CS = EbonAPI.CS
 local Handle = EbonAPI.Handle
 
 local type, tonumber, pairs, ipairs, next, error = type, tonumber, pairs, ipairs, next, error
-local match, gmatch, byte, sub, len, concat, sort, format = string.match, string.gmatch, string.byte, string.sub, string.len, table.concat, table.sort, string.format
+local match, gmatch, gsub, find, byte, char, sub, len, concat, sort, format = string.match, string.gmatch, string.gsub, string.find, string.byte, string.char, string.sub, string.len, table.concat, table.sort, string.format
 local floor = math.floor
 
 local LETTER = "EbonAPI"
@@ -25,42 +25,89 @@ local STACK_MAX = 63
 local CLASS_MAX = 10
 local SLOT_MAX = 20
 local BUILD_ECHOES_MAX = 150
+local BUILD_STACKS = 85
+local BUILD_LOCKED = 6
 local BAN_LISTS_MAX = 20
 local LIST_ECHOES_MAX = 150
 local BANS_LETTERS_MAX = 3600
 local REQUEST_DELAY = 10
 local REQUEST_INTERVAL = 30
+local RETIRED_RANGES = {
+  0, 0, 2, 3, 37, 40, 429, 429, 438, 439, 446, 451, 453, 454, 468, 471, 480, 480, 492, 492, 494, 495,
+  509, 512, 521, 521, 541, 582, 675, 675, 677, 681, 763, 765, 767, 769, 1298, 1298,
+}
 
 Profile.ECHO_BASE = ECHO_BASE
 Profile.REQUEST_DELAY = REQUEST_DELAY
+Profile.BUILD_STACKS = BUILD_STACKS
+Profile.BUILD_LOCKED = BUILD_LOCKED
+Profile.ERA = 2
 
 local ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
-local encode = {}
+local SPANS = { 64, 64 ^ 2, 64 ^ 3, 64 ^ 4, 64 ^ 5 }
+local codes = {}
 local decode = {}
 
 for i = 0, 63 do
-  local char = sub(ALPHABET, i + 1, i + 1)
+  local code = byte(ALPHABET, i + 1)
 
-  encode[i] = char
-  decode[byte(char)] = i
+  codes[i] = code
+  decode[code] = i
 end
 
-local function writeId(out, n, id)
-  out[n + 1] = encode[floor(id / 262144)]
-  out[n + 2] = encode[floor(id / 4096) % 64]
-  out[n + 3] = encode[floor(id / 64) % 64]
-  out[n + 4] = encode[id % 64]
+local retired = {}
 
-  return n + ID_LETTERS
+for i = 1, #RETIRED_RANGES, 2 do
+  for id = RETIRED_RANGES[i], RETIRED_RANGES[i + 1] do
+    retired[id] = true
+  end
 end
 
-local function readId(text, i)
-  local a, b, c, d = decode[byte(text, i)], decode[byte(text, i + 1)], decode[byte(text, i + 2)], decode[byte(text, i + 3)]
+local function digits(value, count)
+  local span = SPANS[count]
 
-  if not a or not b or not c or not d then return nil end
+  if not span or type(value) ~= "number" or value < 0 or value >= span or value ~= floor(value) then return nil end
 
-  return ECHO_BASE + ((a * 64 + b) * 64 + c) * 64 + d
+  local e = value % 64
+  value = (value - e) / 64
+  local d = value % 64
+  value = (value - d) / 64
+  local c = value % 64
+  value = (value - c) / 64
+  local b = value % 64
+
+  return sub(char(codes[(value - b) / 64], codes[b], codes[c], codes[d], codes[e]), 6 - count)
 end
+
+local function readDigits(text, at, count)
+  local a, b, c, d, e = byte(text, at, at + count - 1)
+
+  a, b, c, d, e = decode[a], decode[b], decode[c], decode[d], decode[e]
+
+  if not a then return nil end
+  if count == 1 then return a end
+  if not b then return nil end
+
+  a = a * 64 + b
+
+  if count == 2 then return a end
+  if not c then return nil end
+
+  a = a * 64 + c
+
+  if count == 3 then return a end
+  if not d then return nil end
+
+  a = a * 64 + d
+
+  if count == 4 then return a end
+  if count ~= 5 or not e then return nil end
+
+  return a * 64 + e
+end
+
+Profile.Digits = digits
+Profile.ReadDigits = readDigits
 
 local CLASS_TOKENS = {
   "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST",
@@ -134,39 +181,36 @@ function Profile.EncodeEchoes(raw)
 
   sort(packed)
 
-  local n = 0
-
   for i = 1, count do
-    local value = packed[i]
-    local id = floor(value / 64)
-
-    n = writeId(chars, n, id)
-    chars[n + 1] = encode[value - id * 64]
-    n = n + 1
+    chars[i] = digits(packed[i], BUILD_LETTERS)
   end
 
-  return concat(chars, "", 1, n), count
+  return concat(chars, "", 1, count), count
 end
 
 local function readBuild(text, ids, stacks)
   if type(text) ~= "string" or len(text) % BUILD_LETTERS ~= 0 then return nil end
 
-  local count = 0
+  local count, total, old = 0, 0, false
 
   for i = 1, len(text), BUILD_LETTERS do
-    local id, s = readId(text, i), decode[byte(text, i + ID_LETTERS)]
+    local value = readDigits(text, i, BUILD_LETTERS)
 
-    if not id or not s then return nil end
+    if not value then return nil end
+
+    local id = floor(value / 64)
 
     count = count + 1
+    total = total + value % 64
+    old = old or retired[id] == true
 
     if ids then
-      ids[count] = id
-      stacks[count] = s
+      ids[count] = ECHO_BASE + id
+      stacks[count] = value % 64
     end
   end
 
-  return count
+  return count, total, old
 end
 
 function Profile.DecodeBuild(text)
@@ -180,6 +224,12 @@ end
 
 function Profile.IsBuild(text)
   return readBuild(text) ~= nil
+end
+
+function Profile.IsRetired(text)
+  local _, _, old = readBuild(text)
+
+  return old == true
 end
 
 local function encodeIds(list, limit)
@@ -201,13 +251,11 @@ local function encodeIds(list, limit)
 
   sort(values)
 
-  local out, n = {}, 0
-
   for i = 1, count do
-    n = writeId(out, n, values[i])
+    values[i] = digits(values[i], ID_LETTERS)
   end
 
-  return concat(out), count
+  return concat(values, "", 1, count), count
 end
 
 local function readIds(text, ids)
@@ -216,14 +264,14 @@ local function readIds(text, ids)
   local count = 0
 
   for i = 1, len(text), ID_LETTERS do
-    local id = readId(text, i)
+    local id = readDigits(text, i, ID_LETTERS)
 
     if not id then return nil end
 
     count = count + 1
 
     if ids then
-      ids[count] = id
+      ids[count] = ECHO_BASE + id
     end
   end
 
@@ -251,6 +299,14 @@ end
 
 function Profile.IsLocked(text)
   return type(text) == "string" and readIds(text) ~= nil
+end
+
+function Profile.IsComplete(text, locked)
+  if type(locked) ~= "string" or readIds(locked) ~= BUILD_LOCKED then return false end
+
+  local _, total, old = readBuild(text)
+
+  return total == BUILD_STACKS and not old
 end
 
 function Profile.EncodeBans(lists)
@@ -408,6 +464,21 @@ local function lockedOf(build)
   return lockedIds
 end
 
+local SHARED = { p_ = 3, d_ = 1 }
+
+local function current(echoes)
+  return Profile.IsRetired(echoes) and "" or nil
+end
+
+function Profile.isWorthSharing(name, text)
+  local version, body = match(text or "", "^(%d+)|[^|]+|%d+|(.*)$")
+  local least = SHARED[sub(name, 1, 2)]
+
+  if not least then return text ~= nil and text ~= "" and not match(name, "^%x+$") end
+
+  return version ~= nil and tonumber(version) >= least and find(gsub(body, "[^;]*,([%w%-_]*)", current), "[^;]") ~= nil
+end
+
 local function say(key, op, body, apply)
   if inflight[key] == body then return true end
 
@@ -429,8 +500,12 @@ local function say(key, op, body, apply)
   return true
 end
 
+local function used()
+  return next(EbonAPI._addons) ~= nil
+end
+
 local function flush()
-  if not enabled or not Channel.isWanted() then return false end
+  if not enabled or not used() then return false end
 
   local class = Profile.PlayerClass()
   local ref = reference()
@@ -457,8 +532,11 @@ local function flush()
 
         order[#order + 1] = slot
         texts[slot] = text
-        locks[slot] = locked
-        hashes[slot] = Profile.Signature(class .. ":" .. slot .. ":" .. text .. ":" .. locked)
+
+        if build.kind == "live" and Profile.IsComplete(text, locked) then
+          locks[slot] = locked
+          hashes[slot] = Profile.Signature(class .. ":" .. slot .. ":" .. text .. ":" .. locked)
+        end
       end
     end
 
@@ -487,7 +565,7 @@ local function flush()
       local slot = order[i]
       local hash = hashes[slot]
 
-      if pendingBuilds or known[slot] ~= hash then
+      if hash and (pendingBuilds or known[slot] ~= hash) then
         local queued = say(slot, "E", class .. ":" .. slot .. ":" .. hash .. ":" .. texts[slot] .. ":" .. locks[slot], function()
           known[slot] = hash
         end)
@@ -558,8 +636,6 @@ end
 local function requestBuilds()
   Bus.untick("EbonAPI:profile")
 
-  if not Channel.isWanted() then return end
-
   Bridge.request(CS.REFRESH_PERKS, "", REQUEST_INTERVAL)
   Bridge.request(CS.REFRESH_BUILDS, "", REQUEST_INTERVAL)
 end
@@ -574,12 +650,8 @@ function Profile.enable()
   pendingBuilds = reference() ~= nil and Session.isNew()
   pendingBans = pendingBuilds
 
-  if next(EbonAPI._addons) ~= nil then
-    Channel.require()
-
-    if pendingBuilds then
-      Bus.tick("EbonAPI:profile", REQUEST_DELAY, requestBuilds)
-    end
+  if pendingBuilds and used() then
+    Bus.tick("EbonAPI:profile", REQUEST_DELAY, requestBuilds)
   end
 
   Channel.on(LETTER, "P", onSlots)
@@ -612,7 +684,7 @@ end
 EbonAPI._consumerHook = function()
   if not enabled then return end
 
-  Channel.require()
+  EbonAPI.Lib.safeCall(flush)
 
   if pendingBuilds then
     Bus.tick("EbonAPI:profile", REQUEST_DELAY, requestBuilds)

@@ -2,6 +2,7 @@ EbonAPI = EbonAPI or {}
 EbonAPI.Version = {}
 
 local Version = EbonAPI.Version
+local Lib = EbonAPI.Lib
 local Log = EbonAPI.Log
 local Bus = EbonAPI.Bus
 local DB = EbonAPI.DB
@@ -10,11 +11,11 @@ local L = EbonAPI.L
 
 local type, tonumber, tostring, pairs, error = type, tonumber, tostring, pairs, error
 local match, gmatch, format, len, concat, sort = string.match, string.gmatch, string.format, string.len, table.concat, table.sort
-local random, max = math.random, math.max
+local max = math.max
 
 local TEXT_MAX = 20
 local REPLY_TICK = 1
-local REPLY_MIN, REPLY_MAX = 2, 8
+local REPLY_MIN, REPLY_MAX = 2, 16
 local REPLY_COOLDOWN = 30
 
 Version.REPLY_MIN = REPLY_MIN
@@ -274,7 +275,7 @@ local function learn(entry, text)
   notify(entry)
 end
 
-function Version.onBeacon(_, body)
+function Version.onBeacon(_, body, quiet)
   Version.heard = Version.heard + 1
 
   local theirs = {}
@@ -321,8 +322,8 @@ function Version.onBeacon(_, body)
     return
   end
 
-  if behind and not replyAt and Version.line() then
-    replyAt = current + REPLY_MIN + random() * (REPLY_MAX - REPLY_MIN)
+  if behind and not quiet and not replyAt and Version.line() then
+    replyAt = current + REPLY_MIN + Lib.backoff(REPLY_MAX - REPLY_MIN)
 
     if lastReplyAt then
       replyAt = max(replyAt, lastReplyAt + REPLY_COOLDOWN)

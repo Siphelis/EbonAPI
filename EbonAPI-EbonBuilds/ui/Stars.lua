@@ -6,6 +6,8 @@ ns.Stars = Stars
 local COUNT = ns.Rating.TOP
 local MIDDLE = math.ceil(COUNT / 2)
 local ICON = "Interface\\Common\\FavoritesIcon"
+local LIT = "|T" .. ICON .. ":22:22:0:0:32:32:5:23:4:22|t"
+local rep = string.rep
 local DIM, DIM_ALPHA = 0.4, 0.85
 
 function Stars.Width(size, gap)
@@ -21,6 +23,10 @@ local function tint(star, lit)
     if lit then shade, alpha = 1, 1 end
     star:SetDesaturated(not lit)
     star:SetVertexColor(shade, shade, shade, alpha)
+end
+
+function Stars.Text(count)
+    return rep(LIT, count)
 end
 
 function Stars.Create(parent, size, gap, layer)

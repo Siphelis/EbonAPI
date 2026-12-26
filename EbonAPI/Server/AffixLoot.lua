@@ -6,7 +6,7 @@ local Bus, DB, Hash, Keys, Share, Bridge = EbonAPI.Bus, EbonAPI.DB, EbonAPI.Hash
 local Affixes, Ebonhold, CS, SS = EbonAPI.Affixes, EbonAPI.Ebonhold, EbonAPI.CS, EbonAPI.SS
 local PerfData, Problems, ClientData = EbonAPI.PerfData, EbonAPI.Problems, EbonAPI.ClientData
 
-local type, pairs, tonumber, time, wipe = type, pairs, tonumber, time, wipe
+local type, pairs, tonumber, wipe = type, pairs, tonumber, wipe
 local sub, len, lower, upper, find, match, gmatch, gsub, format = string.sub, string.len, string.lower, string.upper, string.find, string.match, string.gmatch, string.gsub, string.format
 local concat, sort = table.concat, table.sort
 local floor, min = math.floor, math.min
@@ -451,8 +451,7 @@ local function publish()
   if not key or not text or not parsed[OWN] then return end
   local shared, stamp = Share.get(ADDON, key)
   if shared == text then return end
-  local now, last = time(), tonumber(stamp)
-  Share.set(ADDON, key, (last and last >= now) and last + 1 or now, text)
+  Share.set(ADDON, key, Share.nextState(stamp), text)
 end
 
 local function flush()

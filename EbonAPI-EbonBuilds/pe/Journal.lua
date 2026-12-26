@@ -38,6 +38,7 @@ Journal.Metrics = {
     margin = MARGIN_LEFT,
     orbRow = ORB_ROW,
     pad = PANEL_PAD,
+    bar = BAR_WIDTH,
     rowGap = ROW_GAP,
     myRun = MYRUN_WIDTH,
     peWidth = PE_WIDTH,
@@ -638,6 +639,10 @@ function Journal.Pieces(key, full)
     else
         showOrbs()
     end
+end
+
+function Journal.Catalog(shown)
+    if shown then showGroup(LIST_CATALOG, "catalog") else hideGroup(LIST_CATALOG, "catalog") end
 end
 
 function Journal.Close(isOwn)

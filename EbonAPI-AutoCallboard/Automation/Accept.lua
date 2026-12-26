@@ -309,7 +309,8 @@ function RT.EvaluateBoard(source)
   end
   local board = RT.GetBoard()
 
-  if not session or not board or session.stopped or session.pending or RT.IsBoardRenewing() then
+  if not session or not board or session.stopped or session.pending or RT.IsBoardRenewing()
+      or RT.api:IsAbandoning() then
     return false
   end
 
@@ -346,6 +347,15 @@ function RT.EvaluateBoard(source)
   end
 
   return false
+end
+
+function RT.IsBoardWorking()
+  if not session or session.stopped then
+    return false
+  end
+
+  return session.pending ~= nil or not session.done
+      or (session.awaitingBoard ~= nil and GetTime() < session.awaitingBoard)
 end
 
 local function ChangeWanted(keys, wanted)
@@ -558,6 +568,7 @@ function RT.WatchNewLife()
   end
 
   local back = died or (lifeLevel ~= nil and level < lifeLevel)
+  local grown = not back and lifeLevel ~= nil and level > lifeLevel
 
   died = false
   lifeLevel = level
@@ -566,6 +577,9 @@ function RT.WatchNewLife()
     Log("board", "back to life level=", level)
     EndSession()
     RT.RenewBoard("new life")
+  elseif grown then
+    Log("board", "level up level=", level)
+    RT.RenewBoard("level up")
   end
 end
 

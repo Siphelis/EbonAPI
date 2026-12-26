@@ -7,17 +7,22 @@ local Hash = EbonAPI.Hash
 local Handle = EbonAPI.Handle
 
 local type, pairs, next, error, tonumber = type, pairs, next, error, tonumber
-local byte, sub, len, find, match, format = string.byte, string.sub, string.len, string.find, string.match, string.format
+local byte, sub, len, rep, find, match, format = string.byte, string.sub, string.len, string.rep, string.find, string.match, string.format
 local concat, sort = table.concat, table.sort
 local floor = math.floor
 
 local NAME_MAX = 32
 local PACKETS = 16
+local BUCKETS = PACKETS * PACKETS
+local FINE = 4
+local REF = 6
 local WHOLE_MAX = 9007199254740991
 local WHOLE_TEXT = format("%.0f", WHOLE_MAX)
 
 Keys.NAME_MAX = NAME_MAX
 Keys.PACKETS = PACKETS
+Keys.FINE = FINE
+Keys.REF = REF
 Keys.STATE_MAX = WHOLE_MAX
 
 local NAME_ALLOWED = 'letters, digits and "_"'
@@ -27,17 +32,16 @@ local cachedBase = nil
 local global = nil
 local parts = {}
 local packets = {}
-local packetNumber = {}
+local bucketNumber, refOf = {}, {}
+local refs, apart = {}, {}
 local sumHi, sumLo = {}, {}
 local addonList = nil
 local EMPTY = {}
 
-do
-  local zero = Hash.encode64(0, 0)
+Keys.NOTHING = Hash.encode64(0, 0)
 
-  for packet = 1, PACKETS do
-    EMPTY[packet] = zero
-  end
+for packet = 1, PACKETS do
+  EMPTY[packet] = Keys.NOTHING
 end
 
 local function base()
@@ -56,6 +60,7 @@ local function base()
     cachedBase = held
     parts = {}
     packets = {}
+    refs = {}
     sumHi, sumLo = {}, {}
     addonList = nil
     global = nil
@@ -64,20 +69,43 @@ local function base()
   return held
 end
 
-local function packetOf(name)
-  local packet = packetNumber[name]
+local function bucketOf(name)
+  local bucket = bucketNumber[name]
 
-  if not packet then
-    local _, lo = Hash.fnv64(name)
+  if not bucket then
+    local hi, lo = Hash.fnv64(name)
 
-    packet = lo % PACKETS
-    packetNumber[name] = packet
+    bucket = lo % BUCKETS
+    bucketNumber[name] = bucket
+    refOf[name] = sub(Hash.encode64(hi, lo), -REF)
   end
 
-  return packet
+  return bucket
 end
 
-Keys.packetOf = packetOf
+local function hashOf(addon, name, state)
+  return Hash.fnv64(apart[addon] and name or name .. "=" .. state)
+end
+
+local function packetOf(name)
+  return bucketOf(name) % PACKETS
+end
+
+Keys.bucketOf, Keys.packetOf = bucketOf, packetOf
+
+function Keys.setApart(addon)
+  apart[addon] = true
+end
+
+function Keys.isApart(addon)
+  return apart[addon] or false
+end
+
+function Keys.ref(name)
+  bucketOf(name)
+
+  return refOf[name]
+end
 
 local function sumsOf(addon, own)
   local hi, lo = sumHi[addon], sumLo[addon]
@@ -86,13 +114,13 @@ local function sumsOf(addon, own)
 
   hi, lo = {}, {}
 
-  for packet = 1, PACKETS do
-    hi[packet], lo[packet] = 0, 0
+  for bucket = 1, BUCKETS do
+    hi[bucket], lo[bucket] = 0, 0
   end
 
   for name, state in pairs(own) do
-    local at = packetOf(name) + 1
-    local kHi, kLo = Hash.fnv64(name .. "=" .. state)
+    local at = bucketOf(name) + 1
+    local kHi, kLo = hashOf(addon, name, state)
 
     hi[at], lo[at] = Hash.add(hi[at], lo[at], kHi, kLo)
   end
@@ -102,19 +130,35 @@ local function sumsOf(addon, own)
   return hi, lo
 end
 
+local function sumOf(hi, lo, first, step)
+  local sHi, sLo = 0, 0
+
+  for bucket = first, BUCKETS, step do
+    sHi, sLo = Hash.add(sHi, sLo, hi[bucket], lo[bucket])
+  end
+
+  return sHi, sLo
+end
+
 local function touch(addon, name, old, new)
+  if apart[addon] and old and new then return end
+
+  if refs[addon] then
+    refs[addon][Keys.ref(name)] = new and name or nil
+  end
+
   local hi, lo = sumHi[addon], sumLo[addon]
-  local at = packetOf(name) + 1
+  local at = bucketOf(name) + 1
 
   if hi then
     if old then
-      local kHi, kLo = Hash.fnv64(name .. "=" .. old)
+      local kHi, kLo = hashOf(addon, name, old)
 
       hi[at], lo[at] = Hash.sub(hi[at], lo[at], kHi, kLo)
     end
 
     if new then
-      local kHi, kLo = Hash.fnv64(name .. "=" .. new)
+      local kHi, kLo = hashOf(addon, name, new)
 
       hi[at], lo[at] = Hash.add(hi[at], lo[at], kHi, kLo)
     end
@@ -123,11 +167,14 @@ local function touch(addon, name, old, new)
   local cached = packets[addon]
 
   if cached then
-    cached[at] = false
+    cached[packetOf(name) + 1] = false
   end
 
   parts[addon] = nil
-  global = nil
+
+  if not apart[addon] then
+    global = nil
+  end
 end
 
 local function offender(text, pattern)
@@ -227,7 +274,7 @@ function Keys.remove(addon, name)
 
   if next(own) == nil then
     held[addon] = nil
-    sumHi[addon], sumLo[addon], packets[addon], parts[addon] = nil, nil, nil, nil
+    sumHi[addon], sumLo[addon], packets[addon], parts[addon], refs[addon] = nil, nil, nil, nil, nil
     addonList = nil
   end
 
@@ -262,6 +309,21 @@ function Keys.names(addon)
   return sortedNames(own)
 end
 
+function Keys.named(addon, ref)
+  local map = refs[addon]
+
+  if not map then
+    map = {}
+    refs[addon] = map
+
+    for name in pairs(base()[addon] or {}) do
+      map[Keys.ref(name)] = name
+    end
+  end
+
+  return map[ref]
+end
+
 function Keys.part(addon)
   local own = base()[addon]
 
@@ -272,13 +334,8 @@ function Keys.part(addon)
   if cached then return cached end
 
   local hi, lo = sumsOf(addon, own)
-  local sHi, sLo = 0, 0
 
-  for packet = 1, PACKETS do
-    sHi, sLo = Hash.add(sHi, sLo, hi[packet], lo[packet])
-  end
-
-  cached = Hash.encode64(sHi, sLo)
+  cached = Hash.encode64(sumOf(hi, lo, 1, 1))
   parts[addon] = cached
 
   return cached
@@ -299,11 +356,26 @@ function Keys.packets(addon)
 
   for packet = 1, PACKETS do
     if not cached[packet] then
-      cached[packet] = Hash.encode64(hi[packet], lo[packet])
+      cached[packet] = Hash.encode64(sumOf(hi, lo, packet, PACKETS))
     end
   end
 
   return cached
+end
+
+function Keys.fine(addon, packet)
+  local own = base()[addon]
+
+  if not own then return rep("0", FINE * PACKETS) end
+
+  local hi, lo = sumsOf(addon, own)
+  local out = {}
+
+  for bucket = packet + 1, BUCKETS, PACKETS do
+    out[#out + 1] = sub(Hash.encode64(hi[bucket], lo[bucket]), -FINE)
+  end
+
+  return concat(out)
 end
 
 function Keys.count(addon)
@@ -319,14 +391,15 @@ function Keys.count(addon)
   return count
 end
 
-function Keys.namesIn(addon, wanted)
+function Keys.namesIn(addon, wanted, fine)
   local own = base()[addon]
   local names = {}
+  local numberOf = fine and bucketOf or packetOf
 
   if not own then return names end
 
   for name in pairs(own) do
-    if wanted[packetOf(name)] then
+    if wanted[numberOf(name)] then
       names[#names + 1] = name
     end
   end
@@ -340,7 +413,13 @@ function Keys.addons()
   local held = base()
 
   if not addonList then
-    addonList = sortedNames(held)
+    local common = {}
+
+    for addon in pairs(held) do
+      common[addon] = not apart[addon] or nil
+    end
+
+    addonList = sortedNames(common)
   end
 
   return addonList
