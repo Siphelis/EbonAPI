@@ -12,27 +12,41 @@ The Toolbelt is the set of tools ProjectEbonhold gives your character: the **Ven
 
 If ProjectEbonhold is not loaded, the Toolbelt is not available. Its windows say so: *ProjectEbonhold is not loaded: the Toolbelt is not available.* If your character does not own a tool, they say: *This character does not own this Toolbelt tool.*
 
+### Fold a window into a bar
+
+- Click the portrait to fold the window into a narrow bar that keeps only its settings and the **+** button. You can switch settings straight from the bar.
+- Click the bar's portrait to unfold the window. Drag it to move the bar.
+- Both windows can be folded at the same time. Escape does not close a bar: open the tool again from ProjectEbonhold's toolbelt to close it.
+- Each character keeps its bars where they were left.
+
+### Hide the type names
+
+The arrow above the item types hides or shows their names. Without the names the window is narrower, and pointing at an icon shows its name. The choice applies to both windows.
+
 ## The tools
 
 | Tool name | What it is |
 | --- | --- |
 | `"vendor"` | The Peddler: sells items and repairs from anywhere. |
-| `"loot"` | The Scavenger's Eye: picks up loot by quality and type, and can destroy the rest. |
+| `"loot"` | The Scavenger's Eye: picks up, disenchants or destroys loot by quality, and picks up or leaves it by type. |
 | `"anvil"` | The portable Anvil, used to upgrade legendary affixes. |
 
 ### Vendor window
 
 - **Sell** and **Repair** switch the two automations on or off.
 - The tabs **Type**, **Item** and **Level** choose how items are picked for sale: a whole item type (Weapons, Armor, Trade Goods...), single items from your bags, or equipment below a level.
+- In **Type**, click an item type's icon or name to sell all or nothing of that type, or a quality's name to do the same for the whole column. A box changes one type and quality.
 - Tips on the buttons: *Sell the selected items*, *Repair equipment*, *Open the merchant*.
 - While the state is not yet known, the window shows *Loading state...*
 - Items sell by themselves a short moment after your bags change, out of combat. Quest items and items of the highest quality are never offered.
 
 ### Scavenger's Eye window
 
-- Two switches, **Loot** and **Destroy**.
-- Click a quality (Poor, Common, Uncommon, Rare, Epic) to set the **minimum quality looted**. Right-click one to **destroy up to this quality**.
-- Item types are listed as columns: Consumables, Containers, Weapons, Gems, Armor, Reagents, Projectiles, Trade Goods, Recipes, Quivers, Miscellaneous, Glyphs.
+- The **Enable remote looting** switch turns the Scavenger's Eye on or off.
+- Click a box to **loot** or **leave** one quality of one item type. Click a quality's name for the whole column, or an item type's icon or name for the whole row.
+- While you hover, the boxes that the click changes have a yellow border. In an empty grid, a click takes that one box. The server keeps one list of types and one list of qualities, not single boxes: when you add a type and a quality that do not share a row or a column, the boxes where they cross are added too. When you clear a box, the window picks the change that touches the fewest other boxes.
+- Right-click a box or a quality's name to choose **Leave**, **Loot**, **Disenchant** or **Destroy**. Disenchant only works on weapons and armor.
+- Item types are listed as rows: Weapons, Armor, Consumables, Trade Goods, Gems, Recipes, Glyphs, Containers, Projectiles, Quivers, Reagents, Miscellaneous.
 - You can keep several named **settings** with **Add a setting**, **Edit** (name and icon) and **Delete**.
 
 ## Slash command
@@ -81,7 +95,7 @@ These actions, in `EbonAPI.Actions`, change toolbelt settings or ask for a servi
 | Action | What it does |
 | --- | --- |
 | `SetToolbeltAutomation(fields)` | Switches the two automations. `fields` is a table with `sell`, `repair` or both, `true` or `false`. |
-| `SetToolbeltLoot(fields)` | Sets the Scavenger's Eye. `fields` is a table with any of `on`, `minQuality`, `classMask`, `destroy`, `destroyMaxQuality`, `destroyClassMask`. Missing fields keep their current value. |
+| `SetToolbeltLoot(fields)` | Sets the Scavenger's Eye. `fields` is a table with any of `on`, `qualityActions` (4 bits per quality: 0 leave, 1 loot, 2 disenchant, 3 destroy), `classMask`, `destroyClassMask`. Missing fields keep their current value. |
 | `RepairToolbelt()` | Repairs your equipment. |
 | `OpenToolbeltMerchant()` | Opens the merchant window. |
 | `OpenToolbeltMail()`, `OpenToolbeltAuction()`, `OpenToolbeltGuildBank()` | Open the mailbox, the auction house, the guild bank. |
@@ -92,10 +106,10 @@ These actions, in `EbonAPI.Actions`, change toolbelt settings or ask for a servi
 Errors are explained when you call them wrongly. Examples:
 
 - *on must be a boolean*: you passed `on = 1`. Use `true` or `false`.
-- *minQuality must be an item quality of 0 or more*: use a whole number such as `2`.
+- *qualityActions: each quality takes 0 (leave), 1 (pick up), 2 (disenchant) or 3 (destroy)*: each group of 4 bits holds one of these four values.
 - *classMask must be an integer mask from 0 to 4294967295*.
 - *the item ids must be a non-empty list of positive integers*: for example `SellToolbeltList({ 6948 })` works, `SellToolbeltList({})` does not.
-- *minQuality is required: ProjectEbonhold keeps the other settings, but its toolbelt state is not known yet*: wait until the toolbelt state has arrived, or give every field.
+- *qualityActions is required: ProjectEbonhold keeps the other settings, but its toolbelt state is not known yet*: wait until the toolbelt state has arrived, or give every field.
 
 ## Events
 
@@ -113,7 +127,7 @@ The first line opens the Vendor window. The others print `true`, `false` or `nil
 
 ## Saved data
 
-`EbonAPIToolbeltCharDB` holds the module's settings for each character.
+`EbonAPIToolbeltCharDB` holds the module's settings for each character, including whether each window is folded, where its bar is and whether the type names are hidden.
 
 ## See also
 

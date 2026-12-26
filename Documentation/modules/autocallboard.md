@@ -18,6 +18,19 @@ AutoCallboard reads the board through EbonAPI, which reads the form of the curre
 
 **Start** is not kept through a reload or a new login: click it again each session.
 
+## The window
+
+AutoCallboard's window has two layouts, chosen on the page **Main bar** of its settings or in Edit Mode. Each one keeps its own buttons and their order.
+
+- **Full**: the window with the contracts to take, the status, the destination and the travel button.
+- **Compact**: only buttons, in the look and size of the game's action bars, without a background. The bar fits the buttons you keep, down to a single one. Everything else is in the tooltips.
+
+In the compact layout, a right-click on any button opens **Contracts to take**. The portals button makes the arrow and travel follow the contracts or the Demonic Portals, with the number of open portals on it; the hearthstone teleports you, to the portal when the arrow follows the portals. The running speed and the frames per second only show in the full layout.
+
+**Moving it.** Hold Shift and drag any button, or drag the window in ProjectEbonhold's Edit Mode. Click it there to set the layout, and in compact its **Size**, **Spacing** and **Columns**. The place is shared by your characters.
+
+**Tucking it away.** A click on AutoCallboard's minimap button hides the window, another one brings it back; contracts are still taken in the meantime. A tucked window always keeps its minimap button: hiding the button brings the window back.
+
 ## At the board
 
 ### When AutoCallboard acts
@@ -39,6 +52,7 @@ The server sends a board only when it is asked for one, and the contracts of a b
 
 - when you click **Start**; the status line says that the board is being read;
 - when you are back to life after a death, and when your level drops (an accepted death puts you back to level 1, in your starting zone). The session at the board starts over too. After a death, **Start** stays off until you click it.
+- when you gain a level: the contracts that open at your new level are taken at once, inside a dungeon too. The server does not send them by itself.
 
 Until the new board arrives, nothing is taken from the old one. Without an answer, AutoCallboard asks again every 3 seconds, 5 times in all.
 
@@ -54,9 +68,9 @@ When only one contract is wanted, it is taken at once. When several are wanted, 
 
 ### Leaving the zone
 
-With **Auto Current Zone** on, the zone followed is the one where you clicked **Start**, or the first zone with Open World contracts on the board that you enter after it. Entering another zone that has Open World contracts on the board opens a **Zone left** dialog. Choose **Yes** to stop following the current zone, or **No** to continue in the new zone. Until you answer, no contracts are taken from the new zone; coming back to the followed zone closes the dialog.
+With **Auto Current Zone** on, the zone followed is the one where you clicked **Start**, or the first zone with Open World contracts on the board that you enter after it. Entering another zone that has Open World contracts on the board opens a **Zone left** dialog. **No** keeps your contracts and continues in the new zone. Without contracts in progress in the zone you left, **Yes** stops AutoCallboard. Until you answer, no contracts are taken from the new zone; coming back to the followed zone closes the dialog.
 
-The dialog shows a box to abandon the contracts in progress in the zone you left, with their count; their names are in the box's tooltip. The box keeps your last choice. With the box ticked, choosing **Yes** abandons those contracts through EbonAPI without a second confirmation. A contract whose objectives are complete is never abandoned.
+The dialog shows a box to abandon the contracts in progress in the zone you left, with their count; their names are in the box's tooltip. The box keeps your last choice. With the box ticked, **Yes** abandons those contracts through EbonAPI without a second confirmation; AutoCallboard stays started and takes the contracts of the zone you are in as soon as the last one is abandoned. With the box unticked, **Yes** stops AutoCallboard and keeps them. A contract whose objectives are complete is never abandoned.
 
 Places without Open World contracts on the board (a city, a dungeon, a raid) do not count as leaving: nothing is taken there, and you are not asked. During a flight the zone is not read; it is read again when you land. Pressing Escape or replacing the dialog with another window follows the **No** path. Loading a collection, dying, stopping AutoCallboard, or turning the option off closes the dialog without abandoning anything; only choosing **Yes** can abandon the checked contracts.
 
@@ -152,7 +166,9 @@ The collections made before ProjectEbonhold 37 name the old objectives (ids 6006
 
 The **Travel** button of the bar shows a button, **Travel to the contract** (`Travel: <contract>` once a contract is chosen), that takes you to the contract selected in the Hero's Call Board window, else the contract in progress, the last one taken first. It picks the meeting stone of its dungeon or raid (a Torment contract too), else the checkpoint nearest its exact camp (`poiArea` and its coordinates, read by number when ProjectEbonhold knows that map), else the checkpoint nearest the entrance of its dungeon, else a checkpoint in or near its zone, among the ones you unlocked. The dungeon and the zone are read from the contract's title and objectives by EbonAPI, in the four languages of the game (see [Client data: places and dungeons](../guides/client-data.md#places-and-dungeons)). When its own place is not unlocked, it leads to your **Default destination**: Automatic (Dalaran, else your race's capital) or a capital you pick. If the checkpoint service is not there, the button says so: "The checkpoint service is not available."
 
-**Travel automatically** needs the travel button turned on. It teleports you as soon as a new contract is taken, without asking, when its place is unlocked. It never goes to a capital (so never to the default destination), never in combat and never while dead. It does not move you when you are already in the zone of the contract, or inside its dungeon or raid: that contract is then settled, and leaving the dungeon does not send you back to its meeting stone. Your zone is read by its map number, never by its name. While the world map is open, or while your position is not known yet, AutoCallboard waits: it decides once the map is closed.
+**Travel automatically** needs the travel button turned on. It teleports you as soon as a new contract is taken, without asking, when its place is unlocked. It never goes to a capital (so never to the default destination), never in combat and never while dead. It does not move you when you are already in the zone of the contract, or inside its dungeon or raid: that contract is then settled, and leaving the dungeon does not send you back to its meeting stone. Only a contract you have just taken counts: abandoning or finishing one, or taking an ordinary quest, never sends you to an older contract. Nothing is teleported for a contract that comes in while the **Zone left** dialog is open.
+
+Once the contracts of the place you are in are done and AutoCallboard has nothing more to take there, it takes you to the nearest contract you still hold, at most once a minute. This only happens where you had a contract, in the zone or in its dungeon, or where you clicked **Start** when the board has no contract to follow there. If you go to another zone yourself, you stay there: AutoCallboard does not bring you back to the zone of your older contracts. Your zone is read by its map number, never by its name. While the world map is open, or while your position is not known yet, AutoCallboard waits: it decides once the map is closed.
 
 ### The arrow
 
@@ -178,9 +194,9 @@ In the EbonAPI window, tab **AutoCallboard** under **Addons**, or a right-click 
 
 | Tab | Settings |
 | --- | --- |
-| General | Box **Call Board contracts**: **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests). Box **Travel and portals**: **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**. Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button** |
+| General | Box **Call Board contracts**: **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests). Box **Travel and portals**: **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**. Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button**, **Tuck the window into the minimap** |
 | Appearance | the route arrow: **Arrow size**, **Arrow text size**, and a gallery of the arrow's styles (hover a style to preview it); **Defaults** puts them back |
-| Main bar | a preview of the bar: click an element to show or hide it, drag an icon to move it (the last button shown stays). The running speed and the frames per second are shown or hidden on EbonAPI's **General** page |
+| Main bar | Box **Window**: **Layout** (**Full** or **Compact**). Box **Compact bar**: **Size**, **Spacing** and **Columns** (greyed out in **Full**). Box **Buttons**: a preview of the bar; click an element to show or hide it, drag an icon to move it (the last button shown stays); hidden elements are greyed out. The running speed and the frames per second are shown or hidden on EbonAPI's **General** page |
 
 Colors, scale, opacity and window lock are EbonAPI's, in its **Appearance** page. **Show running speed** and **Show frames per second** are on EbonAPI's **General** page, in the box **AutoCallboard window**. The setting `showOffBoard` decides whether the group **Not on the board now** is shown; this module has no switch for it.
 

@@ -451,18 +451,16 @@ Source: `modules/toolbelt/toolbelt_service.lua`.
 | `anvil` | `owned.anvil` | boolean | `false` |
 | `forge` | `owned.forge` | boolean | `false` |
 | `on` | `loot.on` | boolean (0/1) | `false` |
-| `q` | `loot.minQuality` | number, minimum quality | `0` |
+| `qa` | `loot.qualityActions` | number, 4 bits per item quality: 0 leave, 1 pick up, 2 disenchant, 3 destroy | `286331153` |
 | `t` | `loot.classMask` | number, item-class mask | `4294967295` |
-| `d` | `loot.destroy` | boolean (0/1) | `false` |
-| `dq` | `loot.destroyMaxQuality` | number, maximum destroyed quality | `0` |
 | `dt` | `loot.destroyClassMask` | number, item-class mask | `4294967295` |
 | `repair` | `repairCost` | number (copper) | `0` |
 | `ways` | `waystones` | `slot=id,slot=id`, read with `(%d+)=(%d+)` | `{}` |
 
-- **Returns:** `{ owned = {...9 booleans}, loot = {...6 fields}, repairCost, waystones = { [slot] = checkpointId } }`. Booleans are true only for the exact string `"1"`.
+- **Returns:** `{ owned = {...9 booleans}, loot = {...4 fields}, repairCost, waystones = { [slot] = checkpointId } }`. Booleans are true only for the exact string `"1"`.
 - **Shortcut:** to test one tool without a decoder, call `EbonAPI.Toolbelt.Owned("anvil")` (`"vendor"`, `"loot"` and `"anvil"` only). It returns `true` or `false` from the `owned` table above, or `nil` for any other name, when ProjectEbonhold is not loaded, or before the belt state is known.
 - **Rejections:** `nil, "body is not a string"` only.
-- **Example:** `"bank:1|vendor:1|on:1|q:2|repair:350|ways:1=12,2=15"` -> `owned.bank = true, owned.vendor = true` (others false), `loot = { on = true, minQuality = 2, classMask = 4294967295, destroy = false, destroyMaxQuality = 0, destroyClassMask = 4294967295 }`, `repairCost = 350`, `waystones = { [1]=12, [2]=15 }`.
+- **Example:** `"bank:1|vendor:1|on:1|qa:286331152|repair:350|ways:1=12,2=15"` -> `owned.bank = true, owned.vendor = true` (others false), `loot = { on = true, qualityActions = 286331152, classMask = 4294967295, destroyClassMask = 4294967295 }` (Poor left on the corpse, every other quality picked up), `repairCost = 350`, `waystones = { [1]=12, [2]=15 }`.
 
 <a id="ss-1271"></a>
 ## SS 1271 SEND_TOOLBELT_RESULT {: #ss-1271 }

@@ -27,6 +27,8 @@ Guide: [Interface](../guides/interface.md).
 | Event | Arguments | Sticky | Fires when |
 | --- | --- | --- | --- |
 | `PARAMETER_CHANGED` | name, value | no | the player changed an appearance parameter in the EbonAPI window, or reset the parameters: once for each parameter that had a value of the player, with the skin's value. `value` is the value the player sees: their own, else the skin's. Not fired by `api:SetParameter`, nor when the skin changes |
+| `EDIT_MODE` | open | no | ProjectEbonhold's Edit Mode was opened (`true`) or closed (`false`), once a frame was added to it. See [`EbonAPI.EditMode`](modules.md#ebonapieditmode) |
+| `MINIMAP_DISPLAY` | addon name, display | no | the place of a minimap button changed: `display` is `"BUTTON"`, `"GROUP"` or `"HIDDEN"` |
 | `OPTIONS_CHANGED` | addon name | no | an addon registered its options with `api:Options`, or called `api:RefreshOptions` |
 | `WINDOW_PAGE` | owner, key | no | a page of the EbonAPI window was shown. `owner` is `"EbonAPI"` or the name of the addon whose tab it is, `key` the page, such as `"modules"`. EbonAPI uses it to retire its modules notification once the **Modules** page was seen |
 | `CALLBOARD_UI_CREATED` | frame | yes | ProjectEbonhold built the window of its Hero's Call Board (`EbonholdCallboardFrame`), at its first opening of the session: `frame` is the window. It fires whether the skin dresses the board or not. See [Dressing the Hero's Call Board](../guides/skins.md#dressing-the-heros-call-board) |
@@ -77,11 +79,12 @@ Guide: [Server](../guides/server.md).
 | `SERVER_ORBS` | orbs | yes | the orb charges changed (opcode 1220). Same condition |
 | `SERVER_CATALOG` | catalog | yes | the discovered-echo catalog changed (opcode 530). Same condition |
 | `CLIENT_ORB_SPEND` | spend | no | the client sent an orb spend (client opcode 1221, `REQUEST_ORB_CONSUME`, body `<orbs>\|<id>[,<id>...]`): `{ orbs, spellIds = {...}, total = orbs * #spellIds }`. Fires for any sender seen by `CLIENT_MESSAGE`, EbonBuilds' spends included. A body of another form fires nothing and is reported as `ECHOES.CLIENT_BODY`. See [Echo state](../guides/echo-state.md#pending-pick-and-orb-spending) |
+| `CLIENT_ECHO_GESTURE` | gesture | no | the client sent a gesture on the echo offer: pick (opcode 17), freeze (207), banish (203), reroll (27), orb reroll (1222) or souvenir refused (349): `{ gesture, index, spellId, cards = {...}, by, orb, specDraw }`. `by` is `"player"`, `"addon"` (sent through `EbonAPI.Actions` or the queue) or `"ebonhold"` (ProjectEbonhold's auto-accept of a loadout echo). See [Echo state](../guides/echo-state.md#client_echo_gesture) |
 | `SERVER_PICK_RESULT` | result | no | the server answered an echo pick (opcode 1000): `{ ok, count, spellId }`. `ok` is `count > 0`; `spellId` is the pick that was waiting (`State.GetPendingPick()` just before it was cleared), or `nil` when none was seen. `SERVER_RESULT` with kind `"pick"` still fires as before. See [Echo state](../guides/echo-state.md#pending-pick-and-orb-spending) |
 | `CLIENT_MESSAGE` | opcode, body, origin | no | a message went to the server. `origin` is `"service"` when ProjectEbonhold's own sender sent it (`sendToServer(opcode, body)`), or `"queue"` when it left EbonAPI's queue. Fired after the original call ran and after the `api:OnClient` functions of that opcode; `body` is `""` when none was sent. A message of the queue is reported once, with its whole body, when its last part has left, never a part. See [Client messages](../guides/client-messages.md) |
 | `SERVER_MESSAGE` | opcode, body, sender | no | any complete message from the server arrived, after the listeners of its opcode ran, whether EbonAPI parses it or not. It is not fired for a message the client has just sent |
 | `STREAM_TIMEOUT` | opcode, id, received, total | no | a multi-part server message was dropped because no new part arrived within 20 seconds. `id` is a text, `received` and `total` count parts |
-| `AFFIXES_CHANGED` | | no | the affixes may have changed: after the equipped pieces changed, after the bags changed, or after the learned affixes were received. Several changes close together give one event, 0.2 seconds after the last one |
+| `AFFIXES_CHANGED` | | no | the affixes may have changed: after the equipped pieces changed, after the bags changed, after an affix was engraved, or after the learned affixes were received. Several changes close together give one event, 0.2 seconds after the last one |
 | `BUILD_SLOTS_CHANGED` | | no | the server sent a build list (`SERVER_BUILDS`). The event carries no argument: read the slots in the subscriber with `EbonAPI.BuildSlots.GetServerSlots()` |
 
 The fields of `run`, `ash`, `pools`, `builds` and `loadout` are described in the [Server guide](../guides/server.md#parsed-events), those of `board` and `result` in [Call Board](../guides/server.md#call-board). The fields of `offer`, `perks`, `orbs` and `catalog` are in [Echo state](../guides/echo-state.md). Nothing is decoded unless it is asked for: see [Decoders](../guides/decoders.md).
@@ -95,6 +98,7 @@ Guides: [Channel](../guides/channel.md) and [Whispers](../guides/whispers.md).
 | `CHANNEL_JOINED` | channel index | yes | the shared channel is joined, the first time and after each loss. The held value is cleared when the channel is lost |
 | `CHANNEL_LOST` | | no | the game dropped the channel. Only fired when it was joined. EbonAPI joins again |
 | `PEER_OFFLINE` | player name, lines dropped | no | the game reported a player you whispered in the last 5 minutes as not found, outside the 60 seconds that follow an earlier report. `player name` is written as the game reports it. `lines dropped` is the number of whispers to that player that were waiting and were discarded |
+| `PLAYERS_CHANGED` | none | no | EbonAPI learned who runs it, or the version or modules of a player. Read them with `EbonAPI:PlayerInfo(name)`. See [Versions](../guides/versions.md#who-runs-what) |
 | `SEND_FAILED` | kind, a, b | no | the game refused a queued line. `kind` is `"server"`, `"channel"` or `"whisper"`. `a` is the text of the line that was refused. For `"server"` it is the opcode and body together, and for `"channel"` it is one part of your message, not your `body`. For `"whisper"` it is the prefix. `b` is the target for `"whisper"`, and `nil` otherwise |
 
 ## Sharing
@@ -105,6 +109,7 @@ Guide: [Sharing](../guides/sharing.md).
 | --- | --- | --- | --- |
 | `SHARE_RECEIVED` | addon, name, state, sender | no | a dataset from another player was accepted and stored, for any addon. A state equal to yours is refused, and so is one your share rule refuses. Fired after `SHARE_KEY_CHANGED` when the key changed |
 | `SHARE_KEY_CHANGED` | addon, name, state | no | a key was created, changed or removed on this player, by a call or by a dataset received from another player. `state` is `nil` when the key was removed |
+| `TALENTS_SHARED` | none | no | the shared talent trees or glyphs of the player's class changed: read `EbonAPI.Talents.Trees()` and `EbonAPI.Talents.GlyphSets()` again |
 
 ## Versions
 

@@ -10,7 +10,7 @@ Change the whole look of the interface in one Lua file: colors, fonts, sizes, te
 - The player picks a skin under **Esc → EbonAPI → Appearance**. The EbonAPI window, the pages of the addons, and every window built with the [Kit](kit.md) take its look.
 - A skin can **dress ProjectEbonhold's Hero's Call Board**, the whole window, and give it back as it was. See [Dressing the Hero's Call Board](#dressing-the-heros-call-board).
 
-Three skins come with EbonAPI. **Azeroth** is the default, inside EbonAPI itself; it looks like the game's own windows and leaves the Hero's Call Board as ProjectEbonhold draws it. **Magmathar** and **VSCode** are separate addons (`EbonAPI-Skin-Magmathar`, `EbonAPI-Skin-VSCode`). Each one starts from Azeroth. VSCode sets `board.dress` to `true`; Magmathar leaves it `false`.
+One skin comes with EbonAPI: **Azeroth**, the default, inside EbonAPI itself. It looks like the game's own windows and leaves the Hero's Call Board as ProjectEbonhold draws it.
 
 ## Quick example
 
@@ -82,7 +82,7 @@ A skin with a value that does not fit is refused. Every problem is reported, not
 
 ### Parents
 
-`parent` names the skin to start from. Every skin parameter and every brick the skin does not set comes from its parent, then from the parent's parent, and at last from the default skin, Azeroth. Without `parent`, a skin starts from Azeroth, as Magmathar and VSCode do.
+`parent` names the skin to start from. Every skin parameter and every brick the skin does not set comes from its parent, then from the parent's parent, and at last from the default skin, Azeroth. Without `parent`, a skin starts from Azeroth.
 
 The parent has to exist when the skin is applied. A parent that does not exist, or parents that lead back to each other, are reported and the default skin fills the gaps.
 
@@ -188,7 +188,7 @@ The `button` brick also draws the [secure](../reference/elements.md#secure) elem
 | `close` | `SetLabel(text)`, `SetSelected(state)`, `SetDisabledState(state)`, `TextWidth()` | `label` | `self.onClick(self, mouseButton)`; it may also call `self.onShade(self)`, which rolls the window up |
 | `row` | `SetLabel(text)`, `SetSelected(state)`, `SetDisabledState(state)`, `TextWidth()`, `SetTextKey(name)` | `label` | `self.onClick(self, mouseButton)` |
 | `section` | `SetLabel(text)` | | |
-| `toggle` | `SetLabel(text)`, `SetValue(value)`, `SetDisabledState(state)`, `TextWidth()` | | `self.onToggle(value)` after the player changes it |
+| `toggle` | `SetLabel(text)`, `SetValue(value)`, `SetDisabledState(state)`, `TextWidth()` | | `self.onToggle(value)` after the player changes it. Optional: `SetTone(name)`, called once, colors the box with a palette name and marks it with a cross |
 | `range` | `SetTitle(text)`, `SetRange(min, max, step, percent)`, `SetValue(value)`, `SetDisabledState(state)`, `SetFormat(fn)` | | `self.onCommit(value)` when the player sets a value |
 | `select` | `SetTitle(text)`, `SetItems(items)`, `SetValue(key)`, `SetDisabledState(state)` | | `self.onPick(key)` |
 | `color` | `SetLabel(text)`, `SetColor(r, g, b, a)`, `SetDisabledState(state)`, `TextWidth()` | | `self.onPick(r, g, b, a)` |

@@ -4,8 +4,8 @@ Abandon several quests at once from the game's quest log, and let your addon rea
 
 ## What it does
 
-- A **Multi-select** switch at the top of the quest log, between the search field and the settings wheel, turns the tracking box of each quest into a selection box, and adds a box to each category title. Nothing in the log moves.
-- While the switch is on, a bar at the bottom of the list, shown only when a quest is checked, holds **Abandon (n)**, which opens one confirmation for all the checked quests, and **Cancel**, which clears the selection.
+- Two tabs sit on the frame of the quest list: **Track**, the game's log as it is, and **Abandon**, in red. On the **Abandon** tab, the tracking box of each quest becomes a red selection box marked with a cross, and each category title gets one too.
+- On the **Abandon** tab, two buttons under the list: **Abandon (n)** opens one confirmation for all the checked quests, and **Cancel** clears the selection and goes back to **Track**.
 - The confirmation lists the quests by category, with their level in the game's difficulty color, whether they are complete or failed, and their progress. It warns about a complete quest, whose reward would be lost, and about the items a quest would destroy.
 - The quests then leave the log one at a time, as the game requires, in one batch: one sound, and one refresh of ProjectEbonhold's Hero's Call Board.
 - EbonAPI alone is responsible for abandons. A quest abandoned from anywhere (a batch, the game's own button, ProjectEbonhold or another addon) leaves the log, and `QUEST_ABANDONED` is sent once for it, after its exit is seen.
@@ -50,13 +50,13 @@ Your handler receives the event name first, then the arguments, as in the exampl
 
 ### In the quest log
 
-The **Multi-select** switch sits at the top of the quest log, between the search field and the settings wheel. It hides while the log is empty and is greyed while a batch runs. Its label and its tooltip follow the language of the game client.
+The two tabs sit on the top edge of the frame of the list, which starts a little lower to make room for them. **Track** is shown each time the log opens. Both tabs are greyed while a batch runs, and hidden with the list while the details of a quest are open. Their text follows the language of EbonAPI.
 
-Switched on, each quest's tracking box is replaced by a selection box in the same place, on its right, and each category title gets a box of its own, so the titles, the `+` and `-` signs and the text stay where the game puts them. The box of a category title checks or unchecks all its quests, those of a collapsed category too, without opening it; it is half filled when only some of them are checked. The boxes follow their quests when the log scrolls.
+On the **Abandon** tab, each quest's tracking box is replaced by a red selection box in the same place, on its right, and each category title gets a box of its own. The box of a category title checks or unchecks all its quests, those of a collapsed category too, without opening it; it is checked when all of them are. The boxes follow their quests when the log scrolls. The quests you track do not change.
 
-The bar shows **Abandon (n)**, which counts the checked quests, and **Cancel**. It appears when a quest is checked and hides when none is. During a batch the button reads `Abandon 2/5`.
+**Abandon (n)** counts the checked quests and is greyed when none is. During a batch it reads `Abandon 2/5`.
 
-**Cancel**, closing the log, or switching multi-select off empties the selection and gives back each quest its tracking box. A quest that leaves the log, abandoned or turned in, is unchecked.
+**Cancel**, a click on **Track** or closing the log empties the selection and gives back each quest its tracking box, and so does the end of a batch. A quest that leaves the log, abandoned or turned in, is unchecked.
 
 The game's old quest log keeps its own set-up, with boxes and an Abandon button grafted onto it, until ProjectEbonhold redirects the log to its window.
 
@@ -125,7 +125,7 @@ The game abandons one quest at a time. For each quest, EbonAPI selects it, aband
 | Checked quests with the categories of the confirmation open | 10; above, they start closed |
 
 !!! tip "🎮 Try it"
-    Open the quest log (**L**), tick **Multi-select** at the top of the list, check a category title and one more quest, then click **Abandon (n)** in the bar at the bottom: the confirmation lists them by category, with their level and progress.
+    Open the quest log (**L**), click the red **Abandon** tab, check a category title and one more quest, then click **Abandon (n)** under the list: the confirmation lists them by category, with their level and progress.
 
 ## See also
 

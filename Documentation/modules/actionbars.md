@@ -65,7 +65,7 @@ A spell you placed on one of these bars no longer shows the game's "not on an ac
 
 ## Problems
 
-If the Edit Mode panel of ProjectEbonhold has changed and ActionBars cannot add its section, a message appears on the **Problems** page of the EbonAPI window. Example: *Edit Mode panel of ProjectEbonhold: missing EbonholdEditModePanel, the action bars section is not created*. The bars you already have still work. Only the **Add bar** section is missing.
+If the Edit Mode panel of ProjectEbonhold has changed and ActionBars cannot add its section, a message appears on the **Problems** page of the EbonAPI window. Example: *Edit Mode panel of ProjectEbonhold: missing panel.resetAll, the action bars section is not created*. The bars you already have still work. Only the **Add bar** section is missing.
 
 ## For addon authors
 

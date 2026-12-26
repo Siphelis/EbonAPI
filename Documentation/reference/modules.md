@@ -11,6 +11,7 @@ A module is an addon in a folder `EbonAPI-<Name>` whose `.toc` has `## X-EbonAPI
 | `EbonAPI-ActionBars` | `ActionBars` | up to ten action bars of twelve buttons, placed where you want and bound to your own keys |
 | `EbonAPI-AutoCallboard` | `AutoCallboard` | takes and claims the contracts the player wants on the Hero's Call Board; saves and switches between several selections |
 | `EbonAPI-EbonBuilds` | `EbonBuilds` | the builds window |
+| `EbonAPI-EbonSpecs` | `EbonSpecs` | the talent trees and the glyphs of other players in the talent window, and links of the website's talent calculator |
 | `EbonAPI-EbonVault` | `EbonVault` | the windows of the bags, the bank, the Extended Bank, the Warband Bank and the guild bank |
 | `EbonAPI-MerchantTabs` | `MerchantTabs` | the merchants with several menus, in one window with tabs |
 | `EbonAPI-SkilltreeAutoload` | `SkillTreeAutoLoad` | saves and restores Skill Tree configurations |
@@ -98,6 +99,8 @@ Reads and writes the compact texts of the echo profile events, and converts clas
 | `Profile.DecodeBuild(echoes)` | `ids, stacks, count`: the list of spell ids, the list of their stack counts (same order) and the number of echoes; `nil` when the text is not a valid compact build |
 | `Profile.EncodeEchoes(raw)` | the compact text of a build, made from a `<spellId>.<stacks>,...` text (a flag after the stacks is ignored), and how many echoes it holds |
 | `Profile.DecodeLocked(locked)` | the list of locked spell ids and their number, or `nil` when the text is not valid |
+| `Profile.IsComplete(echoes, locked)` | `true` for a complete build: `Profile.BUILD_STACKS` (85) stacks, `Profile.BUILD_LOCKED` (6) locked echoes and no retired echo; `false` otherwise or when a text is not valid. Only such builds are sent on the channel |
+| `Profile.IsRetired(echoes)` | `true` when the build holds an echo the server withdrew at its last overhaul, the number `Profile.ERA`; `false` otherwise or when the text is not valid. See [Echo profile](../guides/echo-profile.md#retired-echoes) |
 | `Profile.EncodeLocked(ids)` | the compact text of locked echoes, and how many it holds |
 | `Profile.DecodeBans(lists)` | a list of lists of spell ids, or `nil` when the text is not valid |
 | `Profile.EncodeBans(lists)` | the compact text of ban lists, and how many lists it kept |
@@ -246,6 +249,34 @@ The pieces of ProjectEbonhold's bag window, for an addon that draws its own bags
 | `column:Span(height)` | the width `Place(height)` would use |
 | `column:Slide(open)` | plays the animation that opens (`true`) or closes the column; it is skipped when the player turned the animations off |
 | `column:Closing()` | `true` while the closing animation plays |
+
+## `EbonAPI.EditMode`
+
+Puts a frame of yours in ProjectEbonhold's Edit Mode: a box to drag, a settings dialog, a place kept with the game's own layout. It works on both interfaces of ProjectEbonhold; on the old one the box can be dragged, but the server opens no settings dialog. Without the server's interface, the frame still keeps its place, without a box. Call it after the login, out of combat.
+
+| Call | Does |
+| --- | --- |
+| `EditMode.Add(name, spec)` | adds the frame and returns its box. `name` is the key of the saved place: never change it |
+| `EditMode.Fit(name, frame?)` | call it when the size or the scale of the frame changed; with `frame`, the box now holds that frame instead |
+| `EditMode.Keep(name)` | the frame was moved outside Edit Mode: the box joins it and the place is saved |
+| `EditMode.Sync()` | what `shown` answers changed, or a frame was added or removed: Edit Mode shows it at once |
+| `EditMode.Remove(name)` | takes the frame out and forgets its place |
+| `EditMode.Slider(row)` | makes a slider row; `row.set` gets a value rounded to `row.step`, between `row.min` and `row.max` |
+| `EditMode.IsActive()` | `true` while Edit Mode is open; the event `EDIT_MODE` says when it changes |
+| `EditMode.Panel()` | the panel of Edit Mode, `nil` before its first opening |
+
+`spec` holds `frame`, `title` (a function), `settings` (the rows of the dialog, in ProjectEbonhold's own form: `type`, `key`, `label`, `get`, `set`, `hidden`, and `items` for a dropdown), and optionally `shown` (a function: `false` hides the box) and `place` (`function(box)`, sets the default point). Without `place`, a frame added for the first time keeps the place it has. The place is shared by the characters of the account.
+
+A Kit window added here keeps its magnetism. Its place leaves EbonAPI's own window positions.
+
+## `EbonAPI.BarButtons`
+
+Buttons with the size and the look of the game's action bars.
+
+| Call | Does |
+| --- | --- |
+| `BarButtons.Create(name, parent, secure?)` | a `CheckButton` with `icon`, `count`, `keybind` and `cooldown`, dressed like the bars of ProjectEbonhold. With `secure`, it can cast |
+| `BarButtons.Arrange(frame, buttons, columns, spacing)` | places the buttons in rows and sizes `frame` around them; returns the size of a button |
 
 ## `EbonAPI.BagSort`
 

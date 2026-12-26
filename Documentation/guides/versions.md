@@ -82,6 +82,29 @@ Versions have no message of their own. Each released version you declared rides 
 
 The newest release seen is saved for the account, so the notice comes back at the next connection even if no one with that version is online. The version the player has answered is saved for the character and forgotten when the character connects, so once answered, a reload never repeats the notice, while logging out and in again, or switching character, brings it back. A notice not answered comes back after a reload. Once the player has updated, it is cleared at the next login.
 
+### Who runs what
+
+EbonAPI also knows which players run it, with which version and which modules. `EbonAPI:AskPlayers()` sends one short question on the channel; each player running a version that knows the question whispers one line back after 1 to 12 seconds, with their version, class, level and modules. Players with an older version are known only by their presence on the channel, and by their version when their announcement was heard. `PLAYERS_CHANGED` fires each time something is learned.
+
+```lua
+EbonAPI:On("PLAYERS_CHANGED", function()
+  local info = EbonAPI:PlayerInfo("Bob")
+  if info and info.modules then
+    for _, module in ipairs(info.modules) do print(module.name, module.active) end
+  end
+end)
+
+EbonAPI:AskPlayers()
+```
+
+| Function | Returns |
+| --- | --- |
+| `EbonAPI:AskPlayers()` | `true` when the question left, or `false` and `"not_joined"`, `"full"` or `"cooldown"`, the last one with the seconds left |
+| `EbonAPI:PlayerInfo(name)` | a table with `version`, `class`, `level` and `modules` (a list of `{ name, active }`), each absent while unknown, or `nil` when the player is not known to run EbonAPI |
+| `EbonAPI:ChannelPlayers()` | the sorted names of the other players on the channel, as read at the last call of `AskPlayers` |
+
+The question is sent at most once every 120 seconds, and a player answers the same person at most once in that time.
+
 ## API
 
 | Method | Arguments | Returns | Raises when |
@@ -103,7 +126,7 @@ The newest release seen is saved for the account, so the notice comes back at th
 | --- | --- |
 | Version text | `major.minor.patch` or `major.minor.patch-N` (N = digits), 20 characters |
 | Notice | once per connection of a character and per version; a reload of the interface does not bring it back once answered |
-| Reply to an older version | 2 to 8 seconds later, at most once every 30 seconds |
+| Reply to an older version | 2 to 16 seconds later, at most once every 30 seconds |
 
 !!! tip "🎮 Try it"
     **Esc → EbonAPI → Connected addons** shows each declared addon with its version, and the newer version on your card when one was seen.

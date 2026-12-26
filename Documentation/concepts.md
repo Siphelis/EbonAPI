@@ -42,7 +42,7 @@ What you can do at each step:
 
 - **When your files load**: get the handle, subscribe to events, register your translations and your version, open your saved data. `db.account` is usable; `db.char` is not yet.
 - **At `READY`**: the character is known, so `db.char` exists, and the server and player services are on.
-- **At `CHANNEL_JOINED`**: you can broadcast to other players. EbonAPI joins the shared channel by itself once an addon is connected; you do not ask for it. Before that, `api:Say` returns `false`. If the channel is lost, `CHANNEL_LOST` fires and `api:Say` returns `false` until `CHANNEL_JOINED` fires again.
+- **At `CHANNEL_JOINED`**: you can broadcast to other players. EbonAPI joins the shared channel by itself at login; you do not ask for it. Before that, `api:Say` returns `false`. If the channel is lost, `CHANNEL_LOST` fires and `api:Say` returns `false` until `CHANNEL_JOINED` fires again.
 - **At every `PLAYER_ENTERING_WORLD`**: EbonAPI checks ProjectEbonhold again. If you rely on one of its services, watch `FEATURE_CHANGED`.
 
 `READY` is sticky, and `CHANNEL_JOINED` is sticky while the channel is joined: a function that subscribes then runs at once with the value. The order in which the game loads your files never makes you miss them.

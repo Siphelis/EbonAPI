@@ -5,7 +5,7 @@ Build your addon's own windows from ready-made elements. They take the look of t
 ## What it does
 
 - `api:Window` creates a window for your addon. The player moves it, and it opens at the same place next time.
-- 62 elements, from buttons to tables, go into a window, into a `group`, `panel`, `bar`, `grid` or tab page, or onto any frame of yours, such as the window of ProjectEbonhold's Hero's Call Board: its `card` and `cardHeader` look like the board's own rows and headers, and a `stack` lists them with the header of the group being read pinned at the top.
+- 64 elements, from buttons to tables, go into a window, into a `group`, `panel`, `bar`, `grid` or tab page, or onto any frame of yours, such as the window of ProjectEbonhold's Hero's Call Board: its `card` and `cardHeader` look like the board's own rows and headers, and a `stack` lists them with the header of the group being read pinned at the top.
 - Every element follows the player's skin. Give an element a translation key (the name of one of your `api:Locale` texts) instead of a text, and it shows in the player's language.
 - Dialogs, menus, notifications, keyboard shortcuts and drag and drop are ready to use.
 - Secure elements cast spells, use items and run macros; EbonAPI applies the combat rules of the game for you.
@@ -233,7 +233,7 @@ local label = api:Create("text", MyAddonFrame, { key = "READY" })
 
 - `container:Add(kind, fields)` adds an element to a window, a `group`, a `panel`, a `bar`, a `grid` or a tab page, and places it. These are the containers.
 - `api:Create(kind, parent, fields)` creates an element on any frame. You place it, with `point` or with the frame's own methods. When `parent` is a Kit container, it behaves like `Add`.
-- `api:Elements()` lists the kinds, 62 today. Each one is described in [Elements](../reference/elements.md).
+- `api:Elements()` lists the kinds, 64 today. Each one is described in [Elements](../reference/elements.md).
 
 The Kit also ships nine ready-made pieces for build and echo windows: echo tile, affix tile, affix slot, check box, weight row, code box, build card, build row and rail disc. Like the other elements, you create them with `api:Create` on any frame and place them yourself, and they draw the same way under every skin. Their fields are described in [Pieces](../reference/elements.md#pieces).
 
@@ -243,7 +243,7 @@ Two helpers draw a small animated mark on a button you already have. They draw o
 
 | Call | Returns | What it does |
 | --- | --- | --- |
-| `EbonAPI.BuildMark.attach(button, anchor?, size?)` | the mark | prepares the button for a build mark; `size` is 32 by default |
+| `EbonAPI.BuildMark.attach(button, anchor?, size?, ticks?, quarters?)` | the mark | prepares the button for a build mark; `size` is 32 by default; `ticks` and `quarters` draw a ring of four colors, see [BuildMark](../reference/elements.md#buildmark) |
 | `EbonAPI.BuildMark.set(button, selected, active)` | `true`, or `false` if the button was not attached or the skin has no mark | shows the build as selected, active, both or neither |
 | `EbonAPI.BuildMark.state(button)` | `selected, active` | the last state set, `false, false` if none |
 | `EbonAPI.EchoMark.attach(button, anchor?, size?, icon?)` | the mark | prepares the button for an echo mark |
@@ -266,7 +266,7 @@ Any other `role` raises `EbonAPI: EchoMark.set: role expects want, drop or nil, 
 | `width`, `height` | a fixed size |
 | `point` | `{ point, relativeTo, relativePoint, x, y }`; used when you create the element with `api:Create` on your own frame, or in a container whose layout is `NONE`; the other layouts place the element themselves |
 
-`onClick` and `shortcut` belong to 14 kinds: `button`, `secure`, `icon`, `slot`, `round`, `medal`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`. `menu` belongs to 8 of them, where a right-click opens it: `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card` and `cardHeader`; and to `list`, `tree` and `table`, whose rows open it. Any other kind refuses these fields. An `echoTile`, an `itemCell` or a `railDisc` opens a menu through its `onClick`: when `mouseButton` is `"RightButton"`, call `api:OpenMenu(items)`, see [Menus](#menus). Most kinds call `onClick` as below; `emblem` and `tabs` give other arguments, listed in their section of [Elements](../reference/elements.md). The elements that hold a value (`toggle`, `range`, `select`, `color`, `input`) report changes through `onChange` instead. (`link` works on every kind.)
+`onClick` and `shortcut` belong to 15 kinds: `button`, `secure`, `icon`, `slot`, `round`, `medal`, `picture`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs` and `itemCell`. `menu` belongs to 8 of them, where a right-click opens it: `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card` and `cardHeader`; and to `list`, `tree` and `table`, whose rows open it. Any other kind refuses these fields. An `echoTile`, an `itemCell` or a `railDisc` opens a menu through its `onClick`: when `mouseButton` is `"RightButton"`, call `api:OpenMenu(items)`, see [Menus](#menus). Most kinds call `onClick` as below; `emblem` and `tabs` give other arguments, listed in their section of [Elements](../reference/elements.md). The elements that hold a value (`toggle`, `range`, `select`, `color`, `input`) report changes through `onChange` instead. (`link` works on every kind.)
 
 | Field | Effect |
 | --- | --- |
@@ -367,6 +367,7 @@ One dialog shows at a time: opening another one cancels the first. **Esc** cance
 | --- | --- |
 | `api:Confirm(text, onYes, onNo)` | **Yes** and **No**, in the player's language |
 | `api:Prompt(text, default, onAccept, onCancel)` | a text field with **OK** and **Cancel** |
+| `api:Copy(text, title)` | nothing when the client can copy by itself: `text` goes straight to the clipboard. Otherwise the `api:CopyBox` dialog |
 | `api:CopyBox(text, title)` | `title` as the question, then `text` selected in a field the player cannot edit, with `Press Ctrl+C to copy.` and a **Close** button |
 
 ### Menus
@@ -401,7 +402,7 @@ A click outside the menu, with any mouse button, closes it, and the click still 
 api:Notify(L.ROUTE_SAVED, { duration = 6, onClick = function() win:Open() end })
 ```
 
-`api:Notify(text, fields?)` shows a notification at the top of the screen and returns it. Notifications shown together stack under each other, the oldest at the top. A click closes it and calls `onClick`; otherwise it fades out after `duration` seconds.
+`api:Notify(text, fields?)` shows a notification at the top of the screen and returns it. Notifications shown together stack under each other, the oldest at the top. A click closes it and calls `onClick`; otherwise it fades out after `duration` seconds. Give `error = true` when the text reports a failure: it is then not shown, and nothing is returned, when the player has turned **Show errors** off.
 
 | Field | Default |
 | --- | --- |
@@ -486,6 +487,7 @@ The Kit emits no event.
 | `api:Dialog(fields)` | fields | the dialog | fields not a table; a choice that is not a table; `content` that is not a function |
 | `api:Confirm(text, onYes?, onNo?)` | text, functions | the dialog | |
 | `api:Prompt(text, default?, onAccept?, onCancel?)` | text, text, functions | the dialog | |
+| `api:Copy(text, title?)` | text, title | `true` when the text is in the clipboard, `false` when the `api:CopyBox` dialog was opened | |
 | `api:CopyBox(text, title?)` | text, title | the dialog | |
 | `api:OpenMenu(items, anchor?)` | list of items, frame | `true`, or `false` when items is not a table | |
 | `api:Notify(text, fields?)` | text, fields | the notification | fields given and not a table |
@@ -500,7 +502,7 @@ These are raised as written, with your addon's name in place of `MyAddon`:
 - `EbonAPI: MyAddon: api:Window expects an id of letters, digits or _, got <id>`, and the same text with `api:SetShortcut`.
 - `EbonAPI: MyAddon: api:Window expects a table, got <type>`
 - `EbonAPI: MyAddon: scroll expects NONE, VERTICAL, HORIZONTAL or BOTH, got <value>`
-- `EbonAPI: MyAddon: unknown element "<kind>" (known: <the 62 kinds>)`
+- `EbonAPI: MyAddon: unknown element "<kind>" (known: <the 64 kinds>)`
 - `EbonAPI: MyAddon: element "<kind>" expects a table, got <type>`
 - `EbonAPI: MyAddon: a secure element cannot be created during combat`
 - `EbonAPI: MyAddon: SetOrientation expects VERTICAL, HORIZONTAL, GRID, FLOW or NONE, got <value>`
@@ -540,7 +542,7 @@ All of them are listed in [Errors](../reference/errors.md#kit).
 | | Value |
 | --- | --- |
 | Window and shortcut ids | letters, digits and `_` |
-| Element kinds | the 62 that `api:Elements()` lists, described in [Elements](../reference/elements.md) |
+| Element kinds | the 64 that `api:Elements()` lists, described in [Elements](../reference/elements.md) |
 | `layout` | `VERTICAL`, `HORIZONTAL`, `GRID`, `FLOW`, `NONE` |
 | `move` | `ALWAYS`, `SHIFT`, `HANDLE`, `NONE` |
 | `combat` | `HIDE`, `FADE` |

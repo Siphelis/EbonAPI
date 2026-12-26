@@ -19,7 +19,7 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 | [Column](#column) | 45 |
 | [Page](#page) | 47 |
 | [Controls](#controls) | 409 |
-| [Kit](#kit) | 207 |
+| [Kit](#kit) | 215 |
 | [Board](#board) | 60 |
 | [Skill tree and journal](#skill-tree-and-journal) | 122 |
 
@@ -968,6 +968,11 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.tag.font` | `small`, `normal`, `large` or `button` | `"small"` |
 | `kit.tag.padding` | whole number, 0 to 20 | `8` |
 | `kit.questlog.check` | whole number, 8 to 32 | `18` |
+| `kit.questlog.gap` | whole number, 0 to 20 | `4` |
+| `kit.questlog.box.size` | whole number, 8 to 32 | `22` |
+| `kit.questlog.box.x` | whole number, -40 to 40 | `-10` |
+| `kit.questlog.tabs.x` | whole number, 0 to 80 | `20` |
+| `kit.questlog.tabs.y` | whole number, -20 to 20 | `2` |
 | `kit.progress.height` | whole number, 4 to 60 | `14` |
 | `kit.progress.color` | palette name | `"checked"` |
 | `kit.progress.background` | palette name | `"bgSoft"` |
@@ -1013,8 +1018,8 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.problem.alert.width` | whole number, 100 to 600 | `300` |
 | `kit.problem.alert.max` | whole number, 1 to 10 | `3` |
 | `kit.problem.alert.color` | palette name | `"bgSoft"` |
-| `kit.problem.discreet.duration` | number, 1 to 30 | `6` |
-| `kit.problem.discreet.quiet` | number, 0 to 3600 | `60` |
+| `kit.problem.discreet.duration` | number, 1 to 30; no longer used | `6` |
+| `kit.problem.discreet.quiet` | number, 0 to 3600; no longer used | `60` |
 | `kit.drag` | whole number, 0 to 60 | `12` |
 | `kit.ghost.width` | whole number, 20 to 600 | `170` |
 | `kit.ghost.color` | palette name | `"selected"` |
@@ -1111,6 +1116,9 @@ The [iconTabs](elements.md#icontabs), [tabRow](elements.md#tabrow) and [itemCell
 | `tabRow.mark.drop` | whole number, 0 to 4 | `1` |
 | `tabRow.frame.rest` | color `0xRRGGBB` | `0x595959` |
 | `tabRow.frame.mark` | color `0xRRGGBB` | `0xE6BF4D` |
+| `tabRow.tone.rest` | number, 0 to 1 | `0.3` |
+| `tabRow.tone.mark` | number, 0 to 1 | `0.45` |
+| `tabRow.tone.edge` | number, 0 to 1 | `0.7` |
 | `itemCell.height` | whole number, 16 to 120 | `48` |
 | `itemCell.pad` | whole number, 0 to 20 | `5` |
 | `itemCell.icon.size` | whole number, 12 to 96 | `36` |
@@ -1127,7 +1135,7 @@ The [iconTabs](elements.md#icontabs), [tabRow](elements.md#tabrow) and [itemCell
 
 **iconTabs.** `cell.size` is the side of a tab, `cell.gap` the room between two tabs and `icon.size` the side of the icon in a tab. The `small.*` values replace them for `size = "small"`. `disabled.tint` is how bright the icon of a disabled tab stays: 1 keeps it, 0 makes it black. `mark.*` is the light behind the selected tab and behind the tab under the mouse: its picture, its color, and how it mixes with what is under it (`ADD` brightens, `BLEND` paints over). Its opacity is `nav.tab.glow.selected` and `nav.tab.glow.hover`, in [Column](#column).
 
-**tabRow.** `height` is the height of the row. `first.inset` is the room before the first tab, `gap` the room between two tabs and `pad` the room on each side of a tab's text. `edge` is the thickness of the lines around each tab. `mark.drop` is how many pixels the selected tab drops onto the line. The lines of a tab take `frame.rest`, those of the selected tab `frame.mark`, and those of the tab under the mouse the `buttonBorder` color. The line under the row is `borderDim` and the selected tab is filled with `card`.
+**tabRow.** `height` is the height of the row. `first.inset` is the room before the first tab, `gap` the room between two tabs and `pad` the room on each side of a tab's text. `edge` is the thickness of the lines around each tab. `mark.drop` is how many pixels the selected tab drops onto the line. The lines of a tab take `frame.rest`, those of the selected tab `frame.mark`, and those of the tab under the mouse the `buttonBorder` color. The line under the row is `borderDim` and the selected tab is filled with `card`. A tab with a `tone` mixes that color into `card`: `tone.rest` is its share in the fill, `tone.mark` its share in the fill of the selected tab, and `tone.edge` its share in the lines at rest; the lines take the full color when the tab is selected or under the mouse.
 
 **itemCell.** `height` is the height of the row and `pad` the room inside its border. `icon.size` is the side of the dark box of the icon, and `icon.gap` the room between that box and the name. `border.size` is the thickness of the border of the row, of the icon box and of the cost frames. `cost.size` is the side of a cost's framed icon, `cost.coin` the side of the icon of a `plain` cost, `cost.gap` the room between an amount and its icon, and `cost.spacing` the room between two costs. `stock.inset` and `count.inset` are the room between a corner of the icon and the stock or the count. `fill.alpha` is the opacity of the row's background, in the `card` color. `dimmed.color` tints the icon of a `dimmed` item.
 

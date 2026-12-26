@@ -38,6 +38,8 @@ local hash = Profile.Signature(echoes)
 | `E` (build) | `<class>:<slot>:<hash>:<echoes>:<locked>`, one build; `hash` is the signature of `<class>:<slot>:<echoes>:<locked>` |
 | `Y` (bans) | `<class>:<hash>:<lists>`, your ban lists joined by `;`; `hash` is the signature of `<class>:<lists>` |
 
+Only complete builds are sent as `E`: a played build (not a wishlist) with `BUILD_STACKS` (85) stacks, `BUILD_LOCKED` (6) locked echoes and no retired echo, the test of `Profile.IsComplete`. The build of the run in progress, a wishlist and an empty slot are not sent. `P` still lists every slot, so that the other players keep the last complete build of a slot while it is played again.
+
 **Receiving.** A valid message from another player fires an event with the sender first (see the table below). The `hash`, `echoes`, `locked` and `lists` arguments are the compact texts: decode them with the functions below.
 
 | Event | Arguments |
@@ -56,12 +58,20 @@ local hash = Profile.Signature(echoes)
 
 **Invalid texts.** A decoder returns `nil` for a text that does not fit its limits; your addon decides what to do.
 
+## Retired echoes
+
+A build made before the last overhaul of the server holds echoes that no longer exist. `RETIRED_RANGES`, in `Net/Profile.lua`, lists them as pairs, first and last, counted from `Profile.ECHO_BASE`. The list is fixed: an echo that a later client disables, or that an older client does not know yet, never removes a build by itself.
+
+`Profile.ERA` is the number of that overhaul. The saved data is cleaned once per number. After a new overhaul, add its echoes to the list and raise `Profile.ERA` by one: each player is then cleaned at the next login.
+
 ## Decoding
 
 | Function | Arguments | Returns |
 | --- | --- | --- |
 | `Profile.DecodeBuild(echoes)` | the echoes text of a build | `ids, stacks, count`, or `nil` for a malformed text |
 | `Profile.DecodeLocked(locked)` | the locked-echoes text of a build | `ids, count`, or `nil` for a malformed or missing text |
+| `Profile.IsComplete(echoes, locked)` | the echoes and locked-echoes texts of a build | `true` when the build has `Profile.BUILD_STACKS` (85) stacks, `Profile.BUILD_LOCKED` (6) locked echoes and no retired echo, `false` otherwise or for a malformed text |
+| `Profile.IsRetired(echoes)` | the echoes text of a build | `true` when the build holds an echo the server withdrew at its last overhaul, `false` otherwise or for a malformed text |
 | `Profile.DecodeBans(lists)` | the ban lists text | a list of lists of spell ids (empty for `""`), or `nil` for a malformed text |
 | `Profile.ClassToken(index)` | 1 to 10 | `"WARRIOR"`, `"MAGE"`, ... ; `nil` for another number |
 | `Profile.ClassIndex(token)` | WoW class token | 1 to 10, or `nil` for another token |
@@ -70,6 +80,8 @@ local hash = Profile.Signature(echoes)
 | `Profile.EncodeLocked(ids)` | list of spell ids | `text, count` |
 | `Profile.EncodeBans(lists)` | list of lists of spell ids | `text, count` (empty lists dropped) |
 | `Profile.Signature(text)` | text | the `hash` of the text |
+| `Profile.Digits(value, count)` | whole number, 1 to 5 letters | the number written in `count` letters of the compact alphabet, or `nil` when it is negative, not whole, or `64 ^ count` or more |
+| `Profile.ReadDigits(text, at, count)` | text, position of the first letter, 1 to 5 letters | the number held by the `count` letters from `at`, or `nil` when a letter is missing or outside the alphabet |
 | `api:SetProfileBans(lists)` | list of lists of spell ids | `true`, or `false` when the class is not known |
 
 ### Compact texts
@@ -78,6 +90,7 @@ A compact text uses the letters `0-9 A-Z a-z - _`. It holds echoes with a spell 
 
 - In a build, each echo takes five letters: four for the spell id, then one for the stacks (0 to 63).
 - In a locked or ban list, each id takes four letters.
+- `Profile.Digits` and `Profile.ReadDigits` write and read any whole number in the same letters, for an addon that builds its own compact text.
 - The encoder sorts the echoes, so equal builds give equal texts and the same `hash`.
 - An echo outside 200000 to 16977215 is left out. Stacks above 63 are capped at 63.
 - `Profile.EncodeBans` keeps lists while their text stays within 3600 letters (`BANS_LETTERS_MAX`), so the `Y` message always fits in the 16 packets of the channel; a `Y` message with a longer text is rejected.

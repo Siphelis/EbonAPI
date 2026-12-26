@@ -23,7 +23,7 @@ EbonAPI has no slash command. Everything a player or a developer needs is in its
 | Modules | one card per module installed with EbonAPI (any addon whose `.toc` declares `## X-EbonAPI-Module: 1`): its name, notes, an **Enabled** box and whether it is loaded this session; see [Modules](#modules) |
 | Performance | the CPU time and memory used by the interface and its addons; see [Diagnostics](#diagnostics) |
 | Send queue | a button that opens the send queue window |
-| Problems | the problems EbonAPI and its addons recorded, with **Show network errors** and **Debug mode**; see [Diagnostics](#diagnostics) |
+| Problems | the problems EbonAPI and its addons recorded, with **Show errors**, **Show network errors** and **Debug mode**; see [Diagnostics](#diagnostics) |
 
 Each connected addon that registered options has its own tab in the column, under **Addons**; its groups are tabs under it. The search box at the top finds an option by name in every tab.
 
@@ -57,6 +57,7 @@ The **Problems** page lists the problems EbonAPI and its addons recorded. The **
 | **Performance → Turn the profiler on…** | the game profiler is needed to measure CPU time |
 | **Performance → Reset counters** | a new baseline for memory and CPU |
 | **Performance → Free memory** | a full collection, memory before and after |
+| **Problems → Show errors** | when off, no error of EbonAPI or its addons is shown on screen, not even a serious one; they are only listed on this page. On by default |
 | **Problems → Show network errors** | also shows on screen the network alerts (queue full, send failed, shared value late); they are always recorded. Off by default |
 | **Problems → Debug mode** | adds the test messages written by addons to the traces; reset at every login |
 

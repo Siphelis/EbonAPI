@@ -204,7 +204,7 @@ end)
 
 ## Pending pick and orb spending
 
-These follow the client's own messages, seen through [`CLIENT_MESSAGE`](client-messages.md) (client opcodes 17 and 1221) and the server's answer (opcode 1000). They are armed with the state itself (`State.enable()`), not by a getter, so a pick sent before your first call is still known.
+These follow the client's own messages, seen through [`CLIENT_MESSAGE`](client-messages.md) (client opcodes 17, 27, 203, 207, 349, 1221 and 1222) and the server's answer (opcode 1000). They are armed with the state itself (`State.enable()`), not by a getter, so a pick sent before your first call is still known.
 
 ### `State.GetPendingPick()`
 
@@ -228,6 +228,41 @@ Fires when the client sends an orb spend (client opcode 1221, `REQUEST_ORB_CONSU
 ```
 
 It is also fired for the spends of EbonBuilds. The body is read at each spend, even when nobody subscribes. A body that is not of that form (`orbs` or an id of `0`, a doubled or trailing comma, not numbers) fires nothing and is reported as `ECHOES.CLIENT_BODY`.
+
+### `CLIENT_ECHO_GESTURE`
+
+Fires when the client sends a gesture on the echo offer. Not sticky. The argument:
+
+```lua
+{
+  gesture = "pick" | "freeze" | "banish" | "reroll" | "orbReroll" | "memory",
+  index = number | nil,     -- position of the card aimed at, 1 to 4; nil for a reroll or a refused souvenir
+  spellId = number | nil,   -- the echo aimed at
+  cards = { { spellId, quality, frozen, carried, memory }, ... },  -- the cards on the table when it was sent
+  by = "player" | "addon" | "ebonhold",
+  orb = boolean,            -- an orb offer was pending
+  specDraw = number | nil,  -- 0 on the level 10 spec draw, the chosen spec family on later spec draws
+}
+```
+
+| Gesture | Client opcode | Body |
+| --- | --- | --- |
+| `pick` | 17 `REQUEST_PLAYER_PERK_SELECTION` | spell id |
+| `freeze` | 207 `REQUEST_FREEZE_PERK` | card index from 0 |
+| `banish` | 203 `REQUEST_BANISH_PERK` | card index from 0 |
+| `reroll` | 27 `REQUEST_REROLL` | empty |
+| `orbReroll` | 1222 `REQUEST_ORB_REROLL` | orbs spent |
+| `memory` | 349 `REQUEST_PERK_MEMORY_DRAW` | empty |
+
+`by` tells who sent it. `"addon"`: an action of `EbonAPI.Actions` was running, or the message left through EbonAPI's queue. `"ebonhold"`: a pick that ProjectEbonhold's own auto-accept takes (option `autoAcceptLoadoutEchoes` on, no orb offer, not the level 10 spec draw, and an echo the loadout still asks for). `"player"`: anything else, that is a click in ProjectEbonhold's window.
+
+The cards come from ProjectEbonhold's live table, so a card that replaced a banished one is there. A freeze or banish body that is not a card index fires nothing and is reported as `ECHOES.CLIENT_BODY`.
+
+```lua
+api:On("CLIENT_ECHO_GESTURE", function(event, g)
+  if g.by == "player" then print(g.gesture, g.spellId) end
+end)
+```
 
 ### `SERVER_PICK_RESULT`
 

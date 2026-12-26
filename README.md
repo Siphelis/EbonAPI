@@ -8,7 +8,7 @@ In particular, it provides services to communicate with the server, exchange dat
 
 Addons can use only the services they need. They keep their own features and data, and can hand all or part of their interface to the [EbonAPI](https://github.com/Siphelis/EbonAPI) window.
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) comes with seven modules. Each one is an addon of its own: you turn on the ones you want, and the others are never loaded.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) comes with eight modules. Each one is an addon of its own: you turn on the ones you want, and the others are never loaded.
 
 | Module                                                                   | What it does                                                                                      |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
@@ -16,6 +16,7 @@ Addons can use only the services they need. They keep their own features and dat
 | [EbonBuilds](https://github.com/Siphelis/EbonBuilds)                     | Rates the Echoes for your builds, picks them for you, and shares your builds with other players.  |
 | [SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)       | Saves your Skill Tree configurations and restores one in a click.                                 |
 | [ActionBars](https://siphelis.github.io/EbonAPI/modules/actionbars/)     | Up to ten extra action bars of twelve buttons, placed where you want and bound to your own keys.  |
+| [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Shows the talent trees and glyphs other players use, right in the talent window.                  |
 | [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | One window for all your bags and one for each of your banks, with search and filters.             |
 | [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Opens the merchants with several menus in a single window: each menu becomes a tab.               |
 | [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Windows for the Vendor and the Scavenger's Eye of the Toolbelt.                                   |
@@ -132,7 +133,7 @@ The **Problems** page lists what [EbonAPI](https://github.com/Siphelis/EbonAPI) 
 3. From the World of Warcraft AddOns selection screen, make sure **[EbonAPI](https://github.com/Siphelis/EbonAPI)** is enabled.
 4. In the game, open the [EbonAPI](https://github.com/Siphelis/EbonAPI) window (**Esc → EbonAPI**), page **Modules**. Tick **Enabled** on the modules you want, then click **Reload the interface**.
 
-The `EbonAPI` folder is the addon itself. The `EbonAPI-*` folders are its modules and two more skins, Magmathar and VSCode.
+The `EbonAPI` folder is the addon itself. The `EbonAPI-*` folders are its modules.
 
 [EbonAPI](https://github.com/Siphelis/EbonAPI) makes its features available to the installed addons that want to use them. Its settings are in its own window: see [The EbonAPI window](#-the-ebonapi-window).
 

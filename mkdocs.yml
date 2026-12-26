@@ -79,6 +79,7 @@ nav:
       - EbonBuilds: modules/ebonbuilds.md
       - SkillTreeAutoLoad: modules/skilltreeautoload.md
       - ActionBars: modules/actionbars.md
+      - EbonSpecs: modules/ebonspecs.md
       - EbonVault: modules/ebonvault.md
       - MerchantTabs: modules/merchanttabs.md
       - Toolbelt: modules/toolbelt.md

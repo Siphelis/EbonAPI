@@ -51,7 +51,13 @@ Every method takes any number of values. They are converted to text and joined w
 `api:Print` and `api:Success` show nothing on screen. To show a message on screen, use `api:Notify`; see [Kit](kit.md).
 
 !!! note
-    No level writes in the chat, and neither does EbonAPI itself. `api:Warn` and `api:Error` show your text as it is in red at the top of the screen, where the game says "Not enough rage". They are shown as a refusal of your addon in the **Problems** page, where the player can copy them. The line does not appear when the game's error frame is switched off (`UI_ERROR_MESSAGE` not registered), or when the player has turned the red line off for your addon in the EbonAPI window. The entry is still listed in the **Problems** page.
+    No level writes in the chat, and neither does EbonAPI itself. `api:Warn` and `api:Error` show your text as it is in red at the top of the screen, where the game says "Not enough rage". They are shown as a refusal of your addon in the **Problems** page, where the player can copy them. The line does not appear when the player has turned **Show errors** off in the **Problems** page, when the game's error frame is switched off (`UI_ERROR_MESSAGE` not registered), or when the player has turned the red line off for your addon in the EbonAPI window. The entry is still listed in the **Problems** page.
+
+### What the player sees
+
+An internal error that EbonAPI recovered (class `bug`) is only recorded: it opens no alert, writes no line and is not passed to the game's error handler. It stays in the **Problems** page and in the number on the minimap button. A real failure (`echec`, `partiel`, `panne`), or a function run by `api:Guard` that fails, still opens an alert.
+
+**Show errors**, at the bottom of the **Problems** page, is the player's choice for all of them. When it is off, no error is shown at all, not even a serious one: no alert, no red line, no notification given with `error = true`, no number on the buttons, and the Lua errors of EbonAPI and its addons are no longer passed to the game's error window. They are still recorded in the **Problems** page. The errors of other addons keep following the game's own option.
 
 ### Debug output
 

@@ -80,6 +80,11 @@ if categories and categories[2] then
 end
 ```
 
+### EngraveRules(link)
+
+- **Argument.** `link`, an item link.
+- **Return.** The table of categories the item accepts, as in `AllowedCategories`, when an affix can be engraved on it. Otherwise `nil` and the reason: `"quality"` (below rare), `"random"` (it has a random enchantment that is not an affix) or `"slot"` (its type accepts no affix). An item the client has not loaded yet gives `"quality"`.
+
 ### GetEquipped()
 
 - **Argument.** None.
@@ -98,6 +103,11 @@ for slot, info in pairs(equipped) do
   print(slot, info.familyId, info.rank)
 end
 ```
+
+### GetEngravable()
+
+- **Argument.** None.
+- **Return.** A list, in bag order, of the items in the bags that can receive an affix, whether they carry one or not. The entries are those of `GetBagged()`; `familyId`, `rank`, `enchantId` and `spellId` are `nil` when the item has no affix. Returns `{}` when there is none. Never `nil`.
 
 ### IsLearnedReceived()
 
@@ -118,8 +128,8 @@ Use `IsLearnedReceived()` to tell "not received yet" from "none learned".
 
 ### ServerPosition(bag, slot)
 
-- **Argument.** `bag` (0 to 4) and `slot`, as in `GetBagged()`.
-- **Return.** Two numbers, the bag and the slot as the server numbers them: `255, 22 + slot` for bag 0, `18 + bag, slot - 1` for the other bags.
+- **Argument.** `bag` (0 to 4) and `slot`, as in `GetBagged()`. For a worn item, `bag` is `nil` and `slot` is its inventory slot (1 to 19).
+- **Return.** Two numbers, the bag and the slot as the server numbers them: `255, slot - 1` for a worn item, `255, 22 + slot` for bag 0, `18 + bag, slot - 1` for the other bags.
 
 ### FindTooltipLine(tooltip, enchantId, hint, name)
 
@@ -149,7 +159,7 @@ end
 
 The event is listed with the other events in [Events catalog](events.md). It has no argument; read the affixes again with the functions above in the handler.
 
-It is emitted when the equipped items or the bags change, or when the learned list is received. Each of these triggers restarts a delay of 0.2 seconds, so a burst of changes gives one event, 0.2 seconds after the last change.
+It is emitted when the equipped items or the bags change, when the learned list is received, or 0.5 seconds after the server accepts an engraving. The other triggers restart a delay of 0.2 seconds, so a burst of changes gives one event, 0.2 seconds after the last change.
 
 Example:
 

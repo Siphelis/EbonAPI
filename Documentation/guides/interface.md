@@ -199,6 +199,7 @@ Options can share a line, and a page or a box can be split into two columns. `la
   ```
 
   Put `columns = 2` next to `args` on the root or on the group that holds them.
+- `width = "full"` on an inline group of a page or a box with two columns: the group takes the whole width, under both columns, whatever its `column`. Several such groups follow each other by `order`.
 
 Here `columns` on a page or a group means the number of columns, 1 or 2. It is not the grid of cells described above for a group, which keeps its meaning.
 

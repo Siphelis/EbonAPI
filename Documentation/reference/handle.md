@@ -114,6 +114,7 @@ Guide: [Kit](../guides/kit.md). Every element: [Elements](elements.md).
 | `api:Dialog(fields)` | the dialog. There is one dialog at a time: opening one cancels the open one | `fields` is not a table, a choice is not a table, or `content` is not a function |
 | `api:Confirm(text, onYes?, onNo?)` | the dialog, with **Yes** and **No** | never |
 | `api:Prompt(text, default?, onAccept?, onCancel?)` | the dialog, with a text field that starts with `default` | never |
+| `api:Copy(text, title?)` | `true` when the text is in the clipboard, `false` when the client cannot copy by itself and `api:CopyBox` was opened | never |
 | `api:CopyBox(text, title?)` | the dialog, with the text in a field the player can select and copy | never |
 | `api:OpenMenu(items, anchor?)` | `true`, or `false` when `items` is not a table. Without `anchor`, the menu opens at the cursor, and a menu that is already open closes first. A click outside the menu closes it | never |
 | `api:Notify(text, fields?)` | the notification | `fields` is given and is not a table |
@@ -190,7 +191,7 @@ Guide: [Channel](../guides/channel.md).
 
 | Method | Returns | Raises when |
 | --- | --- | --- |
-| `api:OnChannel(op, fn)` | `true`, or `false` if this `fn` is already registered for this `op`. `fn` is called as `fn(sender, body, addon, op)`. Registering also asks EbonAPI to join the shared channel | `op` is not letters and digits, or `fn` is not a function |
+| `api:OnChannel(op, fn)` | `true`, or `false` if this `fn` is already registered for this `op`. `fn` is called as `fn(sender, body, addon, op)`. | `op` is not letters and digits, or `fn` is not a function |
 | `api:OffChannel(op, fn)` | `true` if something was removed | never |
 | `api:Say(op, body?)` | `true` when queued. Otherwise `false` and a reason: `"not_joined"` when the channel is not joined yet (nothing is queued, and joining is requested), or `"full"` when the queue has no room for the message. The arguments are checked first, whatever the state of the channel | `op` is not letters and digits, `body` is not a string, contains `\|`, or is too long |
 | `api:IsChannelJoined()` | `true` while EbonAPI is in the shared channel | never |
@@ -220,6 +221,8 @@ Guide: [Sharing](../guides/sharing.md).
 | `api:ForgetShared(name)` | `true` if a text was erased. The share key stays: nothing is sent to the other players | never |
 | `api:GetShared(name, addon?)` | `text, state`. `text` is `nil` when only a share key exists (`api:SetShareKey`). Both are `nil` when nothing is stored. The state is a string of digits. `addon` defaults to your addon | never |
 | `api:SharedNames(addon?)` | sorted list of the names of your datasets and share keys. `addon` defaults to your addon | never |
+| `api:ShareFits(name, state, text)` | `true` when `api:Share(name, state, text)` would go out in one channel message, heard by every player at once; `false` when it would go as key and state, each player then fetching the text by whisper. Counts the longest message head | `name` or `state` is invalid, or `text` is not a string |
+| `api:NextShareState(previous)` | `time()`, or `previous + 1` when `previous` (a state, or `nil`) is not older than `time()` | never |
 | `api:ShareRule(fn)` | `true`. `fn(name, theirs, mine)` returns a true value to fetch the data of another player. `theirs` is the state they offer and `mine` your state (or `nil`), both as strings of digits. Pass `nil` to restore the default rule | `fn` is neither `nil` nor a function |
 | `api:SyncShares()` | `true` when the announcement (the versions of your addons and the digest of the datasets) was queued; the other players then compare and fetch what differs. `false` within 30 seconds (`MANUAL_COOLDOWN`) of the previous call, when the channel is not joined, or when the announcement could not be queued | never |
 | `api:SetShareKey(name, state)` | `true` when the key was created or its state changed | `name` or `state` is invalid |

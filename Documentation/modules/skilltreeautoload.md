@@ -93,8 +93,6 @@ The settings of the panel:
 
 These settings, with **New group** and **Import a save...**, are in the EbonAPI window, tab **SkillTreeAutoLoad** under **Addons**. SkillTreeAutoLoad has no slash command.
 
-When a newer version is out, an **Update available** button appears in the panel. Click it to get the download link.
-
 ## Saved data
 
 `EbonAPISkillTreeAutoLoadAccountDB` holds your saves and settings, shared by all your characters. `EbonAPISkillTreeAutoLoadDB`, per character, is where older versions kept their saves; it is read, then emptied once the saves are on the account.

@@ -39,7 +39,7 @@ The words these pages use. Each has one meaning.
 : Two things. The **echo catalog** is the lookup of every echo by spell id, see [Echo catalog](echo-catalog.md). The skin **Catalog** is EbonAPI's list of every skin parameter and brick slot.
 
 **Channel**
-: The shared line EbonAPI gives every addon for talking to other players' copies of the same addon. Its messages carry your addon name and an op. EbonAPI joins it by itself once an addon is connected.
+: The shared line EbonAPI gives every addon for talking to other players' copies of the same addon. Its messages carry your addon name and an op. EbonAPI joins it by itself at login.
 
 **Connection options**
 : The fourth argument of `EbonAPI:NewAddon`: `icon`, `url`, `updates` and `version`.

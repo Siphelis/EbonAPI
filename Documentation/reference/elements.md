@@ -1,6 +1,6 @@
 # Elements
 
-The 62 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu` and `shortcut` are listed there apart: 14 kinds take `onClick` and `shortcut`, `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs`, `itemCell` and `medal`; the first 8 of them also take `menu`; `link` works on every kind), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
+The 64 kinds of the [Kit](../guides/kit.md), with the fields each one takes on top of the [fields every element takes](../guides/kit.md#fields-every-element-takes) (the click fields `onClick`, `menu` and `shortcut` are listed there apart: 15 kinds take `onClick` and `shortcut`, `button`, `secure`, `icon`, `slot`, `round`, `handle`, `card`, `cardHeader`, `echoTile`, `railDisc`, `emblem`, `tabs`, `itemCell`, `medal` and `picture`; the first 8 of them also take `menu`; `link` works on every kind), its callbacks and its methods. Create them with `container:Add(kind, fields)` or `api:Create(kind, parent, fields)`.
 
 Sizes marked "the skin's" come from the player's skin; the value given is the one of the default skin. A **unit** is the skin's `page.unit`, 170 pixels by default.
 
@@ -142,6 +142,7 @@ A check box with its label.
 | --- | --- |
 | `get`, `value` | `true` or `false` |
 | `onChange` | `function(element, value)` |
+| `tone` | a palette name, such as `"danger"`: the box takes this color and is marked with a cross. Read when the element is created; it needs a skin whose `toggle` brick has `SetTone`, as Azeroth's |
 
 ### range
 
@@ -1171,6 +1172,56 @@ A round button with an animated mark drawn by the skin: `get` says whether it is
 
 Methods: `element:SetActive(on)`, `element:Refresh()`. Skins add a provider with `EbonAPI.Emblem.register(name, skinName, { build = function(button, size, on) ... end })`; a bad `name` or `skinName` raises `EbonAPI: Emblem.register: name expects a non-empty string, got x`, and a provider without `build` raises `provider expects a table with a build function`. `EbonAPI.Emblem.available(name)` is `true` when the active skin has one.
 
+### picture
+
+A picture you click, without a frame: in color when it is on, gray when it is off. It brightens under the pointer.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `icon` | | the picture: a path or an icon name, or a function that returns it |
+| `coords` | the whole picture | the part to show, `{ left, right, top, bottom }`, or a function that returns it |
+| `round` | `false` | cuts the picture into a disc; not with `coords` |
+| `size` | the size of an `icon` | width and height in pixels |
+| `lit` | on | `true` or `false`, or a function that returns it, read at every refresh |
+| `onClick` | | `function(element, mouseButton)`, left click only |
+
+```lua
+win:Add("picture", {
+  icon = "INV_Misc_Book_09", size = 30,
+  lit = function() return MyAddonDB.books end,
+  onClick = function(self) MyAddonDB.books = not MyAddonDB.books; self:Refresh() end,
+})
+```
+
+### dial
+
+A round dial of ticks, open at the bottom, with a title and a caption at its center. Each tick has its own color. The player clicks or drags on the ring to reach a tick.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `count` | `0` | the number of ticks, or a function that returns it |
+| `tick` | required | `function(element, index)`: returns red, green and blue from 0 to 1, then `true` for a long tick |
+| `size` | 158 | width and height in pixels |
+| `icon` | | a picture shown darkened in the center disc |
+| `title`, `caption` | | the large text of the center and the small one under it |
+| `mark` | | the tick a small mark points at, or `nil` for none |
+| `onPick` | | `function(index, element)`, on a click and at each new tick of a drag |
+| `onWheel` | | `function(delta, element)`: 1 up, -1 down |
+
+`count`, `icon`, `title`, `caption` and `mark` may be functions, read at every refresh. `element:SetMark(index)` moves the mark without a refresh, and `element.at` is the tick under the pointer, or `nil`: a `tip` function can read it, and the tooltip follows the pointer from tick to tick.
+
+```lua
+win:Add("dial", {
+  count = 10,
+  tick = function(_, index)
+    if index <= MyAddonDB.orbs then return 1, 0.8, 0.3, true end
+    return 0.25, 0.2, 0.15
+  end,
+  title = function() return MyAddonDB.orbs end,
+  onPick = function(index, self) MyAddonDB.orbs = index; self:Refresh() end,
+})
+```
+
 ### boardtravel and boardpaper
 
 Two pieces the board of Dress builds for itself: a travel icon on a board button (`SetPicture(path, trim, grey)`) and the paper background of the detail pane. They take no field. Do not use them in your own windows.
@@ -1319,7 +1370,7 @@ A disabled tab cannot be selected. Its icon turns grey and darker, by the skin's
 
 ### tabRow
 
-A row of text tabs on a line, like the tabs at the top of a window. The selected tab is filled and drops onto the line. The row is `tabRow.height` pixels high (22 by default). A row that is not anchored yet takes the width of its parent: once you anchor it, set its width with `SetWidth`. When the tabs do not fit, the widest ones shrink to share the room and their text is cut; their tooltip then shows `tip`, or the full text.
+A row of text tabs on a line, like the tabs at the top of a window. The selected tab is filled and drops onto the line. The row is `tabRow.height` pixels high (22 by default). A row that is not anchored yet takes the width of its parent: once you anchor it, set its width with `SetWidth` or anchor both its sides. When the parent has no width yet (a window that was never opened), a row held by one side takes the width of its tabs. When the tabs do not fit, the widest ones shrink to share the room and their text is cut; their tooltip then shows `tip`, or the full text.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1329,7 +1380,7 @@ A row of text tabs on a line, like the tabs at the top of a window. The selected
 
 | Method | Returns | Effect |
 | --- | --- | --- |
-| `element:SetTabs(list)` | the element | builds the tabs, in order. Each entry is `{ id = any value, text = text, tip = text, disabled = true or nil }`. `tip` shows in a tooltip when it is not the same as `text`. |
+| `element:SetTabs(list)` | the element | builds the tabs, in order. Each entry is `{ id = any value, text = text, tip = text, disabled = true or nil, tone = palette name or nil }`. `tip` shows in a tooltip when it is not the same as `text`. `tone` colors the tab and its lines, such as `"danger"` for a tab that leads to a choice that cannot be undone. |
 | `element:Select(id)` | the element | selects the tab with this `id`, without calling `onSelect`; `nil` selects none |
 | `element:Selected()` | id | the `id` of the selected tab, or `nil` |
 | `element:Hot()` | id | the `id` of the tab under the mouse, or `nil` |
@@ -1375,7 +1426,7 @@ Marks a build button as selected, active or both.
 
 | Call | Effect |
 | --- | --- |
-| `EbonAPI.BuildMark.attach(button, anchor, size)` | prepares the button; `anchor` is the frame the mark follows (the button by default), `size` is its width in pixels (32 by default) |
+| `EbonAPI.BuildMark.attach(button, anchor, size, ticks, quarters)` | prepares the button; `anchor` is the frame the mark follows (the button by default), `size` is its width in pixels (32 by default). `ticks`, a multiple of 4, changes the number of ticks of the ring (the skin's by default). `quarters` colors the ring by quarters: a list of four tables, clockwise from the top, each with `color` (`{ r, g, b }`, 0 to 1), `lit` (dimmed when it is not `true`), `hover` (lighter) and `replay` (`true` plays the lighting again once). Change these tables, then call `set` |
 | `EbonAPI.BuildMark.set(button, selected, active)` | shows or clears the mark; returns `true` when it is done, `false` when the button was not attached or the skin has no provider |
 | `EbonAPI.BuildMark.state(button)` | returns `selected, active` as two booleans (`false, false` for a button that was not attached) |
 | `EbonAPI.BuildMark.available()` | `true` when the active skin has a provider |
@@ -1386,6 +1437,8 @@ BuildMark.attach(disc, disc, 40)
 BuildMark.set(disc, true, false)
 BuildMark.set(disc, false, false)
 ```
+
+The mark moves only while the `animationQuality` parameter is not `"off"`; otherwise it shows still.
 
 ### EchoMark
 

@@ -8,7 +8,7 @@ Es bietet unter anderem Dienste, um mit dem Server zu kommunizieren, Daten zwisc
 
 Addons können nur die Dienste nutzen, die sie brauchen. Sie behalten ihre Funktionen und Daten und können ihre Oberfläche ganz oder teilweise dem Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) überlassen.
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) wird mit sieben Modulen geliefert. Jedes ist ein eigenständiges Addon: Sie schalten nur die ein, die Sie möchten, die anderen werden nie geladen.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) wird mit acht Modulen geliefert. Jedes ist ein eigenständiges Addon: Sie schalten nur die ein, die Sie möchten, die anderen werden nie geladen.
 
 | Modul                                                                    | Was es tut                                                                                                            |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -16,6 +16,7 @@ Addons können nur die Dienste nutzen, die sie brauchen. Sie behalten ihre Funkt
 | [EbonBuilds](https://github.com/Siphelis/EbonBuilds)                     | Bewertet die Echos für Ihre Builds, wählt sie für Sie aus und teilt Ihre Builds mit anderen Spielern.                 |
 | [SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)       | Speichert Ihre Konfigurationen des Aschebaums und stellt eine davon mit einem Klick wieder her.                       |
 | [ActionBars](https://siphelis.github.io/EbonAPI/modules/actionbars/)     | Bis zu zehn zusätzliche Aktionsleisten mit je zwölf Tasten, frei platziert und mit Ihren eigenen Tastenbelegungen.    |
+| [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Zeigt im Talentfenster die Talentbäume und Glyphen, die andere Spieler verwenden.                                     |
 | [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | Ein Fenster für alle Ihre Taschen und je ein Fenster für jede Ihrer Banken, mit Suche und Filtern.                    |
 | [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Öffnet die Händler mit mehreren Menüs in einem einzigen Fenster: Jedes Menü wird zu einem Reiter.                     |
 | [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Fenster für den Händler und das Auge des Aasfressers des Werkzeugkastens.                                             |
@@ -132,7 +133,7 @@ Die Seite **Probleme** listet auf, was [EbonAPI](https://github.com/Siphelis/Ebo
 3. Prüfen Sie im AddOn-Auswahlbildschirm von World of Warcraft, dass **[EbonAPI](https://github.com/Siphelis/EbonAPI)** aktiviert ist.
 4. Öffnen Sie im Spiel das Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) (**Esc → EbonAPI**), Seite **Module**. Aktivieren Sie **Aktiviert** bei den gewünschten Modulen und klicken Sie dann auf **Oberfläche neu laden**.
 
-Der Ordner `EbonAPI` ist das Addon selbst. Die Ordner `EbonAPI-*` sind seine Module sowie zwei weitere Skins, Magmathar und VSCode.
+Der Ordner `EbonAPI` ist das Addon selbst. Die Ordner `EbonAPI-*` sind seine Module.
 
 [EbonAPI](https://github.com/Siphelis/EbonAPI) stellt seine Funktionen den installierten Addons zur Verfügung, die sie nutzen möchten. Seine Einstellungen befinden sich in einem eigenen Fenster: siehe [Das EbonAPI-Fenster](#-das-ebonapi-fenster).
 

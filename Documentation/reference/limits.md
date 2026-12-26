@@ -48,7 +48,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 | Control width unit | the skin's `page.unit`, 170 pixels in Azeroth, from 60 to 600 |
 | Pages remembered for back and forward | 50 |
 | Tabs open at once in the page strip | the skin's `page.strip.tabs`, 1 to 12, 1 in Azeroth. With 1, no tab is remembered. When there are more, the oldest other tab closes |
-| Kit elements | 62, listed in [Elements](elements.md) |
+| Kit elements | 64, listed in [Elements](elements.md) |
 | Kit `layout` | `VERTICAL`, `HORIZONTAL`, `GRID`, `FLOW`, `NONE` |
 | Kit `move` | `ALWAYS`, `SHIFT`, `HANDLE`, `NONE` |
 | Kit `combat` | `HIDE`, `FADE` |
@@ -66,7 +66,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 
 | | Limit |
 | --- | --- |
-| Skin parameters | 1129, listed in [Skin parameters](skin-parameters.md): 8 player settings, 41 palette colors and 1080 others |
+| Skin parameters | 1137, listed in [Skin parameters](skin-parameters.md): 8 player settings, 41 palette colors and 1088 others |
 | Brick slots | 34 |
 | Colors | whole number 0x000000 to 0xFFFFFF; palette transparency 0 to 1 |
 | Contrast | `contrast.minimum` 1 to 21 (4.5 in Azeroth), `contrast.light` 0 to 1 (0.96), `contrast.dark` 0 to 1 (0.04) |
