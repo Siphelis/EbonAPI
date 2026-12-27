@@ -175,11 +175,11 @@ On the left, **My builds**, your favorites, then one line per class. Click a rol
 
 Click a build to see its echoes and its stars. Then:
 
-- the star keeps it in your favorites;
+- the star keeps it in your favorites, with its six locked echoes. The build stays in the list of its class;
 - **Wish** makes it your **targeted build**. It is added to your favorites, and the game gets a wishlist with its echoes, 79 at most. The automation then takes the echoes it needs first. Only for a build of your own class. **Stop aiming** ends it;
 - **Export** writes its code: copy it with Ctrl+C.
 
-To import a build, paste its code under **Paste a build code** and click **Import**. The build shows first; **Save** puts it in your favorites. The code has the form `EBH1:echoes:CLASS:name`, the one the game's Echoes window copies too. A code with an unknown class, no readable echo or no name is refused, and the message says why. Echoes this server does not know are left out.
+To import a build, paste its code under **Paste a build code** and click **Import**. The build shows first; **Save** puts it in your favorites. The code has the form `EBH1:echoes:CLASS:name`, the one the game's Echoes window copies too. A code with an unknown class, no readable echo or no name is refused, and the message says why. Echoes this server does not know are left out. A code does not say which echoes are locked: an imported build shows none.
 
 ## Affixes: level up and extraction
 

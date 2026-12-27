@@ -27,7 +27,36 @@ Each tree shows how many players use it, and how many points it would add to you
 - a green glow marks the talents that gain points;
 - a red glow marks the ones that lose points.
 
-Click **Apply Changes** to keep it, or **Cancel** to go back to your tree. A tree with more points than you have is filled in as far as your points go, the most used talents first.
+Click **Apply Changes** to keep it, or **Cancel** to go back to your tree.
+
+The suggestion starts from the tree you have. The points you share with the chosen tree stay where they are, and only the ones it does not use are moved.
+
+A tree with more points than you have is filled in one branch at a time: first the branch of the role, or the one with the most points when the role does not decide, then the next one. Inside a branch, the points go down as fast as possible, then fill in the rest.
+
+Before you apply, you can still move the points yourself: **right-click** a talent to take a point back, **left-click** another one to spend it. Any point can be taken back. Talents that are no longer supported turn gray, and **Apply Changes** waits until none is left.
+
+## The tree you follow
+
+The tree you choose or import stays visible in your talents, one for each specialization, until you choose another one:
+
+| In the talent window | Meaning |
+| --- | --- |
+| blue ring and a count such as **0/3** | a talent of your tree, with its rank and the rank to reach |
+| icon in color | a point can go there right now |
+| gray icon | not reachable yet, or no point to spend |
+| green ring | a point can go there, but the talent is not in your tree |
+
+A talent that reaches its rank takes back the colors of the server. The marks only guide you: you can spend your points anywhere.
+
+On the page of player trees, the tree you follow comes first, as **Your choice**. **Stop following it** removes the marks and leaves your points alone.
+
+### Automatic placement
+
+The button with a bolt, at the bottom of the window, places your points for you in the order of your tree. It shows up once you follow a tree, and it is off until you click it. The bolt is green while it is on.
+
+- Each point you gain is learned right away, even with the window closed. During a fight, it waits for the end.
+- It only adds points. It never takes one back.
+- It leaves the changes you have not applied yet alone, and starts again once you click **Apply Changes** or **Cancel**.
 
 ## Player glyphs
 
@@ -70,7 +99,7 @@ With EbonSpecs off, nothing is sent and nothing is kept.
 
 ## Settings
 
-EbonSpecs has no page of its own and no slash command. **Show all suggestions** is remembered for the whole account, and the icons of the tabs for each character.
+EbonSpecs has no page of its own and no slash command. **Show all suggestions** is remembered for the whole account. The icons of the tabs, the trees you follow and the automatic placement are remembered for each character.
 
 ## See also
 

@@ -8,6 +8,14 @@ EbonAPI follows the ProjectEbonhold client of 2026-10-13.
 
 ### Recent additions
 
+- 27/12/2026: the tree you choose in EbonSpecs stays visible in your talents: a blue ring and a count such as 0/3 on what is left to learn. It comes first on the page of player trees, with a button to stop following it. A new button with a bolt places the points you gain in the order of that tree; it is off until you click it. See [EbonSpecs: the tree you follow](../modules/ebonspecs.md#the-tree-you-follow).
+- 27/12/2026: in EbonBuilds, a favorite shows the same six locked echoes as the build it was made from. Before, every echo of a favorite had a padlock and its line showed the first six by number. A build imported from a code shows no locked echo, since the code does not say which ones are. Take the star off and put it back on the favorites you already have.
+- 27/12/2026: in EbonBuilds, a locked echo of your active build is counted once. Before, locking an echo added one to its number and to the total of the page.
+- 27/12/2026: in EbonBuilds, the player build you are looking at stays selected when builds of other players arrive. Before, the view jumped to the first build of the list. The echoes and the code on the right are only redrawn when they change.
+- 27/12/2026: in EbonBuilds, a player build kept as a favorite stays in the list of its class. The star now follows the build itself, not its player: the other builds of the same player no longer show as favorites.
+- 27/12/2026: choosing a player tree in EbonSpecs keeps the points you already share with it, and fills one branch at a time instead of spreading the points over the three. In the talent window, a right click takes back any point, even one that deeper talents need: those turn gray until the points are placed again.
+- 27/12/2026: in the talent window of EbonSpecs, the **Import** button, the page number and the arrows are visible again. They were hidden behind their own background, and so was the import window. The names of the three trees no longer cover the last row of talents.
+- 27/12/2026: a player who is receiving builds answers the players of their class who join. Before, the talent trees and the glyphs were not compared in that case, and the newcomer went without them until the next connection.
 - 26/12/2026: new page [EbonSpecs](../modules/ebonspecs.md), for the module that adds player trees and glyphs to the talent window.
 - 26/12/2026: in the talent window of EbonSpecs, the line that named the chosen or imported tree above the talents is gone.
 - 26/12/2026: sharing asks for up to four datasets in a single message instead of one message each. A player who comes back after a day sends and receives fewer messages, and the texts take a little longer to arrive. See [Sharing](../guides/sharing.md).
