@@ -6,6 +6,7 @@ local Problems = EbonAPI.Problems
 
 local type, pcall, tonumber, pairs, ipairs = type, pcall, tonumber, pairs, ipairs
 local find, match, gmatch = string.find, string.match, string.gmatch
+local min = math.min
 
 Problems.declare("EbonAPI", "EBONAPI", {
   ["JOURNAL.FILTER_ERROR"] = { class = "echec", key = "spellId" },
@@ -119,23 +120,6 @@ local function currentBuild()
   return build
 end
 
-local function buildGranted(build)
-  local granted = {}
-  for _, echo in ipairs(build.echoes) do
-    if type(echo) == "table" and echo.spellId ~= nil and not echo.avoid and not (previewBuild ~= nil and echo.locked) then
-      local list = granted[echo.spellId] or {}
-      list[#list + 1] = { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 }
-      granted[echo.spellId] = list
-    end
-  end
-  if previewBuild == nil and type(build.memory) == "table" then
-    for _, echo in ipairs(build.memory) do
-      if type(echo) == "table" and echo.spellId ~= nil and granted[echo.spellId] == nil then granted[echo.spellId] = { { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 } } end
-    end
-  end
-  return granted
-end
-
 local function fromLine(trace, wanted)
   if wanted == nil or type(trace) ~= "string" then return false end
   if not find(trace, CURRENT_LINE) then return false end
@@ -153,11 +137,40 @@ local function previewIsActive()
 end
 
 local function buildLocked(build)
+  if previewBuild == nil then return previewIsActive() and originalLocked and originalLocked() or {} end
   local locked = {}
   for _, echo in ipairs(build.echoes) do
     if type(echo) == "table" and echo.spellId ~= nil and echo.locked and not echo.avoid then locked[#locked + 1] = { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 } end
   end
   return locked
+end
+
+local function buildGranted(build)
+  local granted, kept = {}, {}
+  for _, echo in ipairs(buildLocked(build)) do
+    kept[echo.spellId] = (kept[echo.spellId] or 0) + (echo.stack or 1)
+  end
+  for _, echo in ipairs(build.echoes) do
+    if type(echo) == "table" and echo.spellId ~= nil and not echo.avoid then
+      local spellId, stack = echo.spellId, echo.stacks or 1
+      local held = min(stack, kept[spellId] or 0)
+      kept[spellId] = (kept[spellId] or 0) - held
+      if stack > held then
+        local list = granted[spellId] or {}
+        list[#list + 1] = { spellId = spellId, quality = echo.quality, stack = stack - held }
+        granted[spellId] = list
+      end
+    end
+  end
+  if previewBuild == nil and type(build.memory) == "table" then
+    for _, echo in ipairs(build.memory) do
+      if type(echo) == "table" and echo.spellId ~= nil and kept[echo.spellId] == nil then
+        kept[echo.spellId] = 0
+        granted[echo.spellId] = { { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 } }
+      end
+    end
+  end
+  return granted
 end
 
 local function wrapPerkGetter(original, fromBuild)
@@ -222,14 +235,9 @@ local function wrapBuild()
     end)
   end
   if type(service.GetLockedPerks) == "function" then
-    service.GetLockedPerks = wrapPerkGetter(service.GetLockedPerks, function(items)
+    service.GetLockedPerks = wrapPerkGetter(service.GetLockedPerks, function()
       local build = currentBuild()
-      if build == nil then return nil end
-      if previewBuild == nil then
-        if items and not previewIsActive() then return {} end
-        return nil
-      end
-      return buildLocked(build)
+      return build and buildLocked(build)
     end)
   end
   if type(service.GetDiscoveredEchoes) == "function" then service.GetDiscoveredEchoes = wrapDiscovered(service.GetDiscoveredEchoes) end

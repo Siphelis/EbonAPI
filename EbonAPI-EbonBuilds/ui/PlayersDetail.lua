@@ -65,9 +65,7 @@ local function showMessage(text)
     message:Show()
 end
 
-local function favoriteId(entry)
-    return ns.PlayersList.FavoriteId(entry)
-end
+local favoriteId = Favorites.IdOf
 
 local function canAimEntry(entry, favorite)
     if favorite then return Target.CanAim(favorite) end
@@ -161,7 +159,7 @@ local function fillCode(entry, focus)
     message:Hide()
     local code, reason = ns.Codec.ExportEBH1(PlayerBuilds.ExportSource(entry))
     if type(code) == "string" and code ~= "" then
-        codeBox:SetText(code)
+        if codeBox:GetText() ~= code then codeBox:SetText(code) end
         if focus then codeBox:SelectAll() end
         return
     end

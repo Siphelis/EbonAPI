@@ -4,8 +4,8 @@ EbonAPI.Talents = T
 
 local Ebonhold = EbonAPI.Ebonhold
 
-local type, pairs, ipairs, pcall, select, tonumber, rawget = type, pairs, ipairs, pcall, select, tonumber, rawget
-local min, sort, concat = math.min, table.sort, table.concat
+local type, pairs, ipairs, next, pcall, select, tonumber, rawget = type, pairs, ipairs, next, pcall, select, tonumber, rawget
+local min, max, sort, concat = math.min, math.max, table.sort, table.concat
 local sub, match, gmatch, gsub, lower = string.sub, string.match, string.gmatch, string.gsub, string.lower
 
 T.SLUGS = {
@@ -19,10 +19,12 @@ T.MAX = 115
 
 local RED = "Interface\\AddOns\\ProjectEbonhold\\assets\\128redbutton9sliced"
 local HALVES = { LEFT = { 0.006, 0.184 }, RIGHT = { 0.738, 0.916 } }
+local AIM = { 0.3, 0.76, 1 }
 
 local layout, glyphs
 local handlers, hooked = {}, false
 local received, asked, listening = {}, {}, false
+local badge
 
 local function pe()
   return Ebonhold.Raw()
@@ -308,6 +310,23 @@ function T.SpecTab(index)
   return Ebonhold.Frame("EbonholdTalentFrameSpecTab" .. index)
 end
 
+function T.Dialog(name, parent, title)
+  local frame = CreateFrame("Frame", name, parent, "ezCollectionsPortraitFrameTemplateNoCloseButton")
+
+  frame.portrait:Hide()
+  frame.PortraitFrame:Hide()
+  frame.TopLeftCorner:Show()
+  frame.TopRightCorner:SetTexCoord(0.8828125, 0.6328125, 0.28125, 0.53125)
+  frame.TopRightCorner:SetPoint("TOPRIGHT", 6, 1)
+  frame.TopBorder:SetPoint("TOPLEFT", frame.TopLeftCorner, "TOPRIGHT")
+  frame.LeftBorder:SetPoint("TOPLEFT", frame.TopLeftCorner, "BOTTOMLEFT")
+  frame.RightBorder:SetPoint("TOPRIGHT", frame.TopRightCorner, "BOTTOMRIGHT", -5, 0)
+  frame.TitleBg:SetPoint("TOPRIGHT", -2, -3)
+  frame.TitleText:SetText(title)
+
+  return frame
+end
+
 function T.Button(parent, text, onClick, width, height)
   local utils = rawget(_G, "utils")
 
@@ -326,9 +345,8 @@ function T.IconButton(parent, icon, onClick)
 
       half:SetTexture(RED)
       half:SetTexCoord(x[1], x[2], 0.514, 0.756)
-      half:SetWidth(22)
       half:SetPoint("TOP" .. side)
-      half:SetPoint("BOTTOM" .. side)
+      half:SetPoint("BOTTOM" .. (side == "LEFT" and "RIGHT" or "LEFT"), button, "BOTTOM")
 
       if layer == "HIGHLIGHT" then
         half:SetBlendMode("ADD")
@@ -348,6 +366,7 @@ function T.IconButton(parent, icon, onClick)
   mark:SetTexture(icon)
   mark:SetSize(20, 20)
   mark:SetPoint("CENTER")
+  button.mark = mark
 
   button:SetScript("OnMouseDown", function() face(0.26, 0.502) end)
   button:SetScript("OnMouseUp", function() face(0.514, 0.756) end)
@@ -368,6 +387,18 @@ function T.OnRefresh(fn)
       for _, handler in ipairs(handlers) do pcall(handler) end
     end)
   end
+end
+
+function T.Refresh()
+  local frame = pe() and pe().TalentFrame
+
+  if frame then frame.Refresh() end
+end
+
+function T.OnSpec(fn)
+  local s = spec()
+
+  if s and s.AddListener then s.AddListener(fn) end
 end
 
 function T.ActiveSpec()
@@ -466,15 +497,147 @@ local function nodes(window, list)
   return buttons
 end
 
+local function shownRank(node)
+  return tonumber(match(node.rankText:GetText() or "", "^%d+")) or 0
+end
+
+local function takeBack(button, onClick, buttons)
+  local node, frame, freed = button.node, pe().TalentFrame, {}
+  local tier, refresh = node.tier, frame.Refresh
+
+  for _, other in pairs(buttons) do
+    if other.node.prereq == node then
+      freed[#freed + 1] = other.node
+      other.node.prereq = nil
+    end
+  end
+
+  node.tier, frame.Refresh = 99, function() end
+
+  pcall(onClick, button, "RightButton")
+
+  node.tier, frame.Refresh = tier, refresh
+
+  for _, other in ipairs(freed) do other.prereq = node end
+
+  frame.Refresh()
+end
+
+function T.FreePoints()
+  local window, freed = T.Window(), false
+
+  T.OnRefresh(function()
+    if not freed then
+      local buttons = nodes(window, T.Layout())
+
+      freed = next(buttons) ~= nil
+
+      for _, button in pairs(buttons) do
+        local onClick = button:GetScript("OnClick")
+
+        button:SetScript("OnClick", function(self, key)
+          if key == "RightButton" then takeBack(self, onClick, buttons) else onClick(self, key) end
+        end)
+      end
+    end
+
+    if window.applyBtn:IsEnabled() and T.ShownSpec() == T.ActiveSpec()
+      and T.Check(T.VisibleRanks(), T.MAX) and not T.Check(T.Learned(), T.MAX) then
+      window.applyBtn:Disable()
+      window.applyBtn:SetTextColor(0.5, 0.5, 0.5)
+    end
+  end)
+end
+
 function T.VisibleRanks()
   local list, ranks = T.Layout(), {}
   local buttons = nodes(T.Window(), list)
 
   for pos in ipairs(list) do
-    ranks[pos] = buttons[pos] and tonumber(buttons[pos].node.rankText:GetText()) or 0
+    ranks[pos] = buttons[pos] and shownRank(buttons[pos].node) or 0
   end
 
   return ranks
+end
+
+function T.ShowTarget(ranks)
+  for pos, button in pairs(nodes(T.Window(), T.Layout())) do
+    local node, target = button.node, ranks and ranks[pos] or 0
+    local rank = shownRank(node)
+
+    badge = badge or node.badge:GetWidth()
+
+    if rank < target then
+      local text = rank .. "/" .. target
+
+      node.rankText:SetText(text)
+
+      for _, shadow in ipairs(node.rankShadows) do shadow:SetText(text) end
+
+      node.rankText:SetTextColor(AIM[1], AIM[2], AIM[3])
+      node.ring:SetVertexColor(AIM[1], AIM[2], AIM[3])
+      node.badge:SetWidth(max(badge, node.rankText:GetStringWidth()))
+      node.badge:Show()
+    else
+      node.badge:SetWidth(badge)
+    end
+  end
+end
+
+function T.Editing()
+  local window = T.Window()
+
+  if not window:IsShown() then return false end
+
+  if T.ShownSpec() ~= T.ActiveSpec() then return true end
+
+  for _, button in pairs(nodes(window, T.Layout())) do
+    if button.node.glow:IsShown() then return true end
+  end
+
+  return false
+end
+
+local function ordered(list)
+  local order = {}
+
+  for pos in ipairs(list) do order[pos] = pos end
+
+  local function weight(pos)
+    local entry = list[pos]
+
+    return entry.tab * 1000 + entry.tier * 10 + entry.column + (entry.req and list[entry.req].tier == entry.tier and 5 or 0)
+  end
+
+  sort(order, function(a, b) return weight(a) < weight(b) end)
+
+  return order
+end
+
+function T.Learn(ranks)
+  local list, learned, group = T.Layout(), T.Learned(), GetActiveTalentGroup(false, false)
+
+  ResetGroupPreviewTalentPoints(false, group)
+
+  for _, pos in ipairs(ordered(list)) do
+    for _ = learned[pos] + 1, ranks[pos] or 0 do
+      AddPreviewTalentPoints(list[pos].tab, list[pos].index, 1, false, group)
+    end
+  end
+
+  if (GetGroupPreviewTalentPointsSpent(false, group) or 0) > 0 then LearnPreviewTalents(false) end
+end
+
+function T.Commit()
+  local window, learned = T.Window(), T.Learned()
+
+  if T.ShownSpec() ~= T.ActiveSpec() or not window.applyBtn:IsEnabled() then return end
+
+  for pos, rank in ipairs(T.VisibleRanks()) do
+    if rank < learned[pos] then return end
+  end
+
+  click(window.applyBtn, 1, "LeftButton")
 end
 
 function T.Apply(ranks)
@@ -488,17 +651,7 @@ function T.Apply(ranks)
 
   if cancel and cancel:IsEnabled() then click(cancel, 1, "LeftButton") end
 
-  local buttons, order = nodes(window, list), {}
-
-  for pos in ipairs(list) do order[pos] = pos end
-
-  local function weight(pos)
-    local entry = list[pos]
-
-    return entry.tab * 1000 + entry.tier * 10 + entry.column + (entry.req and list[entry.req].tier == entry.tier and 5 or 0)
-  end
-
-  sort(order, function(a, b) return weight(a) < weight(b) end)
+  local buttons, order = nodes(window, list), ordered(list)
 
   local learned, frame = T.Learned(), pe().TalentFrame
   local refresh, sound = frame.Refresh, GetCVar("Sound_EnableSFX")

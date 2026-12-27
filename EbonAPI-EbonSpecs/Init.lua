@@ -2,7 +2,7 @@ local _, ns = ...
 
 ns.api = EbonAPI:NewAddon("EbonSpecs", 2, 1, { icon = "Ability_Marksmanship" })
 ns.L = ns.api:Locale({})
-ns.db = ns.api:DB({ account = { all = false }, character = { icons = {} } })
+ns.db = ns.api:DB({ account = { all = false }, character = { icons = {}, goals = {}, auto = false } })
 ns.T = EbonAPI.Talents
 
 ns.api:On("READY", function()
@@ -10,7 +10,10 @@ ns.api:On("READY", function()
   ns.T.Enable()
   ns.Page.Build()
   ns.Tabs.Build()
+  ns.T.FreePoints()
+  ns.Goal.Watch()
   ns.T.OnRefresh(function()
+    ns.Goal.Refresh()
     ns.Page.Refresh()
     ns.Tabs.Refresh()
   end)

@@ -2,6 +2,7 @@ local _, ns = ...
 
 local EbonAPI = EbonAPI
 local time, tostring, tonumber, pairs, wipe, sort = time, tostring, tonumber, pairs, wipe, table.sort
+local concat, setmetatable = table.concat, setmetatable
 
 local NAME_LENGTH = 32
 
@@ -12,6 +13,8 @@ ns.api:DB({ account = { favorites = {} } })
 
 local gen = ns.gen
 local listCache, listGen = {}, -1
+local idBySig, sigGen = {}, -1
+local sigs = setmetatable({}, { __mode = "k" })
 
 function Favorites.CleanName(name)
     local text = tostring(name or ""):gsub("[|;:,]", "")
@@ -45,6 +48,7 @@ local function copyEchoes(echoes)
                 end
                 local item = { spellId = spellId, quality = quality, stacks = stacks }
                 if e.avoid == true then item.avoid = true end
+                if e.locked == true then item.locked = true end
                 out[#out + 1] = item
             end
         end
@@ -65,6 +69,31 @@ local function same(fav, class, echoes)
         end
     end
     return true
+end
+
+local function signature(entry)
+    local echoes = copyEchoes(entry.echoes)
+    local parts = { entry.class or "" }
+    for i = 1, #echoes do
+        local e = echoes[i]
+        parts[i + 1] = e.spellId .. "." .. e.quality .. "." .. e.stacks
+    end
+    return concat(parts, "|")
+end
+
+function Favorites.IdOf(entry)
+    if entry.kind == "favorite" then return entry.id end
+    if sigGen ~= gen.favorites then
+        wipe(idBySig)
+        for id, fav in pairs(ns.db.account.favorites) do idBySig[signature(fav)] = id end
+        sigGen = gen.favorites
+    end
+    local sig = entry.sig or sigs[entry]
+    if not sig then
+        sig = signature(entry)
+        sigs[entry] = sig
+    end
+    return idBySig[sig]
 end
 
 function Favorites.List()
@@ -130,16 +159,10 @@ end
 function Favorites.AddFromBuild(buildId)
     local build = ns.Builds.Get(buildId)
     if not build then return nil, "BUILD_NOT_FOUND" end
-    local list = ns.Builds.Echoes(build)
-    local echoes = {}
-    for i = 1, #list do
-        local echo = list[i]
-        echoes[i] = { spellId = echo.spellId, quality = echo.quality, stacks = echo.stacks }
-    end
     return Favorites.Add({
         name   = build.title,
         class  = build.class,
-        echoes = echoes,
+        echoes = ns.Builds.Echoes(build),
         source = "player",
         owner  = UnitName("player"),
     })
@@ -150,12 +173,4 @@ function Favorites.Remove(id)
     ns.db.account.favorites[id] = nil
     ns.Changed("favorites", "removed", id)
     return true
-end
-
-function Favorites.IsFavorite(playerName)
-    if not playerName then return nil end
-    for id, fav in pairs(ns.db.account.favorites) do
-        if fav.source == "recovered" and fav.owner == playerName then return id end
-    end
-    return nil
 end

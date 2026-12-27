@@ -7,14 +7,13 @@ local setmetatable, rawget, rawset, UnitName = setmetatable, rawget, rawset, Uni
 local Recovered = {}
 ns.Recovered = Recovered
 
-local api, gen = ns.api, ns.gen
+local api = ns.api
 
 local SLICE_MS = 4
 local STEP_EVERY = 0.01
 local TICK_ID = "Recovered.scan"
 local EMPTY = {}
 
-local list, listFav
 local scanned, scannedVersion
 
 local scanning, scanVersion, scanMe, scanNames, scanCount, scanIndex
@@ -23,7 +22,7 @@ local profile
 
 local parts, scratch, qualities = {}, {}, {}
 local workKeys = {}
-local seen, bucket, favKeys = {}, {}, {}
+local seen, bucket = {}, {}
 
 local function quality(spellId)
     local data = EbonAPI.EchoCatalog.Entry(spellId)
@@ -36,9 +35,7 @@ local function lightIndex(entry, field)
     local echoes = {}
     for i = 1, #keys do
         local id = floor(keys[i] / 64)
-        local flag = nil
-        if lockSet then flag = lockSet[id] == true end
-        echoes[i] = { spellId = id, quality = quality(id), stacks = keys[i] - id * 64, locked = flag }
+        echoes[i] = { spellId = id, quality = quality(id), stacks = keys[i] - id * 64, locked = lockSet[id] }
     end
     rawset(entry, "echoes", echoes)
     return echoes
@@ -83,24 +80,19 @@ local function onSlot(name, class, _, hash, text, locked)
 
     local keys = {}
     for i = 1, n do keys[i] = workKeys[i] end
-    local lockedIds = locked and profile.DecodeLocked(locked)
-    local lockSet, lockN = nil, n
-    if lockedIds then
-        lockSet, lockN = {}, 0
-        for i = 1, #lockedIds do lockSet[lockedIds[i]] = true end
-        for i = 1, n do
-            if lockSet[ids[i]] then lockN = lockN + 1 end
-        end
+    local lockedIds = profile.DecodeLocked(locked)
+    local lockSet, lockN = {}, 0
+    for i = 1, #lockedIds do lockSet[lockedIds[i]] = true end
+    for i = 1, n do
+        if lockSet[ids[i]] then lockN = lockN + 1 end
     end
     bucket[#bucket + 1] = setmetatable({
-        name      = name,
-        class     = token,
-        favorite  = false,
-        recovered = true,
-        sig       = sig,
-        keys      = keys,
-        lockSet   = lockSet,
-        lockN     = lockN,
+        name    = name,
+        class   = token,
+        sig     = sig,
+        keys    = keys,
+        lockSet = lockSet,
+        lockN   = lockN,
     }, lightMeta)
 end
 
@@ -132,7 +124,6 @@ end
 local function finishScan()
     scanned, scannedVersion = found, scanVersion
     clearScan()
-    list = nil
     ns.Changed("recovered")
 end
 
@@ -159,110 +150,14 @@ local function startScan(version)
     ns.Changed("recovered")
 end
 
-local function bySpell(a, b)
-    return a.spellId < b.spellId
-end
-
-local function byNameThenSig(a, b)
-    if a.name ~= b.name then return a.name < b.name end
-    return a.sig < b.sig
-end
-
-local function fromFavorite(fav)
-    local source = fav.echoes or EMPTY
-    local echoes = {}
-    for i = 1, #source do
-        local e = source[i]
-        echoes[i] = { spellId = e.spellId, quality = e.quality or 0, stacks = e.stacks or 1 }
-    end
-    sort(echoes, bySpell)
-    parts[1] = fav.class or ""
-    for i = 1, #echoes do
-        local e = echoes[i]
-        parts[i + 1] = e.spellId .. "." .. e.quality .. "." .. e.stacks
-    end
-    local sig = concat(parts, "|", 1, #echoes + 1)
-    favKeys[sig] = true
-    return {
-        name      = fav.name or "",
-        class     = fav.class,
-        echoes    = echoes,
-        favorite  = true,
-        recovered = fav.source == "recovered",
-        sig       = sig,
-    }
-end
-
-local function rebuild()
-    wipe(favKeys)
-    local favorites = ns.Favorites.List()
-    local out = {}
-    for i = 1, #favorites do out[i] = fromFavorite(favorites[i]) end
-    sort(out, byNameThenSig)
-    if scanned then
-        local n = #out
-        for i = 1, #scanned do
-            local entry = scanned[i]
-            if not favKeys[entry.sig] then
-                n = n + 1
-                out[n] = entry
-            end
-        end
-    end
-    list, listFav = out, gen.favorites
-end
-
-local function ensure()
+function Recovered.List()
     if not scanning then
         local version = ns.Matrix.Version()
         if scanned == nil or scannedVersion ~= version then startScan(version) end
     end
-    if list == nil or listFav ~= gen.favorites then rebuild() end
-    return list
-end
-
-function Recovered.List()
-    return ensure()
-end
-
-function Recovered.Get(name)
-    local entries = ensure()
-    for i = 1, #entries do
-        local entry = entries[i]
-        if entry.name == name then
-            local source = entry.echoes
-            local echoes = {}
-            for j = 1, #source do
-                local e = source[j]
-                echoes[j] = { spellId = e.spellId, quality = e.quality, stacks = e.stacks, locked = e.locked }
-            end
-            return {
-                name      = entry.name,
-                class     = entry.class,
-                echoes    = echoes,
-                favorite  = entry.favorite,
-                recovered = entry.recovered,
-            }
-        end
-    end
-    return nil
+    return scanned or EMPTY
 end
 
 function Recovered.IsScanning()
     return scanning == true
 end
-
-function Recovered.Refresh()
-    scannedVersion = nil
-    if scanning then clearScan() end
-    list = nil
-    ensure()
-end
-
-local function onFavorites()
-    ns.Changed("recovered")
-end
-
-ns.Start("Recovered", function()
-    ns.Watch("favorites", onFavorites)
-end)

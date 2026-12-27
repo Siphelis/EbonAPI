@@ -121,7 +121,7 @@ end
 local function addScores(entries, class, out, n)
     for i = 1, #entries do
         local entry = entries[i]
-        if entry.class == class then
+        if entry.class == class and not entry.listed then
             local value = score(entry)
             if value ~= nil then
                 n = n + 1
@@ -191,17 +191,6 @@ local function sortByScore(list)
     return list
 end
 
-local function accepts(entry)
-    local lockN = rawget(entry, "lockN")
-    if lockN ~= nil then return lockN == ns.K.LOCKED_SLOTS end
-    local echoes = entry.echoes or EMPTY
-    local locked = 0
-    for i = 1, #echoes do
-        if echoes[i].locked ~= false then locked = locked + 1 end
-    end
-    return locked == ns.K.LOCKED_SLOTS
-end
-
 function PlayerBuilds.ClassCounts(list)
     local hit = countsCache[list]
     if hit and hit.size == #list then return hit.counts end
@@ -261,18 +250,6 @@ function PlayerBuilds.ExportSource(entry)
     return entry
 end
 
-local function copyEchoes(echoes)
-    local out = {}
-    for i = 1, #(echoes or EMPTY) do
-        local copy = {}
-        for k, v in pairs(echoes[i]) do
-            if k ~= "locked" then copy[k] = v end
-        end
-        out[i] = copy
-    end
-    return out
-end
-
 local function catalogQuality(spellId)
     local data = EbonAPI.EchoCatalog.Entry(spellId)
     return data and data.quality or 0
@@ -328,7 +305,7 @@ function PlayerBuilds.Preview(text)
         kind = "imported",
         class = parsed.class,
         name = parsed.name or "",
-        echoes = copyEchoes(parsed.echoes),
+        echoes = parsed.echoes,
         raw = parsed,
     }
 end
@@ -413,24 +390,31 @@ local function receivedFrom(recovered)
     local received = {}
     for i = 1, #recovered do
         local source = recovered[i]
-        if source.favorite == false then
-            local wrapped = wraps[source]
-            if wrapped == nil then
-                wrapped = false
-                if accepts(source) then
-                    wrapped = {}
-                    for k, v in pairs(source) do wrapped[k] = v end
-                    wrapped.kind = "recovered"
-                    setmetatable(wrapped, getmetatable(source))
-                    local materialized = rawget(wrapped, "echoes")
-                    if materialized then wrapped.echoes = withQuality(materialized) end
-                end
-                wraps[source] = wrapped
+        local wrapped = wraps[source]
+        if wrapped == nil then
+            wrapped = false
+            if source.lockN == ns.K.LOCKED_SLOTS then
+                wrapped = {}
+                for k, v in pairs(source) do wrapped[k] = v end
+                wrapped.kind = "recovered"
+                setmetatable(wrapped, getmetatable(source))
+                local materialized = rawget(wrapped, "echoes")
+                if materialized then wrapped.echoes = withQuality(materialized) end
             end
-            if wrapped then received[#received + 1] = wrapped end
+            wraps[source] = wrapped
         end
+        if wrapped then received[#received + 1] = wrapped end
     end
     return received
+end
+
+local function markListed(favorites, received)
+    local listed = {}
+    for i = 1, #received do
+        local id = ns.Favorites.IdOf(received[i])
+        if id then listed[id] = true end
+    end
+    for i = 1, #favorites do favorites[i].listed = listed[favorites[i].id] end
 end
 
 function PlayerBuilds.Lists()
@@ -449,6 +433,7 @@ function PlayerBuilds.Lists()
     ownBuilds(playerClass, mine)
     local favorites = sortByScore(copyWithKind(ns.Favorites.List(), "favorite"))
     local received = receivedFrom(recovered)
+    markListed(favorites, received)
 
     cMine, cFav, cRecv = qualified(mine), qualified(favorites), received
     cStamp, cOwned, cBase = stamp, owned, base

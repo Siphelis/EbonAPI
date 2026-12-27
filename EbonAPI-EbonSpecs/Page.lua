@@ -4,28 +4,50 @@ local Page = {}
 ns.Page = Page
 
 local T, L = ns.T, ns.L
-local win, page, band, import, toggle, share, check, empty, pager, prev, nxt
+local win, page, band, import, toggle, share, auto, check, empty, pager, prev, nxt
 local tabs = {}
 local role, index = nil, 1
 
-local TREES = { rows = 1, open = L.ES_PLAYERS, back = L.ES_TALENTS, empty = L.ES_EMPTY, list = ns.Rules.Groups, make = ns.Card }
+local TREES = { rows = 1, open = L.ES_PLAYERS, back = L.ES_TALENTS, empty = L.ES_EMPTY, make = ns.Card }
 local GLYPHS = { rows = 2, open = L.ES_GLYPH_PLAYERS, back = L.ES_GLYPHS, empty = L.ES_GLYPH_EMPTY, list = ns.Rules.Glyphs, make = ns.GlyphCard }
 local view = TREES
+local TIGHT = 36
 
-function TREES.set(card, group, rank)
+function TREES.list(shown)
+  local groups, spec = ns.Rules.Groups(shown), T.ActiveSpec()
+  local kept, goal = ns.Goal.Kept(spec), ns.Goal.Get(spec)
+  if not goal or (kept.role or shown) ~= shown then return groups end
+  local first = { rep = goal, n = 0, chosen = true }
+  local list = { first }
+  for _, group in ipairs(groups) do
+    if T.Encode(group.rep) == kept.tree then first.n = group.n else list[#list + 1] = group end
+  end
+  return list
+end
+
+function TREES.set(card, group)
   ns.Show(card, group)
   if not group then return end
-  local plan = ns.Rules.Plan(group.rep, group.pop)
+  if group.chosen then
+    card:Set({
+      label = L.ES_CHOSEN,
+      ranks = group.rep,
+      sub = group.n > 0 and ns.Players(group.n),
+      choose = function() ns.Goal.Set(nil) end,
+    })
+    return
+  end
+  local by, plan = role, ns.Rules.Plan(group.rep, group.pop, role)
   card:Set({
-    label = rank == 1 and L.ES_FIRST or format(L.ES_NTH, rank),
+    label = group.rank == 1 and L.ES_FIRST or format(L.ES_NTH, group.rank),
     ranks = group.rep,
     sub = ns.Players(group.n),
     plan = plan,
-    choose = function() Page.Choose(plan) end,
+    choose = function() Page.Choose(plan, group.rep, by) end,
   })
 end
 
-function GLYPHS.set(card, group, rank, total)
+function GLYPHS.set(card, group, total)
   ns.Show(card, total > 0)
   card:Set(group, role)
 end
@@ -51,7 +73,7 @@ local function fill()
   local pages = all and math.max(1, math.ceil(#groups / per)) or 1
   index = math.min(math.max(index, 1), pages)
   local first = all and (index - 1) * per or 0
-  for k, card in ipairs(view.cards) do view.set(card, groups[first + k], first + k, #groups) end
+  for k, card in ipairs(view.cards) do view.set(card, groups[first + k], #groups) end
   empty:SetText(view.empty)
   ns.Show(empty, #groups == 0)
   ns.Show(pager, all and #groups > 0)
@@ -76,8 +98,10 @@ function Page.Close()
   if page then page:Hide() end
 end
 
-function Page.Choose(plan)
-  if T.Apply(plan) then Page.Close() end
+function Page.Choose(plan, goal, by)
+  if not T.Apply(plan) then return end
+  ns.Goal.Set(goal, by)
+  Page.Close()
 end
 
 function Page.Owned()
@@ -102,8 +126,20 @@ function Page.Refresh()
   toggle:SetPoint("LEFT", anchor, "RIGHT", 8, 0)
   toggle:SetText(page:IsShown() and view.back or view.open)
   if win.cancelBtn.text:GetText() ~= CANCEL then win.cancelBtn:SetText(L.ES_BACK) end
-  ns.Show(share, view == TREES and not page:IsShown())
+  local own = view == TREES and not page:IsShown()
+  local followed = own and ns.Goal.Kept(T.ShownSpec())
+  local width = followed and anchor == win.petBtn and TIGHT or ns.ICON
+  ns.Show(share, own)
+  ns.Show(auto, followed)
+  share:Fit(width)
+  auto:SetWidth(width)
   fill()
+end
+
+local function bar(on)
+  ns.Show(band, on)
+  win.applyBtn:SetAlpha(on and 0 or 1)
+  win.cancelBtn:SetAlpha(on and 0 or 1)
 end
 
 function Page.Build()
@@ -112,7 +148,7 @@ function Page.Build()
   page = CreateFrame("Frame", nil, win)
   Page.frame = page
   page:SetAllPoints(win.board)
-  page:SetFrameLevel(win.board:GetFrameLevel() + 20)
+  page:SetFrameLevel(win.board:GetFrameLevel() + 16)
   page:EnableMouse(true)
   page:Hide()
   local bg = page:CreateTexture(nil, "BACKGROUND")
@@ -122,12 +158,9 @@ function Page.Build()
   band = CreateFrame("Frame", nil, win)
   band:SetSize(340, 38)
   band:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
-  band:SetFrameLevel(win.board:GetFrameLevel() + 40)
+  band:SetFrameLevel(page:GetFrameLevel())
   band:EnableMouse(true)
   band:Hide()
-  local rock = band:CreateTexture(nil, "BACKGROUND")
-  rock:SetAllPoints()
-  rock:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock")
 
   import = T.Button(band, L.ES_IMPORT, ns.Import.Open, 108, 30)
   import:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -20, 8)
@@ -178,11 +211,11 @@ function Page.Build()
   empty = ns.Text(page, 16, ns.GREY, "CENTER")
 
   page:SetScript("OnShow", function()
-    band:Show()
+    bar(true)
     Page.Refresh()
   end)
   page:SetScript("OnHide", function()
-    band:Hide()
+    bar(false)
     ns.Import.Close()
     Page.Refresh()
   end)
@@ -192,6 +225,9 @@ function Page.Build()
 
   share = ns.Share(win, T.VisibleRanks)
   share:SetPoint("LEFT", toggle, "RIGHT", 8, 0)
+
+  auto = ns.Goal.Button(win)
+  auto:SetPoint("LEFT", share, "RIGHT", 8, 0)
 
   Page.Refresh()
 end

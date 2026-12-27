@@ -5,6 +5,11 @@ local Rules = {}
 ns.Rules = Rules
 
 local NEAR = 5
+local KEPT, SUPPORT = 2e7, 1e7
+local MAIN = {
+  WARRIOR = { tank = 3 }, PALADIN = { healer = 1, tank = 2, dps = 3 }, PRIEST = { dps = 3 },
+  SHAMAN = { healer = 3 }, DRUID = { tank = 2, healer = 3 },
+}
 local groups = {}
 
 local function near(a, b)
@@ -65,6 +70,7 @@ function Rules.Groups(role)
     end
   end
   groups[role] = sorted(list)
+  for rank, g in ipairs(list) do g.rank = rank end
   return list
 end
 
@@ -74,35 +80,63 @@ function Rules.Popularity()
   return pop
 end
 
-function Rules.Plan(target, pop)
-  local layout, cur, spent = T.Layout(), {}, {}
+local function treeWeights(target, keep, role)
+  local main = (MAIN[select(2, UnitClass("player"))] or {})[role]
+  local aim, own = T.Totals(target), T.Totals(keep)
+  for tab, points in ipairs(aim) do
+    aim[tab] = (points + own[tab] + (tab == main and 1000 or 0) - tab / 10) * 1000
+  end
+  return aim, own
+end
+
+function Rules.Plan(target, pop, role)
+  local layout, cur, keep, depth, spent = T.Layout(), {}, {}, {}, {}
   if not layout then return cur end
+  local learned = T.Learned()
   for i, e in ipairs(layout) do
-    cur[i] = 0
+    cur[i], keep[i], depth[i] = 0, math.min(learned[i], target[i] or 0), e.tier
     spent[e.tab] = spent[e.tab] or {}
     spent[e.tab][e.tier] = 0
   end
+  for i, e in ipairs(layout) do
+    local req = (target[i] or 0) > 0 and e.req
+    while req do
+      depth[req] = math.max(depth[req], e.tier)
+      req = layout[req].req
+    end
+  end
+  local weight, pending = treeWeights(target, keep, role)
   local function above(e)
     local n = 0
     for tier = 1, e.tier - 1 do n = n + (spent[e.tab][tier] or 0) end
     return n
   end
+  local function value(i, e)
+    return depth[i] + (cur[i] < keep[i] and KEPT or pending[e.tab] > 0 and SUPPORT or weight[e.tab])
+  end
   for _ = 1, T.Points() do
-    local best, bestPop
+    local best, bestValue, bestPop
     for i, e in ipairs(layout) do
       if cur[i] < (target[i] or 0)
-        and (not best or (pop[i] or 0) > bestPop)
         and (not e.req or cur[e.req] >= layout[e.req].max)
         and above(e) >= (e.tier - 1) * 5 then
-        best, bestPop = i, pop[i] or 0
+        local v, p = value(i, e), (pop[i] or 0) / e.max
+        if not best or v > bestValue or v == bestValue and p > bestPop then best, bestValue, bestPop = i, v, p end
       end
     end
     if not best then break end
     local e = layout[best]
+    if cur[best] < keep[best] then pending[e.tab] = pending[e.tab] - 1 end
     cur[best] = cur[best] + 1
     spent[e.tab][e.tier] = spent[e.tab][e.tier] + 1
   end
   return cur
+end
+
+function Rules.Grow(goal, learned, role)
+  local target = {}
+  for i, rank in ipairs(learned) do target[i] = math.max(rank, goal[i]) end
+  return Rules.Plan(target, Rules.Popularity(), role)
 end
 
 function Rules.Diff(plan)

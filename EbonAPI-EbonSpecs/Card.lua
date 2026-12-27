@@ -3,8 +3,10 @@ local T, L = ns.T, ns.L
 
 local PARTS = { "TopLeft", "TopRight", "BottomLeft", "BottomRight" }
 local WHITE = { 1, 1, 1 }
+local ROWS = 12
 ns.GOLD, ns.SAND, ns.GREY = { 1, 0.82, 0 }, { 0.9, 0.86, 0.76 }, { 0.5, 0.5, 0.5 }
 ns.GREEN = { 0.1, 1, 0.1 }
+ns.ICON = 44
 
 function ns.Text(parent, size, color, point, x, y)
   local s = parent:CreateFontString(nil, "OVERLAY")
@@ -61,19 +63,22 @@ end
 
 function ns.Share(parent, ranks)
   local f = CreateFrame("Frame", nil, parent)
-  local open = ns.api:LinkMethod() == "open"
-  f:SetSize(open and 96 or 44, 30)
-  if open then
-    ShareButton(f, "Open", L.ES_SHARE, L.ES_SHARE_TIP, function()
-      ns.api:OpenLink(T.Link(ranks()))
-    end):SetPoint("LEFT")
-  end
+  local open = ns.api:LinkMethod() == "open" and ShareButton(f, "Open", L.ES_SHARE, L.ES_SHARE_TIP, function()
+    ns.api:OpenLink(T.Link(ranks()))
+  end)
+  if open then open:SetPoint("LEFT") end
   local copy = ShareButton(f, "Copy", L.ES_COPY, L.ES_COPY_TIP, function(self)
     self.done = ns.api:Copy(T.Link(ranks()), L.ES_COPY)
     EbonAPI.Tip.refresh(self)
   end)
   copy:SetPoint("RIGHT")
   copy:HookScript("OnLeave", function(self) self.done = nil end)
+  function f:Fit(width)
+    if open then open:SetWidth(width) end
+    copy:SetWidth(width)
+    self:SetSize(open and width * 2 + 8 or width, 30)
+  end
+  f:Fit(ns.ICON)
   return f
 end
 
@@ -131,6 +136,7 @@ function ns.Card(parent)
   end, 170, 30)
   f.button:SetPoint("BOTTOM", -(share:GetWidth() + 8) / 2, 20)
   share:SetPoint("LEFT", f.button, "RIGHT", 8, 0)
+  f.share = share
 
   local function Update()
     local info = f.info
@@ -146,11 +152,12 @@ function ns.Card(parent)
     sub:SetText(info.sub or "")
     sub:ClearAllPoints()
     sub:SetPoint("TOP", 0, o - 66)
-    diff:SetFormattedText(L.ES_DIFF, ns.Rules.Diff(info.plan))
+    if info.plan then diff:SetFormattedText(L.ES_DIFF, ns.Rules.Diff(info.plan)) else diff:SetText("") end
+    f.button:SetText(info.plan and L.ES_CHOOSE or L.ES_UNFOLLOW)
     ns.Enable(f.button, info.choose)
     if w < 1 or not lay then return end
-    art(ns.MainTab(info.ranks), 0.42)
-    local step = math.max(1, floor(math.min(28, (w - 24) / 13, (h - 260) / 11)))
+    art(ns.MainTab(info.ranks), info.label and 0.42 or 0)
+    local step = math.max(1, floor(math.min(28, (w - 24) / 13, (h - 190 + o) / ROWS)))
     local x0, y0 = (w - 13 * step) / 2, o - 96
     for i, e in ipairs(lay) do
       local c = cells[i]
@@ -175,7 +182,7 @@ function ns.Card(parent)
     for t = 1, 3 do
       names[t]:SetWidth(4.5 * step)
       names[t]:ClearAllPoints()
-      names[t]:SetPoint("TOP", f, "TOPLEFT", x0 + (t - 1) * 4.5 * step + 2 * step, y0 - 11 * step - 4)
+      names[t]:SetPoint("TOP", f, "TOPLEFT", x0 + (t - 1) * 4.5 * step + 2 * step, y0 - ROWS * step - 4)
       names[t]:SetText((lay.tabs[t] and lay.tabs[t].name or "") .. " " .. tot[t])
     end
   end

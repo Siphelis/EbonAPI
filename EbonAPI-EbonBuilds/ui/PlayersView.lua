@@ -6,6 +6,7 @@ ns.PlayersView = View
 local L = ns.L
 local PlayerBuilds = ns.PlayerBuilds
 local Recovered = ns.Recovered
+local concat = table.concat
 
 local WIDTH = 1150
 local BOTTOM_MARGIN = 6
@@ -21,7 +22,6 @@ local state = {
     importProblem = nil,
     previous = nil,
     pushed = nil,
-    pushedSet = false,
 }
 View.state = state
 
@@ -68,11 +68,18 @@ local function indexOfId(list, id)
     return nil
 end
 
-local function contains(list, entry)
-    for i = 1, #list do
-        if list[i] == entry then return true end
+local function sameBuild(a, b)
+    if a == b then return true end
+    if a.kind ~= b.kind or a.source ~= b.source then return false end
+    if a.id ~= nil then return a.id == b.id end
+    return a.sig ~= nil and a.sig == b.sig
+end
+
+local function current(list, entry)
+    for i = 1, entry and #list or 0 do
+        if sameBuild(list[i], entry) then return list[i] end
     end
-    return false
+    return list[1]
 end
 
 local function clearImport()
@@ -96,12 +103,7 @@ local function computeFiltered()
         selection.entry = at and filtered[at] or nil
         return
     end
-    if selection.entry and not contains(filtered, selection.entry) then
-        selection.entry = nil
-    end
-    if not selection.entry then
-        selection.entry = filtered[1]
-    end
+    selection.entry = current(filtered, selection.entry)
 end
 
 local function pushPreview()
@@ -114,28 +116,19 @@ local function pushPreview()
         entry = state.selection.entry
     end
     local list = entry and entry.echoes
-    if not (list and #list > 0) then
-        entry = nil
-    end
-    if state.pushedSet and state.pushed == entry then
-        if not pilot.GetPreviewBuild or pilot.GetPreviewBuild() == state.pushedBuild then
-            return
-        end
-    end
-    state.pushedSet = true
-    state.pushed = entry
-    state.pushedBuild = nil
-    if not entry then
-        pilot.SetPreviewBuild(nil)
-        return
-    end
-    local echoes = {}
-    for _, echo in ipairs(entry.echoes) do
+    local shown = list ~= nil and #list > 0
+    local echoes, parts = {}, {}
+    for i = 1, shown and #list or 0 do
+        local echo = list[i]
         if not echo.avoid then
-            echoes[#echoes + 1] = { spellId = echo.spellId, quality = echo.quality, stacks = echo.stacks, locked = echo.locked ~= false }
+            echoes[#echoes + 1] = { spellId = echo.spellId, quality = echo.quality, stacks = echo.stacks, locked = echo.locked }
+            parts[#parts + 1] = concat({ echo.spellId, echo.quality or "", echo.stacks or "", echo.locked and 1 or 0 }, ".")
         end
     end
-    state.pushedBuild = { echoes = echoes }
+    local key = shown and concat(parts, ",")
+    if state.pushed == key and (not pilot.GetPreviewBuild or pilot.GetPreviewBuild() == state.pushedBuild) then return end
+    state.pushed = key
+    state.pushedBuild = shown and { echoes = echoes } or nil
     pilot.SetPreviewBuild(state.pushedBuild)
 end
 
@@ -154,7 +147,6 @@ local function onHide()
     local pilot = EbonAPI.JournalPilot
     if not (pilot and pilot.GetPreviewBuild) then
         state.pushed = nil
-        state.pushedSet = false
     end
 end
 

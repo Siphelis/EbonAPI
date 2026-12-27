@@ -4,7 +4,8 @@ local Import = {}
 ns.Import = Import
 
 local T, L = ns.T, ns.L
-local dialog, edit, msg, help, card
+local HINT = { 0.6, 0.6, 0.6 }
+local veil, edit, msg, help, hint, card
 
 local function name(pos)
   return T.Layout()[pos].name
@@ -31,25 +32,25 @@ end
 
 local function Update()
   local ranks, total, limit, x, y = T.Parse(edit:GetText())
-  card:Hide()
+  local empty = total == "empty"
+  ns.Show(card, ranks)
+  ns.Show(hint, empty)
+  ns.Enable(card.button, ranks)
+  msg:SetText("")
+  help:SetText("")
   if ranks then
-    local plan = ns.Rules.Plan(ranks, ns.Rules.Popularity())
+    local role = T.Role()
+    local plan = ns.Rules.Plan(ranks, ns.Rules.Popularity(), role)
     card:Set({
       ranks = ranks,
       sub = format(L.ES_IMPORT_TOTAL, total, (UnitClass("player"))),
       plan = plan,
       choose = function()
         Import.Close()
-        ns.Page.Choose(plan)
+        ns.Page.Choose(plan, ranks, role)
       end,
     })
-    card:Show()
-    msg:SetText("")
-    help:SetText("")
-  elseif total == "empty" then
-    msg:SetText("")
-    help:SetText(L.ES_IMPORT_HELP)
-  else
+  elseif not empty then
     local text, aid = Explain(total, limit, x, y)
     msg:SetText(text or "")
     help:SetText(aid or "")
@@ -57,54 +58,55 @@ local function Update()
 end
 
 local function Build()
-  dialog = CreateFrame("Frame", nil, ns.Page.frame)
-  dialog:SetSize(620, ns.Page.frame:GetHeight() - 20)
+  local page = ns.Page.frame
+  veil = CreateFrame("Frame", nil, page)
+  veil:SetAllPoints()
+  veil:SetFrameLevel(page:GetFrameLevel() + 4)
+  veil:EnableMouse(true)
+  veil:Hide()
+  local shade = veil:CreateTexture(nil, "BACKGROUND")
+  shade:SetAllPoints()
+  shade:SetTexture(0, 0, 0, 0.62)
+
+  local dialog = T.Dialog("EbonSpecsImport", veil, L.ES_IMPORT_TITLE)
+  dialog:SetSize(531, page:GetHeight() - 13)
   dialog:SetPoint("CENTER")
-  dialog:SetFrameLevel(ns.Page.frame:GetFrameLevel() + 20)
   dialog:EnableMouse(true)
-  dialog:SetBackdrop({
-    bgFile = "Interface\\FrameGeneral\\UI-Background-Rock",
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-    tile = true, tileSize = 256, edgeSize = 32,
-    insets = { left = 11, right = 12, top = 12, bottom = 11 },
-  })
 
-  local title = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOP", 0, -20)
-  title:SetText(L.ES_IMPORT_TITLE)
-  title:SetTextColor(1, 0.82, 0)
-
-  local paste = dialog:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  paste:SetPoint("TOP", title, "BOTTOM", 0, -16)
-  paste:SetText(L.ES_PASTE)
+  ns.Text(dialog, 11, ns.SAND, "TOPLEFT", 24, -36):SetText(L.ES_PASTE)
 
   edit = CreateFrame("EditBox", nil, dialog, "InputBoxTemplate")
-  edit:SetSize(564, 26)
-  edit:SetPoint("TOP", paste, "BOTTOM", 0, -6)
+  edit:SetSize(478, 20)
+  edit:SetPoint("TOPLEFT", 29, -52)
   edit:SetAutoFocus(true)
   edit:SetScript("OnTextChanged", Update)
   edit:SetScript("OnEscapePressed", Import.Close)
   edit:SetScript("OnEnterPressed", edit.ClearFocus)
 
-  msg = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  msg:SetPoint("TOP", edit, "BOTTOM", 0, -12)
-  msg:SetWidth(560)
-  msg:SetTextColor(1, 0.2, 0.2)
-
-  help = dialog:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  help:SetPoint("TOP", msg, "BOTTOM", 0, -8)
-  help:SetWidth(560)
-  help:SetTextColor(0.6, 0.6, 0.6)
-
-  card = ns.Card(dialog)
-  card:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", -22, -10)
-  card:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -20, 48)
-  card:Hide()
+  msg = ns.Text(dialog, 13, { 1, 0.27, 0.27 }, "TOPLEFT", 24, -93)
+  help = ns.Text(dialog, 11, HINT)
+  help:SetPoint("TOPLEFT", msg, "BOTTOMLEFT", 0, -10)
+  for _, line in ipairs({ msg, help }) do
+    line:SetWidth(483)
+    line:SetJustifyH("LEFT")
+  end
+  hint = ns.Text(dialog, 12, HINT, "CENTER")
+  hint:SetWidth(483)
+  hint:SetText(L.ES_IMPORT_HELP)
 
   local cancel = T.Button(dialog, CANCEL, Import.Close, 108, 30)
-  cancel:SetPoint("BOTTOMRIGHT", -20, 14)
+  cancel:SetPoint("BOTTOMRIGHT", -24, 20)
 
-  dialog:SetScript("OnShow", function()
+  card = ns.Card(dialog)
+  card:SetPoint("TOPLEFT", 0, -74)
+  card:SetPoint("BOTTOMRIGHT")
+  card.button:SetParent(dialog)
+  card.button:ClearAllPoints()
+  card.button:SetPoint("RIGHT", cancel, "LEFT", -13, 0)
+  card.share:ClearAllPoints()
+  card.share:SetPoint("RIGHT", card.button, "LEFT", -8, 0)
+
+  veil:SetScript("OnShow", function()
     edit:SetText("")
     edit:SetFocus()
     Update()
@@ -112,10 +114,10 @@ local function Build()
 end
 
 function Import.Open()
-  if not dialog then Build() end
-  dialog:Show()
+  if not veil then Build() end
+  veil:Show()
 end
 
 function Import.Close()
-  if dialog then dialog:Hide() end
+  if veil then veil:Hide() end
 end

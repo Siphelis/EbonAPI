@@ -39,11 +39,6 @@ local rowWidth = 0
 local overhead
 local roleIcons
 
-function PlayersList.FavoriteId(entry)
-    if entry.kind == "favorite" then return entry.id end
-    return entry.name and Favorites.IsFavorite(entry.name) or nil
-end
-
 function PlayersList.RoleIcon(key)
     if not roleIcons then
         roleIcons = {}
@@ -101,7 +96,7 @@ local function paintRow(row, entry)
     if echoes then
         for i = 1, #echoes do
             local echo = echoes[i]
-            if echo.locked ~= false then
+            if echo.locked then
                 shown = shown + 1
                 local icon = row._echoes[shown]
                 icon._spellId = echo.spellId
@@ -123,7 +118,7 @@ local function paintRow(row, entry)
     end
     Stars.Set(row._stars, PlayerBuilds.Stars(entry))
     local aim = Target.Get()
-    local favorite = aim ~= nil and PlayersList.FavoriteId(entry) or nil
+    local favorite = aim ~= nil and Favorites.IdOf(entry) or nil
     local aimed = favorite ~= nil and favorite == aim
     for i = 1, 4 do
         if aimed then row._aimEdges[i]:Show() else row._aimEdges[i]:Hide() end
@@ -172,7 +167,7 @@ end
 local function rowTip(add, self)
     local entry = self._entry
     local aim = Target.Get()
-    if not (entry and aim ~= nil and PlayersList.FavoriteId(entry) == aim) then return false end
+    if not (entry and aim ~= nil and Favorites.IdOf(entry) == aim) then return false end
     add(L.PLAYERS_AIMED)
 end
 

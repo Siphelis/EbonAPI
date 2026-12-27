@@ -17,6 +17,7 @@ Locales\deDE.lua
 Locales\esES.lua
 Rules.lua
 Card.lua
+Goal.lua
 Glyphs.lua
 Import.lua
 Page.lua

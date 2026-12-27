@@ -740,7 +740,7 @@ function Share.hear(sender, digest, level, item)
   local addon = item and match(item, "^([%w_]+)=")
   local same = addon ~= nil and addon == followed
   near[sender] = same and item ~= followedItem() or nil
-  if (near[sender] or digest ~= Keys.globalDigest()) and not busy() then
+  if near[sender] or digest ~= Keys.globalDigest() and not busy() then
     local later = addon and not same and REPLY_LATER or 0
     replies[sender] = now() + later + REPLY_MIN + Lib.backoff(REPLY_MAX - REPLY_MIN)
     arm()
@@ -790,8 +790,10 @@ function Hooks.onChannelLine(sender, body)
 end
 end
 
-function Hooks.onChannelServed(sender)
-  replies[sender] = nil
+function Hooks.onChannelServed(sender, addon)
+  if not near[sender] or addon == followed then
+    replies[sender], near[sender] = nil, nil
+  end
 end
 
 local function pending(addon)
@@ -907,8 +909,8 @@ function Hooks.onLineStream(sender, body, _, op)
   local joined = followed ~= nil and match("," .. body, "," .. followed .. "=") ~= nil and (op == OPS.reply or claim(sender))
   remember(sender, digestOf(parts), lineLevel(body))
   if op == OPS.line then
-    if serveUntil and now() <= serveUntil then
-      Channel.say(NAME, "S", "")
+    if joined or serveUntil and now() <= serveUntil then
+      Channel.say(NAME, "S", joined and followed or "")
     end
     serveUntil = nil
     whisperLine(sender, OPS.reply, joined)
