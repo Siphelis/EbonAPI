@@ -461,7 +461,7 @@ A portal was used.
 - **Body.** `<map>|<id>`, as SS 1296.
 - **Result.** `{ map, id }`.
 - **Rejections.** `not_a_string`; `bad_id`.
-- **Rules.** The used portal leaves the open list of the player: when `map` is the continent of the current list (SS 1294), EbonAPI removes the id (if that list was the closed form with seconds, the portal is held closed with no end time), then fires `SERVER_PORTAL_USED` with the id, then `SERVER_PORTALS`. SS 1294, 1295 or 1296 can open the portal again. For another continent only `SERVER_PORTAL_USED` fires and the list is unchanged.
+- **Rules.** The used portal leaves the open list of the player: when `map` is the continent of the current list (SS 1294), EbonAPI removes the id (if that list was the closed form with seconds, the portal is held closed with no end time), then fires `SERVER_PORTAL_USED` with the id, then `SERVER_PORTALS`. SS 1294, 1295 or 1296 can open the portal again. For another continent only `SERVER_PORTAL_USED` fires and the list is unchanged. `SERVER_PORTAL_ENTERED` fires first when the player was not inside yet (see [Events catalog](events.md)).
 - **Example.** `571|7` gives `{ map = 571, id = 7 }`.
 
 ## See also

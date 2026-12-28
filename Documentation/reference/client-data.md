@@ -100,6 +100,7 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 | `ZoneName(key)` | `key`: a `WorldMapAreaId` (number) or a map file (string, `"Hellfire"`) | The name of the zone in the language of the game, or `nil` when unknown, or while the world map is open if the zones were never read on this account |
 | `Dungeon(lfg)` | `lfg`: an LFG number | The dungeon card, or `nil`. *Shared* |
 | `CreatureName(npc)` | `npc`: the number of a creature | Its name as the client knows it, in the language of the game, or `nil`. The client only knows the creatures met since its cache was last cleared, and this call asks the server nothing |
+| `CreatureOf(guid)` | `guid`: a GUID of the game (`UnitGUID`, the combat log) | The number of the creature or vehicle, or `nil` for a player, a pet, an object or a value that is not a text |
 | `DungeonNamed(name)` | `name`: a name of the dungeon, exactly | Its LFG number, or `nil` |
 | `DungeonHere()` | none | The LFG number of the instance the player stands in, or `nil` |
 | `OpenMap(file)` | `file`: a map file, with its floor number when it has one (`"Hellfire"`, `"Dalaran1"`) | `true` once the world map is open on that zone. `false` when the file is not a zone of the game. `false` and the message of the client (`ERR_NOT_IN_COMBAT`) in combat while the map is closed: the client then forbids opening it. An open map changes zone in combat too |

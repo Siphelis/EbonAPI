@@ -1226,6 +1226,10 @@ win:Add("dial", {
 
 Two pieces the board of Dress builds for itself: a travel icon on a board button (`SetPicture(path, trim, grey)`) and the paper background of the detail pane. They take no field. Do not use them in your own windows.
 
+### boardtab
+
+A tab of the game, the one that hangs under the character window, as wide as its text. Its one field is `onClick`, a `function(tab)`. `tab:SetLabel(text, selected)` writes the text and shows the tab as the open one or not. Place it with `SetPoint`, its top edge against the bottom edge of the window.
+
 ### itemSlot
 
 A square slot that shows one item of your bags, your bank or the guild bank: its icon, its count, a border in the color of its quality and its cooldown. EbonVault draws its bags with it. It takes the skin's `kit.icon.*` values: `size`, `inset` (room between the border and the icon), `trim`, `color` (the fill) and `border`.

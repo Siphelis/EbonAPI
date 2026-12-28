@@ -130,7 +130,7 @@ Text formatting, in the shared language where it matters.
 | `Format.boolean(value)` | `Format.boolean(true)` | `yes`, in the shared language |
 | `Format.money(copper)` | `Format.money(12345)` | `1g 23s 45c`; the gold part only above 0, grouped by thousands like `Format.number` (`Format.money(123456789)` is `12 345g 67s 89c`), the silver part from 1 silver or 1 gold, the copper part always; a negative amount gets a leading `-` |
 | `Format.moneyRich(copper)` | `Format.moneyRich(12345)` | the same layout with the game's coin colors on the units (gold, silver, copper; they do not follow the skin); the gold amount is grouped by thousands like `Format.number`, such as `12 345g`; a negative amount gets a leading `-` |
-| `Format.duration(seconds)` | `Format.duration(3725)` | `1h 2m`; `2m 5s` under an hour; `45s` under a minute; hours keep counting past 24 |
+| `Format.duration(seconds)` | `Format.duration(3725)` | `1h 2m`; `2m 5s` under an hour; `45s` under a minute; `3d 11h` from 24 hours on |
 | `Format.seconds(value)` | `Format.seconds(30)` | `30s` |
 | `Format.secondsRemaining(untilTime)` | `Format.secondsRemaining(GetTime() + 10)` | the text `10s`: `Format.duration` of the seconds left, rounded up; `0s` when `untilTime` is `nil` or already past |
 | `Format.list(values, separator?)` | `Format.list({ "a", "b" })` | `a, b`; `separator` defaults to `", "` |
