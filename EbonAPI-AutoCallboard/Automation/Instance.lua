@@ -167,7 +167,7 @@ local ask
 RT.zoneTargetSignature = "off"
 
 local function ZoneActive()
-  return state and state.autoCurrentZoneQuest and RT.IsStarted() and RT.GetActiveSelectionId() == nil
+  return state and state.autoCurrentZoneQuest and RT.IsStarted()
 end
 
 local function InInstance()

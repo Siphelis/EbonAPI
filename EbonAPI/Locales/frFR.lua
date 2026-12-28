@@ -5,6 +5,7 @@ EbonAPILocales = EbonAPILocales or {}
 EbonAPILocales.frFR = {
   LOCALE_NAME = "Français",
 
+  UNIT_DAY_SHORT = "j",
   UNIT_HOUR_SHORT = "h",
   UNIT_MIN_SHORT = "m",
   UNIT_SEC_SHORT = "s",

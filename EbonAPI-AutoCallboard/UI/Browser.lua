@@ -3,7 +3,6 @@ local Skin = AutoCallboardSkin
 local RT = AutoCallboardRuntime
 local IsUnder = RT.IsUnder
 
-local LIST_WIDTH = 214
 local GROUP_OPEN_WIDTH = 202
 local GROUP_BAND_WIDTH = 30
 local PANEL_GAP = 4
@@ -24,16 +23,12 @@ local DROP_REFUSED_BORDER = { 1, 0.25, 0.25, 1 }
 local BAND_LABEL_TOP = 22
 local BAND_LABEL_BOTTOM = 22
 local BAND_STACK_LINE = 11
-local BAND_SHORT_CHARS = 3
-local BAND_LABEL_BOTTOM_UP = true
 
 local rowHeight, panelHeader, panelHeight, bandLabelSpan
 
 local COLLAPSE_ALL = 0
-local LIST_KEY = 0
 
 local instances = {}
-local animatingCount = 0
 
 local function StackedText(value)
   local chars = {}
@@ -50,83 +45,20 @@ local function StackedText(value)
   return table.concat(chars, "\n")
 end
 
-local function EnsureBandRotator(band)
-  if band.rotator ~= nil then
-    return band.rotator
-  end
-
-  band.rotator = false
-
-  if type(band.labelHolder.CreateAnimationGroup) ~= "function" then
-    return false
-  end
-
-  local group = RT.api:Guard("Browser.BandRotator", function()
-    local created = band.labelHolder:CreateAnimationGroup()
-    local rotation = created:CreateAnimation("Rotation")
-
-    rotation:SetDegrees(BAND_LABEL_BOTTOM_UP and 90 or -90)
-    rotation:SetDuration(0)
-    rotation:SetOrigin("CENTER", 0, 0)
-    created:SetLooping("REPEAT")
-    created:Play()
-
-    return created
-    end)
-
-  if not group then
-    return false
-  end
-
-  band.rotator = group
-
-  return group
-end
-
-local function ResolveBandLabelMode(fontString)
-  local mode = RT.bandLabelMode or "auto"
-
-  if mode ~= "auto" then
-    return mode
-  end
-
-  if type(fontString.SetRotation) == "function" then
-    return "rotate"
-  end
-
-  return "stack"
-end
-
 local function ApplyBandLabel(band, name)
-  local mode = ResolveBandLabelMode(band.label)
-
-  if mode == "anim" and not EnsureBandRotator(band) then
-    mode = "stack"
-  end
+  local rotates = type(band.label.SetRotation) == "function"
 
   band.label:ClearAllPoints()
-
-  if mode == "rotate" or mode == "anim" then
-    band.label:SetWidth(bandLabelSpan)
-    band.label:SetHeight(14)
-    band.label:SetJustifyH("CENTER")
-    band.label:SetJustifyV("MIDDLE")
-    band.label:SetPoint("CENTER", band.labelHolder, "CENTER", 0, 0)
-    band.label:SetText(name)
-
-    if mode == "rotate" then
-      band.label:SetRotation(BAND_LABEL_BOTTOM_UP and (math.pi / 2) or -(math.pi / 2))
-    end
-
-    return
-  end
-
-  band.label:SetWidth(GROUP_BAND_WIDTH - 6)
-  band.label:SetHeight(bandLabelSpan)
+  band.label:SetWidth(rotates and bandLabelSpan or GROUP_BAND_WIDTH - 6)
+  band.label:SetHeight(rotates and 14 or bandLabelSpan)
   band.label:SetJustifyH("CENTER")
   band.label:SetJustifyV("MIDDLE")
   band.label:SetPoint("CENTER", band.labelHolder, "CENTER", 0, 0)
-  band.label:SetText(mode == "short" and Core.truncateLetters(name, BAND_SHORT_CHARS) or StackedText(name))
+  band.label:SetText(rotates and name or StackedText(name))
+
+  if rotates then
+    band.label:SetRotation(math.pi / 2)
+  end
 end
 
 local function Groups(browser)
@@ -145,69 +77,22 @@ local function FindGroupIndex(browser, id)
   return nil
 end
 
-local function ContainerKeyFor(browser, stored)
-  if stored == nil then
-    return browser.spec.hasList and LIST_KEY or nil
-  end
-
-  if stored == COLLAPSE_ALL then
-    return nil
-  end
-
-  return stored
-end
-
-local function OpenContainerKey(browser)
-  return ContainerKeyFor(browser, browser.spec.getOpen())
-end
-
-local function IsListOpen(browser)
-  return browser.spec.hasList and OpenContainerKey(browser) == LIST_KEY
-end
-
 local function OpenGroupId(browser)
-  local key = OpenContainerKey(browser)
+  local stored = browser.spec.getOpen()
 
-  if key == nil or key == LIST_KEY then
-    return nil
-  end
-
-  return key
-end
-
-local function ContainerKey(groupId)
-  return groupId or "list"
+  return stored ~= COLLAPSE_ALL and stored or nil
 end
 
 local function ScrollOffset(browser, groupId)
-  return browser.scrollOffsets[ContainerKey(groupId)] or 0
+  return browser.scrollOffsets[groupId] or 0
 end
 
 local function SetScrollOffset(browser, groupId, value)
-  browser.scrollOffsets[ContainerKey(groupId)] = math.max(0, math.floor((tonumber(value) or 0) + 0.5))
-end
-
-local function SetAnimating(browser, flag)
-  if browser.spec.onAnimating then
-    browser.spec.onAnimating(flag)
-  end
-end
-
-local function SetBrowserAnimation(browser, animation)
-  local had = browser.animation ~= nil
-
-  browser.animation = animation
-
-  if had and animation == nil then
-    animatingCount = animatingCount - 1
-  elseif not had and animation ~= nil then
-    animatingCount = animatingCount + 1
-  end
+  browser.scrollOffsets[groupId] = math.max(0, math.floor((tonumber(value) or 0) + 0.5))
 end
 
 local Refresh
 local BeginEntryDrag
-local BeginGroupDrag
 local EndDrag
 local SetOpen
 
@@ -230,17 +115,7 @@ local function RefreshRowVisual(browser, row)
 end
 
 local function RefreshRowVisuals(browser)
-  local panels = { browser.listPanel, browser.groupPanel }
-
-  for i = 1, #(panels) do
-    local panel = panels[i]
-
-    if panel and panel.rows then
-      for j = 1, #(panel.rows) do
-        RefreshRowVisual(browser, panel.rows[j])
-      end
-    end
-  end
+  for _, row in ipairs(browser.groupPanel.rows) do RefreshRowVisual(browser, row) end
 end
 
 local function Measure(panel)
@@ -294,7 +169,7 @@ local function CreateRow(browser, parent, name)
   return row
 end
 
-local function CreatePanel(browser, name, isList)
+local function CreatePanel(browser, name)
   local spec = browser.spec
   local panel = Skin.Box(browser.window.content, { name = name })
 
@@ -305,18 +180,6 @@ local function CreatePanel(browser, name, isList)
     panel.title:SetWordWrap(false)
   end
   Skin.HeadingText(panel.title)
-
-  if spec.onAdd then
-    panel.addButton = Skin.MakeButton(panel, {
-      text = "+",
-      points = { { "TOPRIGHT", panel, "TOPRIGHT", -PANEL_INSET, -PANEL_TOP } },
-      onClick = function()
-        spec.onAdd(panel.groupId)
-        end,
-      tipTitle = spec.addTip and spec.addTip[1],
-      tipBody = spec.addTip and spec.addTip[2],
-    })
-  end
 
   panel.closeButton = Skin.MakeButton(panel, {
     text = ">>",
@@ -329,33 +192,7 @@ local function CreatePanel(browser, name, isList)
   })
   panel.title:SetPoint("LEFT", panel.closeButton, "RIGHT", 6, 0)
 
-  if panel.addButton then
-    panel.title:SetPoint("RIGHT", panel.addButton, "LEFT", -6, 0)
-  else
-    panel.title:SetPoint("RIGHT", panel, "RIGHT", -6, 0)
-  end
-
-  if not isList and (spec.groupMenu or spec.moveGroup) then
-    panel.headerHit = CreateFrame("Button", nil, panel)
-    panel.headerHit:SetPoint("TOPLEFT", panel.closeButton, "TOPRIGHT", 2, 0)
-    panel.headerHit:SetPoint("BOTTOMRIGHT", panel.addButton or panel, panel.addButton and "BOTTOMLEFT" or "TOPRIGHT",
-      panel.addButton and -2 or -PANEL_INSET, panel.addButton and 0 or -(PANEL_TOP + panel.closeButton:GetHeight()))
-    panel.headerHit:RegisterForClicks("RightButtonUp")
-    panel.headerHit:RegisterForDrag("LeftButton")
-    panel.headerHit:SetScript("OnClick", function(self)
-      if spec.groupMenu then
-        spec.groupMenu(self, panel.group)
-      end
-      end)
-    panel.headerHit:SetScript("OnDragStart", function()
-      if panel.group and spec.moveGroup then
-        BeginGroupDrag(browser, panel.group)
-      end
-      end)
-    panel.headerHit:SetScript("OnDragStop", function()
-      EndDrag(browser)
-      end)
-  end
+  panel.title:SetPoint("RIGHT", panel, "RIGHT", -6, 0)
 
   local function Step(delta)
     SetScrollOffset(browser, panel.groupId, ScrollOffset(browser, panel.groupId) + delta)
@@ -426,26 +263,13 @@ local function CreatePanel(browser, name, isList)
   return panel
 end
 
-local function CreateGroupBand(browser, index, isList)
+local function CreateGroupBand(browser, index)
   local spec = browser.spec
   local band = CreateFrame("Button", spec.names.band .. tostring(index), browser.window.content)
-  band.isList = isList and true or false
   band:SetWidth(GROUP_BAND_WIDTH)
   band:SetHeight(panelHeight)
-  band:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  band:RegisterForClicks("LeftButtonUp")
   local surface = Skin.Backdrop(band)
-
-  if not isList and spec.moveGroup then
-    band:RegisterForDrag("LeftButton")
-    band:SetScript("OnDragStart", function(self)
-      if self.group then
-        BeginGroupDrag(browser, self.group)
-      end
-      end)
-    band:SetScript("OnDragStop", function()
-      EndDrag(browser)
-      end)
-  end
 
   band.arrow = surface:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   band.arrow:SetPoint("TOP", band, "TOP", 0, -6)
@@ -465,24 +289,8 @@ local function CreateGroupBand(browser, index, isList)
   band.count:SetJustifyH("CENTER")
   Skin.MutedText(band.count)
 
-  band:SetScript("OnClick", function(self, mouseButton)
-    if not self.isList and not self.group then
-      return
-    end
-
-    if mouseButton == "RightButton" then
-      if not self.isList and spec.groupMenu then
-        spec.groupMenu(self, self.group)
-      end
-
-      return
-    end
-
-    if self.isList then
-      SetOpen(browser, nil)
-    else
-      SetOpen(browser, self.group.id)
-    end
+  band:SetScript("OnClick", function(self)
+    if self.group then SetOpen(browser, self.group.id) end
     end)
 
   band:SetScript("OnEnter", function(self)
@@ -504,28 +312,16 @@ local function CreateGroupBand(browser, index, isList)
   EbonAPI.Tip.bind(band, {
     anchor = "ANCHOR_LEFT",
     key = function(self)
-      if browser.drag or (not self.isList and not self.group) then
+      if browser.drag or not self.group then
         return nil
-      end
-
-      if self.isList then
-        return (spec.listTitle and spec.listTitle() or "") .. "\n" .. spec.bandTipKey(nil)
       end
 
       return self.group.name .. "\n" .. spec.bandTipKey(self.group.id)
     end,
     fill = function(self, tip)
-      local groupId
-      local title = spec.listTitle and spec.listTitle() or ""
+      EbonAPI.Bricks.tipText(tip, self.group.name)
 
-      if not self.isList then
-        groupId = self.group.id
-        title = self.group.name
-      end
-
-      EbonAPI.Bricks.tipText(tip, title)
-
-      for _, line in ipairs(spec.bandLines(groupId)) do
+      for _, line in ipairs(spec.bandLines(self.group.id)) do
         tip:AddLine(line[1], line[2], line[3], line[4])
       end
     end,
@@ -535,84 +331,44 @@ local function CreateGroupBand(browser, index, isList)
 end
 
 local function ContainerWidths(browser)
-  local spec = browser.spec
-  local animation = browser.animation
-  local groups = Groups(browser)
+  local animation, openKey = browser.animation, OpenGroupId(browser)
   local widths = {}
-  local openKey = OpenContainerKey(browser)
 
-  if spec.hasList then
-    widths[LIST_KEY] = (openKey == LIST_KEY) and LIST_WIDTH or GROUP_BAND_WIDTH
-  end
-
-  for i = 1, #(groups) do
-    local id = groups[i].id
-    widths[id] = (id == openKey) and GROUP_OPEN_WIDTH or GROUP_BAND_WIDTH
+  for _, group in ipairs(Groups(browser)) do
+    widths[group.id] = group.id == openKey and GROUP_OPEN_WIDTH or GROUP_BAND_WIDTH
   end
 
   if animation then
-    local eased = animation.progress
+    local grown = (GROUP_OPEN_WIDTH - GROUP_BAND_WIDTH) * animation.progress
 
-    if animation.openingKey and widths[animation.openingKey] then
-      local full = (animation.openingKey == LIST_KEY and spec.hasList) and LIST_WIDTH or GROUP_OPEN_WIDTH
-      widths[animation.openingKey] = GROUP_BAND_WIDTH + (full - GROUP_BAND_WIDTH) * eased
-    end
+    if animation.openingKey then widths[animation.openingKey] = GROUP_BAND_WIDTH + grown end
 
-    if animation.closingKey and widths[animation.closingKey] then
-      local full = (animation.closingKey == LIST_KEY and spec.hasList) and LIST_WIDTH or GROUP_OPEN_WIDTH
-      widths[animation.closingKey] = full - (full - GROUP_BAND_WIDTH) * eased
-    end
+    if animation.closingKey then widths[animation.closingKey] = GROUP_OPEN_WIDTH - grown end
   end
 
   return widths, openKey
 end
 
 local function LayoutPanels(browser)
-  local spec = browser.spec
   local window = browser.window
   local animation = browser.animation
   local groups = Groups(browser)
   local widths, openKey = ContainerWidths(browser)
-  local listWidth = spec.hasList and widths[LIST_KEY] or 0
-  local total = listWidth
   local groupCount = #(groups)
+  local total = -PANEL_GAP
 
   for i = 1, groupCount do
-    total = total + (widths[groups[i].id] or GROUP_BAND_WIDTH) + PANEL_GAP
+    total = total + widths[groups[i].id] + PANEL_GAP
   end
 
-  if not spec.hasList and groupCount > 0 then
-    total = total - PANEL_GAP
-  end
-
-  Skin.SizeWindow(window, math.max(total, spec.minWidth or 0), panelHeight)
+  Skin.SizeWindow(window, total, panelHeight)
 
   local content = window.content
   local offset = 0
 
-  if spec.hasList then
-    local listIsOpen = (openKey == LIST_KEY) and not animation
-
-    if listIsOpen then
-      browser.listPanel:ClearAllPoints()
-      browser.listPanel:SetWidth(listWidth)
-      browser.listPanel:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, 0)
-      browser.listPanel:Show()
-      browser.listBand:Hide()
-    else
-      browser.listPanel:Hide()
-      browser.listBand:ClearAllPoints()
-      browser.listBand:SetWidth(listWidth)
-      browser.listBand:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, 0)
-      browser.listBand:Show()
-    end
-
-    offset = listWidth + PANEL_GAP
-  end
-
   for i = 1, groupCount do
     local group = groups[i]
-    local width = widths[group.id] or GROUP_BAND_WIDTH
+    local width = widths[group.id]
 
     if group.id == openKey and not animation then
       browser.groupPanel:ClearAllPoints()
@@ -635,14 +391,13 @@ local function LayoutPanels(browser)
     browser.groupBands[i]:Hide()
   end
 
-  if animation or openKey == nil or openKey == LIST_KEY then
+  if animation or openKey == nil then
     browser.groupPanel:Hide()
   end
 end
 
-local function FillPanel(browser, panel, entries, storedCount)
+local function FillPanel(browser, panel, entries)
   panel.entries = entries
-  panel.storedCount = storedCount or #(entries)
 
   local maxOffset = math.max(0, #(entries) - VISIBLE_ROWS)
   local offset = math.min(ScrollOffset(browser, panel.groupId), maxOffset)
@@ -662,8 +417,6 @@ local function FillPanel(browser, panel, entries, storedCount)
 
   local rowWidth = RowRight(panel, maxOffset > 0)
 
-  local shownRows = 0
-
   for i = 1, VISIBLE_ROWS do
     local row = panel.rows[i]
     local entry = entries[offset + i]
@@ -673,10 +426,9 @@ local function FillPanel(browser, panel, entries, storedCount)
     row:SetPoint("RIGHT", panel, "RIGHT", rowWidth, 0)
 
     if entry then
-      shownRows = shownRows + 1
       row.entry = entry
       row.title:SetText(browser.spec.rowText(entry))
-      RefreshRowVisual(browser, row, false)
+      RefreshRowVisual(browser, row)
       row:Show()
     else
       row.entry = nil
@@ -684,19 +436,17 @@ local function FillPanel(browser, panel, entries, storedCount)
     end
   end
 
-  if (storedCount or #(entries)) == 0 then
+  if #(entries) == 0 then
     panel.emptyLabel:ClearAllPoints()
     panel.emptyLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_INSET + 2,
-        -(panelHeader + shownRows * (rowHeight + ROW_GAP) + 4))
+        -(panelHeader + 4))
     panel.emptyLabel:SetPoint("RIGHT", panel, "RIGHT", -(PANEL_INSET + 2), 0)
     panel.emptyLabel:Show()
   else
     panel.emptyLabel:Hide()
   end
 
-  if EbonAPI and EbonAPI.Bricks then
-    EbonAPI.Bricks.reading(panel)
-  end
+  EbonAPI.Bricks.reading(panel)
 end
 
 Refresh = function(browser)
@@ -713,32 +463,11 @@ Refresh = function(browser)
 
   LayoutPanels(browser)
 
-  if spec.hasList then
-    browser.listPanel.groupId = nil
-    browser.listBand.groupId = nil
-
-    local listEntries, listStored = spec.listEntries()
-
-    if IsListOpen(browser) and not browser.animation then
-      browser.listPanel.title:SetText(spec.listTitle())
-      FillPanel(browser, browser.listPanel, listEntries, listStored)
-    end
-
-    ApplyBandLabel(browser.listBand, spec.listTitle())
-    browser.listBand.count:SetText(tostring(listStored))
-    Skin.ApplyColor(browser.listBand.label, "SetTextColor", "text")
-  end
-
-  if window.newGroupButton then
-    RT.SetButtonEnabled(window.newGroupButton, spec.newGroup.enabled())
-  end
-
   local openId = OpenGroupId(browser)
   local _, openGroup = FindGroupIndex(browser, openId)
 
   if openGroup and not browser.animation then
     browser.groupPanel.groupId = openGroup.id
-    browser.groupPanel.group = openGroup
     browser.groupPanel.title:SetText(openGroup.name)
     FillPanel(browser, browser.groupPanel, spec.groupEntries(openGroup.id))
   end
@@ -754,16 +483,6 @@ Refresh = function(browser)
     ApplyBandLabel(band, group.name)
     band.count:SetText(tostring(spec.count(group.id)))
     Skin.ApplyColor(band.label, "SetTextColor", "text")
-  end
-
-  if spec.afterRefresh then
-    spec.afterRefresh(window)
-  end
-end
-
-local function HideDropFeedback(panel)
-  if panel then
-    panel.dropLine:Hide()
   end
 end
 
@@ -792,16 +511,10 @@ local function DropTargetUnderCursor(browser)
 
   x, y = x / scale, y / scale
 
-  local panels = { browser.listPanel, browser.groupPanel }
+  local panel = browser.groupPanel
 
-  for i = 1, #(panels) do
-    if panels[i] and IsUnder(panels[i], x, y) then
-      return panels[i], panels[i]:GetTop() - y, false
-    end
-  end
-
-  if browser.listBand and IsUnder(browser.listBand, x, y) then
-    return browser.listBand, 0, true
+  if IsUnder(panel, x, y) then
+    return panel, panel:GetTop() - y, false
   end
 
   for i = 1, #(browser.groupBands) do
@@ -830,15 +543,11 @@ local function GapUnderCursor(browser, panel, depth)
     gap = #(entries)
   end
 
-  if panel == browser.listPanel and gap < (browser.spec.listReservedRows or 0) then
-    gap = browser.spec.listReservedRows
-  end
-
   return gap, gap - offset
 end
 
 local function ShowDropFeedback(panel, gap, visibleSlot, refused)
-  local rowWidth = RowRight(panel, (panel.storedCount or 0) > VISIBLE_ROWS)
+  local rowWidth = RowRight(panel, #(panel.entries or {}) > VISIBLE_ROWS)
 
   panel.dropLine:ClearAllPoints()
   panel.dropLine:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_INSET,
@@ -850,98 +559,6 @@ local function ShowDropFeedback(panel, gap, visibleSlot, refused)
   panel.dropLine:Show()
 end
 
-local function GroupFrame(browser, index)
-  local group = Groups(browser)[index]
-
-  if not group then
-    return nil
-  end
-
-  if group.id == OpenContainerKey(browser) and not browser.animation then
-    return browser.groupPanel
-  end
-
-  return browser.groupBands[index]
-end
-
-local function ResetContainerAlpha(browser)
-  if browser.listPanel then
-    browser.listPanel:SetAlpha(1)
-    browser.listBand:SetAlpha(1)
-  end
-
-  browser.groupPanel:SetAlpha(1)
-
-  for i = 1, #(browser.groupBands) do
-    browser.groupBands[i]:SetAlpha(1)
-  end
-end
-
-local function GroupIndexAt(browser, x)
-  local count = #(Groups(browser))
-
-  if count == 0 then
-    return nil
-  end
-
-  for i = 1, count do
-    local frame = GroupFrame(browser, i)
-    local left = frame and frame:GetLeft()
-    local right = frame and frame:GetRight()
-
-    if left and right and x > (left + right) / 2 then
-      return i
-    end
-  end
-
-  return count
-end
-
-local function ShowGroupDropLine(browser, index)
-  local window = browser.window
-  local frame = GroupFrame(browser, index)
-  local edge = frame and frame:GetRight()
-  local windowEdge = window.content:GetRight()
-
-  if not edge or not windowEdge then
-    return
-  end
-
-  window.groupDropLine:ClearAllPoints()
-  window.groupDropLine:SetPoint("TOP", window.content, "TOPRIGHT",
-      (edge + PANEL_GAP / 2) - windowEdge, 0)
-  window.groupDropLine:SetHeight(panelHeight)
-  window.groupDropLine:Show()
-end
-
-local function TrackGroupDrag(browser)
-  local window = browser.window
-  local drag = browser.drag
-  local scale = window:GetEffectiveScale() or 1
-  local x = GetCursorPosition()
-
-  drag.targetIndex = nil
-
-  if not x then
-    return
-  end
-
-  x = x / scale
-
-  if not IsUnder(window, x, (window:GetTop() or 0) - 1) then
-    return
-  end
-
-  local index = GroupIndexAt(browser, x)
-
-  if not index then
-    return
-  end
-
-  drag.targetIndex = index
-  ShowGroupDropLine(browser, index)
-end
-
 local function TrackDrag(browser)
   local drag = browser.drag
 
@@ -949,15 +566,8 @@ local function TrackDrag(browser)
     return
   end
 
-  HideDropFeedback(browser.listPanel)
-  HideDropFeedback(browser.groupPanel)
+  browser.groupPanel.dropLine:Hide()
   ClearBandHighlights(browser)
-  browser.window.groupDropLine:Hide()
-
-  if drag.kind == "group" then
-    TrackGroupDrag(browser)
-    return
-  end
 
   drag.target = nil
   drag.beforeId = nil
@@ -1001,24 +611,9 @@ local function TrackDrag(browser)
 end
 
 BeginEntryDrag = function(browser, entry)
-  browser.drag = { kind = "entry", id = entry.id, name = entry.name, groupId = browser.spec.entryGroup(entry) }
+  browser.drag = { id = entry.id, name = entry.name, groupId = browser.spec.entryGroup(entry) }
   EbonAPI.Tip.hide()
   RefreshRowVisuals(browser)
-  browser.window:SetScript("OnUpdate", browser.trackDrag)
-  TrackDrag(browser)
-end
-
-BeginGroupDrag = function(browser, group)
-  browser.drag = { kind = "group", id = group.id }
-  EbonAPI.Tip.hide()
-
-  local index = FindGroupIndex(browser, group.id)
-  local frame = index and GroupFrame(browser, index)
-
-  if frame then
-    frame:SetAlpha(DRAG_SOURCE_ALPHA)
-  end
-
   browser.window:SetScript("OnUpdate", browser.trackDrag)
   TrackDrag(browser)
 end
@@ -1031,23 +626,12 @@ EndDrag = function(browser)
 
   if window then
     window:SetScript("OnUpdate", nil)
-    HideDropFeedback(browser.listPanel)
-    HideDropFeedback(browser.groupPanel)
+    browser.groupPanel.dropLine:Hide()
     ClearBandHighlights(browser)
-    window.groupDropLine:Hide()
-    ResetContainerAlpha(browser)
     RefreshRowVisuals(browser)
   end
 
   if not pending then
-    return
-  end
-
-  if pending.kind == "group" then
-    if pending.targetIndex and browser.spec.moveGroup(pending.id, pending.targetIndex) then
-      Refresh(browser)
-    end
-
     return
   end
 
@@ -1064,36 +648,21 @@ EndDrag = function(browser)
   end
 end
 
-SetOpen = function(browser, groupId, immediate)
+SetOpen = function(browser, groupId)
   local spec = browser.spec
-  local previous = spec.getOpen()
+  local previous = OpenGroupId(browser)
 
-  if previous == groupId then
+  if spec.getOpen() == groupId then
     return
   end
 
   spec.setOpen(groupId)
 
-  if spec.onOpenGroup and OpenGroupId(browser) then
-    spec.onOpenGroup(OpenGroupId(browser))
-  end
-
   local window = browser.window
 
-  if immediate or not window or not window:IsShown() then
-    SetBrowserAnimation(browser, nil)
-    SetAnimating(browser, false)
-    Refresh(browser)
-    return
+  if window and window:IsShown() then
+    browser.animation = { startedAt = GetTime(), progress = 0, openingKey = OpenGroupId(browser), closingKey = previous }
   end
-
-  SetAnimating(browser, true)
-  SetBrowserAnimation(browser, {
-    startedAt = GetTime(),
-    progress = 0,
-    openingKey = OpenContainerKey(browser),
-    closingKey = ContainerKeyFor(browser, previous),
-  })
 
   Refresh(browser)
 end
@@ -1109,8 +678,7 @@ local function UpdateAnimation(browser)
   local progress = elapsed / ANIMATION_SECONDS
 
   if progress >= 1 then
-    SetBrowserAnimation(browser, nil)
-    SetAnimating(browser, false)
+    browser.animation = nil
     Refresh(browser)
     return
   end
@@ -1121,43 +689,12 @@ end
 
 local function Create(browser)
   local spec = browser.spec
-  local newGroup = spec.newGroup
-  local window = spec.createWindow(LIST_WIDTH, LIST_WIDTH, newGroup and {
-    {
-      text = "+",
-      onClick = function() newGroup.onClick() end,
-      tipTitle = newGroup.tipTitle,
-      tipBody = newGroup.tipBody,
-    },
-  } or nil)
+  local window = spec.createWindow(GROUP_OPEN_WIDTH, GROUP_OPEN_WIDTH)
 
   browser.window = window
 
-  window.dropLayer = CreateFrame("Frame", nil, window)
-  window.dropLayer:SetAllPoints(window)
-  window.dropLayer:SetFrameLevel(window:GetFrameLevel() + 20)
-
-  window.groupDropLine = window.dropLayer:CreateTexture(nil, "OVERLAY")
-  window.groupDropLine:SetTexture(EbonAPI.Bricks.media("solid"))
-  window.groupDropLine:SetWidth(DROP_LINE_HEIGHT)
-  Skin.ApplyColor(window.groupDropLine, "SetVertexColor", "checked")
-  window.groupDropLine:Hide()
-
-  if newGroup then
-    window.newGroupButton = window.headButtons[1]
-  end
-
-  if spec.hasList then
-    browser.listPanel = CreatePanel(browser, spec.names.listPanel, true)
-  end
-
-  browser.groupPanel = CreatePanel(browser, spec.names.groupPanel, false)
+  browser.groupPanel = CreatePanel(browser, spec.names.groupPanel)
   browser.groupPanel:Hide()
-
-  if spec.hasList then
-    browser.listBand = CreateGroupBand(browser, "List", true)
-    browser.listBand:Hide()
-  end
 
   for i = 1, spec.maxGroups() do
     browser.groupBands[i] = CreateGroupBand(browser, i)
@@ -1179,22 +716,14 @@ local function Toggle(browser)
   if window:IsShown() then
     window:Hide()
   else
-    SetBrowserAnimation(browser, nil)
-    SetAnimating(browser, false)
+    browser.animation = nil
     Refresh(browser)
     window:Show()
-    if window.Raise then
-      window:Raise()
-    end
-
-    if browser.spec.onOpenGroup and OpenGroupId(browser) then
-      browser.spec.onOpenGroup(OpenGroupId(browser))
-    end
   end
 end
 
 function RT.BuildBrowser(spec)
-  local B = { spec = spec, groupBands = {}, scrollOffsets = { list = 0 } }
+  local B = { spec = spec, groupBands = {}, scrollOffsets = {} }
 
   B.trackDrag = function()
     TrackDrag(B)
@@ -1208,16 +737,8 @@ function RT.BuildBrowser(spec)
     return UpdateAnimation(B)
   end
 
-  B.Window = function()
-    return B.window
-  end
-
   B.IsShown = function()
     return B.window ~= nil and B.window:IsShown()
-  end
-
-  B.Create = function()
-    return Create(B)
   end
 
   B.Toggle = function()
@@ -1236,5 +757,11 @@ function RT.UpdateBrowserAnimations()
 end
 
 function RT.IsAnyBrowserAnimating()
-  return animatingCount > 0
+  for i = 1, #(instances) do
+    if instances[i].animation then
+      return true
+    end
+  end
+
+  return false
 end

@@ -29,9 +29,8 @@ local function Say(key)
     DEFAULT_CHAT_FRAME:AddMessage(ns.L[key])
 end
 
-local function Host(self, frame, width, strata)
+local function Host(self, frame, width)
     frame:SetSize(width, HEIGHT)
-    frame:SetFrameStrata(strata)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:Hide()
@@ -74,7 +73,8 @@ local function Window(self)
     if self.frame then return self.frame end
     local f = CreateFrame("Frame", self.name, UIParent)
     self.frame = f
-    Host(self, f, WIDE, "HIGH")
+    Host(self, f, WIDE)
+    Bricks.join(f)
     UIPanelWindows[self.name] = { area = "left", pushable = 1, whileDead = 1, xoffset = 4, yoffset = -12 }
     f.parts = Bricks.drawParts(f, Bricks.PORTRAIT.sheet)
     Portrait(self, f, 61, 2, 0)
@@ -116,7 +116,7 @@ local function Bar(self)
     local place = ns.Presets.Bar(self.family)
     local bar = CreateFrame("Frame", nil, UIParent)
     self.bar = bar
-    Host(self, bar, BAR_W, "MEDIUM")
+    Host(self, bar, BAR_W)
     bar:SetHitRectInsets(BODY_X, BAR_W - BODY_X - BODY.width, -BODY_Y, 0)
     bar:SetPoint(place.point, UIParent, place.relativePoint, place.x, place.y)
     bar.onMoved = function()

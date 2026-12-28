@@ -68,6 +68,16 @@ local function ratio(a, b)
   return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 end
 
+function Palette.legible(color, against, readable)
+  local toward, out = lightness(against) > 0.18 and 0 or 1, { color[1], color[2], color[3] }
+
+  while ratio(out, against) < readable do
+    for index = 1, 3 do out[index] = out[index] + (toward - out[index]) * 0.05 end
+  end
+
+  return out
+end
+
 local function unreachable(key, got, readable)
   Lib.report(format('EbonAPI: Palette: "%s" cannot reach a contrast of %s, it stops at %.2f', key, readable, got))
 end

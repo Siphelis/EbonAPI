@@ -23,7 +23,7 @@ local TURNS = 32
 local SWEEP = 0.4
 local BEATS, BEAT, SWELL = 3, 0.6, 0.35
 local DOWN = pi / 2
-local STONE, WAYSTONE = 23, 18
+local STONE, WAYSTONE, PORTAL = 23, 18, 13
 local HUB_LEVEL, FAN_LEVEL, BADGE_LEVEL = 22, 26, 2
 local BOOK, BOOK_SIZE = "Interface\\Icons\\INV_Misc_Book_09", 14
 local STONES = { MEETINGSTONE = true, MEETINGSTONE_RAID = true }
@@ -302,8 +302,16 @@ local function hideAll()
     lastKey = nil
 end
 
+local function block(count, x, y, r)
+    local b = blocks[count] or {}
+    blocks[count] = b
+    b.x, b.y, b.r = x, y, r
+end
+
 local function readBlocks(width, height)
-    local count = 0
+    local portals = EbonAPI.PortalMap.Marks()
+    local count = #portals
+    for i = 1, count do block(i, portals[i].x * width, portals[i].y * height, PORTAL) end
     local service = EbonAPI.Ebonhold.Service("CheckpointService")
     local nodes = service and service.GetCheckpoints and service.GetCheckpoints()
     local area = GetCurrentMapAreaID()
@@ -317,9 +325,7 @@ local function readBlocks(width, height)
             if node.mapId == area and type(node.x) == "number" and type(node.y) == "number"
                 and ((stone and stones) or (not stone and waystones)) then
                 count = count + 1
-                local b = blocks[count] or {}
-                blocks[count] = b
-                b.x, b.y, b.r = node.x * width, node.y * height, stone and STONE or WAYSTONE
+                block(count, node.x * width, node.y * height, stone and STONE or WAYSTONE)
             end
         end
     end
@@ -674,6 +680,7 @@ ns.Start("AffixMap", function()
     api:OnEvent("WORLD_MAP_UPDATE", refresh)
     api:On("AFFIX_LOOT_CHANGED", update)
     api:On("SERVER_CATALOG", update)
+    api:On("SERVER_PORTALS", redraw)
     WorldMapDetailFrame:HookScript("OnShow", redraw)
     WorldMapDetailFrame:HookScript("OnHide", onHide)
 end)

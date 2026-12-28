@@ -201,6 +201,7 @@ local function BuildButton(parent, opts)
   local button = TextMethods(Kit(opts.secure and "secure" or "button", parent, {
     name = opts.secure and opts.name or nil,
     text = CurrentLabel,
+    width = opts.width,
     tipKey = opts.tipKey,
     tip = opts.tip,
     onClick = opts.onClick and function(self, mouse) opts.onClick(self, mouse) end or nil,
@@ -337,15 +338,10 @@ local function BuildWindow(name, opts)
 
   frame.acbKit = true
   frame.closeButton = frame.close
-  frame:SetToplevel(true)
   windows[frame] = true
 
   if not opts.movable then
     frame:RegisterForDrag()
-  end
-
-  if opts.strata then
-    frame:SetFrameStrata(opts.strata)
   end
 
   frame.content = Kit("bar", frame, { layout = "NONE" })

@@ -90,9 +90,8 @@ for _, row in ipairs(Core.travelZones or {}) do
     region = row[8], bounds = row[4] and { row[4], row[5], row[6], row[7], row[3] } or nil }
   zonesByName[NormalizeLocation(zone.name)] = zone
   zonesByMap[zone.mapId] = zone
-  if row[8] then
-    regionZones[#regionZones + 1] = { name = row[1], region = row[8] }
-  end
+
+  if zone.region then regionZones[#regionZones + 1] = zone end
 end
 
 local function WorldMapKey(zone, map)
@@ -169,7 +168,7 @@ end
 local function RegionAt(serverMap, north, west)
   local bounds = ClientBounds() or {}
   for _, zone in ipairs(regionZones) do
-    local b = bounds[NormalizeLocation(zone.name)]
+    local b = bounds[NormalizeLocation(zone.name)] or zone.bounds
     if b and b[5] == serverMap and west <= b[1] and west >= b[2] and north <= b[3] and north >= b[4] then
       return zone.region
     end
@@ -187,7 +186,7 @@ function RT.PlayerWorldPoint()
   end
   local serverMap = tonumber(position.serverMap)
   local region = RegionAt(serverMap, position.north, position.west)
-  return { x = position.west, y = position.north, map = tostring(serverMap) .. ":" .. (region or ""), continent = serverMap }
+  return { x = position.west, y = position.north, z = position.height, map = tostring(serverMap) .. ":" .. (region or ""), continent = serverMap }
 end
 
 local MAP_REFRESH_INTERVAL = 1
@@ -505,7 +504,7 @@ local function GetService()
   return EbonAPI.Ebonhold.Service("CheckpointService")
 end
 
-local function GetCheckpoints()
+function RT.GetTravelCheckpoints()
   local service = GetService()
 
   if not service or not service.GetCheckpoints then
@@ -584,7 +583,6 @@ function RT.GetAcceptedTravelContract()
     if quest.state == Core.STATE.ACCEPTED then
       if lastID and quest.questId == lastID then
         takenQuestId = lastID
-        return quest, true
       end
 
       if quest.questId == takenQuestId then
@@ -595,7 +593,9 @@ function RT.GetAcceptedTravelContract()
     end
   end
 
-  return taken or first, taken ~= nil
+  local latest = taken or first
+
+  return RT.IsStarted() and RT.NextContractTarget() or latest, taken ~= nil, latest
 end
 
 function RT.GetTravelContract()
@@ -668,7 +668,7 @@ function MaybeAutoTravel(questKey, taken)
     return false
   end
 
-  if questKey == autoQuestKey then
+  if questKey == autoQuestKey or RT.IsStarted() and RT.IsBoardWorking() then
     return false
   end
 
@@ -703,7 +703,7 @@ function MaybeAutoTravel(questKey, taken)
 end
 
 function RT.ResetTravelAutoBaseline()
-  autoQuestKey = ContractKey(RT.GetAcceptedTravelContract())
+  autoQuestKey = ContractKey((select(3, RT.GetAcceptedTravelContract())))
 end
 
 function RT.ClearTravelSuggestion()
@@ -758,37 +758,6 @@ function RT.ContractWorldPoint(contract)
   return { x = poi.y, y = poi.x, map = WorldMapKey(zone, bounds[5]), zone = zone.name, area = poi.area }
 end
 
-function RT.NearestContractTarget()
-  local board = RT.GetBoard and RT.GetBoard()
-  local here = board and RT.PlayerWorldPoint()
-
-  if not here then
-    return nil
-  end
-
-  local best, bestPoint, bestDistance, other, otherPoint
-
-  for _, contract in ipairs(board.accepted or {}) do
-    local point = RT.ContractWorldPoint(contract)
-
-    if point and point.map == here.map then
-      local distance = (point.x - here.x) ^ 2 + (point.y - here.y) ^ 2
-
-      if not best or distance < bestDistance then
-        best, bestPoint, bestDistance = contract, point, distance
-      end
-    elseif point and not other then
-      other, otherPoint = contract, point
-    end
-  end
-
-  if best then
-    return best, bestPoint, true
-  end
-
-  return other, otherPoint, false
-end
-
 local function ContractPlace(contract)
   local area, lfg = EbonAPI.ClientData.PlaceIn(Core.questTitle(contract) .. " " .. Core.objectiveText(contract))
   local poi = PoiOf(contract)
@@ -831,15 +800,15 @@ function RT.RefreshTravelSuggestion(source, skipAuto)
   end
 
   local questKey = ContractKey(contract)
-  local accepted, taken = RT.GetAcceptedTravelContract()
-  local acceptedKey = accepted and ContractKey(accepted) or ""
+  local accepted, taken, latest = RT.GetAcceptedTravelContract()
+  local acceptedKey = ContractKey(latest)
   acceptedQuestKey = acceptedKey
 
   if autoQuestKey == nil then
     autoQuestKey = acceptedKey
   end
 
-  local checkpoints = GetCheckpoints()
+  local checkpoints = RT.GetTravelCheckpoints()
   local unlocked = Core.countUnlockedCheckpoints(checkpoints)
 
   if unlocked <= 0 then
@@ -1018,7 +987,7 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  local contract, point = RT.NearestContractTarget()
+  local contract, point = RT.NextContractTarget(true)
 
   if not contract or not point then
     return false
@@ -1040,7 +1009,7 @@ function RT.MaybeTravelAround()
     return false
   end
 
-  local target = Core.chooseTravelCheckpoint(GetCheckpoints(), point.zone, true, PoiOf(contract))
+  local target = Core.chooseTravelCheckpoint(RT.GetTravelCheckpoints(), point.zone, true, PoiOf(contract))
 
   if not target then
     return false
@@ -1073,7 +1042,7 @@ end
 function RT.TravelDefaultChoices()
   local values = { [Core.TRAVEL_DEFAULT_AUTO] = L.TRAVEL_DEFAULT_AUTO }
   local sorting = { Core.TRAVEL_DEFAULT_AUTO }
-  local checkpoints = GetCheckpoints() or {}
+  local checkpoints = RT.GetTravelCheckpoints() or {}
 
   for _, capital in ipairs(Core.TRAVEL_CAPITALS) do
     local label

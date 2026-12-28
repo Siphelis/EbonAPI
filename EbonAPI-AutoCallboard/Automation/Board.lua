@@ -121,6 +121,16 @@ function RT.SendBoardClaim(questId)
   return Send("Claim", questId or 0)
 end
 
+function RT.BoardStone(card)
+  local service, questId = RT.GetBoardService(), card.quest.questId
+
+  return questId and service and service.GetWaystone and service.GetWaystone(questId) or nil
+end
+
+function RT.SendBoardTravel(stone)
+  return Send("Travel", stone.id)
+end
+
 local function ScheduleReset()
   local resetIn = Core.boardResetIn(board, GetTime())
 
@@ -223,12 +233,20 @@ local function CompleteInQuestLog()
   return complete, seen, collapsed
 end
 
+local function ReportComplete(questId)
+  if RT.RequestBoard("contract complete") then
+    reportedComplete[questId] = true
+  else
+    RT.api:After("boardComplete", math.max(1, (lastRequestAt or 0) + REQUEST_INTERVAL - GetTime()), RT.WatchBoardQuestLog)
+  end
+end
+
 local function ClaimReported(complete)
   for i = 1, #(board.accepted) do
     local questId = board.accepted[i].questId
 
     if not reportedComplete[questId] and complete[questId] then
-      reportedComplete[questId] = RT.RequestBoard("contract complete") or nil
+      ReportComplete(questId)
     end
   end
 end
@@ -385,7 +403,7 @@ function RT.WatchBoardQuestLog()
       end
 
       if complete[questId] then
-        reportedComplete[questId] = RT.RequestBoard("contract complete") or nil
+        ReportComplete(questId)
       elseif not seen[questId] then
         hidden = true
       end
@@ -402,7 +420,7 @@ function RT.GetBoardSummary()
     return nil
   end
 
-  return { accepted = #(board.accepted), claimable = board.claimable, resetIn = Core.boardResetIn(board, GetTime()) }
+  return { accepted = #(board.accepted), ready = #(board.ready), claimable = board.claimable }
 end
 
 function RT.InitBoard()

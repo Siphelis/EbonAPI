@@ -8,6 +8,9 @@ local Log = RT.Log
 RT.difficultyPollInterval = 0.5
 RT.difficultyIdlePollInterval = 2
 
+local REFUSAL_STAY = 8
+local refused, refusedUntil
+
 function RT.GetHardmodeService()
   return EbonAPI.Ebonhold.Service("HardmodeService")
 end
@@ -88,8 +91,14 @@ function RT.GetActiveSelectionDifficulty()
   return Core.sanitizeDifficulty(selection.difficulty)
 end
 
+function RT.GetDifficultyRefusal()
+  if refused and GetTime() < refusedUntil then
+    return string.format(L.DIFFICULTY_NOT_NOW, Core.difficultyLabel(refused))
+  end
+end
+
 function RT.ApplyListDifficulty(tier, source)
-  tier = Core.sanitizeDifficulty(tier)
+  tier, refused = Core.sanitizeDifficulty(tier), nil
 
   local current = RT.GetCurrentDifficulty()
 
@@ -105,6 +114,7 @@ function RT.ApplyListDifficulty(tier, source)
   end
 
   if not RT.CanApplyDifficulty(tier) then
+    refused, refusedUntil = tier, GetTime() + REFUSAL_STAY
     Log("difficulty", "change not allowed here target=", Core.difficultyLabel(tier), " source=", source)
     return
   end
@@ -119,42 +129,23 @@ function RT.ApplyListDifficulty(tier, source)
 end
 
 function RT.WatchDifficultyChange()
-  local collectionsShown = RT.IsCollectionsShown()
-  local watched = collectionsShown or RT.IsBoardWindowShown()
-  local delay = watched and RT.difficultyPollInterval or RT.difficultyIdlePollInterval
-
+  local delay = RT.IsBoardWindowShown() and RT.difficultyPollInterval or RT.difficultyIdlePollInterval
   local current = RT.GetCurrentDifficulty()
   local effective = RT.GetEffectiveDifficulty()
-  local difficultyChanged = current ~= RT.lastSeenDifficulty or effective ~= RT.lastSeenEffectiveDifficulty
 
-  local canApplyChanged = false
-  if collectionsShown then
-    local canApply = RT.CanApplyDifficulty()
-    if canApply ~= RT.lastCanApplyDifficulty then
-      canApplyChanged = true
-      RT.lastCanApplyDifficulty = canApply
-    end
-  end
-
-  if not difficultyChanged and not canApplyChanged then
+  if current == RT.lastSeenDifficulty and effective == RT.lastSeenEffectiveDifficulty then
     return delay
   end
 
-  if difficultyChanged then
-    local previous = RT.lastSeenDifficulty
-    RT.lastSeenDifficulty = current
-    RT.lastSeenEffectiveDifficulty = effective
+  local previous = RT.lastSeenDifficulty
+  RT.lastSeenDifficulty = current
+  RT.lastSeenEffectiveDifficulty = effective
 
-    if previous ~= nil and current ~= nil and previous ~= current then
-      Log("difficulty", "change seen ", Core.difficultyLabel(previous), " -> ", Core.difficultyLabel(current))
-    end
-
-    RT.RefreshBoardGraft()
+  if previous ~= nil and current ~= nil and previous ~= current then
+    Log("difficulty", "change seen ", Core.difficultyLabel(previous), " -> ", Core.difficultyLabel(current))
   end
 
-  if collectionsShown then
-    RT.RefreshCollections()
-  end
+  RT.RefreshBoardGraft()
 
   return delay
 end
@@ -162,11 +153,9 @@ end
 function RT.FormatDifficultyStatus()
   local current = RT.GetCurrentDifficulty()
 
-  if not current then
-    return ""
-  end
+  if not current then return end
 
-  local text = string.format(L.DIFFICULTY_STATUS_SUFFIX, Core.difficultyLabel(current))
+  local text = Core.difficultyLabel(current)
   local effective = RT.GetEffectiveDifficulty()
   local wanted = RT.GetActiveSelectionDifficulty()
 
@@ -176,6 +165,8 @@ function RT.FormatDifficultyStatus()
 
   if wanted and wanted ~= current then
     text = text .. string.format(L.DIFFICULTY_STATUS_WANTED_SUFFIX, Core.difficultyLabel(wanted))
+
+    if not RT.CanApplyDifficulty(wanted) then text = text .. "\n" .. L.DIFFICULTY_NEED_REST end
   end
 
   return text

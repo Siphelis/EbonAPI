@@ -238,7 +238,7 @@ local function BuildPieces(root, built, surface, bottom)
             Raise()
         end
     end)
-    built.want = function() driver:Show() end
+    built.want, built.raise = function() driver:Show() end, Raise
     chrome.onLayout = function()
         FitView()
         Raise()
@@ -424,6 +424,9 @@ Subscribe = function()
     NS.Dense.State.Subscribe(OnTreeChanged)
     NS.api:On(EVENT_DRESSED, OnDressed)
     NS.api:On(EVENT_UNDRESSED, OnUndressed)
+    NS.api:On("WINDOW_STACKED", function(_, window)
+        if window == EbonAPI.DressTree.journalFrame() and ui and ui.root:IsVisible() then Guard(ui.raise) end
+    end)
     for i = 1, #EVENTS do
         NS.api:On(EVENTS[i], function() Guard(Balances) end)
     end

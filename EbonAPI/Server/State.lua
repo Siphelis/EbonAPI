@@ -944,6 +944,8 @@ local CALLBOARD_CATEGORIES = {
   { id = 4, name = "Profession", icon = "Interface\\Icons\\INV_Misc_Gear_01" },
   { id = 6, name = "Other", icon = "Interface\\Icons\\INV_Misc_Note_01" },
   { id = 7, name = "Torment", icon = "Interface\\Icons\\Spell_Shadow_SoulLeech_3" },
+  { id = 8, name = "Frostveil", icon = "Interface\\Icons\\INV_Misc_Gift_01" },
+  { id = 9, name = "Special Event", icon = "Interface\\Icons\\INV_Misc_Gift_02" },
 }
 State.CALLBOARD_STATE = { AVAILABLE = 0, ACCEPTED = 1, COMPLETE = 2, EXHAUSTED = 3 }
 State.CALLBOARD_CADENCE = { DAILY = 0, WEEKLY = 1, ONCE = 2 }
@@ -1180,6 +1182,7 @@ local function copyCategories(source)
         id = id,
         name = type(entry.name) == "string" and entry.name or "",
         icon = type(entry.icon) == "string" and entry.icon or nil,
+        hideEmpty = entry.hideEmpty and true or nil,
       }
     end
   end

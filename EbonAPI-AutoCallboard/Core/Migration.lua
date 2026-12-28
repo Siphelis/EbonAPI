@@ -42,7 +42,7 @@ function RT.EnsureCharacterState(key)
   local entry = state.characterState[key]
 
   if type(entry) ~= "table" then
-    entry = { desiredQuests = {}, activeSelectionId = nil, openGroupId = nil }
+    entry = { desiredQuests = {}, activeSelectionId = nil }
     state.characterState[key] = entry
   end
 
@@ -107,19 +107,6 @@ function RT.GetConsumedQuests()
   return entry and entry.consumedQuests or {}
 end
 
-function RT.GetOpenGroupId()
-  local entry = RT.EnsureCharacterState()
-  return entry and entry.openGroupId or nil
-end
-
-function RT.SetOpenGroupId(id)
-  local entry = RT.EnsureCharacterState()
-
-  if entry then
-    entry.openGroupId = id
-  end
-end
-
 local function MarkMigrated(key)
   if type(state.migratedCharacters) ~= "table" then
     state.migratedCharacters = {}
@@ -128,8 +115,8 @@ local function MarkMigrated(key)
   state.migratedCharacters[key] = true
 end
 
-local function FinishMigration(key, characterProfile, idMap, groupId)
-  state.characterState[key] = Core.buildMigratedCharacterState(characterProfile, idMap, groupId)
+local function FinishMigration(key, characterProfile, idMap)
+  state.characterState[key] = Core.buildMigratedCharacterState(characterProfile, idMap)
   MarkMigrated(key)
   RT.ApplyCharacterState()
   RT.RefreshBoardGraft()
@@ -141,7 +128,7 @@ local function ImportIntoList(key, characterProfile)
 
   RT.SaveAccountProfile(nextProfile)
   state.accountListSeeded = true
-  FinishMigration(key, characterProfile, idMap, nil)
+  FinishMigration(key, characterProfile, idMap)
   Log("migration", "imported ", Core.characterSelectionCount(characterProfile), " collection(s) from ", key, " into the list")
 end
 
@@ -157,14 +144,14 @@ local function ImportIntoNewGroup(key, characterProfile)
       nextProfile, characterProfile.savedSelections, group.id)
 
   RT.SaveAccountProfile(withSelections)
-  FinishMigration(key, characterProfile, idMap, group.id)
+  FinishMigration(key, characterProfile, idMap)
   Log("migration", "imported ", Core.characterSelectionCount(characterProfile), " collection(s) from ", key, " into group ", group.name)
 
   return true
 end
 
 local function DiscardCharacterSelections(key, characterProfile)
-  state.characterState[key] = { desiredQuests = {}, activeSelectionId = nil, openGroupId = nil }
+  state.characterState[key] = { desiredQuests = {}, activeSelectionId = nil }
   MarkMigrated(key)
   RT.ApplyCharacterState()
   RT.RefreshBoardGraft()
@@ -187,7 +174,6 @@ local function DescribeGroupContents(profile, groupId)
   return joined
 end
 
-RT.DescribeGroupContents = DescribeGroupContents
 
 local PromptGroupsFull
 

@@ -2,7 +2,9 @@ local Core = AutoCallboardCore or {}
 AutoCallboardCore = Core
 local L = AutoCallboardLocale
 
-local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
+local Lib = EbonAPI.Lib
+
+local type, tonumber, tostring, pairs, ipairs = type, tonumber, tostring, pairs, ipairs
 local string, table, math = string, table, math
 
 local trim = Core.trim
@@ -121,7 +123,7 @@ function Core.sanitizeDifficulty(value)
   return nil
 end
 
-function Core.difficultyLabel(tier)
+function Core.difficultyLabel(tier, form)
   tier = Core.sanitizeDifficulty(tier)
 
   if not tier then
@@ -132,12 +134,38 @@ function Core.difficultyLabel(tier)
     return L.DIFFICULTY_NORMAL
   end
 
-  return string.format(L.DIFFICULTY_TORMENT, EbonAPI.Numerals.tier(tier - Core.MIN_DIFFICULTY))
+  return string.format(form or L.DIFFICULTY_TORMENT, EbonAPI.Numerals.tier(tier - Core.MIN_DIFFICULTY))
 end
 
 Core.MAX_SAVED_SELECTIONS = 50
 Core.MAX_GROUPS = 10
 Core.MAX_SELECTION_NAME_LENGTH = 40
+
+function Core.copyFilter(filter)
+  return { text = filter.text or "", types = Lib.copyDeep(filter.types or {}), crafts = Lib.copyDeep(filter.crafts or {}), gain = filter.gain }
+end
+
+function Core.copyPlan(plan)
+  local source = type(plan) == "table" and plan or {}
+  local copy = {
+    loops = Core.copyDesiredMap(source.loops),
+    order = {},
+    route = tonumber(source.route),
+    filters = {},
+    fills = type(source.fills) == "table" and Lib.copyDeep(source.fills) or nil,
+    skips = type(source.skips) == "table" and Lib.copyDeep(source.skips) or {},
+  }
+
+  for i, place in ipairs(source.order or {}) do
+    copy.order[i] = tonumber(place)
+  end
+
+  for i, filter in ipairs(source.filters or {}) do
+    copy.filters[i] = Core.copyFilter(filter)
+  end
+
+  return copy
+end
 
 function Core.copySelection(selection)
   if type(selection) ~= "table" then
@@ -154,6 +182,7 @@ function Core.copySelection(selection)
     difficulty = Core.sanitizeDifficulty(selection.difficulty),
     groupId = tonumber(selection.groupId),
     desiredQuests = Core.copyDesiredMap(selection.desiredQuests),
+    plan = Core.copyPlan(selection.plan),
   }
 end
 
@@ -511,8 +540,9 @@ function Core.copyCharacterState(entry)
   return {
     desiredQuests = Core.copyDesiredMap(source.desiredQuests),
     consumedQuests = Core.copyDesiredMap(source.consumedQuests),
+    loose = source.loose and Core.copyDesiredMap(source.loose),
+    plan = Core.copyPlan(source.plan),
     activeSelectionId = tonumber(source.activeSelectionId),
-    openGroupId = tonumber(source.openGroupId),
     openRouteCategory = tonumber(source.openRouteCategory),
     openLibraryCategory = tonumber(source.openLibraryCategory),
     echoBar = Core.copyEchoBar(source.echoBar),
@@ -576,51 +606,26 @@ Core.renameGroup = Selections.renameGroup
 Core.groupSelectionNames = Selections.groupItemNames
 Core.deleteGroup = Selections.deleteGroup
 
-function Core.createSelection(profile, desiredQuests, name, groupId)
-  return Selections.create(profile, name, groupId, { desiredQuests = Core.copyDesiredMap(desiredQuests) })
+function Core.createSelection(profile, desiredQuests, name, groupId, plan)
+  return Selections.create(profile, name, groupId, {
+    desiredQuests = Core.copyDesiredMap(desiredQuests),
+    plan = Core.copyPlan(plan),
+  })
 end
 
 function Core.setSelectionDifficulty(profile, id, tier)
   return Selections.update(profile, id, { difficulty = Core.sanitizeDifficulty(tier) or Core.CLEARED })
 end
 
-function Core.updateSelectionContent(profile, id, desiredQuests)
-  return Selections.update(profile, id, { desiredQuests = Core.copyDesiredMap(desiredQuests) })
+function Core.restoreSelection(profile, id, before)
+  return Selections.update(profile, id, {
+    desiredQuests = Core.copyDesiredMap(before.desiredQuests),
+    plan = Core.copyPlan(before.plan),
+    difficulty = before.difficulty or Core.CLEARED,
+  })
 end
 
-function Core.selectionHasQuest(selection, key)
-  if type(selection) ~= "table" or type(key) ~= "string" or key == "" then
-    return false
-  end
-
-  return type(selection.desiredQuests) == "table" and selection.desiredQuests[key] == true
-end
-
-function Core.sameDesiredMap(a, b)
-  a, b = type(a) == "table" and a or {}, type(b) == "table" and b or {}
-
-  for key, value in pairs(a) do
-    if value == true and b[key] ~= true then
-      return false
-    end
-  end
-
-  for key, value in pairs(b) do
-    if value == true and a[key] ~= true then
-      return false
-    end
-  end
-
-  return true
-end
-
-function Core.setQuestInSelection(profile, id, key, wanted)
-  if type(key) ~= "string" or key == "" then
-    Core.reportProblem("SELECTION.QUEST_KEY_INVALID", { key = tostring(key) })
-
-    return profile, false
-  end
-
+function Core.setQuestsInSelection(profile, id, keys, wanted)
   local selection = Core.findSelection(profile, id)
 
   if not selection then
@@ -629,10 +634,8 @@ function Core.setQuestInSelection(profile, id, key, wanted)
 
   local desired = Core.copyDesiredMap(selection.desiredQuests)
 
-  if wanted then
-    desired[key] = true
-  else
-    desired[key] = nil
+  for _, key in ipairs(keys) do
+    desired[key] = wanted and true or nil
   end
 
   return Selections.update(profile, id, { desiredQuests = desired })
@@ -672,7 +675,7 @@ function Core.importSelections(profile, selections, groupId)
   return nextProfile, idMap
 end
 
-function Core.buildMigratedCharacterState(characterProfile, idMap, groupId)
+function Core.buildMigratedCharacterState(characterProfile, idMap)
   local source = type(characterProfile) == "table" and characterProfile or {}
   local activeId = source.activeSelectionId
 
@@ -685,7 +688,6 @@ function Core.buildMigratedCharacterState(characterProfile, idMap, groupId)
   return {
     desiredQuests = Core.copyDesiredMap(source.desiredQuests),
     activeSelectionId = tonumber(activeId),
-    openGroupId = tonumber(groupId),
   }
 end
 

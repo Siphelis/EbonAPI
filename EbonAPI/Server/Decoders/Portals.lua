@@ -1,7 +1,7 @@
-local Decoders = EbonAPI.Decoders
+local Decoders, Bus = EbonAPI.Decoders, EbonAPI.Bus
 
 local type, tonumber, pairs, ipairs = type, tonumber, pairs, ipairs
-local match, gmatch = string.match, string.gmatch
+local find, match, gmatch = string.find, string.match, string.gmatch
 local sort = table.sort
 
 local Portals = {}
@@ -10,6 +10,18 @@ EbonAPI.Portals = Portals
 local mapId, openSet, closedUntil = nil, nil, {}
 local cache, cacheData, cacheUntil = nil, nil, nil
 local index, indexData = nil, nil
+local isOpen = {}
+
+local REACH, REACH_AFTER = 100, 40
+local SETTLE = 5
+local LONGEST, LONGEST_AFTER = 300, 30
+local CLICK = 1
+local ANSWER = 1
+local OWNER = "EbonAPI.Portals"
+local SETTLED, WATCH, OVER, PASSED = "EbonAPI:portal.settled", "EbonAPI:portal.watch", "EbonAPI:portal.over", "EbonAPI:portal.passed"
+local inside, fought, lastLeft
+local endsAt, hovered, listening
+local pressedAt, quiet, purse
 
 local function portalData()
   local pe = _G.ProjectEbonhold
@@ -76,6 +88,10 @@ local function build()
     sort(list, byId)
   end
 
+  isOpen = {}
+
+  for _, entry in ipairs(list) do isOpen[entry.id] = true end
+
   cache, cacheUntil = list, nextExpiry
 end
 
@@ -89,9 +105,184 @@ function Portals.Open()
   return cache, mapId
 end
 
+function Portals.Spot(id)
+  local data = portalData()
+
+  return data and indexOf(data)[id]
+end
+
+local revealed = {
+  __index = function(_, id)
+    return Portals.Open() and isOpen[id]
+  end,
+}
+
+function Portals.Reveal(shown)
+  local db = _G.ProjectEbonholdDB or {}
+  local who = GetRealmName() .. "-" .. UnitName("player")
+
+  _G.ProjectEbonholdDB = db
+  db.portalsFound = db.portalsFound or {}
+  db.portalsFound[who] = setmetatable(db.portalsFound[who] or {}, shown and revealed or nil)
+end
+
 local function touch()
   cache = nil
   EbonAPI:Emit("SERVER_PORTALS")
+end
+
+local function away()
+  local north, west = EbonAPI.Ebonhold.PlayerSpot()
+
+  if not north then return nil end
+
+  local dn, dw = north - inside.x, west - inside.y
+  local reach = endsAt and GetTime() >= endsAt and REACH_AFTER or REACH
+
+  return dn * dn + dw * dw > reach * reach
+end
+
+local function forgetClick()
+  Bus.untick(PASSED)
+end
+
+local function onError(text)
+  if text == ERR_USE_TOO_FAR or text == ERR_TOO_FAR_TO_INTERACT then forgetClick() end
+end
+
+local function onHover()
+  hovered = UnitName("mouseover") or hovered
+end
+
+local onCountdown
+
+local function leave()
+  local id, survivor = inside.id, fought
+
+  inside, fought, endsAt, hovered, lastLeft = nil, nil, nil, nil, id
+  Bus.untick(WATCH)
+  Bus.untick(SETTLED)
+  Bus.untick(OVER)
+  Bus.untick(PASSED)
+  Bus.off("PLAYER_DEAD", leave, OWNER)
+  Bus.off("LOOT_OPENED", forgetClick, OWNER)
+  Bus.off("UI_ERROR_MESSAGE", onError, OWNER)
+  Bus.off("UPDATE_MOUSEOVER_UNIT", onHover, OWNER)
+  Bus.off("CHAT_MSG_RAID_BOSS_EMOTE", onCountdown, OWNER)
+  EbonAPI:Emit("SERVER_PORTAL_LEFT", id, survivor)
+end
+
+function onCountdown(text)
+  local left = tonumber(match(text, "%d+"))
+
+  if left and left < LONGEST then
+    endsAt = GetTime() + left
+    Bus.after(OVER, left + LONGEST_AFTER, leave, OWNER)
+  end
+end
+
+local function watchDistance()
+  if away() then leave() end
+end
+
+local function settle()
+  fought = fought or UnitAffectingCombat("player")
+
+  if fought then
+    Bus.tick(WATCH, 1, watchDistance, OWNER)
+  else
+    leave()
+  end
+end
+
+local function wealth()
+  local orbs = EbonAPI.State.GetOrbs()
+
+  return (EbonAPI.State.RunAshes() or 0) + (orbs and orbs.charges or 0)
+end
+
+local function pass()
+  if wealth() > purse then return end
+
+  if GossipFrame:IsShown() or UnitCastingInfo("player") or UnitChannelInfo("player") then
+    quiet = false
+  elseif quiet then
+    leave()
+    return
+  else
+    quiet = true
+  end
+
+  Bus.after(PASSED, ANSWER, pass, OWNER)
+end
+
+local function onDoor()
+  if not GameTooltip:IsShown() then return false end
+
+  if UnitExists("mouseover") then
+    return not (UnitIsDead("mouseover") or UnitPlayerControlled("mouseover") or UnitCanAttack("player", "mouseover"))
+  end
+
+  local title = GameTooltipTextLeft1:GetText()
+
+  return title and not (hovered and find(title, hovered, 1, true))
+end
+
+local function isOver()
+  if endsAt then return GetTime() >= endsAt end
+
+  return not UnitAffectingCombat("player")
+end
+
+local function listen()
+  listening = true
+
+  WorldFrame:HookScript("OnMouseDown", function(_, button)
+    if button == "RightButton" then pressedAt = inside and onDoor() and GetTime() end
+  end)
+
+  WorldFrame:HookScript("OnMouseUp", function(_, button)
+    if button ~= "RightButton" or not inside or not pressedAt then return end
+
+    if GetTime() - pressedAt <= CLICK and isOver() then
+      quiet, purse = true, wealth()
+      Bus.after(PASSED, ANSWER, pass, OWNER)
+    end
+  end)
+end
+
+local function enter(id, mine)
+  if inside then
+    fought = fought or (mine and id == inside.id)
+    return
+  end
+
+  local portal = id ~= lastLeft and Portals.Spot(id)
+
+  if not portal then return end
+
+  inside, fought = portal, mine
+
+  if not mine and away() ~= false then
+    inside = nil
+    return
+  end
+
+  Bus.on("PLAYER_DEAD", leave, OWNER)
+  Bus.on("LOOT_OPENED", forgetClick, OWNER)
+  Bus.on("UI_ERROR_MESSAGE", onError, OWNER)
+  Bus.on("UPDATE_MOUSEOVER_UNIT", onHover, OWNER)
+  Bus.on("CHAT_MSG_RAID_BOSS_EMOTE", onCountdown, OWNER)
+  Bus.after(SETTLED, SETTLE, settle, OWNER)
+  Bus.after(OVER, LONGEST, leave, OWNER)
+
+  if not listening then listen() end
+
+  EbonAPI:Emit("SERVER_PORTAL_ENTERED", id)
+end
+
+function Portals.Inside()
+  return inside and inside.id
 end
 
 local function parseEntries(text)
@@ -148,6 +339,7 @@ local function applyList(value)
   mapId = value.map
   closedUntil = {}
   openSet = value.open
+  lastLeft = nil
 
   if not openSet then
     local now = GetTime()
@@ -158,6 +350,8 @@ local function applyList(value)
   end
 
   touch()
+
+  if inside and inside.map ~= mapId then leave() end
 end
 
 local function applyState(value)
@@ -168,10 +362,15 @@ local function applyState(value)
   for _, pair in ipairs(value.entries) do
     local id, secs = pair[1], pair[2]
     local shut = secs > 0
+    local waiting = Portals.Open() and isOpen[id]
 
     closedUntil[id] = shut and (now + secs) or nil
 
     if openSet then openSet[id] = (not shut) or nil end
+
+    if not shut and id == lastLeft then lastLeft = nil end
+
+    if shut and waiting then enter(id, false) end
   end
 
   touch()
@@ -200,6 +399,7 @@ local function applyUsed(value)
     cache = nil
   end
 
+  enter(value.id, true)
   EbonAPI:Emit("SERVER_PORTAL_USED", value.id)
 
   if own then

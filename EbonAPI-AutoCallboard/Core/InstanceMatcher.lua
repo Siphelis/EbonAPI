@@ -147,14 +147,14 @@ function Core.wantedContracts(quests, desired, currentInstanceTarget, excluded, 
   return wanted, unpaid
 end
 
-function Core.pickContract(wanted, inJournal, finished, busy)
+function Core.pickContract(wanted, inJournal, waits, busy)
   local held
 
   for i = 1, #(wanted) do
     local quest = wanted[i]
 
     if not inJournal(quest) then
-      if not finished[Core.questKey(quest)] then
+      if not waits(quest) then
         return quest, false
       end
 

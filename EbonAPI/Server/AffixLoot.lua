@@ -7,7 +7,7 @@ local Affixes, Ebonhold, CS, SS = EbonAPI.Affixes, EbonAPI.Ebonhold, EbonAPI.CS,
 local PerfData, Problems, ClientData = EbonAPI.PerfData, EbonAPI.Problems, EbonAPI.ClientData
 
 local type, pairs, tonumber, wipe = type, pairs, tonumber, wipe
-local sub, len, lower, upper, find, match, gmatch, gsub, format = string.sub, string.len, string.lower, string.upper, string.find, string.match, string.gmatch, string.gsub, string.format
+local sub, len, lower, find, match, gmatch, gsub, format = string.sub, string.len, string.lower, string.find, string.match, string.gmatch, string.gsub, string.format
 local concat, sort = table.concat, table.sort
 local floor, min = math.floor, math.min
 local band = bit.band
@@ -623,11 +623,6 @@ local function onChat(msg)
   if base then record(idOf(name), base) end
 end
 
-local function npcOf(guid)
-  local high = type(guid) == "string" and upper(sub(guid, 3, 5))
-  if high == "F13" or high == "F15" then return tonumber(sub(guid, 7, 12), 16) end
-end
-
 local function prune(now)
   killCount = 0
   for npc, at in pairs(kills) do
@@ -641,7 +636,7 @@ end
 
 local function onCombat(_, event, _, _, flags, guid, name)
   if event ~= "PARTY_KILL" or not flags or band(flags, GROUP) == 0 then return end
-  local npc = npcOf(guid)
+  local npc = ClientData.CreatureOf(guid)
   if not npc then return end
   local now = GetTime()
   if not kills[npc] then
@@ -801,14 +796,7 @@ end
 function AffixLoot.Point(r, shown, continent)
   if r.zone == shown then return r.zx, r.zy end
   if not continent then return nil end
-  local north, west, world = Ebonhold.WorldPoint(r.zone, r.zx, r.zy)
-  local all = world and Ebonhold.Service("WorldMapBounds")
-  local outer = all and all[shown]
-  if not outer or world ~= outer[5] then return nil end
-  local x = (west - outer[1]) / (outer[2] - outer[1])
-  local y = (north - outer[3]) / (outer[4] - outer[3])
-  if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
-  return x, y
+  return Ebonhold.MapPoint(shown, Ebonhold.WorldPoint(r.zone, r.zx, r.zy))
 end
 
 do

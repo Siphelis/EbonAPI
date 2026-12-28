@@ -15,8 +15,6 @@ local INDENT = 12
 local WINDOW_NAME = "AutoCallboardRouteWindow"
 
 local COMPACT_WIDTH = 240
-local COMPACT_STRATA = "FULLSCREEN_DIALOG"
-local FULL_STRATA = "HIGH"
 local ICON_RECORD = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Record]]
 local ICON_PLAY = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Play]]
 local ICON_SKIP = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Skip]]
@@ -672,7 +670,6 @@ local function RefreshCompact()
   Toggle(routeWindow.recordButton, false)
 
   Skin.SizeWindow(routeWindow, COMPACT_WIDTH, row:GetHeight())
-  routeWindow:SetFrameStrata(COMPACT_STRATA)
 end
 
 function RT.RefreshRouteWindow()
@@ -691,7 +688,6 @@ function RT.RefreshRouteWindow()
     return
   end
 
-  routeWindow:SetFrameStrata(FULL_STRATA)
   Toggle(routeWindow.playButton, true)
   Toggle(routeWindow.skipButton, true)
   Toggle(routeWindow.loopButton, true)
@@ -887,10 +883,6 @@ function RT.ToggleRouteWindow()
   end
 
   RT.ShowRouteWindow()
-
-  if routeWindow.Raise then
-    routeWindow:Raise()
-  end
 end
 
 function RT.ShowRouteWindow()

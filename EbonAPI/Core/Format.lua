@@ -147,6 +147,8 @@ function Format.duration(seconds)
 
   local h, m, s = L.UNIT_HOUR_SHORT or "h", L.UNIT_MIN_SHORT or "m", L.UNIT_SEC_SHORT or "s"
 
+  if hours >= 24 then return floor(hours / 24) .. (L.UNIT_DAY_SHORT or "d") .. " " .. hours % 24 .. h end
+
   if hours > 0 then return hours .. h .. " " .. minutes .. m end
 
   if minutes > 0 then return minutes .. m .. " " .. rest .. s end
