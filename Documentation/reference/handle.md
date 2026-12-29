@@ -307,7 +307,7 @@ Calls that belong to no addon. They are made on `EbonAPI` itself.
 
 | Function | Returns | Raises when |
 | --- | --- | --- |
-| `EbonAPI:GetVersion()` | `"3.1.0", 3, 1, 0`: the text, then major, minor, patch | never |
+| `EbonAPI:GetVersion()` | `"x.y.z", x, y, z`: the version as text, then its major, minor and patch numbers | never |
 | `EbonAPI:IsReady()` | `true` after `READY` | never |
 | `EbonAPI:AddonNames()` | sorted list of the connected addon names | never |
 | `EbonAPI:Modules()` | the installed modules (`## X-EbonAPI-Module: 1`), sorted by name, each `{ name, title, version, enabled, loaded, reason }`. See [Modules](../guides/modules.md) | never |
@@ -334,4 +334,4 @@ Calls that belong to no addon. They are made on `EbonAPI` itself.
 | `EbonAPI:TreeDress()` | the state of the skill tree's dress | never |
 | `EbonAPI:BoardRowInset(row, inset)`, `EbonAPI:BoardHeaderInset(header, inset)`, `EbonAPI:BoardHeaderTone(header, r, g, b)` | like `api:BoardRowInset`, `api:BoardHeaderInset` and `api:BoardHeaderTone` | never |
 
-Constants: `EbonAPI.version` (the `## Version` line of `EbonAPI.toc`, such as `"3.1.0"`), `EbonAPI.MAJOR`, `EbonAPI.MINOR`, `EbonAPI.PATCH`, `EbonAPI.NAME_MAX` (32).
+Constants: `EbonAPI.version` (the version as text, from the `## Version` line of `EbonAPI.toc`), `EbonAPI.MAJOR`, `EbonAPI.MINOR`, `EbonAPI.PATCH`, `EbonAPI.NAME_MAX` (32).

@@ -282,7 +282,7 @@ EbonAPI never asks for the board. Ask, accept and claim through ProjectEbonhold'
 
 ## Reading the state at any time
 
-`api:State()` returns the state module. Every `Get` function and `State.RunAshes()` return `nil` while nothing has been received, except `State.GetMultiplier()`. `State.GetRun()` and `State.GetIntensity()` fall back to what ProjectEbonhold publishes.
+`api:State()` returns the state module. Every `Get` function and `State.RunAshes()` return `nil` while nothing has been received, except `State.GetMultiplier()`. `State.GetRun()` falls back to what ProjectEbonhold publishes.
 
 | Function | Returns |
 | --- | --- |
@@ -305,8 +305,7 @@ EbonAPI never asks for the board. Ask, accept and claim through ProjectEbonhold'
 | `State.parseCallboard(body, now)` | the board a body of opcode 1240 holds, with `receivedAt = now` (`0` when absent); `nil` for an empty body; `nil, problem` for a board EbonAPI does not recognize. It changes no state and fires nothing |
 | `State.parseCallboardResult(body)` | the result a body of opcode 1241 holds, or `nil` when it is not an answer EbonAPI recognizes. It changes no state and fires nothing |
 | `State.HasServer()` | `true` once ProjectEbonhold is present or a message was received |
-| `State.snapshot(name)` | a deep copy of `"run"`, `"intensity"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`, `nil` for anything else (the board is not in it) |
-| `State.GetIntensity()` | obsolete: the intensity ProjectEbonhold publishes, or `nil` |
+| `State.snapshot(name)` | a deep copy of `"run"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`, `nil` for anything else (the board is not in it) |
 | `State.WatchEchoes()`, `State.GetOffer()`, `State.GetOwned()`, `State.GetLocked()`, `State.GetPending()`, `State.GetOrbs()`, `State.GetCatalog()` | the echo state, see [Echo state](echo-state.md) |
 
 `State.GetCallboard()` returns the table the state holds, like `State.GetBuilds()`: read it, do not change it.

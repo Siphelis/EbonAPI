@@ -64,8 +64,7 @@ Also returned by `api:State()`. Guide: [Server](../guides/server.md).
 | `State.GetActiveWishlist()` | `{ slot, name, echoes }` when the active build is a wishlist, each echo `{ spellId, stacks, avoid }` (`avoid` is `true` for a locked entry); `nil` otherwise |
 | `State.GetAutoAcceptLoadoutEchoes()` | `true` or `false` as ProjectEbonhold's option says, `nil` without the option service |
 | `State.HasServer()` | `true` once ProjectEbonhold is present or a message was received |
-| `State.snapshot(name)` | a deep copy of `"run"`, `"intensity"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |
-| `State.GetIntensity()` | obsolete: the last intensity message, else the intensity ProjectEbonhold publishes, else `nil`; the current server sends none |
+| `State.snapshot(name)` | a deep copy of `"run"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |
 | `State.RUN_FIELDS` | the list of the 21 run field names, in the order the server sends them; a message needs at least `State.RUN_FIELDS_REQUIRED` (14) of them |
 | `State.MAX_ASH` | the largest ash amount the server can send, as a string: `"18446744073709551615"` |
 | `State.CALLBOARD_STATE` | the states of a contract, as ProjectEbonhold names them: `{ AVAILABLE = 0, ACCEPTED = 1, COMPLETE = 2, EXHAUSTED = 3 }` |
@@ -88,7 +87,7 @@ New in the next version (see [Changes](changes.md)): `Ebonhold.Callboard()` and 
 
 The skin's dress of that window has no table an addon uses: `EbonAPI.Dress` is internal. Ask `EbonAPI:BoardDress()`, `EbonAPI:BoardRowInset(row, inset)` and `EbonAPI:BoardHeaderInset(header, inset)`, or the same methods on the handle, listed in [Handle: Skins](handle.md#skins); a tab of your own on the board is `api:BoardTab(fields)`, on the handle only.
 
-`Objectives()` and `ObjectivesUI()` are obsolete and return `nil` when ProjectEbonhold has no Objectives Board. `PublishedIntensity()` returns the intensity table the client publishes, or `nil`.
+`Objectives()` and `ObjectivesUI()` are obsolete and return `nil` when ProjectEbonhold has no Objectives Board.
 
 ## `EbonAPI.Profile`
 
