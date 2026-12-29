@@ -3,14 +3,14 @@ local Skin = AutoCallboardSkin
 local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 
-local Bricks, Ebonhold, Format, Lib, Palette = EbonAPI.Bricks, EbonAPI.Ebonhold, EbonAPI.Format, EbonAPI.Lib, EbonAPI.Palette
+local Bricks, Ebonhold, Format, Lib, Palette, State = EbonAPI.Bricks, EbonAPI.Ebonhold, EbonAPI.Format, EbonAPI.Lib, EbonAPI.Palette, EbonAPI.State
 local fold = EbonAPI.SavesData.fold
 local P = RT.BoardPanel
 local S = P.state
-local STATE = Core.STATE
+local STATE, CATEGORY = Core.STATE, Core.CATEGORY
 
 local ipairs, pairs, next, tonumber, concat, sort = ipairs, pairs, next, tonumber, table.concat, table.sort
-local format, max = string.format, math.max
+local format, max, min = string.format, math.max, math.min
 
 local WIDE, HIGH = P.WIDE, P.HIGH
 local BAR = 36
@@ -18,6 +18,10 @@ local SIDE = 326
 local DECOR = 150
 local FOOT = 40
 local HEAD = 62
+local FOLD = 26
+local WING = 36
+local LAP = 16
+local ARROW = [[Interface\Buttons\UI-SpellbookIcon-]]
 local FIELD = Bricks.value("widgets.input.field")
 local ABOVE = Bricks.value("widgets.input.top")
 
@@ -30,7 +34,7 @@ function P.Break(err)
   P.broken = true
   Lib.report(err)
 
-  for _, id in ipairs({ "mapZoom", "boardDrag", "boardCard", "boardOffers", "boardShine" }) do RT.api:Untick(id) end
+  for _, id in ipairs({ "mapZoom", "boardDrag", "boardCard", "boardCraft", "boardOffers", "boardShine" }) do RT.api:Untick(id) end
 
   P.LeaveCompact()
 
@@ -102,6 +106,11 @@ function P.Leave()
   P.Refresh()
 end
 
+function P.SetTab(tab)
+  P.Turn(tab)
+  P.Refresh()
+end
+
 function P.SetContinent(index)
   S.continent = index
   P.Refresh()
@@ -119,6 +128,7 @@ local function frameOn(steps)
 
   if not first then return end
 
+  P.Follow(first.cards[1])
   S.continent = P.ContinentOf(first.area) or S.continent
 
   for _, step in ipairs(steps) do
@@ -212,7 +222,8 @@ local function byName(a, b)
 end
 
 local function sorter()
-  local gain, here = S.filter.gain, S.near and RT.PlayerWorldPoint()
+  local gain, near = P.now.filter.gain, P.now.filter.near
+  local here = near and RT.PlayerWorldPoint()
 
   if gain then
     return function(a, b)
@@ -224,7 +235,7 @@ local function sorter()
     end
   end
 
-  if not S.near then return byName end
+  if not near then return byName end
 
   local far = {}
 
@@ -247,32 +258,43 @@ end
 
 local function gather()
   local content, inside = RT.Content()
-  local takes = RT.Matcher(S.filter)
-  local kinds = RT.Matcher({ text = S.filter.text, types = {}, crafts = S.filter.crafts, gain = S.filter.gain })
-  local sides = { RT.PostedCards(), RT.AbsentCards() }
+  local filter = P.Filter()
+  local takes, finds = RT.Matcher(filter), RT.Matcher({ text = filter.text, types = {}, gain = filter.gain })
   local now = {
-    list = content, inside = inside, steps = RT.Steps(content), loops = RT.Plan().loops, all = sides[S.out and 2 or 1],
-    shown = {}, counts = {}, sides = {},
+    filter = filter, list = content, inside = inside, steps = RT.Steps(content), route = {}, loops = RT.Plan().loops, all = {}, shown = {}, tabs = {},
   }
 
-  for i, side in ipairs(sides) do
-    local count = 0
-
-    for _, card in ipairs(side) do
-      if takes(card) then
-        count = count + 1
-
-        if side == now.all then now.shown[count] = card end
-      end
-
-      if side == now.all and (S.out or card.state == STATE.AVAILABLE) and here(card) and kinds(card) then
-        now.counts[card.kind] = (now.counts[card.kind] or 0) + 1
-      end
-    end
-
-    now.sides[i] = count
+  local function isHere(card)
+    return (card.state == nil) == (S.tab == P.OUT) and (not filter.category or card.category == filter.category)
   end
 
+  local function add(tab, card)
+    local each = now.tabs[tab] or { count = 0, claim = 0, found = 0 }
+
+    now.tabs[tab] = each
+    each.count = each.count + 1
+
+    if card.state == STATE.COMPLETE then each.claim = each.claim + 1 end
+
+    if filter.text ~= "" and finds(card) then each.found = each.found + 1 end
+
+    if isHere(card) then
+      now.all[#now.all + 1] = card
+      now.placed = now.placed or card.area ~= nil
+
+      if takes(card) then now.shown[#now.shown + 1] = card end
+    end
+  end
+
+  for _, card in ipairs(RT.PostedCards()) do add(card.category, card) end
+
+  for _, card in ipairs(RT.AbsentCards()) do add(P.OUT, card) end
+
+  for _, step in ipairs(now.steps) do
+    if P.StateOf(step.cards, isHere) ~= "none" then now.route[#now.route + 1] = step end
+  end
+
+  now.mapped = S.view == "map" and now.placed
   P.now = now
 
   return now
@@ -291,12 +313,12 @@ end
 local function paintRoom()
   local rows, order, cards = P.List(room.sheet.viewWidth), sorter(), visible()
 
-  if S.out then
+  if S.tab == P.OUT then
     sort(cards, order)
     rows:Pairs("card", 38, cards)
   end
 
-  for cadence = 0, S.out and -1 or #L.CADENCE_NAMES do
+  for cadence = 0, S.tab == P.OUT and -1 or #L.CADENCE_NAMES do
     local group = {}
 
     for _, card in ipairs(cards) do
@@ -325,22 +347,9 @@ local function paintRoom()
 end
 
 local function filtered()
-  return next(S.filter.types) ~= nil or S.filter.text ~= "" or S.filter.gain ~= nil or S.near == true
-end
+  local filter = P.now.filter
 
-local function crafts(cards)
-  local takes = RT.Matcher({ text = S.filter.text, types = S.filter.types, gain = S.filter.gain })
-  local counts, mine = {}, {}
-
-  for _, card in ipairs(P.now.all) do
-    if card.trade and here(card) and takes(card) and not RT.IsRendered(card) then counts[card.trade] = (counts[card.trade] or 0) + 1 end
-  end
-
-  for _, card in ipairs(cards) do
-    if card.trade then mine[#mine + 1] = card end
-  end
-
-  return next(counts) and { items = P.CraftItems(counts), cards = P.Free(mine) }
+  return filter.text ~= "" or next(filter.types) ~= nil or next(filter.crafts) ~= nil or filter.gain ~= nil or filter.near == true
 end
 
 local function paintList()
@@ -350,43 +359,31 @@ local function paintList()
   list:Place(WIDE - 12, HIGH - top - 4)
 
   local rows, order, cards = P.List(list.viewWidth), sorter(), visible()
-  local flat = S.filter.gain ~= nil or S.near
-  local choice, alone, lost = crafts(cards), next(S.filter.types) == 7 and next(S.filter.types, 7) == nil, nil
+  local flat, lost = P.now.filter.gain ~= nil or P.now.filter.near, nil
+  local groups = flat and {} or P.Groups(cards)
 
-  local function choose(on)
-    if choice and on then
-      rows:Add("crafts", 30, choice)
-      choice = nil
-    end
-  end
-
-  if filtered() and #cards > 1 and (flat or not S.area) and not (choice and alone) then
+  if (S.tab ~= CATEGORY.OPEN_WORLD or filtered()) and #cards > 1 and #groups ~= 1 and (flat or not S.area) then
     rows:Add("group", 27, { text = P.Count("BOARD_CONTRACTS", #cards), cards = P.Free(cards) })
   end
 
   if flat then
-    choose(S.filter.types[7])
     sort(cards, order)
     rows:Pairs("card", 38, cards, { flat = true })
-  else
-    for _, group in ipairs(P.Groups(cards)) do
-      if not group.area then lost = lost or rows.height end
+  end
 
-      choose(group.trade)
+  for _, group in ipairs(groups) do
+    if not group.area then lost = lost or rows.height end
 
-      sort(group.cards, order)
-      rows:Add("group", 27, { text = group.text, area = group.area, lfg = group.lfg, cards = P.Free(group.cards) })
-      rows:Pairs("card", 38, group.cards)
-    end
-
-    choose(true)
+    sort(group.cards, order)
+    rows:Add("group", 27, { text = group.text, area = group.area, lfg = group.lfg, cards = P.Free(group.cards) })
+    rows:Pairs("card", 38, group.cards)
   end
 
   if #cards == 0 then rows:Add("empty", 60, { text = L.BOARD_NOTHING }) end
 
   list:Fill(rows, rows.height)
 
-  local seen = concat({ S.area or 0, S.lfg or 0, P.FilterName(S.filter), S.near and 1 or 0, S.out and 1 or 0 }, "|")
+  local seen = concat({ S.tab, S.area or 0, S.lfg or 0, P.FilterName(P.now.filter), P.now.filter.near and 1 or 0 }, "|")
 
   if S.toLost or seen ~= list.seen then
     list:SetOffset(S.toLost and lost or 0)
@@ -395,7 +392,7 @@ local function paintList()
 end
 
 local function hint()
-  return S.lfg and L.BOARD_HINT_ROOM or S.area and L.BOARD_HINT_REGION or L.BOARD_HINT_WORLD
+  return P.now.mapped and not S.lfg and (not S.area or P.HasDoors()) and L.BOARD_HINT_WORLD or L.BOARD_HINT_ROOM
 end
 
 local function opened(steps)
@@ -505,25 +502,44 @@ local function paintSide(now)
   paintContent(now)
 end
 
-local function paintBar(now)
-  for _, button in ipairs(bar.filters) do button:Refresh() end
+local function ownItems(now)
+  if S.tab == P.OUT then return P.KindItems() end
 
-  for kind, button in ipairs(bar.kinds) do
-    local on = (now.counts[kind] or 0) > 0
+  if S.tab ~= CATEGORY.OPEN_WORLD and S.tab ~= CATEGORY.PROFESSION then return {} end
 
-    button:SetAlpha(on and 1 or 0.45)
+  local counts, takes = {}, RT.Matcher({ text = S.filter.text, types = {}, gain = S.filter.gain })
+
+  for _, card in ipairs(now.all) do
+    local key = card.trade or card.kind
+
+    if here(card) and takes(card) and not RT.IsRendered(card) then counts[key] = (counts[key] or 0) + 1 end
   end
 
+  return (S.tab == CATEGORY.OPEN_WORLD and P.AimItems or P.CraftItems)(counts)
+end
+
+local function paintBar(now)
+  local on, items = RT.state.boardFilters, ownItems(now)
+  local top = #items > 0 and #items * (P.CHOICE + 4) + 9 or 0
+
+  bar.toggle:Fill(on and "filters", { L.BOARD_FILTERS })
+  bar.own:Fill(items)
+  bar.gains:Fill(bar.gains.items)
+  bar.gains:SetPoint("TOP", bar.wing, "TOP", 0, -6 - top)
+  bar.line:SetPoint("TOPLEFT", bar.wing, "TOPLEFT", 2, -1 - top)
+  bar.wing:SetHeight(top + #bar.gains.items * (P.CHOICE + 4) + 8)
+  P.Shown(bar.line, #items > 0)
+  P.Shown(bar.wing, on)
   bar.views:Fill(S.view, { L.BOARD_VIEW_MAP, L.BOARD_VIEW_LIST })
+  P.Shown(bar.views, now.placed)
   P.Shown(bar.clear, filtered())
 end
 
 local function paintHead(now)
-  local onList = S.view == "list"
   local walls, group = {}, nil
 
   if S.area then
-    if onList then
+    if not now.mapped then
       foot.back:SetLabel("< " .. (S.lfg and RT.PlaceName(S.area) or L.BOARD_ALL_REGIONS))
     else
       foot.back:SetLabel("< " .. (S.lfg and S.from ~= "continent" and RT.PlaceName(S.area) or P.ContinentName(S.continent)))
@@ -539,7 +555,7 @@ local function paintHead(now)
     foot.back:SetLabel(nil)
   end
 
-  if onList or not group or #group == 0 then
+  if not now.mapped or not group or #group == 0 then
     foot.all:SetLabel(nil)
   else
     foot.all.cards = group
@@ -572,33 +588,82 @@ local function paintStatus()
   RT.UpdateStartButtonState(side.start, RT.IsBoardAvailable())
 end
 
-local function paintFoot(now)
-  for i, key in ipairs({ "BOARD_POSTED", "BOARD_OUT" }) do
-    foot[i]:SetLabel(L[key] .. "  |cffffffff" .. Format.number(now.sides[i]) .. "|r", not S.start and (S.out == true) == (i == 2))
+local function tabsOf(now)
+  local tabs, chosen = {}, false
+
+  for _, each in ipairs(State.CallboardCategories()) do
+    if not each.hideEmpty or now.tabs[each.id] then tabs[#tabs + 1] = each end
   end
+
+  tabs[#tabs + 1] = { id = P.START, name = L.BOARD_START_ZONE }
+  tabs[#tabs + 1] = { id = P.OUT, name = L.BOARD_OUT }
+
+  for _, each in ipairs(tabs) do
+    each.count, each.claim, each.found = 0, 0, 0
+    chosen = chosen or each.id == S.tab
+
+    for name, value in pairs(now.tabs[each.id] or {}) do each[name] = value end
+  end
+
+  if not chosen then P.SetTab(CATEGORY.OPEN_WORLD) end
+
+  return tabs
+end
+
+local function labelOf(each)
+  if S.filter.text == "" or each.id == P.START then
+    return each.name .. (each.claim > 0 and " |cff1eff00(" .. each.claim .. ")|r" or "")
+  end
+
+  return each.found > 0 and each.name .. " |cffffffff" .. Format.number(each.found) .. "|r" or Palette.code("muted") .. each.name .. "|r"
+end
+
+local function paintFoot(now)
+  local tabs, room = tabsOf(now), foot.frame:GetWidth()
+  local wide, tight = 0, 0
+
+  foot.tabs:Start()
+
+  for i, each in ipairs(tabs) do
+    local tab = foot.tabs:Take()
+
+    tab.each = each
+    tab:SetScale(1)
+    tab:SetLabel(labelOf(each), each.id == S.tab)
+    tab:SetPoint("TOPLEFT", foot.tabs[i - 1] or foot.frame, i > 1 and "TOPRIGHT" or "TOPLEFT", i > 1 and -LAP or -10, i > 1 and 0 or -10)
+    wide = wide + tab:GetWidth() - LAP
+  end
+
+  foot.tabs:Finish()
+
+  for i = 1, #tabs do tight = tight + foot.tabs[i]:Tighten(max(0, (wide - room) / #tabs)) - LAP end
+
+  for i = 1, #tabs do foot.tabs[i]:SetScale(min(1, room / tight)) end
 
   foot.medals:Fill()
 end
 
+local function tabTip(tab)
+  local each = tab.each
+
+  if each.id == P.START then
+    return each.name, P.Served("Move your start to another starting zone, only while you are in a starting zone.", {})
+  end
+
+  return each.name, P.Count("BOARD_CONTRACTS", each.count)
+    .. (each.claim > 0 and "\n|cff1eff00" .. P.Served("{ready} ready to claim", { ready = each.claim }) .. "|r" or "")
+end
+
 local function pick()
-  local frame, board = RT.GetBoardWindow(), RT.GetBoard()
-  local picker = Ebonhold.CallboardStartZone()
+  local board, picker = RT.GetBoard(), Ebonhold.CallboardStartZone()
 
   if not picker or not picker.Show then return end
 
-  if S.start then
-    for _, part in ipairs({ bar.frame, foot.over, side.frame, map, map.over, room.frame, list }) do part:Hide() end
+  if S.tab ~= P.START then return picker.Hide() end
 
-    picker.Show(frame, board and board.startValley)
-  else
-    picker.Hide()
-  end
-end
+  for _, part in ipairs({ bar.frame, foot.over, side.column, map, map.over, room.frame, list }) do part:Hide() end
 
-local function turn(out, start)
-  S.out, S.start = out, start
-  pick()
-  P.Refresh()
+  picker.Show(RT.GetBoardWindow(), board and board.startValley)
 end
 
 local function clear()
@@ -620,99 +685,67 @@ local function clear()
   })
 end
 
+local function paintWings()
+  local start, broad, railed = S.tab == P.START, RT.state.boardSide and SIDE or FOLD, RT.state.boardRail
+  local more = start and 0 or broad - SIDE + (railed and 0 or FOLD)
+
+  side.column:SetWidth(broad)
+  P.Shown(side.frame, broad == SIDE)
+  P.Shown(foot.closed, not railed and not start)
+  foot.closed:SetPoint("TOPLEFT", page, "TOPLEFT", WIDE + broad, 0)
+  side.fold:Fill(WIDE, not start)
+  foot.fold:Fill(WIDE + broad, not start)
+
+  if foot.more == more and foot.railed == railed then return end
+
+  foot.more, foot.railed = more, railed
+  page:SetRail(railed, more)
+  P.Refresh()
+end
+
 function P.Paint()
   local now = gather()
 
-  if S.start then
-    paintFoot(now)
-    pick()
-    return
-  end
+  paintWings()
+  paintFoot(now)
+  pick()
+
+  if S.tab == P.START then return end
 
   bar.frame:Show()
-  side.frame:Show()
+  side.column:Show()
   foot.over:Show()
   paintBar(now)
 
   local walls = paintHead(now)
-  local shownRoom = S.view == "map" and S.lfg ~= nil
-  local shownMap = S.view == "map" and not S.lfg
+  local shownRoom, shownMap = now.mapped and S.lfg ~= nil, now.mapped and not S.lfg
 
-  for part, on in pairs({ [map] = shownMap, [map.over] = shownMap, [room.frame] = shownRoom, [list] = S.view == "list" }) do
-    if on then part:Show() else part:Hide() end
-  end
+  for part, on in pairs({ [map] = shownMap, [map.over] = shownMap, [room.frame] = shownRoom, [list] = not now.mapped }) do P.Shown(part, on) end
 
   if shownMap then map:Paint(now, walls) elseif shownRoom then paintRoom() else paintList() end
 
   paintSide(now)
   paintStatus()
-  paintFoot(now)
   P.PaintSheet()
   RT.api:After("boardTimes", 60, P.Refresh)
 end
 
-local function buildBar()
-  local x = 152
-
-  bar.frame = CreateFrame("Frame", nil, page)
-  bar.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
-  bar.frame:SetWidth(WIDE)
-  bar.frame:SetHeight(BAR)
-  P.Fill(bar.frame, "BACKGROUND", 0.08, 0.055, 0.04, 0.9):SetAllPoints(bar.frame)
-  bar.filters, bar.kinds = {}, {}
-  bar.search = RT.api:Create("input", bar.frame, {
-    width = 136, hint = L.BOARD_SEARCH_HINT,
-    onInput = function(_, text)
-      S.filter.text = Core.trim(text)
-      P.Refresh()
-    end,
-  })
-  bar.search:SetPoint("TOPLEFT", bar.frame, "TOPLEFT", 6, -(BAR - FIELD) / 2 + ABOVE)
-  bar.clear = P.Glyph(bar.frame, "close", 9, function()
-    S.filter.text, S.filter.types, S.filter.gain, S.near = "", {}, nil, nil
-    bar.search:SetValue("")
-    bar.search.edit:ClearFocus()
-    P.Refresh()
-  end)
-  bar.clear:SetFrameLevel(bar.search.edit:GetFrameLevel() + 2)
-  bar.clear:SetPoint("RIGHT", bar.search.edit, "RIGHT", -3, 0)
-  bar.clear.tipLabel = L.BOARD_CLEAR_FILTERS
-
-  local function seat(item, gap)
-    local button = P.Choice(bar.frame, item)
-
-    button:SetPoint("LEFT", bar.frame, "LEFT", x, 0)
-    x = x + P.CHOICE + (gap or 4)
-    bar.filters[#bar.filters + 1] = button
-
-    return button
-  end
-
-  for kind, look in ipairs(Core.KINDS) do
-    bar.kinds[kind] = seat({
-      icon = [[Interface\Icons\]] .. look.icon, badge = look.badge,
-      on = function() return S.filter.types[kind] == true end,
-      any = function() return next(S.filter.types) ~= nil end,
-      click = function() S.filter.types[kind] = not S.filter.types[kind] or nil end,
-      tip = function() return L.KIND_NAMES[kind], P.Count("BOARD_CONTRACTS", P.now.counts[kind] or 0) end,
-    }, 6)
-  end
-
-  x = x + 7
+local function sortItems()
+  local items = {}
 
   local function sorted() return S.filter.gain ~= nil or S.near == true end
 
-  for _, gain in ipairs(Core.GAINS) do
-    seat({
+  for i, gain in ipairs(Core.GAINS) do
+    items[i] = {
       icon = gain.icon,
       on = function() return S.filter.gain == gain.field end,
       any = sorted,
       click = function() S.filter.gain, S.near = S.filter.gain ~= gain.field and gain.field or nil, nil end,
       tip = function() return L.GAIN_NAMES[gain.field], L.BOARD_GAIN_FIRST end,
-    })
+    }
   end
 
-  seat({
+  items[#items + 1] = {
     icon = [[Interface\Minimap\MinimapArrow]], coords = { 0.22, 0.78, 0.22, 0.78 },
     on = function() return S.near == true end,
     any = sorted,
@@ -721,7 +754,50 @@ local function buildBar()
       S.view = S.near and "list" or S.view
     end,
     tip = function() return L.BOARD_DISTANCE, L.BOARD_NEAR_FIRST end,
+  }
+
+  return items
+end
+
+local function buildBar()
+  bar.frame = CreateFrame("Frame", nil, page)
+  bar.frame:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+  bar.frame:SetWidth(WIDE)
+  bar.frame:SetHeight(BAR)
+  P.Fill(bar.frame, "BACKGROUND", 0.08, 0.055, 0.04, 0.9):SetAllPoints(bar.frame)
+  bar.search = RT.api:Create("input", bar.frame, {
+    width = 136, hint = L.BOARD_SEARCH_HINT,
+    onInput = function(_, text)
+      S.filter.text = Core.trim(text)
+      P.Refresh()
+    end,
   })
+  bar.toggle = P.Pair(bar.frame, 23, { "filters" }, function() RT.state.boardFilters = not RT.state.boardFilters end)
+  bar.toggle:SetPoint("LEFT", bar.frame, "LEFT", 6, 0)
+  P.Hint(bar.toggle[1], function() return RT.state.boardFilters and L.BOARD_FILTERS_HIDE or L.BOARD_FILTERS_SHOW end)
+  bar.search:SetPoint("TOPLEFT", bar.toggle, "TOPRIGHT", 6, (FIELD - 23) / 2 + ABOVE)
+  bar.clear = P.Glyph(bar.frame, "close", 9, function()
+    if RT.state.boardFilters then S.filter, S.near = { types = {}, crafts = {} }, nil end
+
+    S.filter.text = ""
+    bar.search:SetValue("")
+    bar.search.edit:ClearFocus()
+    P.Refresh()
+  end)
+  bar.clear:SetFrameLevel(bar.search.edit:GetFrameLevel() + 2)
+  bar.clear:SetPoint("RIGHT", bar.search.edit, "RIGHT", -3, 0)
+  bar.clear.tipLabel = L.BOARD_CLEAR_FILTERS
+
+  bar.wing = CreateFrame("Frame", nil, bar.frame)
+  bar.wing:SetPoint("TOPRIGHT", bar.frame, "TOPLEFT", -8, 0)
+  bar.wing:SetWidth(WING)
+  Bricks.frame(bar.wing, "small", "bg", "border")
+  bar.line = P.Fill(bar.wing, "ARTWORK", 0.36, 0.29, 0.21)
+  bar.line:SetWidth(WING - 4)
+  bar.line:SetHeight(1)
+  bar.own, bar.gains = P.Strip(bar.wing, 4, true), P.Strip(bar.wing, 4, true)
+  bar.own:SetPoint("TOP", bar.wing, "TOP", 0, -6)
+  bar.gains.items = sortItems()
   bar.views = P.Pair(bar.frame, 23, { "map", "list" }, function(view) S.view = view end)
   bar.views:SetPoint("RIGHT", bar.frame, "RIGHT", -5, 0)
 end
@@ -772,25 +848,54 @@ local function buildHead()
   end)
 end
 
-local function buildSide()
-  local frame = CreateFrame("Frame", nil, page)
+local function foldOf(field, hide, show)
+  local button = CreateFrame("Button", nil, page)
 
-  side.frame = frame
-  frame:SetPoint("TOPLEFT", page, "TOPLEFT", WIDE, 0)
+  button:SetWidth(FOLD)
+  button:SetHeight(FOLD)
+  button:SetFrameLevel(page.edge:GetFrameLevel() + 10)
+  button:SetHighlightTexture([[Interface\Buttons\UI-Common-MouseHilight]], "ADD")
+  button:SetScript("OnClick", function()
+    PlaySound("igMainMenuOptionCheckBoxOn")
+    RT.state[field] = not RT.state[field]
+    P.Refresh()
+  end)
+  P.Hint(button, function() return L[RT.state[field] and hide or show] end)
+
+  function button:Fill(x, on)
+    local arrow = ARROW .. (RT.state[field] and "Prev" or "Next") .. "Page-"
+
+    self:SetNormalTexture(arrow .. "Up")
+    self:SetPushedTexture(arrow .. "Down")
+    self:SetPoint("TOPLEFT", page, "TOPLEFT", x, -5)
+    P.Shown(self, on)
+  end
+
+  return button
+end
+
+local function buildSide()
+  local column = CreateFrame("Frame", nil, page)
+  local frame = CreateFrame("Frame", nil, column)
+
+  side.column, side.frame = column, frame
+  column:SetPoint("TOPLEFT", page, "TOPLEFT", WIDE, 0)
+  column:SetHeight(BAR + HIGH)
+  frame:SetPoint("TOPLEFT", column, "TOPLEFT", 0, 0)
   frame:SetWidth(SIDE)
   frame:SetHeight(BAR + HIGH)
-  P.Fill(frame, "BACKGROUND", 0.13, 0.085, 0.05, 0.95):SetAllPoints(frame)
+  P.Fill(column, "BACKGROUND", 0.13, 0.085, 0.05, 0.95):SetAllPoints(column)
 
-  local edge, line = P.Fill(frame, "BORDER", 0.69, 0.48, 0.21), P.Fill(frame, "BORDER", 0.36, 0.29, 0.21)
+  local edge, line = P.Fill(column, "BORDER", 0.69, 0.48, 0.21), P.Fill(frame, "BORDER", 0.36, 0.29, 0.21)
 
-  edge:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-  edge:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+  edge:SetPoint("TOPLEFT", column, "TOPLEFT", 0, 0)
+  edge:SetPoint("BOTTOMLEFT", column, "BOTTOMLEFT", 0, 0)
   edge:SetWidth(1)
   line:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -BAR)
   line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -BAR)
   line:SetHeight(1)
   side.open = P.Button(frame, L.BOARD_COLLECTIONS, function(self) P.OpenCollections(self) end)
-  side.open:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
+  side.open:SetPoint("TOPLEFT", frame, "TOPLEFT", FOLD + 4, -7)
   side.new = P.Link(frame, function()
     P.OpenCollection(nil)
     side.name.edit:SetFocus()
@@ -848,10 +953,22 @@ local function buildSide()
   side.start = P.Button(frame, L.BUTTON_START, function()
     if RT.IsStarted() then RT.Stop() else RT.Start() end
 
-    S.out = nil
-    P.Refresh()
+    P.SetTab(S.tab == P.OUT and CATEGORY.OPEN_WORLD or S.tab)
   end, SIDE / 2 - 10)
   side.start:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", SIDE / 2 + 2, 8)
+end
+
+local function buildWings()
+  local slate = P.Fill(page, "BORDER", 1, 1, 1)
+
+  slate:SetTexture([[Interface\AddOns\ProjectEbonhold\assets\journeysframebackground]])
+  slate:SetTexCoord(300 / 1024, 325 / 1024, 0, 434 / 512)
+  slate:SetWidth(FOLD)
+  slate:SetHeight(BAR + HIGH)
+  foot.closed = slate
+  side.fold = foldOf("boardSide", "BOARD_SIDE_HIDE", "BOARD_SIDE_SHOW")
+  foot.fold = foldOf("boardRail", "BOARD_RAIL_HIDE", "BOARD_RAIL_SHOW")
+  paintWings()
 end
 
 local function buildFoot()
@@ -860,24 +977,22 @@ local function buildFoot()
 
   foot.frame = frame
   frame:SetPoint("TOPLEFT", page, "BOTTOMLEFT", 14, -3)
-  frame:SetPoint("TOPRIGHT", page, "BOTTOMRIGHT", -16, -3)
+  frame:SetPoint("TOPRIGHT", page.edge, "BOTTOMRIGHT", -16, -3)
   frame:SetHeight(35)
   wood:SetTexture([[Interface\QuestFrame\UI-QuestLogDualPane-Left]])
   wood:SetTexCoord(420 / 512, 511 / 512, 417 / 512, 432 / 512)
   wood:SetPoint("TOPLEFT", page, "BOTTOMLEFT", 0, 0)
-  wood:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, -15)
+  wood:SetPoint("BOTTOMRIGHT", page.edge, "BOTTOMRIGHT", 0, -15)
 
-  for i = 1, 2 do
-    foot[i] = RT.api:Create("boardtab", frame, { onClick = function() P.Guarded(turn, i == 2 or nil) end })
-    foot[i]:SetPoint("TOPLEFT", foot[i - 1] or frame, i > 1 and "TOPRIGHT" or "TOPLEFT", i > 1 and -16 or 0, i > 1 and 0 or -10)
-  end
+  foot.tabs = P.Reel(function()
+    local tab = RT.api:Create("boardtab", frame, { onClick = function(self) P.Guarded(P.SetTab, self.each.id) end })
 
-  foot.start = P.Medal(frame, 35, "INV_Misc_Rune_01", function()
-    return L.BOARD_START_ZONE, P.Served("Move your start to another starting zone, only while you are in a starting zone.", {})
-  end, function() turn(S.out, not S.start or nil) end)
-  foot.start:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-  foot.medals = P.Medals(frame, 35, 15, true)
-  foot.medals:SetPoint("RIGHT", foot.start, "LEFT", -15, 0)
+    P.Hint(tab, tabTip)
+
+    return tab
+  end)
+  foot.medals = P.Medals(frame, 35, 22, true)
+  foot.medals:SetPoint("TOPLEFT", page.edge, "TOPRIGHT", 11, -6)
 end
 
 local function build()
@@ -895,6 +1010,7 @@ local function build()
   list = P.Sheet(page, P.LIST_ROWS)
   buildSide()
   buildFoot()
+  buildWings()
   S.continent = P.ContinentHere() or S.continent
 end
 

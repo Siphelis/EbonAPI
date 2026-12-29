@@ -5,7 +5,7 @@ local Bricks, ClientData, Ebonhold = EbonAPI.Bricks, EbonAPI.ClientData, EbonAPI
 local P = RT.BoardPanel
 local S = P.state
 
-local ipairs, pairs, next, tonumber, tostring = ipairs, pairs, next, tonumber, tostring
+local ipairs, pairs, tonumber = ipairs, pairs, tonumber
 local abs, cos, floor, max, min, sin, sqrt = math.abs, math.cos, math.floor, math.max, math.min, math.sin, math.sqrt
 local concat, match, sort = table.concat, string.match, table.sort
 
@@ -310,9 +310,7 @@ end
 
 local function gather(now, file)
   local items, places = {}, {}
-  local only = next(S.filter.types) ~= nil
-
-  for kind in pairs(S.filter.types) do only = only and kind > 3 and kind < 7 end
+  local doors = P.HasDoors()
 
   local function group(key, make)
     if places[key] == nil then
@@ -348,7 +346,7 @@ local function gather(now, file)
   local function seat(area, lfg)
     if S.area then return lfg and door(lfg) end
 
-    return only and lfg and door(lfg) or region(area)
+    return doors and lfg and door(lfg) or region(area)
   end
 
   for _, card in ipairs(now.shown) do
@@ -367,7 +365,7 @@ local function gather(now, file)
     end
   end
 
-  for _, step in ipairs(now.steps) do
+  for _, step in ipairs(now.route) do
     if S.area and step.area == S.area or not S.area and P.ContinentOf(step.area) == S.continent then
       local holder = seat(step.area, step.lfg)
 
@@ -392,7 +390,7 @@ local function trail(now, items)
     if item and item ~= last then points[#points + 1], last = item, item end
   end
 
-  for _, step in ipairs(now.steps) do
+  for _, step in ipairs(now.route) do
     if not P.IsDone(step) then
       if step.item then
         add(step.item)

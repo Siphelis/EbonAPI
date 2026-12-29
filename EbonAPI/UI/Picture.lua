@@ -6,14 +6,17 @@ local unpack = unpack
 
 local GLOW, SHADE = 0.35, 0.55
 local WHOLE = { 0, 1, 0, 1 }
+local WHITE = { 1, 1, 1 }
 
 local function paint(self)
   local on = self.lit and not self.disabledState
   local light = on and 1 or SHADE
+  local red, green, blue = unpack(self.tint)
 
   self.picture:SetDesaturated(not on)
-  self.picture:SetVertexColor(light, light, light)
+  self.picture:SetVertexColor(red * light, green * light, blue * light)
   self.glow:SetDesaturated(not on)
+  self.glow:SetVertexColor(red, green, blue)
   self.glow:SetAlpha(self.disabledState and 0 or GLOW)
 end
 
@@ -31,6 +34,7 @@ local function build(_, parent, spec)
   local size = spec.size or EbonAPI.Bricks.value("kit.icon.size")
 
   button.picture, button.glow = button:CreateTexture(nil, "ARTWORK"), button:CreateTexture(nil, "HIGHLIGHT")
+  button.tint = spec.tint or WHITE
   button.picture:SetAllPoints(button)
   button.glow:SetAllPoints(button)
   button.glow:SetBlendMode("ADD")

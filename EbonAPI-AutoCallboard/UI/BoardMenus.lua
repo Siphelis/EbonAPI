@@ -102,27 +102,25 @@ function P.OpenCollections(anchor)
   end, anchor)
 end
 
-local function addTo(card, anchor)
-  open(function()
-    local items = collections(function(entry)
-      local inside = entry.desiredQuests[card.key] == true
+local function addTo(card)
+  local items = collections(function(entry)
+    local inside = entry.desiredQuests[card.key] == true
 
-      return {
-        text = described(entry),
-        checked = inside,
-        onClick = function()
-          entry.plan.loops[card.key] = not inside and RT.Plan().loops[card.key] or nil
-          RT.SetQuestsInSelection(entry, { card.key }, not inside)
-        end,
-      }
-    end)
+    return {
+      text = described(entry),
+      checked = inside,
+      onClick = function()
+        entry.plan.loops[card.key] = not inside and RT.Plan().loops[card.key] or nil
+        RT.SetQuestsInSelection(entry, { card.key }, not inside)
+      end,
+    }
+  end)
 
-    table.insert(items, 1, { text = L.BOARD_ADD_TO, title = true })
+  table.insert(items, 1, { text = L.BOARD_ADD_TO, title = true })
 
-    if #items == 1 then items[2] = { text = L.LISTS_WINDOW_EMPTY, disabled = true } end
+  if #items == 1 then items[2] = { text = L.LISTS_WINDOW_EMPTY, disabled = true } end
 
-    return items
-  end, anchor)
+  return items
 end
 
 local function back(name, build, items)
@@ -259,17 +257,18 @@ local function craftNames(crafts)
 end
 
 function P.FilterName(filter)
-  local words, kinds = {}, {}
-
-  if filter.text ~= "" then words[1] = format(L.BOARD_QUOTED, filter.text) end
-
-  if filter.gain then words[#words + 1] = L.GAIN_NAMES[filter.gain] end
+  local kinds, category = {}, filter.category and P.Category(filter.category)
+  local words = { craftNames(filter.crafts) or category and category.name }
 
   for kind in pairs(filter.types) do kinds[#kinds + 1] = kind end
 
   sort(kinds)
 
-  for _, kind in ipairs(kinds) do words[#words + 1] = kind == 7 and craftNames(filter.crafts) or L.KIND_NAMES[kind] end
+  for _, kind in ipairs(kinds) do words[#words + 1] = L.KIND_NAMES[kind] end
+
+  if filter.text ~= "" then words[#words + 1] = format(L.BOARD_QUOTED, filter.text) end
+
+  if filter.gain then words[#words + 1] = L.GAIN_NAMES[filter.gain] end
 
   return concat(words, " · ")
 end
@@ -302,17 +301,17 @@ end
 
 function P.OpenFills(anchor)
   open(function()
-    local shown = P.FilterName(S.filter)
+    local filter = P.Filter()
 
     return {
       { text = L.BOARD_FILL_TITLE, title = true },
       rule("autoCurrentZoneQuest", L.BOARD_FILL_ZONE),
       rule("zoneAbandon", "    " .. L.PANEL_MENU_ABANDON, { disabled = not state.autoCurrentZoneQuest }),
       rule("autoCurrentInstanceQuest", L.BOARD_FILL_INSTANCE),
-      shown ~= "" and {
-        text = format(L.BOARD_FILL_FILTER, shown), checked = kept(S.filter) ~= nil, stay = true,
-        onClick = function() setFilter(S.filter) end,
-      } or { text = L.BOARD_FILL_NO_FILTER, disabled = true },
+      S.tab ~= P.OUT and {
+        text = format(L.BOARD_FILL_FILTER, P.FilterName(filter)), checked = kept(filter) ~= nil, stay = true,
+        onClick = function() setFilter(filter) end,
+      } or nil,
     }
   end, anchor)
 end
@@ -406,6 +405,25 @@ function P.Act(card)
   end
 end
 
+local function actOf(card)
+  return card.state == STATE.COMPLETE and L.BOARD_CLAIM or card.state == STATE.ACCEPTED and L.BOARD_ABANDON or L.BOARD_TAKE,
+    card.state == STATE.COMPLETE or card.state == STATE.ACCEPTED or card.state == STATE.AVAILABLE and P.Room() > 0
+end
+
+function P.OpenCraft(card, anchor)
+  open(function()
+    local label, able = actOf(card)
+    local looped = RT.Plan().loops[card.key] == true
+
+    return {
+      { text = card.title, title = true },
+      { text = label, disabled = not able, onClick = function() P.Act(card) end },
+      { text = L.BOARD_LOOPED, checked = looped, onClick = function() RT.SetLooped({ card }, not looped) end },
+      { text = L.BOARD_ADD_TO_MORE, into = function() return addTo(card) end },
+    }
+  end, anchor)
+end
+
 local function outside(self)
   if not (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) then
     self.armed = true
@@ -459,7 +477,7 @@ local function buildSheet()
     RT.TravelToSuggestion("board")
   end)
   sheet.travel.tipLabel = L.BOARD_TRAVEL_TIP
-  sheet.add = P.Button(sheet, L.BOARD_ADD_TO_MORE, function(self) addTo(sheet.card, self) end)
+  sheet.add = P.Button(sheet, L.BOARD_ADD_TO_MORE, function(self) open(function() return addTo(sheet.card) end, self) end)
   sheet.act:SetPoint("BOTTOMLEFT", sheet, "BOTTOMLEFT", MARGIN - 4, 10)
   sheet.travel:SetPoint("LEFT", sheet.act, "RIGHT", 4, 0)
   sheet.add:SetPoint("LEFT", sheet.travel, "RIGHT", 4, 0)
@@ -523,13 +541,18 @@ function P.PaintSheet()
   end
 
   sheet.loop:SetOn(RT.Plan().loops[card.key] == true)
-  sheet.act:SetText(card.state == STATE.COMPLETE and L.BOARD_CLAIM or card.state == STATE.ACCEPTED and L.BOARD_ABANDON or L.BOARD_TAKE)
-  RT.SetButtonEnabled(sheet.act, card.state == STATE.COMPLETE or card.state == STATE.ACCEPTED or card.state == STATE.AVAILABLE and P.Room() > 0)
+
+  local label, able = actOf(card)
+
+  sheet.act:SetText(label)
+  RT.SetButtonEnabled(sheet.act, able)
   RT.SetButtonEnabled(sheet.travel, card.place ~= nil and RT.IsTravelEnabled())
   sheet:SetHeight(y + 66)
 end
 
 function P.OpenSheet(card, anchor)
+  if card.recipe then return P.OpenCraft(card, anchor) end
+
   P.sheet = P.sheet or buildSheet()
 
   local sheet, home = P.sheet, P.page and P.page:IsVisible() and P.page or P.CompactWindow()

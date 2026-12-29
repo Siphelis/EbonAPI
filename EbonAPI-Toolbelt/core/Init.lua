@@ -78,7 +78,11 @@ loader:SetScript("OnEvent", function(self, event, addonName)
     self:RegisterEvent("MERCHANT_SHOW")
 
     ns.Shell.Start()
-    EbonAPI.Toolbelt.SetSeller({ preview = ns.Vendor.Preview, sell = ns.Vendor.SellNow })
+    ns.api:On("AFFIXES_CHANGED", function()
+        ns.Vendor:Refresh()
+        ns.SellSoon()
+    end)
+    EbonAPI.Toolbelt.SetSeller({ preview = ns.Vendor.Preview, sell = ns.Vendor.SellNow, keeps = ns.Eye.Keeps })
 
     SLASH_EBTROUSSE1 = "/ebtrousse"
     SlashCmdList["EBTROUSSE"] = function(msg)

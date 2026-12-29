@@ -1863,7 +1863,7 @@ local KINDS = { "header", "list", "detail", "actions", "nav" }
 local geo, owed, waiter, linked = nil, false, nil, false
 local hosts = {}
 local engaged = { header = false, list = false, detail = false, actions = false, nav = false }
-local rehomed = { header = {}, list = {}, detail = {}, actions = {}, nav = {}, band = {} }
+local rehomed = { header = {}, list = {}, detail = {}, actions = {}, nav = {}, rail = {} }
 local mouseWas = nil
 
 local function inCombat()
@@ -2071,7 +2071,7 @@ local function engageHeader(P)
   local frame = P.frame
   local tile = host("header", frame)
   local first = not engaged.header
-  local parts = { P.title, P.cacheInfo, P.resets, P.cross.button, P.bar.bar, extras.portrait or full.strip, full.strip }
+  local parts = { P.title, P.cacheInfo, P.resets, P.cross.button, P.bar.bar, extras.portrait }
 
   if first then
     tile:ClearAllPoints()
@@ -2368,7 +2368,7 @@ local function sizeTab(tab)
 
   text:SetWidth(width > limit and limit or 0)
 
-  local middle = max(EbonAPI.Common.get("board.tabMiddleMin"), math.min(limit, width) + EbonAPI.Common.get("board.tabTextPad"))
+  local middle = max(EbonAPI.Common.get("board.tabMiddleMin"), math.min(limit, width) + EbonAPI.Common.get("board.tabTextPad")) - (tab.less or 0)
 
   tab.parts.Middle:SetWidth(middle)
   tab.parts.MiddleDisabled:SetWidth(middle)
@@ -2408,9 +2408,17 @@ Kit.addKind("boardtab", function(owner, parent, spec)
   end)
 
   function tab:SetLabel(text, selected)
+    self.less = 0
     self:SetText(text)
     tabLook(self, selected, "")
     sizeTab(self)
+  end
+
+  function tab:Tighten(less)
+    self.less = math.min(less, EbonAPI.Common.get("board.tabTextPad"))
+    sizeTab(self)
+
+    return self:GetWidth()
   end
 
   return tab
@@ -2441,86 +2449,85 @@ local function textOf(page, field, keyField)
 end
 
 do
-local BAND = { left = 82, right = 34, y = -36, height = 40, gap = 10, step = 36, medal = 36, lead = 20, barY = -47, border = 16 }
+local CHROME = { left = 420, fixed = 542 }
 
-local function barWidth(bar, width)
-  bar:SetWidth(width)
+local function widen(frame, more)
+  if not full.home then
+    full.home = { width = frame:GetWidth(), parts = {} }
 
-  for _, border in ipairs(texturesOf(bar, "OVERLAY")) do border:SetWidth(width + BAND.border) end
+    for _, part in ipairs(texturesOf(frame, "BORDER")) do
+      local _, _, _, x, y = part:GetPoint(1)
+
+      full.home.parts[part] = { x = x, y = y, width = part:GetWidth() }
+    end
+  end
+
+  local width = full.home.width
+  local rate = 1 + more / (width - CHROME.fixed)
+
+  for part, at in pairs(full.home.parts) do
+    if at.x >= CHROME.left then
+      part:SetPoint("TOPLEFT", frame, "TOPLEFT", CHROME.left + (at.x - CHROME.left) * rate, at.y)
+
+      if at.x + at.width < width - 1 then part:SetWidth(at.width * rate) end
+    end
+  end
+
+  frame:SetWidth(width + more)
 end
 
 function full.free(frame)
-  if not full.strip or not full.strip:IsShown() then return end
+  if not full.home then return end
 
-  giveBack(rehomed.band)
-
-  for _, step in ipairs(frame.rail.steps) do
-    step:SetParent(frame.rail)
-    step.name:Show()
-  end
-
-  barWidth(frame.cacheBar, full.strip.barWidth)
-  full.strip:Hide()
+  widen(frame, 0)
+  giveBack(rehomed.rail)
 end
 
-function full.seat(frame)
-  local rail, bar = frame.rail, frame.cacheBar
+function full.seat(frame, page)
+  local rail = page.edge
+  local wide = rail:GetWidth()
 
-  if not isType(rail, "Frame") or type(rail.steps) ~= "table" then return end
+  widen(frame, (page.railed and wide - 1 or 0) + page.more)
 
-  if not full.strip then
-    full.strip = CreateFrame("Frame", nil, frame)
-    full.strip.barWidth = bar:GetWidth()
-    full.strip:SetHeight(BAND.height)
-    full.strip.text = Bricks.text(full.strip, "small")
-    full.strip.text:SetPoint("TOPLEFT", full.strip, "TOPLEFT", 0, -5)
+  if not rehomed.rail[rail] then
+    local _, _, _, x, y = rail:GetPoint(1)
+
+    keep("rail", rail)
+    SET.points(rail, { n = 1, { "TOPRIGHT", frame, "TOPRIGHT", x + wide - full.home.width, y } })
   end
 
-  local shown, title = 0, nil
-
-  for _, region in ipairs({ rail:GetRegions() }) do
-    if isType(region, "FontString") and region ~= rail.countText then title = region:GetText() end
-  end
-
-  for _, step in ipairs(rail.steps) do
-    if step:IsShown() then shown = shown + 1 end
-  end
-
-  full.strip:Show()
-  full.strip.text:SetText((title or "") .. "\n|cffffffff" .. (rail.countText:GetText() or "") .. "|r")
-
-  local x, room = BAND.left + frame.cacheInfo:GetStringWidth() + BAND.gap, bar.text:GetStringWidth() + BAND.gap
-
-  keep("band", bar)
-  SET.points(bar, { n = 1, { "TOPLEFT", frame, "TOPLEFT", x, BAND.barY } })
-  barWidth(bar, room)
-  x, room = x + room + BAND.gap, full.strip.text:GetStringWidth() + BAND.gap
-  full.strip:SetPoint("TOPLEFT", frame, "TOPLEFT", x, BAND.y)
-  full.strip:SetWidth(room)
-
-  local free = frame:GetWidth() - BAND.right - frame.resets:GetStringWidth() - BAND.gap - BAND.medal - x - room
-  local gap = math.min(BAND.step, free / max(shown - 1, 1))
-
-  for index, step in ipairs(rail.steps) do
-    keep("band", step)
-    keep("band", step.num)
-    step:SetParent(full.strip)
-    SET.points(step, { n = 1, { "LEFT", full.strip, "LEFT", room + (index - 1) * gap - BAND.lead, 5 } })
-    SET.points(step.num, { n = 1, { "TOP", step.main, "BOTTOM", 0, -1 } })
-    step.name:Hide()
-  end
+  page:SetPoint("BOTTOMRIGHT", rail, page.railed and "BOTTOMLEFT" or "BOTTOMRIGHT", page.railed and 1 or 0, 0)
 end
 
-function full.cover(frame, all)
+function full.rail(page, on, more)
+  local frame, rail = frameOf(FRAME), page.edge
+  local left, top = frame:GetLeft(), frame:GetTop()
+
+  if page.railed ~= nil and left then
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  end
+
+  page.railed, page.more = on and rail == frame.rail, more
+
+  if covered[rail] then
+    covered[rail] = nil
+    rail:Show()
+  end
+
+  applyPages()
+end
+
+function full.cover(frame, page)
   local out = { frame.scroll, frame.panel }
 
-  if all then
+  if page.edge then
     for _, tab in ipairs(boardTabs()) do out[#out + 1] = tab end
 
     for _, page in ipairs(pages) do out[#out + 1] = page.tab end
 
     for _, child in ipairs(original(frame).children) do
-      if child == frame.claimAll or child == frame.rail or isType(child, "Button") and child:GetText() == CLOSE then out[#out + 1] = child end
+      if child == frame.claimAll or child == page.edge and not page.railed or isType(child, "Button") and child:GetText() == CLOSE then out[#out + 1] = child end
     end
   end
 
@@ -2554,9 +2561,9 @@ applyPages = function()
   end
 
   if page then
-    if page.fields.full then full.seat(frame) end
+    if page.edge then full.seat(frame, page) end
 
-    full.cover(frame, page.fields.full)
+    full.cover(frame, page)
 
     local picker = Ebonhold.CallboardStartZone()
 
@@ -2705,10 +2712,11 @@ local function newPage(owner, fields)
 
   page.owner, page.fields, page.tab = owner, fields, tab
   page:SetPoint("TOPLEFT", frame.scroll, "TOPLEFT", 0, 0)
-  page:SetPoint("BOTTOMRIGHT", fields.full and isType(frame.rail, "Frame") and frame.rail or frame.panel, "BOTTOMRIGHT", 0, 0)
+  page:SetPoint("BOTTOMRIGHT", frame.panel, "BOTTOMRIGHT", 0, 0)
   page:Hide()
 
   if fields.full then
+    page.edge, page.SetRail, page.more = isType(frame.rail, "Frame") and frame.rail or frame.panel, full.rail, 0
     shownPage = page
   else
     page.list = CreateFrame("Frame", nil, page)

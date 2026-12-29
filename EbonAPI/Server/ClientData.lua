@@ -10,6 +10,8 @@ local match, find, sub, lower, upper, gsub, gmatch, format, concat = string.matc
 
 local CLASS_TEXTURE = "Interface\\TargetingFrame\\UI-Classes-Circles"
 local FAMILY_ART = "Interface\\AddOns\\ProjectEbonhold\\assets\\perk_families\\"
+local ITEM_WAIT = 3
+local asked, itemTip = {}, nil
 
 local CLASS_ORDER = {
   { token = "WARRIOR", label = "Warrior", specs = {
@@ -484,6 +486,19 @@ function ClientData.PlaceIn(text)
   local lfg = dungeonWords and lastNamed(short, dungeonWords)
   if zoneWords and dungeonWords then placed[text] = { area, lfg } end
   return area, lfg
+end
+
+function ClientData.ItemLink(item)
+  local _, link = GetItemInfo(item)
+  if link then return link end
+  local now = GetTime()
+  if not asked[item] then
+    asked[item] = now
+    itemTip = itemTip or CreateFrame("GameTooltip", "EbonAPIItemTip", nil, "GameTooltipTemplate")
+    itemTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    itemTip:SetHyperlink("item:" .. item)
+  end
+  if now - asked[item] < ITEM_WAIT then return false end
 end
 
 function ClientData.DungeonHere()

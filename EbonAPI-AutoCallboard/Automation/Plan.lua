@@ -131,7 +131,7 @@ local function describe(quest, key)
   if category == 0 then
     local area, lfg = ClientData.PlaceIn(title .. " " .. goal)
 
-    category = lfg and (ClientData.Dungeon(lfg).raid and CATEGORY.RAID or CATEGORY.DUNGEON) or area and CATEGORY.OPEN_WORLD or category
+    category = lfg and (ClientData.Dungeon(lfg).raid and CATEGORY.RAID or CATEGORY.DUNGEON) or area and CATEGORY.OPEN_WORLD or CATEGORY.OTHER
   end
 
   local head, tail = match(title, "^(.-)%s*:%s+(.+)$")
@@ -155,6 +155,8 @@ local function describe(quest, key)
     local craft, _, icon = GetSpellInfo(CRAFTS[trade] or 0)
 
     card.trade, card.craft, card.icon = craft and trade, craft, icon
+    card.recipe = craft and EbonAPI.Crafts.Of(tonumber(quest.questId))
+    card.good = card.recipe and GetItemIcon(card.recipe.item)
   end
 
   card.icon = Core.BOSS_FACES[tonumber(quest.questId)] or card.icon or "Interface\\Icons\\" .. Core.KINDS[card.kind].icon
@@ -245,12 +247,12 @@ function RT.AbsentCards()
 end
 
 function RT.Matcher(filter)
-  local words, types, crafts, gain = {}, filter.types, filter.crafts or {}, filter.gain
+  local words, types, crafts, gain, category = {}, filter.types, filter.crafts or {}, filter.gain, filter.category
 
   for word in gmatch(fold(filter.text), "%S+") do words[#words + 1] = word end
 
   return function(card)
-    if next(types) and not types[card.kind] or gain and (card.quest[gain] or 0) <= 0
+    if category and card.category ~= category or next(types) and not types[card.kind] or gain and (card.quest[gain] or 0) <= 0
       or card.kind == 7 and next(crafts) and not crafts[card.trade] then return false end
 
     for _, word in ipairs(words) do

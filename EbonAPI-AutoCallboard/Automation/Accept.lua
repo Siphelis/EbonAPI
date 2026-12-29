@@ -466,6 +466,7 @@ function RT.OnBoardChanged()
     end
   end
 
+  RT.FollowCraft()
   RT.RefreshBoardGraft()
   RT.RefreshTravelSuggestion("board", true)
   RT.EvaluateBoard("board")

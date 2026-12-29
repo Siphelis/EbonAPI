@@ -4,17 +4,22 @@ local RT = AutoCallboardRuntime
 
 local Bricks, Format, Palette, State, Tip = EbonAPI.Bricks, EbonAPI.Format, EbonAPI.Palette, EbonAPI.State, EbonAPI.Tip
 local fold = EbonAPI.SavesData.fold
-local STATE, CADENCE = Core.STATE, Core.CADENCE
+local STATE, CADENCE, CATEGORY = Core.STATE, Core.CADENCE, Core.CATEGORY
 
 local ipairs, next, pairs, tonumber, floor, max, min, concat, format, insert, sort = ipairs, next, pairs, tonumber, math.floor, math.max, math.min, table.concat, string.format, table.insert, table.sort
 
-local P = { WIDE = 700, HIGH = 420, CHOICE = 24, LOOP = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Loop]] }
+local P = { WIDE = 700, HIGH = 420, CHOICE = 24, OUT = "out", START = "start", LOOP = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Loop]] }
 RT.BoardPanel = P
 
-P.state = { view = "map", filter = { text = "", types = {}, crafts = {} }, continent = 3 }
+P.state = {
+  view = "map", tab = CATEGORY.OPEN_WORLD, kind = CATEGORY.OPEN_WORLD, continent = 3,
+  filter = { text = "", types = {}, crafts = {} },
+}
+local S = P.state
 
 local BLUE = "|cff6fa8ff"
 local SHINE = { 1, 1, 1, 0.25 }
+local DOORS = { [CATEGORY.DUNGEON] = true, [CATEGORY.RAID] = true, [CATEGORY.TORMENT] = true }
 local LOADING = [[Interface\Glues\LoadingScreens\LoadScreen]]
 
 P.SOLID = Bricks.media("solid")
@@ -40,6 +45,37 @@ local SCREENS = {
 }
 
 local UNPAINTED = { [46] = "OnyxiaEncounter", [209] = "OldStratholme", [255] = "HallsofReflection" }
+
+function P.Turn(tab)
+  if tab ~= S.tab then S.tab, S.area, S.lfg = tab, nil, nil end
+end
+
+function P.Follow(card)
+  P.Turn(card.state and card.category or P.OUT)
+
+  if not card.state then S.kind = card.category end
+end
+
+function P.Category(id)
+  for _, each in ipairs(State.CallboardCategories()) do
+    if each.id == id then return each end
+  end
+end
+
+function P.Filter()
+  local on = RT.state.boardFilters
+
+  return {
+    text = S.filter.text, gain = on and S.filter.gain or nil, near = on and S.near,
+    category = S.tab ~= P.OUT and S.tab or on and S.kind or nil,
+    types = on and S.tab == CATEGORY.OPEN_WORLD and S.filter.types or {},
+    crafts = on and S.tab == CATEGORY.PROFESSION and S.filter.crafts or {},
+  }
+end
+
+function P.HasDoors()
+  return DOORS[P.Filter().category]
+end
 
 local function artOf(lfg)
   return UNPAINTED[lfg] or select(10, GetLFGDungeonInfo(lfg)) or ""
@@ -134,7 +170,7 @@ function P.Groups(cards)
       group = { key = key, area = card.area, lfg = card.lfg, trade = card.trade, low = 99, cards = {},
         text = card.place and RT.PlaceName(card.place) or card.craft or L.KIND_NAMES[card.kind] }
       group.name = fold(group.text)
-      group.rank = (card.area and "0" .. fold(RT.PlaceName(card.area)) or card.trade and "2" or "1") .. "|"
+      group.rank = (card.area and "0" .. fold(RT.PlaceName(card.area)) or "1") .. "|"
         .. (card.lfg and (P.IsRaid(card.lfg) and 2 or 1) or 0) .. "|" .. group.name
       found[key], all[#all + 1] = group, group
     end
@@ -225,11 +261,19 @@ local CARD_TIP = {
   key = function(self)
     local card = self.card
 
+    if card and card.recipe then return select(2, P.CraftLines(card)) end
+
     return card and concat({ card.key, card.title, tostring(card.state), P.Renewal(card) or "", card.quest.payPct or 0,
       RT.IsRendered(card) and 1 or 0 }, ":")
   end,
   fill = function(self, tip)
     local card = self.card
+
+    if card.recipe then
+      for _, line in ipairs((P.CraftLines(card))) do P.TipLine(tip, line[1], line[2]) end
+
+      return
+    end
 
     P.TipLine(tip, P.Title(card), "text")
     P.TipLine(tip, card.goal, "text", true)
@@ -576,10 +620,14 @@ function P.Choice(parent, item)
       P.Refresh()
     end,
   })
-  local seat, refresh = P.Fill(button, "BORDER", 0.35, 0.29, 0.2), button.kitRefresh
+  local seat, badge, refresh = P.Fill(button, "BORDER", 0.35, 0.29, 0.2), P.Outlined(button, "small"), button.kitRefresh
+
+  P.Resize(badge, select(2, badge:GetFont()) - 1)
+  badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, 0)
 
   function button:kitRefresh()
     refresh(self)
+    badge:SetText(self.spec.item.badge or "")
     Bricks.paint(seat, "SetVertexColor", self.spec.item.on() and "heading" or "borderDim")
   end
 
@@ -588,20 +636,13 @@ function P.Choice(parent, item)
   seat:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
   P.Hint(button, function(self) return self.spec.item.tip() end)
 
-  if item.badge then
-    local badge = P.Outlined(button, "small")
-
-    P.Resize(badge, select(2, badge:GetFont()) - 1)
-    badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, 0)
-    badge:SetText(item.badge)
-  end
-
   return button
 end
 
-function P.Strip(parent)
-  local strip = CreateFrame("Frame", nil, parent)
+function P.Strip(parent, gap, down)
+  local strip, pace = CreateFrame("Frame", nil, parent), P.CHOICE + gap
 
+  strip:SetWidth(P.CHOICE)
   strip:SetHeight(P.CHOICE)
 
   function strip:Fill(items)
@@ -611,33 +652,64 @@ function P.Strip(parent)
         self[i]:Refresh()
       else
         self[i] = P.Choice(self, item)
-        self[i]:SetPoint("LEFT", self, "LEFT", (i - 1) * (P.CHOICE + 7), 0)
+        self[i]:SetPoint("TOPLEFT", self, "TOPLEFT", down and 0 or (i - 1) * pace, down and (1 - i) * pace or 0)
       end
     end
 
     for i, button in ipairs(self) do P.Shown(button, i <= #items) end
 
-    self:SetWidth(#items * (P.CHOICE + 7) - 7)
+    self[down and "SetHeight" or "SetWidth"](self, max(1, #items * pace - gap))
   end
 
   return strip
 end
 
+local function itemOf(key, icon, name, count, chosen, pick)
+  return {
+    icon = icon, empty = count == 0,
+    on = function() if pick then return key == chosen end return chosen[key] == true end,
+    any = function() return pick ~= nil or next(chosen) ~= nil end,
+    click = function()
+      if not pick then chosen[key] = not chosen[key] or nil elseif count > 0 then pick(key) end
+    end,
+    tip = function() return name, P.Count("BOARD_CONTRACTS", count) end,
+  }
+end
+
+function P.AimItems(counts)
+  local items = {}
+
+  for kind = 1, 3 do
+    local look = Core.KINDS[kind]
+
+    items[kind] = itemOf(kind, [[Interface\Icons\]] .. look.icon, L.KIND_NAMES[kind], counts[kind] or 0, S.filter.types)
+    items[kind].badge = look.badge
+  end
+
+  return items
+end
+
 function P.CraftItems(counts, chosen, pick)
-  local items, crafts = {}, P.state.filter.crafts
+  local items = {}
 
   for i, craft in ipairs(RT.Crafts()) do
-    local trade, count = craft.trade, counts[craft.trade] or 0
+    items[i] = itemOf(craft.trade, craft.icon, craft.name, counts[craft.trade] or 0, pick and chosen or S.filter.crafts, pick)
+  end
 
-    items[i] = {
-      icon = craft.icon, empty = count == 0,
-      on = function() if pick then return trade == chosen end return crafts[trade] == true end,
-      any = function() return pick ~= nil or next(crafts) ~= nil end,
-      click = function()
-        if not pick then crafts[trade] = not crafts[trade] or nil elseif count > 0 then pick(trade) end
-      end,
-      tip = function() return craft.name, P.Count("BOARD_CONTRACTS", count) end,
-    }
+  return items
+end
+
+function P.KindItems()
+  local items, counts = {}, {}
+
+  for _, card in ipairs(RT.AbsentCards()) do counts[card.category] = (counts[card.category] or 0) + 1 end
+
+  for _, each in ipairs(State.CallboardCategories()) do
+    if not each.hideEmpty then
+      items[#items + 1] = itemOf(each.id, each.icon, each.name, counts[each.id] or 0, S.kind, function(kind)
+        S.kind, S.area, S.lfg = kind, nil, nil
+      end)
+    end
   end
 
   return items
@@ -735,12 +807,13 @@ function P.Face(parent, size)
   local show = face.SetIcon
 
   face:SetGameRing(true)
-  face.count = P.Outlined(face, "small")
-  face.count:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", 5, -2)
 
   local above = CreateFrame("Frame", nil, face)
 
   above:SetAllPoints(face)
+  above:SetFrameLevel(face:GetFrameLevel() + 5)
+  face.count = P.Outlined(above, "small")
+  face.count:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", 5, -2)
   face.mark = above:CreateTexture(nil, "OVERLAY")
   face.mark:SetWidth(size / 2 + 1)
   face.mark:SetHeight(size / 2 + 1)
@@ -759,8 +832,16 @@ function P.Face(parent, size)
   end
 
   function face:SetCard(card)
-    self:SetArt(card.icon, not card.state or RT.IsRendered(card))
-    self.count:SetText(card.count > 1 and card.kind < 4 and card.count or "")
+    local dim, count, useful = not card.state or RT.IsRendered(card), card.count > 1 and card.kind < 4 and card.count or "", false
+
+    if card.recipe then dim, count, useful = P.CraftLook(card) end
+
+    P.Seat(self, card.recipe and card)
+    self:SetArt(card.good or card.icon, dim)
+    self.count:SetText(count)
+
+    if self.gameRing then self.gameRing:SetVertexColor(1, useful and 0.82 or 1, useful and 0 or 1) end
+
     self.mark:SetTexture(card.state == STATE.COMPLETE and [[Interface\GossipFrame\ActiveQuestIcon]]
       or card.state == STATE.ACCEPTED and [[Interface\GossipFrame\IncompleteQuestIcon]] or nil)
   end
@@ -785,13 +866,13 @@ function P.Medal(parent, size, icon, read, onClick)
 end
 
 function P.Medals(parent, size, gap, claims)
-  local row, board = CreateFrame("Frame", nil, parent), nil
+  local column, board = CreateFrame("Frame", nil, parent), nil
 
   local function seat(...)
-    local medal = P.Medal(row, size, ...)
+    local medal = P.Medal(column, size, ...)
 
-    medal:SetPoint("LEFT", row, "LEFT", #row * (size + gap), 0)
-    row[#row + 1] = medal
+    medal:SetPoint("TOP", column, "TOP", 0, -#column * (size + gap))
+    column[#column + 1] = medal
 
     return medal
   end
@@ -818,10 +899,10 @@ function P.Medals(parent, size, gap, claims)
   local tier = seat("INV_Misc_Bone_Skull_02", function() return L.LISTS_MENU_DIFFICULTY, RT.FormatDifficultyStatus() end,
     EbonAPI.Ebonhold.OpenHardmode)
 
-  row:SetWidth(#row * (size + gap) - gap)
-  row:SetHeight(size)
+  column:SetWidth(size)
+  column:SetHeight(#column * (size + gap) - gap)
 
-  function row:Fill()
+  function column:Fill()
     local held, current = MAX_QUESTLOG_QUESTS - P.Room(), RT.GetCurrentDifficulty()
 
     board = RT.GetBoardSummary() or { accepted = 0, claimable = 0, ready = 0 }
@@ -834,10 +915,10 @@ function P.Medals(parent, size, gap, claims)
     tier.count:SetText(current and Core.difficultyLabel(current, "%s") or "")
   end
 
-  row:RegisterEvent("QUEST_LOG_UPDATE")
-  row:SetScript("OnEvent", function(self) P.Guarded(self.Fill, self) end)
+  column:RegisterEvent("QUEST_LOG_UPDATE")
+  column:SetScript("OnEvent", function(self) P.Guarded(self.Fill, self) end)
 
-  return row
+  return column
 end
 
 function P.Guarded(run, ...)

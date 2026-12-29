@@ -48,6 +48,9 @@ local DEFAULTS = {
   portalAuto = false,
   portalMap = true,
   questArrow = true,
+  boardRail = true,
+  boardSide = true,
+  boardFilters = true,
   travelDefault = "auto",
   knownQuests = {},
   desiredQuests = {},
@@ -227,7 +230,7 @@ end
 
 local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault" }
 local MERGE_BOOLEAN = {
-  "autoClaim", "autoCurrentInstanceQuest", "autoCurrentZoneQuest", "zoneAbandon", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "portalMap", "questArrow",
+  "autoClaim", "autoCurrentInstanceQuest", "autoCurrentZoneQuest", "zoneAbandon", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "portalMap", "questArrow", "boardRail", "boardSide", "boardFilters",
   "presetsMigrated",
   "accountListSeeded",
 }

@@ -46,6 +46,7 @@ Features\Builds.lua
 UI\Browser.lua
 UI\Lists.lua
 UI\BoardParts.lua
+UI\BoardCrafts.lua
 UI\BoardMap.lua
 UI\BoardRows.lua
 UI\BoardMenus.lua

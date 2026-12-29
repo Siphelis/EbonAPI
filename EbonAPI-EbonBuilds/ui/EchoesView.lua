@@ -117,13 +117,11 @@ function EchoesView.Back()
     EchoesView.Open(nil)
 end
 
-function EchoesView.Duo(side, first, firstTip, second, secondTip)
-    local duo = ns.api:Create("bar", side, { spacing = DUO_GAP })
-    first.size = ns.Shell.HeaderButton() * GLYPH_SHARE
+function EchoesView.Duo(side, first, firstTip, second, secondTip, gap, anchor)
+    local duo = ns.api:Create("bar", side, { spacing = gap or DUO_GAP })
+    first.size = first.size or ns.Shell.HeaderButton() * GLYPH_SHARE
     second.size = first.size
-    ns.Widgets.Picture(duo, first, firstTip)
-    ns.Widgets.Picture(duo, second, secondTip)
-    return duo
+    return duo, ns.Widgets.Picture(duo, first, firstTip, anchor), ns.Widgets.Picture(duo, second, secondTip, anchor)
 end
 
 local buildPanel = ns.Lowered(function(panel)

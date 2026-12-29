@@ -12,9 +12,12 @@ local PLACE = "|cffcbbd9f"
 local function rowOf(parent, onClick)
   local row = CreateFrame("Button", nil, parent)
 
-  row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   P.Hover(row)
-  row:SetScript("OnClick", function(self, mouse) P.Guarded(onClick, self, mouse) end)
+
+  if onClick then
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self) P.Guarded(onClick, self) end)
+  end
 
   return row
 end
@@ -31,6 +34,10 @@ end
 local function lights(row)
   row:HookScript("OnEnter", function(self) P.Light(self.card) end)
   row:HookScript("OnLeave", function() P.Light(nil) end)
+end
+
+local function sheet(row)
+  P.OpenSheet(row.card, row)
 end
 
 local function loopOf(row)
@@ -57,27 +64,6 @@ local function emptyRow(parent)
   row.text:SetWordWrap(true)
 
   function row:Fill(item) self.text:SetText(item.text) end
-
-  return row
-end
-
-local function craftsRow(parent)
-  local row = CreateFrame("Frame", nil, parent)
-
-  row.text = P.Text(row, "normal", "heading")
-  row.text:SetPoint("LEFT", row, "LEFT", 6, 0)
-  row.text:SetText(L.KIND_NAMES[7])
-  row.tick = P.Tick(row, function() P.Toggle(row.cards) end)
-  row.tick:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-  row.strip = P.Strip(row)
-  row.strip:SetPoint("RIGHT", row.tick, "LEFT", -14, 0)
-
-  function row:Fill(item)
-    self.cards = item.cards
-    self.strip:Fill(item.items)
-    self.tick:SetState((P.StateOf(item.cards, P.now.inside)))
-    P.Shown(self.tick, #item.cards > 0)
-  end
 
   return row
 end
@@ -119,11 +105,12 @@ local function groupRow(parent)
 end
 
 local function cardRow(parent)
-  local row = rowOf(parent, function(self) P.OpenSheet(self.card, self) end)
+  local row = rowOf(parent)
 
   ground(row, 0.09, 0.07, 0.06, 0.85)
   row.face = P.Face(row, 26)
   row.face:SetPoint("LEFT", row, "LEFT", 8, 0)
+  P.OnCard(row, row.face, sheet)
   row.tick = P.Tick(row, function() P.Toggle({ row.card }) end)
   row.tick:SetPoint("RIGHT", row, "RIGHT", -6, 0)
   row.loop = loopOf(row)
@@ -150,7 +137,7 @@ local function cardRow(parent)
 
     words[#words + 1] = card.state and P.Progress(card) or not item.room and card.cadence > 0 and L.CADENCE_NAMES[card.cadence] or nil
 
-    if S.near then words[#words + 1] = P.Distance(card) end
+    if P.now.filter.near then words[#words + 1] = P.Distance(card) end
 
     words[#words + 1] = "|cffffffff" .. P.Gains(card.quest) .. "|r"
     self.sub:SetText(concat(words, "  "))
@@ -193,9 +180,13 @@ end
 
 local function stepRow(parent)
   local row = rowOf(parent, function(self)
-    S.fold = self.step.place
+    local step = self.step
 
-    if self.step.lfg then P.Enter(self.step.lfg) elseif self.step.area then P.GoTo(self.step.area) end
+    if not step.place then return end
+
+    P.Follow(step.cards[1])
+
+    if step.lfg then P.Enter(step.lfg) else P.GoTo(step.area) end
   end)
 
   ground(row, 0.1, 0.08, 0.06, 0.9)
@@ -259,11 +250,14 @@ local function endRow(parent)
 end
 
 local function lineRow(parent)
-  local row = rowOf(parent, function(self) P.OpenSheet(self.card, self) end)
+  local row = rowOf(parent)
 
   ground(row, 0.04, 0.03, 0.02, 0.5)
   row.face = P.Face(row, 15)
   row.face:SetPoint("LEFT", row, "LEFT", 12, 0)
+  row.face.count:Hide()
+  row.face.mark:Hide()
+  P.OnCard(row, row.face, sheet)
   row.close = P.Glyph(row, "close", 9, function() RT.SetContent({ row.card }, false) end)
   row.close.tipLabel = L.BOARD_REMOVE
   row.close:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -282,7 +276,7 @@ local function lineRow(parent)
     local rendered = RT.IsRendered(card)
 
     self.card = card
-    self.face:SetArt(card.icon, not card.state or rendered)
+    self.face:SetCard(card)
     self.text:SetText(card.name)
     Bricks.paint(self.text, "SetTextColor", card.state and not rendered and "text" or "muted")
     self.state:SetText(P.Progress(card) or "")
@@ -300,7 +294,7 @@ local function lineRow(parent)
   return row
 end
 
-P.LIST_ROWS = { title = titleRow, group = groupRow, card = cardRow, crafts = craftsRow, empty = emptyRow }
+P.LIST_ROWS = { title = titleRow, group = groupRow, card = cardRow, empty = emptyRow }
 P.CONTENT_ROWS = { rule = ruleRow, step = stepRow, line = lineRow, last = endRow, empty = emptyRow }
 
 local function aimed(act)

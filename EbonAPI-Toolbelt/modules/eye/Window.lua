@@ -12,7 +12,7 @@ ns.Eye = E
 
 local TYPES = { 2, 4, 0, 7, 3, 9, 16, 1, 6, 11, 5, 15 }
 local GEAR = { [2] = true, [4] = true }
-local LAST, LATE = 4, 5
+local RARE, LAST, LATE = 3, 4, 5
 local floor = math.floor
 local Has, SetBit = ns.VendorRules.Has, ns.VendorRules.SetBit
 local menu, sent
@@ -80,7 +80,7 @@ local function Send(fields)
     ns.Send(fields)
 end
 
-local function Change(fields)
+local function Write(fields)
     Send(fields)
     for k, v in pairs(fields) do P.Write("eye", k, v) end
     E:Refresh()
@@ -113,6 +113,50 @@ local function Shown(c, id, q)
     if not Has(c.classMask, id) then return T.LEAVE end
     if a == T.DISENCHANT and not GEAR[id] then return T.LOOT end
     return a
+end
+
+local function Melts(c, q)
+    return c and c.on and (Shown(c, 2, q) == T.DISENCHANT or Shown(c, 4, q) == T.DISENCHANT)
+end
+
+local function Colored(q)
+    return ITEM_QUALITY_COLORS[q].hex .. T.QualityName(q) .. "|r"
+end
+
+local function Melted(c, before)
+    local names = {}
+    for q = RARE, LAST do
+        if Melts(c, q) and not Melts(before, q) then names[#names + 1] = Colored(q) end
+    end
+    return names[2] and string.format(ns.L.TB_AND, names[1], names[2]) or names[1]
+end
+
+function E.Keeps()
+    local c = Current()
+    return not (ns.Db().sellUnlearned or Melts(c, RARE) and Melts(c, LAST))
+end
+
+function E.Collect(onAccept)
+    local melted = Melted(Current())
+    if not melted then return onAccept() end
+    C.Confirm(string.format(ns.L.TB_KEEP_ASK, melted), function()
+        local c = Current()
+        local qa = c.qualityActions
+        for q = RARE, LAST do
+            if Melts(c, q) then qa = WithAction(qa, q, T.LOOT) end
+        end
+        Write({ qualityActions = qa })
+        onAccept()
+    end)
+end
+
+local function Change(read)
+    local c = Current()
+    if not c then return end
+    local melted = E.Keeps() and Melted(setmetatable(read(c), { __index = c }), c)
+    if not melted then return Write(read(c)) end
+    E:Refresh()
+    C.Confirm(string.format(ns.L.TB_MELT_ASK, melted), function() Write(read(Current())) end)
 end
 
 local function FirstType(mask)
@@ -191,10 +235,10 @@ local function Next(c, id, q, a)
 end
 
 local function Click(id, q, a)
-    local c = Current()
-    if not c then return end
-    local after = Next(c, id, q, a)
-    Change({ qualityActions = after.qualityActions, classMask = after.classMask })
+    Change(function(c)
+        local after = Next(c, id, q, a)
+        return { qualityActions = after.qualityActions, classMask = after.classMask }
+    end)
 end
 
 local function OpenMenu(id, q)
@@ -202,7 +246,7 @@ local function OpenMenu(id, q)
     if not c then return end
     menu = menu or CreateFrame("Frame", "EbonToolbeltEyeActionMenu", E.frame, "UIDropDownMenuTemplate")
     local current = id and Shown(c, id, q) or Action(c.qualityActions, q)
-    local list = { { text = ITEM_QUALITY_COLORS[q].hex .. T.QualityName(q) .. "|r", isTitle = 1, notCheckable = 1 } }
+    local list = { { text = Colored(q), isTitle = 1, notCheckable = 1 } }
     for a = T.LEAVE, T.DESTROY do
         list[#list + 1] = { text = ns.L["TB_EYE_A" .. a], checked = a == current, func = function() Click(id, q, a) end }
     end
@@ -242,7 +286,9 @@ local function CellTip(id, q)
 end
 
 function E.build(f)
-    f.loot = C.Switch(f, ns.L.TB_EYE_SW_LOOT, nil, function(on) Change({ on = on }) end)
+    f.loot = C.Switch(f, ns.L.TB_EYE_SW_LOOT, nil, function(on)
+        Change(function() return { on = on } end)
+    end)
     f.table = T.Create(f, {
         ids = TYPES, rowY = 106, rowH = 23, icon = 20, headY = 80, headH = 24, cellH = 18, check = 14, dimNames = true,
         rowTip = RowTip, headTip = HeadTip, cellTip = CellTip,

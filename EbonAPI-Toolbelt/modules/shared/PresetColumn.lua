@@ -121,6 +121,10 @@ StaticPopupDialogs[CONFIRM] = {
     end,
 }
 
+function C.Confirm(text, onAccept)
+    StaticPopup_Show(CONFIRM, text, nil, onAccept)
+end
+
 local function EditPreset(name, icon, onAccept)
     EbonAPI.IconPicker.Open({
         name = name,
@@ -176,7 +180,7 @@ function C.Create(parent, y, opts)
 
     local function Delete(i)
         local r = P.Get(family, i)
-        StaticPopup_Show(CONFIRM, string.format(ns.L.TB_DELETE_ASK, r and r.name or ""), nil, function()
+        C.Confirm(string.format(ns.L.TB_DELETE_ASK, r and r.name or ""), function()
             P.Delete(family, i)
             opts.refresh()
         end)

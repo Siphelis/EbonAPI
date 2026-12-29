@@ -16,7 +16,7 @@ local ICON_REPAIR = "Interface\\Icons\\Trade_BlackSmithing"
 local ICON_MERCHANT = "Interface\\Icons\\INV_Misc_Bag_10"
 local TAB_KEYS = { "type", "item", "level" }
 local COINS = { "Copper", "Silver", "Gold" }
-local TAB_X, TAB_W, SWITCH_TEXT = 262, 56, 104
+local TAB_X, TAB_W, SWITCH_TEXT, KEEP_X = 262, 56, 104, 47
 local lastSold = nil
 
 local function Live()
@@ -57,19 +57,27 @@ local function SetSell(on)
     end
 end
 
-local function SellIds(ids, bag, allowOpen)
+local function SetKeep(on)
+    ns.Db().sellUnlearned = not on or nil
+    V:Refresh()
+    ns.SellSoon()
+end
+
+local function Split(ids, bag)
     local byHand = {}
     for _, it in ipairs(bag) do
-        byHand[it.itemID] = it.quality >= 4 or it.quest
+        byHand[it.itemID] = byHand[it.itemID] or it.kept or it.quality >= 4 or it.quest
     end
     local manual, other = {}, {}
     for _, id in ipairs(ids) do
         local t = byHand[id] and manual or other
         t[#t + 1] = id
     end
-    if #manual > 0 and (allowOpen or (MerchantFrame and MerchantFrame:IsShown())) then
-        EbonAPI.Toolbelt.SellAtMerchant(manual)
-    end
+    return manual, other
+end
+
+local function Sell(manual, other, open)
+    if #manual > 0 and open then EbonAPI.Toolbelt.SellAtMerchant(manual) end
     if #other > 0 then EbonAPI.Actions.SellToolbeltList(other) end
 end
 
@@ -80,7 +88,8 @@ end
 
 function V.SellNow()
     local bag = EbonAPI.Toolbelt.BagItems()
-    SellIds((R.Compute(bag, V.Settings())), bag, true)
+    local manual, other = Split((R.Compute(bag, V.Settings())), bag)
+    Sell(manual, other, true)
 end
 
 function V.AutoSell()
@@ -91,11 +100,12 @@ function V.AutoSell()
         lastSold = nil
         return
     end
-    local open = MerchantFrame and MerchantFrame:IsShown() and "o" or "c"
-    local signature = table.concat(ids, ",") .. ":" .. count .. ":" .. open
+    local open = MerchantFrame and MerchantFrame:IsShown()
+    local manual, other = Split(ids, bag)
+    local signature = table.concat({ table.concat(manual, ","), table.concat(other, ","), count, open and "o" or "c" }, ":")
     if signature == lastSold then return end
     lastSold = signature
-    SellIds(ids, bag, false)
+    Sell(manual, other, open)
 end
 
 local function Full(ids, first, last)
@@ -219,6 +229,17 @@ function V.build(f)
         EbonAPI.Actions.SetToolbeltAutomation({ repair = on })
         V:Refresh()
     end)
+    f.keep = C.Switch(f, ns.L.TB_KEEP, nil, function(on)
+        if not on then return SetKeep(false) end
+        V:Refresh()
+        ns.Eye.Collect(function() SetKeep(true) end)
+    end)
+    f.keep:SetHitRectInsets(14, 0, 0, 0)
+    C.Tip(f.keep, function()
+        return ns.L.TB_KEEP, HIGHLIGHT_FONT_COLOR, ns.Eye.Keeps() and ns.L.TB_KEEP_OFF or ns.L.TB_KEEP_ON, nil, ns.L.TB_KEEP_TIP
+    end, "ANCHOR_NONE", function(tip)
+        tip:SetPoint("TOPLEFT", f.keep, "TOPLEFT", f:GetWidth() - KEEP_X + 4, 8)
+    end)
 
     f.tabs = {}
     for i, key in ipairs(TAB_KEYS) do
@@ -235,6 +256,7 @@ function V.build(f)
     end
 
     f.area = CreateFrame("Frame", nil, f)
+    f.area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -115)
     f.views = {}
     f.table = T.Create(f, {
         ids = R.ClassIds, rowY = 147, rowH = 28, icon = 24, headY = 119, headH = 26, cellH = 22, check = 18,
@@ -253,6 +275,7 @@ function V.build(f)
         EbonAPI.Actions.OpenToolbeltMerchant()
     end)
     AddCoins(f)
+    f.coins[1].icon:SetPoint("RIGHT", f, "TOPRIGHT", -26, -106)
 
     local soon = CreateFrame("Frame")
     soon:Hide()
@@ -272,19 +295,12 @@ function V.layout(f, shift)
     local wide = shift == 0 and f.sell.label:GetStringWidth() + f.repair.label:GetStringWidth() <= SWITCH_TEXT
     local first = f.tabs[TAB_KEYS[1]]
     first:ClearAllPoints()
-    f.coins[1].icon:ClearAllPoints()
-    f.area:ClearAllPoints()
-    if wide then
-        first:SetPoint("TOPLEFT", f, "TOPLEFT", TAB_X, -31)
-        f.coins[1].icon:SetPoint("RIGHT", f, "TOPRIGHT", -138, -77)
-        f.area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -98)
-        f.area:SetSize(352, 277)
-    else
-        first:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -66)
-        f.coins[1].icon:SetPoint("RIGHT", f, "TOPRIGHT", -26, -106)
-        f.area:SetPoint("TOPLEFT", f, "TOPLEFT", 78, -115)
-        f.area:SetSize(352 + shift, 270)
-    end
+    first:SetPoint("TOPLEFT", f, "TOPLEFT", wide and TAB_X or 64, wide and -31 or -66)
+    f.keep:ClearAllPoints()
+    f.keep:SetPoint("TOPLEFT", f, "TOPLEFT", KEEP_X, wide and -69 or -98)
+    f.keep.label:SetFontObject(wide and GameFontNormal or GameFontNormalSmall)
+    C.Fit(f.keep.label, wide and 230 or 206 + shift)
+    f.area:SetSize(352 + shift, 270)
 end
 
 function V.refresh(f)
@@ -297,6 +313,8 @@ function V.refresh(f)
 
     f.sell:SetChecked(ns.Db().vendorSell)
     f.repair:SetChecked(auto and auto.repair)
+    f.keep:SetChecked(ns.Eye.Keeps())
+    EbonAPI.Tip.refresh(f.keep)
     f.sellNow.count:SetText(tostring(count))
     f.repairNow.count:SetText(durability and tostring(math.floor(durability + 0.5)) or "")
     SetCoins(f, copper)

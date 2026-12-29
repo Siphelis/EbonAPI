@@ -1372,12 +1372,11 @@ function Handle:Ebonhold()
 end
 
 do
-  local hooksecurefunc, GetSpellInfo, GetItemInfo, GetTime, CreateFrame = hooksecurefunc, GetSpellInfo, GetItemInfo, GetTime, CreateFrame
+  local hooksecurefunc, GetSpellInfo = hooksecurefunc, GetSpellInfo
   local tonumber, ipairs, format = tonumber, ipairs, string.format
   local find, sub, lower = string.find, string.sub, string.lower
-  local WAIT, LIMIT = 0.25, 3
-  local asked = {}
-  local tip, box, missing
+  local WAIT = 0.25
+  local box, missing
 
   local function rarity(entry, quality, hex)
     local data = EbonAPI.ClientData
@@ -1390,30 +1389,17 @@ do
     return data.Quality(0)
   end
 
-  local function tome(item)
-    local _, itemLink = GetItemInfo(item)
-    if itemLink then return itemLink end
-    local now = GetTime()
-    if not asked[item] then
-      asked[item] = now
-      tip = tip or CreateFrame("GameTooltip", "EbonAPIEchoLinkTip", nil, "GameTooltipTemplate")
-      tip:SetOwner(WorldFrame, "ANCHOR_NONE")
-      tip:SetHyperlink("item:" .. item)
-    end
-    if now - asked[item] < LIMIT then
-      missing = true
-      return false
-    end
-  end
-
   local function echoLink(spellId, quality, hex)
     local id = tonumber(spellId)
     local entry = EbonAPI.EchoCatalog.Entry(id)
     local item = entry and entry.isTome and entry.requiredSpell
     if item then
-      local itemLink = tome(item)
+      local itemLink = EbonAPI.ClientData.ItemLink(item)
       if itemLink then return itemLink end
-      if itemLink == false then return nil end
+      if itemLink == false then
+        missing = true
+        return nil
+      end
     end
     local name = GetSpellInfo(id)
     if not name then return nil end

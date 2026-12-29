@@ -142,7 +142,10 @@ Core.MAX_GROUPS = 10
 Core.MAX_SELECTION_NAME_LENGTH = 40
 
 function Core.copyFilter(filter)
-  return { text = filter.text or "", types = Lib.copyDeep(filter.types or {}), crafts = Lib.copyDeep(filter.crafts or {}), gain = filter.gain }
+  return {
+    text = filter.text or "", types = Lib.copyDeep(filter.types or {}), crafts = Lib.copyDeep(filter.crafts or {}),
+    gain = filter.gain, category = tonumber(filter.category),
+  }
 end
 
 function Core.copyPlan(plan)

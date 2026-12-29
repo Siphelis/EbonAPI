@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.4.0
+## Version: 3.4.0-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -85,6 +85,8 @@ Server\BuildSlots.lua
 Server\EchoCatalog.lua
 Server\Actions.lua
 Server\ClientData.lua
+Server\Data\Crafts.lua
+Server\Crafts.lua
 Server\Actions\Boutique.lua
 Server\Actions\Callboard.lua
 Server\Actions\Checkpoints.lua

@@ -18,12 +18,12 @@ end)
 
 BuildMark.turned = EbonAPI.EchoMark.turned
 
-function BuildMark.glide(sel, act, selTarget, actTarget, dt)
+function BuildMark.glide(sel, act, selTarget, actTarget, dt, rise)
   if dt <= 0 then
     return selTarget, actTarget
   end
 
-  return sel + max(-dt / SEL_DOWN, min(dt / SEL_UP, selTarget - sel)),
+  return sel + max(-dt / SEL_DOWN, min(dt / (rise or SEL_UP), selTarget - sel)),
     act + max(-dt / ACT_DOWN, min(dt / ACT_UP, actTarget - act))
 end
 
@@ -31,7 +31,7 @@ function BuildMark.radius(size, r)
   return r * size / 40
 end
 
-function BuildMark.attach(button, anchor, size, ticks, quarters)
+function BuildMark.attach(button, anchor, size, ticks, quarters, rise)
   local mark = marks[button]
 
   if not mark then
@@ -55,6 +55,7 @@ function BuildMark.attach(button, anchor, size, ticks, quarters)
   mark.size = size or mark.size or 32
   mark.ticks = ticks
   mark.quarters = quarters
+  mark.rise = rise
 
   return mark
 end
@@ -92,6 +93,16 @@ function BuildMark.set(button, selected, active)
   EbonAPI.LivingPage.wake()
 
   return true
+end
+
+function BuildMark.fill(button, part)
+  if marks[button] then marks[button].part = part end
+end
+
+function BuildMark.burst(button)
+  local engine = marks[button] and marks[button].engine
+
+  if engine and engine.burst then engine.burst() end
 end
 
 function BuildMark.lights(each)

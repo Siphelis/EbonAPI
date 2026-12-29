@@ -7,9 +7,9 @@ local P = RT.BoardPanel
 local S = P.state
 local STATE, CADENCE, CATEGORY = Core.STATE, Core.CADENCE, Core.CATEGORY
 
-local ipairs, next, tonumber, unpack, ceil, floor, max, min, concat, format, sort = ipairs, next, tonumber, unpack, math.ceil, math.floor, math.max, math.min, table.concat, string.format, table.sort
+local ipairs, next, tonumber, ceil, floor, max, min, concat, format, sort = ipairs, next, tonumber, math.ceil, math.floor, math.max, math.min, table.concat, string.format, table.sort
 
-local OUT, CRAFT = "out", CATEGORY.PROFESSION
+local OUT, CRAFT = P.OUT, CATEGORY.PROFESSION
 local WINDOW = "EbonholdCallboardCompactFrame"
 local ASSETS = [[Interface\AddOns\ProjectEbonhold\assets\]]
 local STOCK, RIM = ASSETS .. "cache_card_stock", ASSETS .. "cache_card_rim"
@@ -38,14 +38,8 @@ local EXPLORED = {
   [493] = 1268, [495] = 1269, [496] = 1267, [499] = 868, [510] = 1457,
 }
 
-local C = { kind = CATEGORY.OPEN_WORLD, folds = {}, at = {} }
+local C = { folds = {}, at = {} }
 local window, page, inside
-
-local function category(id)
-  for _, each in ipairs(State.CallboardCategories()) do
-    if each.id == id then return each end
-  end
-end
 
 local function emblem(group)
   if group.lfg then return P.DoorIcon(group.lfg) end
@@ -54,7 +48,7 @@ local function emblem(group)
 
   if group.area then return EXPLORED[group.area] and select(10, GetAchievementInfo(EXPLORED[group.area])) or MAP end
 
-  return category(group.cards[1].category).icon
+  return P.Category(group.cards[1].category).icon
 end
 
 local function loot(quest, size, craft)
@@ -105,7 +99,7 @@ local function alike(cards)
 end
 
 local function cardsOf(tab)
-  local list, kind = {}, tab == OUT and C.kind or tab
+  local list, kind = {}, tab == OUT and S.kind or tab
 
   for _, card in ipairs(tab == OUT and RT.AbsentCards() or RT.PostedCards()) do
     if card.category == kind and card.state ~= STATE.EXHAUSTED then list[#list + 1] = card end
@@ -330,7 +324,10 @@ local function deeds(row)
   row.go.icon:SetTexture([[Interface\Icons\Spell_Arcane_PortalDalaran]])
   row.go.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   row.go:SetPoint("RIGHT", row.act, "LEFT", -3, 0)
+  row.make = P.Face(row, 22)
+  row.make.mark:Hide()
   row.tick = P.Tick(row, function() P.Toggle({ row.card }) end)
+  P.OnCard(row, row.make)
   P.CardTip(row)
   P.Hint(row.act, function() return actTip(row.card) end)
   P.Hint(row.go, function()
@@ -347,6 +344,10 @@ local function deeds(row)
     P.Shown(self.tick, not card.state)
     main:ClearAllPoints()
     main:SetPoint(side, self, side, right, top or 0)
+    self.make:SetPoint("RIGHT", main, "LEFT", -3, 0)
+    P.Shown(self.make, card.recipe)
+
+    if card.recipe then self.make:SetCard(card) end
 
     if card.state then
       self.act.icon:SetTexture(ACTS[card.state] or mark(card))
@@ -359,7 +360,7 @@ local function deeds(row)
 
     if card.state == STATE.COMPLETE then self.name:SetTextColor(0.12, 1, 0) else self.name:SetTextColor(1, 1, 1) end
 
-    return self.stone and 52 or 27
+    return (self.stone or card.recipe) and 52 or 27
   end
 end
 
@@ -739,30 +740,6 @@ function LAY.flip(view, rows, groups, tab, _, high)
   rows.height = lines * (each + 6) - 6
 end
 
-local function kindItems()
-  local items, counts = {}, {}
-
-  for _, card in ipairs(RT.AbsentCards()) do counts[card.category] = (counts[card.category] or 0) + 1 end
-
-  for _, each in ipairs(State.CallboardCategories()) do
-    local count = counts[each.id] or 0
-
-    if not each.hideEmpty then
-      items[#items + 1] = {
-        icon = each.icon, empty = count == 0,
-        on = function() return C.kind == each.id end,
-        any = function() return true end,
-        click = function()
-          if count > 0 then C.kind = each.id end
-        end,
-        tip = function() return each.name, P.Count("BOARD_CONTRACTS", count) end,
-      }
-    end
-  end
-
-  return items
-end
-
 local function viewOf(parent, lift)
   local view = CreateFrame("Frame", nil, parent)
 
@@ -772,7 +749,7 @@ local function viewOf(parent, lift)
   view:EnableMouseWheel(true)
   view:SetScript("OnMouseWheel", function(self, delta) self:Step(-delta) end)
   view.sides = {}
-  view.strip = P.Strip(view)
+  view.strip = P.Strip(view, 7)
   view.strip:SetPoint("TOPLEFT", view, "TOPLEFT", 3, 0)
   view.sheet = P.Sheet(view, { title = titleOf, row = rowOf, tile = tileOf, mini = miniOf(view), empty = P.LIST_ROWS.empty })
 
@@ -795,7 +772,7 @@ local function viewOf(parent, lift)
   function view:Paint(tab, layout, cards)
     local ranged, crafts, counts, kept = isRanged(tab), S.filter.crafts, {}, cards
     local top, high = ranged and 30 or 1, ranged and 229 or 258
-    local seen = concat({ tab, layout, C.kind }, "|")
+    local seen = concat({ tab, layout, S.kind }, "|")
     local rows = P.List(layout == "list" and 354 or 362)
 
     if tab == CRAFT then
@@ -830,7 +807,7 @@ local function viewOf(parent, lift)
     P.Shown(self.strip, ranged)
 
     if tab == OUT then
-      self.strip:Fill(kindItems())
+      self.strip:Fill(P.KindItems())
     elseif ranged and layout == "deck" then
       self.strip:Fill(P.CraftItems(counts, group.trade, function(trade) self:Turn(trade) end))
     elseif ranged then
@@ -871,15 +848,17 @@ local function dress(frame)
 
   window = { frame = frame, tab = tab, tabs = {}, ids = {}, view = viewOf(frame) }
   window.view:SetPoint("TOPLEFT", frame, "TOPLEFT", 15, -123)
-  window.medals = P.Medals(frame, 32, 18)
-  window.medals:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -22, 12)
+  window.medals = P.Medals(frame, 32, 20)
+  window.medals:SetPoint("TOPLEFT", frame, "TOPRIGHT", 5, -58)
 
   for i, each in ipairs(State.CallboardCategories()) do window.ids[i] = each.id end
 
   for _, child in ipairs({ frame:GetChildren() }) do
     if child.ready and child.edge then
+      local id = window.ids[#window.tabs + 1]
+
       window.tabs[#window.tabs + 1] = child
-      child:HookScript("PreClick", function() C.out = nil end)
+      child:HookScript("PreClick", function() P.Turn(id) end)
     end
   end
 
@@ -894,10 +873,15 @@ local function dress(frame)
   tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   tab:SetScript("OnClick", function()
     PlaySound("igCharacterInfoTab")
-    C.out = true
-    P.Refresh()
+    P.SetTab(OUT)
   end)
   P.Hint(tab, function() return L.BOARD_OUT, P.Count("BOARD_CONTRACTS", #RT.AbsentCards()) end)
+end
+
+local function follow()
+  for i, tab in ipairs(window.tabs) do
+    if window.ids[i] == S.tab and tab:IsShown() and not tab.edge[1]:IsShown() then tab:Click() end
+  end
 end
 
 local function light(tab, on)
@@ -906,35 +890,39 @@ local function light(tab, on)
 end
 
 local function chosen()
-  local last, name = nil, window.frame.catName
+  local last, name, out = nil, window.frame.catName, S.tab == OUT
 
   for i, tab in ipairs(window.tabs) do
     if tab:IsShown() then
       last = tab
 
-      if tab.edge[1]:IsShown() then C.tab = window.ids[i] end
-
-      if C.out then
+      if out then
         light(tab)
 
         for _, side in ipairs(tab.edge) do side:Hide() end
+      elseif tab.edge[1]:IsShown() then
+        P.Turn(window.ids[i])
       end
     end
   end
 
-  light(window.tab, C.out)
-  P.Shown(window.tab.edge, C.out)
+  light(window.tab, out)
+  P.Shown(window.tab.edge, out)
   window.tab:SetPoint("LEFT", last, "RIGHT", 6, 0)
   name:ClearAllPoints()
   name:SetPoint("LEFT", window.tab, "RIGHT", 8, 0)
 
-  if C.out then name:SetText(L.BOARD_OUT) end
+  if out then name:SetText(L.BOARD_OUT) end
 
-  return C.out and OUT or C.tab
+  return S.tab
 end
 
 local function paintWindow(frame)
-  if not window then dress(frame) end
+  if not window then
+    dress(frame)
+    frame:HookScript("OnShow", follow)
+    follow()
+  end
 
   local tab = chosen()
   local layout, cards = layoutOf(tab), cardsOf(tab)
