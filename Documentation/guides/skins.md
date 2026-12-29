@@ -307,6 +307,7 @@ end)
 | `tip`, `tipKey` | the text of its tooltip, under the label: a text, a function that returns it, or a key of your translations |
 | `onSelect` | `function(page)`, each time the tab is chosen, by the player or by `page:Select()` |
 | `onLeave` | `function(page)`, when the page gives the window back: a tab of the board was clicked, or `page:Release()` |
+| `full` | `true` for a page that covers the list, the detail and what is above them: draw on the page itself, it has no `page.list`, `page.bar` nor `page.detail` |
 
 Any other field, or a field of another type, raises `EbonAPI: MyAddon: api:BoardTab does not know the field "x"` or `api:BoardTab field "text" does not take number`; anything but a table raises `api:BoardTab expects a table, got nil`. It returns `nil` while the window is not built (call it on `CALLBOARD_UI_CREATED`) or when its list, its detail or its tabs are not there.
 
@@ -316,6 +317,8 @@ Any other field, or a field of another type, raises `EbonAPI: MyAddon: api:Board
 | `page.list` | a frame where the board's list is, its scroll bar included |
 | `page.bar` | a frame over the right 22 pixels of `page.list`, the column of the board's scroll bar, whose track the window's art draws under a skin that does not dress the board: keep your rows on its left, as the board's rows stay, and put your scroll bar in it |
 | `page.detail` | a frame where the board's detail is, with the detail's look: the Dungeon Finder's paper and outlines of ProjectEbonhold under a skin that does not dress the board, `board.panel.*` under one that does |
+| `page.edge` | with `full`: the frame at the right of the page, the board's weekly column. Anchor to it what must stay at the right edge of the window |
+| `page:SetRail(on)` | with `full`: shows the board's weekly column at the right of the page, or hides it. The window takes the width it needs and its left edge stays in place; the board gets its own width back with the page |
 | `page:Select()` | chooses the tab, as a click does |
 | `page:IsSelected()` | `true` while the tab is chosen |
 | `page:Release()` | takes the tab and its page away for good; the board gets its window back when the page was shown |

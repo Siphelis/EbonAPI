@@ -243,7 +243,9 @@ Two helpers draw a small animated mark on a button you already have. They draw o
 
 | Call | Returns | What it does |
 | --- | --- | --- |
-| `EbonAPI.BuildMark.attach(button, anchor?, size?, ticks?, quarters?)` | the mark | prepares the button for a build mark; `size` is 32 by default; `ticks` and `quarters` draw a ring of four colors, see [BuildMark](../reference/elements.md#buildmark) |
+| `EbonAPI.BuildMark.attach(button, anchor?, size?, ticks?, quarters?, rise?)` | the mark | prepares the button for a build mark; `size` is 32 by default; `ticks` and `quarters` draw a ring of four colors, `rise` closes it slowly, see [BuildMark](../reference/elements.md#buildmark) |
+| `EbonAPI.BuildMark.burst(button)` | nothing | plays one flash, then the ring goes away |
+| `EbonAPI.BuildMark.fill(button, part)` | nothing | closes the ring only up to `part` (`0` to `1`), to show progress |
 | `EbonAPI.BuildMark.set(button, selected, active)` | `true`, or `false` if the button was not attached or the skin has no mark | shows the build as selected, active, both or neither |
 | `EbonAPI.BuildMark.state(button)` | `selected, active` | the last state set, `false, false` if none |
 | `EbonAPI.EchoMark.attach(button, anchor?, size?, icon?)` | the mark | prepares the button for an echo mark |

@@ -39,13 +39,16 @@ The arrow above the item types hides or shows their names. Without the names the
 - Tips on the buttons: *Sell the selected items*, *Repair equipment*, *Open the merchant*.
 - While the state is not yet known, the window shows *Loading state...*
 - Items sell by themselves a short moment after your bags change, out of combat. Quest items and items of the highest quality are never offered.
+- **Keep unknown affixes** is ticked at first: a weapon or a piece of armor that carries an affix you have not learned at its rank or a higher one is kept, whatever your choices. With rank IV learned, ranks I to IV are sold and rank V stays in your bags until you learn it. While the server has not sent your learned affixes, every item with an affix is kept. Untick it, and your choices alone decide what is sold.
+- When the Scavenger's Eye disenchants your rare or epic weapons and armor, ticking the box asks you first: with **OK**, those qualities are looted instead of disenchanted. The box shows unticked while the Scavenger's Eye disenchants both rare and epic.
+- When you carry the same item twice, one with an affix you know and one with an affix you do not, only the first is sold. That sale needs a merchant window: it is made when you open one, or at once with the *Sell the selected items* button.
 
 ### Scavenger's Eye window
 
 - The **Enable remote looting** switch turns the Scavenger's Eye on or off.
 - Click a box to **loot** or **leave** one quality of one item type. Click a quality's name for the whole column, or an item type's icon or name for the whole row.
 - While you hover, the boxes that the click changes have a yellow border. In an empty grid, a click takes that one box. The server keeps one list of types and one list of qualities, not single boxes: when you add a type and a quality that do not share a row or a column, the boxes where they cross are added too. When you clear a box, the window picks the change that touches the fewest other boxes.
-- Right-click a box or a quality's name to choose **Leave**, **Loot**, **Disenchant** or **Destroy**. Disenchant only works on weapons and armor.
+- Right-click a box or a quality's name to choose **Leave**, **Loot**, **Disenchant** or **Destroy**. Disenchant only works on weapons and armor. While the Vendor keeps the unknown affixes, choosing **Disenchant** for rare or epic asks you first, since those items no longer reach your bags.
 - Item types are listed as rows: Weapons, Armor, Consumables, Trade Goods, Gems, Recipes, Glyphs, Containers, Projectiles, Quivers, Reagents, Miscellaneous.
 - You can keep several named **settings** with **Add a setting**, **Edit** (name and icon) and **Delete**.
 
@@ -66,13 +69,14 @@ All of these are on `EbonAPI.Toolbelt`.
 | `Toolbelt.Owned(tool)` | `true` if the character owns the tool, `false` if not, `nil` if it cannot be known yet. `tool` is `"vendor"`, `"loot"` or `"anvil"`; any other name returns `nil`. |
 | `Toolbelt.Durability()` | Your equipment durability in percent, or `nil`. |
 | `Toolbelt.RepairCost()` | What a repair costs, in copper, or `nil`. |
-| `Toolbelt.BagItems()` | A list of what you carry that can be sold. Each entry has `itemID`, `count`, `quality`, `classID`, `price` and `quest`. |
+| `Toolbelt.BagItems()` | A list of what you carry that can be sold. Each entry has `itemID`, `count`, `quality`, `classID`, `price`, `quest` and `kept`, `true` when `IsKept` is `true` for the item. The same item, kept and not kept, gives two entries. |
+| `Toolbelt.IsKept(link)` | `true` when the item carries an affix the player has not learned and the player keeps those (**Keep unknown affixes** in the Vendor window). Without the Toolbelt module, they are always kept. |
 | `Toolbelt.ItemClass(item)` | The class number of an item, from its id or link, whether you carry it or not: the same number as `classID` in `BagItems`. A class the auction house does not list counts as 15 (Miscellaneous). `nil` while the game has not loaded the item yet. |
 | `Toolbelt.Family(itemID, classID)` | The family an item belongs to: 2 Weapons, 4 Armor, 0 Consumables, 7 Trade Goods, 3 Gems, 9 Recipes, 100 Echo Tomes, 12 Quest Items, and 15 Miscellaneous for everything else. `classID` is optional: pass the one `ItemClass` already gave you to save a lookup. |
 | `Toolbelt.Families()` | The family numbers in display order: `{ 2, 4, 0, 7, 3, 9, 100, 12, 15 }`. |
 | `Toolbelt.ClassName(classID)` | The name of a class or family in the player's language, such as "Weapons" or "Quest Items". |
 | `Toolbelt.GetAutomation()` | `{ sell = true/false, repair = true/false }`, the two automations, or `nil`. |
-| `Toolbelt.SellAtMerchant(itemIDs)` | Sells a list of item ids at a merchant. It opens the merchant for you if none is open. Returns `true` if it started, `false` if the list was empty or had no valid id. |
+| `Toolbelt.SellAtMerchant(itemIDs)` | Sells a list of item ids at a merchant. It opens the merchant for you if none is open. Copies for which `IsKept` is `true` stay in the bags. Returns `true` if it started, `false` if the list was empty or had no valid id. |
 | `Toolbelt.SetOpener(tool, fn)` | Replaces the game's panel for `"vendor"`, `"loot"` or `"anvil"` with your function. Pass `nil` to remove it. |
 | `Toolbelt.EbonholdSellPreview()` | What a sale by the player's own ProjectEbonhold sell options ("Junk Selling": greys, qualities and types, Alt-click lists, "Sell EVERYTHING") would sell: item count and copper, or `nil` without ProjectEbonhold. A seller set by another addon is ignored. |
 | `Toolbelt.EbonholdSell()` | Sells by those same options, anywhere, through [SellToolbeltItems](../reference/actions-collections.md#selltoolbeltitems). Use it with `EbonholdSellPreview` so what you show is what is sold. |

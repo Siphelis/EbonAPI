@@ -1,6 +1,6 @@
-# Server data: character, affixes and build slots
+# Server data: character, affixes, build slots and creations
 
-The read functions of `EbonAPI.Character`, `EbonAPI.Affixes` and `EbonAPI.BuildSlots`. They read the character, the items and the server state, and they never send a message. Each one answers from what is already known: when the server or ProjectEbonhold has not answered yet, the function returns `nil` or an empty table, as described below, and does not raise an error. Read these values when you need them; do not keep a copy, since they change with the character and the server.
+The read functions of `EbonAPI.Character`, `EbonAPI.Affixes` and `EbonAPI.BuildSlots`, then [`EbonAPI.Crafts`](#ebonapicrafts), which creates the items of a profession contract. The read functions read the character, the items and the server state, and they never send a message. Each one answers from what is already known: when the server or ProjectEbonhold has not answered yet, the function returns `nil` or an empty table, as described below, and does not raise an error. Read these values when you need them; do not keep a copy, since they change with the character and the server.
 
 ## EbonAPI.Character
 
@@ -124,7 +124,12 @@ Use `IsLearnedReceived()` to tell "not received yet" from "none learned".
 ### IsLearned(enchantId)
 
 - **Argument.** `enchantId`, a number.
-- **Return.** `true` when the list of learned affixes has been received and the family of that enchant is in it (any rank). `false` otherwise, including before the list is received, or when the argument is not a number. Never `nil`.
+- **Return.** `true` when the list of learned affixes has been received and the affix of that enchant is in it at the same rank or a higher one: with rank 1 learned, an item of rank 3 returns `false`. `false` otherwise, including before the list is received, or when the argument is not a number. Never `nil`.
+
+### IsUnlearned(link)
+
+- **Argument.** `link`, an item link.
+- **Return.** `true` when the item carries an affix and `IsLearned` is `false` for it, so also before the list of learned affixes is received. `false` when the item has no affix or its affix is learned. Never `nil`.
 
 ### ServerPosition(bag, slot)
 
@@ -214,3 +219,74 @@ end)
 ```
 
 To stop listening, call `EbonAPI:Off("BUILD_SLOTS_CHANGED", fn)` with the same function.
+
+## EbonAPI.Crafts
+
+Creates the items a profession contract of the Hero's Call Board asks for, without opening the window of the profession. One series runs at a time. The page of AutoCallboard uses it: see [Creating the items of a contract](../modules/autocallboard.md#creating-the-items-of-a-contract).
+
+`craft`, in the functions below, is the name of the profession in the language of the game. Get it from the number of its spell, never from a written name: `GetSpellInfo(2259)` for Alchemy.
+
+### Of(questID)
+
+- **Argument.** `questID`, the number of the contract: the `id` of a contract of the [board](../guides/server.md#call-board).
+- **Return.** The recipe, or `nil` when EbonAPI knows no recipe for this contract. The table is shared: read it, do not change it.
+
+| Field | Content |
+| --- | --- |
+| `spell` | the number of the recipe's spell |
+| `item` | the number of the item created |
+| `made` | how many items one creation gives |
+| `parts` | the reagents, a list of `{ item, count }` for one creation |
+| `place` | what the player must stand near: `1` for an anvil, `4` for a cooking fire; `nil` when the recipe needs neither |
+
+### Can(recipe, craft)
+
+- **Arguments.** `recipe`, from `Of`; `craft`, the name of the profession.
+- **Return.** How many times the reagents in the bags allow the creation. `0` when the character does not have the profession, or when `Start` did not find the recipe. It does not look at `place`: the game refuses the creation when the player is too far.
+
+### Start(recipe, craft, times)
+
+Call it from a click of the player (`OnClick`): the game refuses it anywhere else.
+
+- **Arguments.** `recipe` and `craft`, as above; `times`, how many creations to do in a row.
+- **Return.** `true` when the series has started. `false` when another series is running, or when the character has not learned the recipe.
+- **Limit.** To find the recipe, it can clear the filters and the search of the profession window.
+
+### Stop()
+
+Finishes the item being created, then stops the series. It does nothing when no series is running.
+
+### Share()
+
+- **Return.** How far the series is, from `0` to `1`, the item being created included. Call it only while `Crafts.run` exists.
+
+### Fields run and missing
+
+| Field | Content |
+| --- | --- |
+| `Crafts.run` | the series running, `{ recipe, total, done }`, or `nil`. `total` goes down after `Stop` |
+| `Crafts.missing[spell]` | `true` when `Start` looked for this recipe and the character has not learned it. It is known only after a call to `Start` |
+
+### Event CRAFT_CHANGED
+
+It has no argument. It is emitted when a series starts, after each creation, when `Stop` is called, and when the series ends: everything is created, a creation failed or was interrupted, or the profession was closed. It is also emitted when `Start` does not find the recipe. Read `Crafts.run` in the handler.
+
+Example, a button that creates all it can, and stops on the next click:
+
+```lua
+local Crafts = EbonAPI.Crafts
+local alchemy = GetSpellInfo(2259)
+local recipe = Crafts.Of(620361)
+
+button:SetScript("OnClick", function()
+  if Crafts.run then return Crafts.Stop() end
+
+  local times = Crafts.Can(recipe, alchemy)
+  if times > 0 then Crafts.Start(recipe, alchemy, times) end
+end)
+
+EbonAPI:On("CRAFT_CHANGED", function()
+  local run = Crafts.run
+  button:SetText(run and run.done .. "/" .. run.total or "Create")
+end)
+```

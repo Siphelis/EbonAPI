@@ -34,8 +34,8 @@ Guide: [Interface](../guides/interface.md).
 | `WINDOW_STACKED` | frame | no | a window moved in front of the others or behind them, and its frame strata or its frame level changed: `frame` is the window. Your own children of the window moved with it; read its level again if you keep one in a variable |
 | `CALLBOARD_UI_CREATED` | frame | yes | ProjectEbonhold built the window of its Hero's Call Board (`EbonholdCallboardFrame`), at its first opening of the session: `frame` is the window. It fires whether the skin dresses the board or not. See [Dressing the Hero's Call Board](../guides/skins.md#dressing-the-heros-call-board) |
 | `CALLBOARD_UI_REFRESHED` | frame | no | ProjectEbonhold refreshed the window of the board (a new board, `QUEST_LOG_UPDATE`, a tab or a row clicked, an opening), the window being shown, and EbonAPI dressed it again: what you place on the window after this event sits on the window as the player sees it. It also fires each time EbonAPI dresses the shown window again without a refresh (a change of the palette) or takes the dress off, since the dress can move the rows and set the height of the list. It fires whether the skin dresses the board or not, and also while the dress is cut |
+| `CALLBOARD_COMPACT_REFRESHED` | frame | no | ProjectEbonhold refreshed the compact window of its Hero's Call Board while it is shown: `frame` is that window |
 | `CALLBOARD_VOLET_CHANGED` | the open group key (`string`), or `false` when all are closed | no | the open group of the list of the Hero's Call Board changed, by a click of the player or by `api:BoardVoletSet`. See [Skins: the open group of the list](../guides/skins.md#the-open-group-of-the-list) |
-
 | `TREE_UI_CREATED` | frame | yes | the skill tree window was built, at its first opening of the session: `frame` is the window |
 | `TREE_UI_DRESSED` | surface, bottomFrame | yes | EbonAPI dressed the skill tree window (a first time, or again after the dress was cut): `surface` is the dressed area and `bottomFrame` the bottom bar. Place what you add to the tree after this event |
 | `TREE_UI_UNDRESSED` | | yes | EbonAPI took the dress off the skill tree window |
@@ -47,6 +47,7 @@ Guide: [Interface](../guides/interface.md).
 | `PROBLEM` | addon name, problem | no | a problem was reported to the error display (a bug, a rejected message, a repair). `problem` is the problem entry: `problem.addon`, `problem.code`, and for a repair or a rejection its `class` |
 | `PROBLEM_OPEN` | addon name, key | no | the **Problems** page was opened on one problem. `key` is the problem's key |
 | `PROBLEM_CLOSED` | addon name, code | no | a problem left the list: it was repaired, or the list was cleared (once for each problem) |
+| `ERRORS_SHOWN` | shown | no | the player changed **Show errors** in the **Problems** page: `shown` is `true` or `false`. See [Logging: what the player sees](../guides/logging.md#what-the-player-sees) |
 
 ## Quest log
 
@@ -89,6 +90,8 @@ Guide: [Server](../guides/server.md).
 | `STREAM_TIMEOUT` | opcode, id, received, total | no | a multi-part server message was dropped because no new part arrived within 20 seconds. `id` is a text, `received` and `total` count parts |
 | `AFFIXES_CHANGED` | | no | the affixes may have changed: after the equipped pieces changed, after the bags changed, after an affix was engraved, or after the learned affixes were received. Several changes close together give one event, 0.2 seconds after the last one |
 | `BUILD_SLOTS_CHANGED` | | no | the server sent a build list (`SERVER_BUILDS`). The event carries no argument: read the slots in the subscriber with `EbonAPI.BuildSlots.GetServerSlots()` |
+| `CRAFT_CHANGED` | none | no | a series of `EbonAPI.Crafts` started, created an item, was asked to stop or ended. Read `EbonAPI.Crafts.run` in the subscriber. See [Server data](server-data.md#event-craft_changed) |
+| `TALENT_SPEC` | index | no | the server sent the talents of one of the player's specializations, 1 to 5, after a call to `EbonAPI.Talents.SpecRanks(index)` that returned `nil`: call it again to read them |
 
 The fields of `run`, `ash`, `pools`, `builds` and `loadout` are described in the [Server guide](../guides/server.md#parsed-events), those of `board` and `result` in [Call Board](../guides/server.md#call-board). The fields of `offer`, `perks`, `orbs` and `catalog` are in [Echo state](../guides/echo-state.md). Nothing is decoded unless it is asked for: see [Decoders](../guides/decoders.md).
 
@@ -114,6 +117,7 @@ Guide: [Sharing](../guides/sharing.md).
 | `SHARE_KEY_CHANGED` | addon, name, state | no | a key was created, changed or removed on this player, by a call or by a dataset received from another player. `state` is `nil` when the key was removed |
 | `QUEST_SPOTS_CHANGED` | none | no | the known places of the quest targets changed: a creature died near the player, the instance was reset, or a place came from another player |
 | `TALENTS_SHARED` | none | no | the shared talent trees or glyphs of the player's class changed: read `EbonAPI.Talents.Trees()` and `EbonAPI.Talents.GlyphSets()` again |
+| `AFFIX_LOOT_CHANGED` | none | no | the known places where affixes drop changed, by the player's own loot or by the loot of another player. EbonBuilds draws its icons on the world map again |
 
 ## Versions
 

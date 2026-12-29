@@ -1183,6 +1183,7 @@ A picture you click, without a frame: in color when it is on, gray when it is of
 | `round` | `false` | cuts the picture into a disc; not with `coords` |
 | `size` | the size of an `icon` | width and height in pixels |
 | `lit` | on | `true` or `false`, or a function that returns it, read at every refresh |
+| `tint` | none | colors the picture: `{ r, g, b }`, 0 to 1 |
 | `onClick` | | `function(element, mouseButton)`, left click only |
 
 ```lua
@@ -1430,8 +1431,10 @@ Marks a build button as selected, active or both.
 
 | Call | Effect |
 | --- | --- |
-| `EbonAPI.BuildMark.attach(button, anchor, size, ticks, quarters)` | prepares the button; `anchor` is the frame the mark follows (the button by default), `size` is its width in pixels (32 by default). `ticks`, a multiple of 4, changes the number of ticks of the ring (the skin's by default). `quarters` colors the ring by quarters: a list of four tables, clockwise from the top, each with `color` (`{ r, g, b }`, 0 to 1), `lit` (dimmed when it is not `true`), `hover` (lighter) and `replay` (`true` plays the lighting again once). Change these tables, then call `set` |
+| `EbonAPI.BuildMark.attach(button, anchor, size, ticks, quarters, rise)` | prepares the button; `anchor` is the frame the mark follows (the button by default), `size` is its width in pixels (32 by default). `ticks`, a multiple of 4, changes the number of ticks of the ring (the skin's by default). `quarters` colors the ring by quarters: a list of four tables, clockwise from the top, each with `color` (`{ r, g, b }`, 0 to 1), `lit` (dimmed when it is not `true`), `hover` (lighter) and `replay` (`true` plays the lighting again once). Change these tables, then call `set`. `rise` is the time in seconds the ring takes to close, at an even pace and without a flash at the start |
 | `EbonAPI.BuildMark.set(button, selected, active)` | shows or clears the mark; returns `true` when it is done, `false` when the button was not attached or the skin has no provider |
+| `EbonAPI.BuildMark.fill(button, part)` | closes the ring only up to `part`, from `0` to `1`, while the button is selected; `nil` closes it entirely again. Use it to show progress |
+| `EbonAPI.BuildMark.burst(button)` | plays one flash, then the ring goes away |
 | `EbonAPI.BuildMark.state(button)` | returns `selected, active` as two booleans (`false, false` for a button that was not attached) |
 | `EbonAPI.BuildMark.available()` | `true` when the active skin has a provider |
 

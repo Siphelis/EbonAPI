@@ -77,6 +77,7 @@ end
 | `HasGroup(spellId)` | `true` when the echo belongs to a real group, `false` when it stands alone |
 | `GroupMembers(key)` | every spell id of a group, increasing |
 | `GroupSpell(key, classToken?)` | the first spell of the group a class can play |
+| `Upgrade(spellId, classToken?)` | the next rarity of an echo and its price in orbs, or `nil` |
 | `ClassBit(token)` | the class bit of a class token, as used in `classMask` |
 | `Names()` | one record per base name, with the best quality |
 | `NameKey(spellId)` | the base name of a spell id |

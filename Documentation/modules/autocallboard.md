@@ -127,17 +127,32 @@ Under the name of the collection, on the right of the board's window: what AutoC
 
 ### The medals
 
-Under the board's window, next to the tabs of the contracts the board posts and of the known ones it does not post: the contracts in progress (a click opens their list), the ones to claim (a click claims them), your quest log, the difficulty (a click opens the difficulty window of ProjectEbonhold), and the starting zone (a click opens the choice). Each one says the rest in its tooltip. The compact view shows three of them in its bottom bar: in progress, quest log and difficulty.
+In a column at the right of the board's window, outside its frame: the contracts in progress (a click opens their list), the ones to claim (a click claims them), your quest log and the difficulty (a click opens the difficulty window of ProjectEbonhold). Each one says the rest in its tooltip. The compact view has the same column, without the contracts to claim.
 
 ## In the board's window
 
-The page has four parts: the filters above, the map or the list on the left, your contracts on the right, and two tabs with the medals below. It takes the look of the EbonAPI skin. Choosing a contract sends nothing by itself: the engine takes it at the board once you click **Start**, or at once with **Take**.
+The page has four parts: the filters in a column at the left, outside the frame, the map or the list, your contracts on the right, and the tabs below. **This Week**, the board's weekly rewards, stays at the right of the page. It takes the look of the EbonAPI skin. Choosing a contract sends nothing by itself: the engine takes it at the board once you click **Start**, or at once with **Take**.
+
+### The tabs
+
+The tabs under the window are the board's own, in its order: **Open World**, **Dungeons**, **Raids**, **Profession**, **Other**, **Torment**, and the ones of an event while it runs. Each one shows its contracts and nothing else. The number in green is the contracts to claim; during a search, each tab says how many contracts it finds. Two more follow:
+
+- **Starting zone**: the board's choice of a starting zone.
+- **Off the board**: the known contracts the board does not post now: another level, another day. The filters pick their kind. A contract chosen there is taken when the board posts it again. AutoCallboard only knows a contract once a board has posted it to one of your characters.
+
+A step of your collection opens the tab of its contracts. The large view and the compact one stay on the same tab.
+
+### This Week
+
+The column at the right of the window is the board's own: the contracts of the week, the item levels and the caches they give. Its arrow hides it and shows it again: the window gets narrower or wider, and its left edge stays in place. The contracts chosen, on its left, have the same arrow; while they are hidden, so are **Take** and **Start**. Both choices are kept for all your characters.
 
 ### The map
 
+A tab whose contracts have no place, such as **Profession**, only has the list.
+
 | Where | What it shows | Clicks |
 | --- | --- | --- |
-| A continent | a wax seal on each region with its number of contracts, which changes once some are chosen and is broken when nothing is left; a round picture for each dungeon and raid | a region, anywhere inside its borders, opens it; a round picture opens the dungeon or raid; the small maps at the edge change continent |
+| A continent | a wax seal on each region with its number of contracts, which changes once some are chosen and is broken when nothing is left; in **Dungeons**, **Raids** and **Torment**, a round picture for each dungeon and raid | a region, anywhere inside its borders, opens it; a round picture opens the dungeon or raid; the small maps at the edge change continent |
 | A region | its contracts at their place, and its dungeons and raids | left-click chooses a contract, right-click opens its sheet; **Whole region** chooses every outdoor contract, not the dungeons and raids; a right-click on the map goes back |
 | A dungeon or a raid | the list of its contracts under its picture | as in the list; **Whole dungeon** or **Whole raid** chooses them all |
 
@@ -148,18 +163,25 @@ The tooltip of a contract gives its objective, rewards, state and place. Contrac
 **Map** and **List** switch between the two. The list is grouped by region, by dungeon and raid, and by profession. The box of a line chooses its contract, the box of a header its whole group; a click on a line opens the sheet of the contract.
 
 - **Search**: a monster, a place, a profession, a word of the contract.
-- **Kinds**: a single target, 3 to 6 monsters, 8 to 12 monsters, dungeons, raids, Torment, professions, other challenges. Several can be on. With professions on, a second row picks the ones you want.
+- **Goals**, in **Open World**: a single target, 3 to 6 monsters, 8 to 12 monsters. Several can be on.
+- **Professions**, in **Profession**: only the ones you want.
 - **Rewards**: Soul Ashes, gold, experience, Soul Shards, Orbs of Lost Memories, Artisan Souls; one at a time, highest reward first. **Distance** puts the nearest first.
 
-The filters apply to the map as well as to the list. The cross in the search box clears them all.
-
-### On the board and off the board
-
-The two tabs under the window switch between the contracts the board posts now and the known ones it does not post: another level, another day. The map, the list and the filters work the same way on both. A contract chosen off the board is taken when the board posts it again. AutoCallboard only knows a contract once a board has posted it to one of your characters.
+The filters apply to the map as well as to the list. **Filters**, before the search box, hides them and shows them again. Hidden, they no longer act: every contract of the tab shows, and only the search still applies. Your filters come back as you left them. The cross in the search box clears the search, and the filters when they are shown.
 
 ### The sheet of a contract
 
-A right-click on a contract of the map, or a click on its line anywhere else, opens its sheet: objective, rewards, count and time before the reset, then **Take**, **Claim** or **Abandon**, **Travel** (to the nearest checkpoint), **Ticked**, **Repeat** and **Add to...** (one of your collections).
+A right-click on a contract of the map, or a click on its line anywhere else, opens its sheet, except for the contracts below: objective, rewards, count and time before the reset, then **Take**, **Claim** or **Abandon**, **Travel** (to the nearest checkpoint), **Ticked**, **Repeat** and **Add to...** (one of your collections).
+
+### Creating the items of a contract
+
+When a contract asks for items one of your professions creates, you create them from the board, in the large view and in the compact one.
+
+- A click creates once. Hold the click until the ring around the icon is full, and AutoCallboard creates all the contract still needs today, as far as your reagents go. A click stops it.
+- The number on the icon is what your reagents let you create, over what the contract asks. While it creates, it is what is done, over what is to do.
+- Creating takes the contract too. Once the items are ready, a click claims it. With **Claim finished contracts automatically**, it is claimed by itself, and taken again while a series goes on.
+- The tooltip gives the reagents you have and need, the anvil or the cooking fire to stand at, and what is missing: the profession or the recipe.
+- A right-click opens a small menu instead of the sheet: take, claim or abandon, **Repeat** and **Add to...**.
 
 ### The compact view
 
@@ -179,7 +201,7 @@ The right side of the board's window holds the contracts chosen for this charact
 | The loop | on a contract: takes it again as soon as the board offers it. At the top: the same for all. Not for the once per account contracts |
 | The three dots | **Step order**, **Difficulty**, **Group**, **Move up**, **Move down**, **Undo my changes**, **Delete** |
 | The steps | the contracts by region, dungeon and raid, in the order of the tour. Drag a step to change the order; the map draws it. The cross of a contract removes it |
-| **+ Fill automatically** | adds contracts by itself, for this collection: **The contracts of my zone**, **The contracts of my dungeon or raid**, and the filter you are using. Each one is shown at the top of the list with a cross to turn it off |
+| **+ Fill automatically** | adds contracts by itself, for this collection: **The contracts of my zone**, **The contracts of my dungeon or raid**, and everything the open tab shows with your filters. Each one is shown at the top of the list with a cross to turn it off |
 | **Untick everything** | removes every contract, after a question when a collection is open |
 | **Take** | takes the contracts shown right away, without starting |
 | **Start** / **Stop** | the same as on AutoCallboard's bar |

@@ -94,7 +94,7 @@ Every service hangs off the handle returned by `EbonAPI:NewAddon`. Use only the 
 | [Elements](reference/elements.md) | The 64 elements of the Kit, their fields and methods |
 | [Skin parameters](reference/skin-parameters.md) | Every parameter a skin can set |
 | [Modules](reference/modules.md) | `EbonAPI.State`, `EbonAPI.Ebonhold`, `EbonAPI.Profile`, `EbonAPI.Format`, `EbonAPI.Lib`, opcodes, constants |
-| [Server data](reference/server-data.md) | `EbonAPI.Character`, `EbonAPI.Affixes` and `EbonAPI.BuildSlots`: character stats, item affixes, server build slots |
+| [Server data](reference/server-data.md) | `EbonAPI.Character`, `EbonAPI.Affixes`, `EbonAPI.BuildSlots` and `EbonAPI.Crafts`: character stats, item affixes, server build slots, items of the profession contracts |
 | [Client data](reference/client-data.md) | Every function of `EbonAPI.ClientData`, and the fields of the class, specialization, quality and family cards |
 | [Actions](reference/actions.md) | The 123 actions that send a client message, on four pages: [Echoes](reference/actions-echoes.md), [Collections](reference/actions-collections.md), [Run](reference/actions-run.md), [World](reference/actions-world.md) |
 | [Echo catalog](reference/echo-catalog.md) | The echo catalog functions and fields |

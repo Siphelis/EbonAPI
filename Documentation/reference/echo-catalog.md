@@ -95,6 +95,7 @@ Echoes of one group exclude each other. The key of a group is its `groupId` when
 | `HasGroup(spellId)` | `true` when the entry exists and its `groupId` is a number above 0, `false` otherwise (an unknown id, no `groupId`, or `0`). A group id can equal the spell id of its entry: the entry still has a group. Not a number: `nil`. Source missing: `false, "source_missing"` | yes | no |
 | `GroupMembers(key)` | the list of spell ids of the group, in increasing order; `nil` when no group has this key; `nil, "source_missing"` when the source is missing | yes | yes |
 | `GroupSpell(key, classToken?)` | the first spell id of the group, in increasing order, that the class can play: its `classMask` is `0` or contains the class bit. Without `classToken`, or with an unknown token, the first member. A key with no group gives `key` itself. When no member suits the class, the first member. `nil, "source_missing"` when the source is missing | yes | no |
+| `Upgrade(spellId, classToken?)` | the spell id of the next rarity of the same group and its price in orbs: 250 for an uncommon one, 500 for a rare one. A copy for the class comes first, otherwise the lowest id. `nil` when there is none, when it is disabled, or when the character's level is under its `minLevel`. `nil, "source_missing"` when the source is missing | yes | no |
 
 ```lua
 Catalog.GroupKey(200003)             -- 88

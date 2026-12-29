@@ -286,6 +286,7 @@ Use these to declare and report the problems of your addon. A problem has a code
 | `EbonAPI.Toolbelt.Durability()` | the durability of the gear in percent, or `nil` |
 | `EbonAPI.Toolbelt.RepairCost()` | the repair cost in copper, or `nil` |
 | `EbonAPI.Toolbelt.BagItems()` | list of the sellable items in the bags |
+| `EbonAPI.Toolbelt.IsKept(link)` | `true` when the item carries an affix the player has not learned and the player keeps those, `false` otherwise |
 | `EbonAPI.Toolbelt.ItemClass(item)` | the class number of an item, from its id or link, the same as `classID` in `BagItems`, or `nil` while the game has not loaded the item |
 | `EbonAPI.Toolbelt.Family(itemID, classID)` | the family of an item: its class for 2, 4, 0, 7, 3, 9 and 12, 100 for an Echo Tome, 15 for everything else; `classID` is optional |
 | `EbonAPI.Toolbelt.Families()` | the family numbers in display order |
