@@ -17,8 +17,18 @@ If the addon ProfessionDailies is still installed, the module does not load: rem
 | Button | Where | What it does |
 | --- | --- | --- |
 | **1x** | the line of the quest | accepts the quest and hands it in once |
-| **All 3x** | the line of the quest | repeats that as often as the quest is available and your materials last. When they do not, it shows what you have, such as `3/5` |
+| **All 3x** | the line of the quest | repeats that as often as the quest is available and your materials last. |
 | **Complete All (n)** | the bottom of the board | does it for every profession quest, one after the other. A second click stops it |
+
+The buttons in the line of a quest change with your materials:
+
+| Your materials | What the line shows |
+| --- | --- |
+| not enough | only a gray `3/5`: you have 3, one time needs 5 |
+| enough for at least one time | **1x** and **All 3x**. The number is how often you can hand in now, limited by your materials and by how often the quest is still available |
+| enough, but the quest is used up | only a gray **All 0x** |
+
+**Complete All (n)** shows on every page with a profession quest. It is gray when nothing can be handed in, and reads **Stop** while it works.
 
 A notification sums up the run: how many were completed, which were skipped, and why it stopped.
 

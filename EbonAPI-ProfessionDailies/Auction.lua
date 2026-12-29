@@ -3,9 +3,12 @@ local _, ns = ...
 
 local L = ns.L
 local Callboard = EbonAPI.Ebonhold.Callboard()
+-- Visible lines, their height, and the seconds between two requests for the board.
 local ROWS, ROW_HEIGHT, BOARD_PAUSE = 15, 20, 10
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
+-- rows: the quests to show. lines: the frames that show them. auctionTab: our tab, once it is created.
+-- liveSearch: the item to show in the Browse tab. boardAskedAt: when the board was asked for last.
 local rows, lines, auctionTab, liveSearch, boardAskedAt = {}, {}, nil, nil, nil
 
 -- Same size as the auction house, because it is shown inside it.
@@ -15,11 +18,13 @@ frame:SetHeight(447)
 frame:EnableMouse(true)
 frame:Hide()
 
+-- Dark background behind the list.
 local shade = frame:CreateTexture(nil, "BACKGROUND")
 shade:SetPoint("TOPLEFT", 18, -74)
 shade:SetPoint("BOTTOMRIGHT", -10, 40)
 shade:SetTexture(0, 0, 0, 0.85)
 
+-- A text of the given font.
 local function label(parent, font, justify)
   local text = parent:CreateFontString(nil, "ARTWORK", font)
   text:SetJustifyH(justify or "LEFT")
@@ -30,6 +35,7 @@ local title = label(frame, "GameFontNormal")
 title:SetPoint("TOP", 0, -18)
 title:SetText(L.PD_TITLE)
 
+-- What is going on at the moment, above the hint for the whole tab.
 local status = label(frame, "GameFontHighlightSmall")
 status:SetPoint("BOTTOMLEFT", 190, 26)
 status:SetWidth(460)
@@ -38,6 +44,7 @@ local hint = label(frame, "GameFontDisableSmall")
 hint:SetPoint("BOTTOMLEFT", 190, 12)
 hint:SetWidth(460)
 
+-- A button in the lower right corner, x from the right edge.
 local function bottomButton(x)
   local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   button:SetWidth(80)
@@ -49,9 +56,11 @@ end
 local scanButton, buyAllButton = bottomButton(-88), bottomButton(-8)
 buyAllButton:SetText(L.PD_BUY_ALL)
 
+-- Title, position, width and alignment of each column.
 local COLUMNS = { { L.PD_ITEM, 24, 350 }, { L.PD_HAVE, 384, 70, "RIGHT" }, { L.PD_PRICE, 464, 115, "RIGHT" },
   { L.PD_STATUS, 594, 120 } }
 
+-- The texts of one line, also used for the header.
 local function columns(parent, font)
   local cells = {}
   for index, column in ipairs(COLUMNS) do
@@ -69,6 +78,7 @@ header:SetWidth(770)
 header:SetHeight(ROW_HEIGHT)
 for index, cell in ipairs(columns(header, "GameFontNormalSmall")) do cell:SetText(COLUMNS[index][1]) end
 
+-- Shows a message at the bottom of the tab.
 function ns.Status(text)
   status:SetText(text or "")
 end
@@ -80,6 +90,7 @@ local function entries()
   for _, quest in ipairs(ns.ProfessionQuests()) do
     if quest.done < quest.max then
       local name, each = ns.Material(quest)
+      -- A quest that names no material has no need, it is only listed.
       local need = name and each * (quest.max - quest.done)
       local have = name and ns.Owned(name) + (ns.db.char.mail[name] or 0)
       list[#list + 1] = { quest = quest, name = name, need = need, have = have,
@@ -88,6 +99,7 @@ local function entries()
     end
   end
 
+  -- By profession, then in a fixed order.
   table.sort(list, function(a, b)
     if a.profession ~= b.profession then return a.profession < b.profession end
     return a.quest.questId < b.quest.questId
@@ -116,15 +128,18 @@ local function readMail()
   ns.db.char.mail = mail
 end
 
+-- The list has a fixed number of lines, scrolling only changes what they show.
 local scroll = CreateFrame("ScrollFrame", "EbonAPIProfessionDailiesScroll", frame, "FauxScrollFrameTemplate")
 scroll:SetPoint("TOPLEFT", 22, -96)
 scroll:SetWidth(770)
 scroll:SetHeight(ROWS * ROW_HEIGHT)
 
+-- Shows a quest in a line, or hides the line if there is none.
 local function paint(line, row)
   line.row = row
   if not row then return line:Hide() end
 
+  -- found: result of the last scan. item: icon and id from an earlier one.
   local found = row.name and ns.prices[row.name:lower()]
   local item = row.name and ns.db.account.items[row.name:lower()]
   local listed, missing = found and found.count > 0, row.missing > 0
@@ -136,11 +151,13 @@ local function paint(line, row)
   line.cells[4]:SetText(listed and "|cff40ff40" .. L.PD_LISTED:format(found.count) .. "|r"
     or row.name and "|cff888888" .. (found and L.PD_NONE_LISTED or L.PD_NOT_SCANNED) .. "|r" or "")
 
+  -- Green background: needed and available.
   if listed and missing then line.highlight:Show() else line.highlight:Hide() end
   if missing then line.buy:Show() else line.buy:Hide() end
   line:Show()
 end
 
+-- Fills the visible lines from the scroll position on.
 local function draw()
   FauxScrollFrame_Update(scroll, #rows, ROWS, ROW_HEIGHT)
   for index = 1, ROWS do paint(lines[index], rows[index + FauxScrollFrame_GetOffset(scroll)]) end
@@ -150,6 +167,7 @@ scroll:SetScript("OnVerticalScroll", function(self, offset)
   FauxScrollFrame_OnVerticalScroll(self, offset, ROW_HEIGHT, draw)
 end)
 
+-- Works out the list again and draws it. Does nothing while the tab is closed.
 function ns.Refresh()
   if not frame:IsVisible() then return end
 
@@ -160,6 +178,7 @@ function ns.Refresh()
   draw()
 end
 
+-- The same button starts and stops the scan.
 scanButton:SetScript("OnClick", function()
   if ns.IsScanning() then return ns.StopScan(L.PD_SCAN_STOPPED) end
 
@@ -175,6 +194,7 @@ local searcher = CreateFrame("Frame")
 searcher:Hide()
 searcher:SetScript("OnUpdate", function(self)
   if not ns.atAuctionHouse then return self:Hide() end
+  -- The game limits how often one can search, so wait for the button.
   if not CanSendAuctionQuery() or BrowseSearchButton:IsEnabled() == 0 then return end
   self:Hide()
   BrowseResetButton:Click()
@@ -182,6 +202,7 @@ searcher:SetScript("OnUpdate", function(self)
   BrowseSearchButton:Click()
 end)
 
+-- Stops our own work first, because the search would replace the loaded page.
 local function showAuctions(name)
   if not name then return end
   ns.StopBuying(L.PD_BUY_STOPPED)
@@ -191,6 +212,7 @@ local function showAuctions(name)
   searcher:Show()
 end
 
+-- Tooltip of a line: the item, the quest and what waits in the mailbox.
 local function showTip(self)
   local row = self.row
   local item = row.name and ns.db.account.items[row.name:lower()]
@@ -206,6 +228,7 @@ local function showTip(self)
   GameTooltip:Show()
 end
 
+-- Create the lines once.
 for index = 1, ROWS do
   local line = CreateFrame("Button", nil, frame)
   line:SetPoint("TOPLEFT", 22, -96 - (index - 1) * ROW_HEIGHT)
@@ -232,9 +255,11 @@ for index = 1, ROWS do
   lines[index] = line
 end
 
+-- The background pictures of the auction house for our tab, borrowed from Blizzard's tabs.
 local ART = { TopLeft = "Bid-TopLeft", Top = "Auction-Top", TopRight = "Auction-TopRight", BotLeft = "Bid-BotLeft",
   Bot = "Auction-Bot", BotRight = "Bid-BotRight" }
 
+-- Adds the tab. Blizzard loads its auction house late, so this is tried after every loaded addon.
 local function attach()
   if auctionTab or not AuctionFrame then return end
 
@@ -254,6 +279,7 @@ local function attach()
   PanelTemplates_SetNumTabs(AuctionFrame, id)
   PanelTemplates_EnableTab(AuctionFrame, id)
 
+  -- Show our list on our tab and hide it on all others.
   hooksecurefunc("AuctionFrameTab_OnClick", function(clicked)
     if clicked ~= auctionTab then return frame:Hide() end
 
@@ -264,6 +290,7 @@ local function attach()
   end)
 end
 
+-- Ask for the current board when the tab opens, but not at every change of tabs.
 frame:SetScript("OnShow", function()
   if not boardAskedAt or GetTime() - boardAskedAt > BOARD_PAUSE then
     boardAskedAt = GetTime()
@@ -277,6 +304,7 @@ Callboard.OnChanged(function()
   ns.Refresh()
 end)
 
+-- Bags and mails change what is missing.
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "ADDON_LOADED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "BAG_UPDATE",
   "MAIL_INBOX_UPDATE" }) do
@@ -296,4 +324,5 @@ events:SetScript("OnEvent", function(_, event)
     ns.Refresh()
   end
 end)
+-- The auction house may be loaded already.
 attach()

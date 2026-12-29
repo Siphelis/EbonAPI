@@ -1,17 +1,22 @@
+-- Reads auctions from the auction house. Used by the Scan button and before every purchase.
 local _, ns = ...
 
 local L = ns.L
+-- Auctions per page, given by the game.
 local PAGE = 50
 local lower, ceil = string.lower, math.ceil
 
 -- What the last search of this session found, by item name in lower case.
 ns.prices = {}
 
--- Scanning: one search after the other, page by page.
+-- Scanning is one search after the other, page by page.
+-- scan: the running scan, or nil. mine: true while this file sends a search itself.
 local scan, mine
 local driver = CreateFrame("Frame")
 driver:Hide()
 
+-- Reads the page the client has loaded. Returns its auctions, a signature to recognize the page,
+-- whether all names were there, the number of auctions on it and in total.
 local function readPage()
   local rows, signature, complete = {}, {}, true
   local batch, total = GetNumAuctionItems("list")
@@ -24,6 +29,7 @@ local function readPage()
       rows[#rows + 1] = { name = name, id = link and tonumber(link:match("item:(%d+)")), icon = icon, count = count,
         buyout = buyout, index = index, blocked = highBidder or owner == UnitName("player") }
     else
+      -- The client does not know the item yet, its name follows a moment later.
       complete = false
     end
 
@@ -33,14 +39,17 @@ local function readPage()
   return rows, table.concat(signature, "|"), complete, batch, total
 end
 
+-- Whether a scan is running.
 function ns.IsScanning()
   return scan ~= nil
 end
 
+-- Ends the scan. Only a finished one gives its auctions to the caller.
 function ns.StopScan(reason, finished)
   if not scan then return end
 
   local done, rows = scan.done, finished and scan.rows
+  -- Cleared first, because done may start the next scan.
   scan = nil
   driver:Hide()
   ns.Status(reason)
@@ -54,6 +63,7 @@ function ns.Scan(names, done, page)
   if #names == 0 then return ns.Status(L.PD_SCAN_NOTHING) end
 
   ns.StopScan()
+  -- Remember the old page, to notice when the new one has replaced it.
   local _, signature = readPage()
   scan = { names = names, index = 1, page = page or 0, signature = signature, done = done, rows = {}, onlyPage = page }
   driver:Show()
@@ -61,6 +71,7 @@ function ns.Scan(names, done, page)
   ns.Refresh()
 end
 
+-- Sends the search for the current name and page.
 local function send()
   scan.sent, scan.updated = GetTime(), false
   mine = true
@@ -69,6 +80,7 @@ local function send()
   mine = false
 end
 
+-- Remembers how many of the item are listed and the lowest buyout for one, and its icon for the list.
 local function store(name, rows)
   local found = { count = 0 }
 
@@ -77,6 +89,7 @@ local function store(name, rows)
       found.count = found.count + row.count
       if row.id then ns.db.account.items[lower(name)] = { id = row.id, icon = row.icon } end
 
+      -- Auctions without a buyout count as listed, but have no price.
       if row.buyout > 0 then
         local each = ceil(row.buyout / row.count)
         found.price = math.min(found.price or each, each)
@@ -87,6 +100,7 @@ local function store(name, rows)
   ns.prices[lower(name)] = found
 end
 
+-- Keeps the auctions of a page, then goes on with the next page, the next name, or ends the scan.
 local function take(rows, batch, total)
   for _, row in ipairs(rows) do
     row.page = scan.page
@@ -107,6 +121,7 @@ local function take(rows, batch, total)
   ns.Status(L.PD_SCAN_PROGRESS:format(scan.index, #scan.names))
 end
 
+-- Sends the next search as soon as the game allows it, then waits for its page.
 driver:SetScript("OnUpdate", function()
   if not scan.sent then
     if CanSendAuctionQuery() then send() end
@@ -123,10 +138,12 @@ driver:SetScript("OnUpdate", function()
       take(rows, batch, total)
     end
   elseif waited > 20 then
+    -- No answer at all.
     ns.StopScan(L.PD_SCAN_TIMEOUT)
   end
 end)
 
+-- Somebody else searches, the player or another addon. Its results would be mixed up with ours.
 hooksecurefunc("QueryAuctionItems", function()
   if not mine then ns.StopScan(L.PD_SCAN_OTHER) end
 end)

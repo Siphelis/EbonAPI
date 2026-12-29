@@ -4,15 +4,23 @@ local _, ns = ...
 local L = ns.L
 local Callboard = EbonAPI.Ebonhold.Callboard()
 local PROFESSION, STATE = Callboard.CATEGORY.PROFESSION, Callboard.STATE
+-- SETTLE: pause after a new board. ANSWER: how long to wait for the server. Both in seconds.
+-- TRIES: how often a quest is tried again before it is skipped.
 local SETTLE, ANSWER, TRIES = 0.4, 5, 3
 local LAST_WORN_SLOT = 23 -- equipment and the bags themselves
 -- Refusals that end everything, and those that only mean the board has changed meanwhile.
 local STOPS = { far = L.PD_FAR, dead = L.PD_DEAD, full = L.PD_FULL }
 local OUTDATED = { inlog = true, nothing = true, notcomplete = true }
 
+-- queue: the quests to hand in, the first one is being worked on. An empty queue means nothing is running.
+-- skipped and completed: what the summary at the end reports.
 local queue, skipped, completed = {}, {}, 0
+-- waiting: what the run waits for, "board" or "result", or nil if it can go on.
+-- nextAt: when to go on, or when the wait is given up.
 local waiting, tries, nextAt = nil, 0, 0
+-- dirty: the buttons have to be drawn again. allButton: Complete All, created with the first drawing.
 local dirty, allButton = false, nil
+-- The two buttons of each line, by the line. The board uses its lines again, so the buttons are kept.
 local rowButtons = {}
 local driver = CreateFrame("Frame")
 
@@ -45,10 +53,12 @@ local function times(quest)
   return math.max(0, math.min(quest.max - quest.done, math.floor(have / each))), name, each, have
 end
 
+-- Pauses the run until the answer is there or the seconds are over.
 local function wait(what, seconds)
   waiting, nextAt = what, GetTime() + seconds
 end
 
+-- Ends the run and reports how many were completed, what was skipped and why it stopped.
 local function stop(reason)
   local text = L.PD_COMPLETED:format(completed)
   if #skipped > 0 then text = text .. " " .. L.PD_SKIPPED:format(table.concat(skipped, ", ")) end
@@ -57,6 +67,7 @@ local function stop(reason)
   queue, dirty = {}, true
 end
 
+-- Goes on with the next quest, or ends the run after the last one.
 local function nextQuest()
   table.remove(queue, 1)
   tries = 0
@@ -64,6 +75,7 @@ local function nextQuest()
   if not queue[1] then stop() end
 end
 
+-- Gives up on the current quest and names it in the summary.
 local function skip()
   skipped[#skipped + 1] = queue[1].title
   nextQuest()
@@ -77,10 +89,12 @@ local function retry()
   Callboard.Request()
 end
 
+-- Does the next thing for the current quest: accept it, claim it, or look again if the board is not that far.
 local function step()
   local job = queue[1]
   local quest = Callboard.GetQuest(job.id)
 
+  -- Gone, done as often as wanted, or no materials left.
   if not quest or quest.done >= job.goal or times(quest) == 0 then return nextQuest() end
 
   if quest.state == STATE.AVAILABLE then
@@ -92,6 +106,7 @@ local function step()
   end
 end
 
+-- Starts a run for these quests, each one once or as often as possible.
 local function start(quests, once)
   if queue[1] then return end
 
@@ -115,6 +130,7 @@ end
 hooksecurefunc(Callboard, "Accept", onRequest)
 hooksecurefunc(Callboard, "Claim", onRequest)
 
+-- Every answer of the server arrives here: a new board, or the result of a request.
 Callboard.OnChanged(function(event, result)
   dirty = true
 
@@ -124,20 +140,25 @@ Callboard.OnChanged(function(event, result)
     -- The pause lets other addons react to the new board first.
     if waiting == "board" then wait(nil, SETTLE) end
   elseif result.op == "accept" or result.op == "claim" then
+    -- It worked: count it and wait for the board that shows it.
     if result.ok then
       if result.op == "claim" then completed = completed + result.count end
       tries = 0
       wait("board", ANSWER)
     elseif STOPS[result.reason] then
+      -- Nothing else would work either, so end the run.
       stop(STOPS[result.reason])
     elseif result.questId == queue[1].id and not OUTDATED[result.reason] then
+      -- Only this quest is refused, go on with the next one.
       skip()
     else
+      -- The board was outdated, or the answer belongs to another addon's request.
       retry()
     end
   end
 end)
 
+-- A button of EbonAPI's Kit, so it follows the player's skin. The Kit asks for text and state when it refreshes.
 local function button(parent, onClick, tip)
   local new = ns.api:Create("button", parent, { height = 18, onClick = onClick, tip = tip,
     text = function(self) return self.caption end, disabled = function(self) return self.blocked end })
@@ -146,11 +167,13 @@ local function button(parent, onClick, tip)
   return new
 end
 
+-- Sets text and state of a button and draws it.
 local function paintButton(target, text, enabled)
   target.caption, target.blocked = text, not enabled
   target:Refresh()
 end
 
+-- One of the two buttons in a line. The tooltip says what a click hands in.
 local function rowButton(row, once)
   return button(row, function() start({ row.quest }, once) end, function(lines)
     local count, name, each, have = times(row.quest)
@@ -160,21 +183,29 @@ local function rowButton(row, once)
   end)
 end
 
+-- Draws the buttons of one line. What they show depends on the materials and on what is left for today:
+--   not enough materials:              only "3/5", disabled (have / needed for one time)
+--   enough for at least one time:      "1x" and "All 3x" (as often as materials and quest allow)
+--   enough, but nothing left to do:    only "All 0x", disabled
+-- While a run is going, all of them are disabled.
 local function paintRow(row)
   local count, name, each, have = times(row.quest)
   local buttons = rowButtons[row]
 
+  -- No quest for materials: the line may have had buttons for the quest it showed before.
   if not name then
     if buttons then buttons.once:Hide() buttons.all:Hide() end
     return
   end
 
+  -- First time this line shows such a quest.
   if not buttons then
     buttons = { once = rowButton(row, true), all = rowButton(row) }
     buttons.once:SetPoint("RIGHT", buttons.all, "LEFT", -2, 0)
     rowButtons[row] = buttons
   end
 
+  -- The right button is always there, as All or as the count of materials. 1x only shows if it can be used.
   paintButton(buttons.once, "1x", not queue[1])
   paintButton(buttons.all, (count > 0 or have >= each) and L.PD_ALL:format(count) or ("%d/%d"):format(have, each),
     count > 0 and not queue[1])
@@ -187,15 +218,20 @@ local function paintRow(row)
   buttons.all:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -(right and titleRight and right - titleRight or 12), 5)
 end
 
+-- The profession quests of the last board the server has sent, or an empty list.
 function ns.ProfessionQuests()
   return Callboard.board and Callboard.board.byCategory[PROFESSION] or {}
 end
 
+-- Draws all buttons: those in the lines and Complete All at the bottom.
+-- Complete All shows on every page with a profession quest. It is disabled if nothing can be handed in,
+-- and reads Stop while a run is going.
 local function paint()
   local frame = EbonholdCallboardFrame
 
   if not frame or not frame:IsVisible() then return end
 
+  -- Only lines that are in use have a quest.
   local onPage = false
   for _, row in ipairs({ frame.content:GetChildren() }) do
     if row.quest and row.title and row:IsShown() then
@@ -215,6 +251,8 @@ local function paint()
     allButton:SetAllPoints(travel)
   end
 
+  -- The number on Complete All: every hand-in that is possible now, over all profession quests.
+  -- Quests that share a material each count it for themselves, so it can be too high.
   local total = 0
   for _, quest in ipairs(ns.ProfessionQuests()) do total = total + (times(quest)) end
   paintButton(allButton, queue[1] and L.PD_STOP or L.PD_COMPLETE_ALL:format(total), queue[1] or total > 0)
@@ -224,11 +262,14 @@ end
 -- Drawing one frame later puts it after everything other addons do to the refreshed board.
 hooksecurefunc(EbonAPI.Ebonhold.CallboardUI(), "Refresh", function() dirty = true end)
 
+-- Materials that come, go or are put on change what the buttons show.
 driver:RegisterEvent("BAG_UPDATE")
 driver:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 driver:SetScript("OnEvent", function() dirty = true end)
+-- The heartbeat: moves the run on when its pause is over, and draws at most once per frame.
 driver:SetScript("OnUpdate", function()
   if queue[1] and GetTime() >= nextAt then
+    -- Still waiting means that no answer came in time.
     if waiting then retry() else step() end
   end
 

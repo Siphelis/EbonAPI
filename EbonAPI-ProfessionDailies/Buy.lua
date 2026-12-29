@@ -1,18 +1,26 @@
+-- Buys missing materials: look up the auctions, pick the cheapest set, ask, bid, check the money, repeat.
 local _, ns = ...
 
 local L = ns.L
+-- SETTLE: seconds without a change of money until a purchase counts as over.
+-- MAX_SUMS: limit for ns.Bought, so that many different prices can not freeze the game.
 local SETTLE, MAX_SUMS = 5, 10000
 local lower, ceil = string.lower, math.ceil
 
+-- queue: the items still to buy. job: the item being bought, or nil. sent: the bids whose outcome is still open.
 local queue, job, sent = {}, nil, nil
+-- Watches the money after a purchase, only shown while bids are open.
 local settler = CreateFrame("Frame")
 settler:Hide()
 
 -- The cheapest set of auctions with at least this many items, or all there is. Stacks can only be bought whole.
 function ns.Plan(auctions, need)
+  -- best[n]: the cheapest way to get n items, as a chain from the last auction to the first.
+  -- Everything beyond the need counts as the need itself.
   local best = { [0] = { cost = 0 } }
 
   for _, auction in ipairs(auctions) do
+    -- Downwards, so that no auction is used twice.
     for have = need - 1, 0, -1 do
       if best[have] then
         local total, cost = math.min(need, have + auction.count), best[have].cost + auction.buyout
@@ -23,9 +31,11 @@ function ns.Plan(auctions, need)
     end
   end
 
+  -- Not enough on the auction house: take the most there is.
   local covered = need
   while not best[covered] do covered = covered - 1 end
 
+  -- Follow the chain back to get the auctions.
   local list, step = {}, best[covered]
   while step.auction do
     list[#list + 1] = step.auction
@@ -37,6 +47,7 @@ end
 
 -- How many items the spent money bought, or nil if no set of these auctions costs exactly that.
 function ns.Bought(auctions, spent)
+  -- sums[money]: how many items that much money buys.
   local sums, size = { [0] = 0 }, 1
 
   for _, auction in ipairs(auctions) do
@@ -52,6 +63,7 @@ function ns.Bought(auctions, spent)
   return sums[spent]
 end
 
+-- Ends the purchase of all items and closes the question.
 local function stop(text)
   if sent then
     -- Unknown outcome: count it as bought, the next visit to the mailbox corrects it.
@@ -67,14 +79,17 @@ local function stop(text)
   ns.Refresh()
 end
 
+-- Defined further down, needed by nextItem.
 local fetch
 
+-- Goes on with the next item, or ends with this text after the last one.
 local function nextItem(text)
   job = table.remove(queue, 1)
   if not job then return stop(text) end
   fetch()
 end
 
+-- Reports what was bought of the current item and goes on with the next one.
 local function finish()
   local text = L.PD_BOUGHT:format(job.name, job.bought, job.need, GetCoinTextureString(job.spent))
   if job.bought < job.need then
@@ -85,6 +100,7 @@ local function finish()
   nextItem(text)
 end
 
+-- Shows amount and price of the auctions on the loaded page and asks. Nothing is bought without this click.
 local function ask()
   local missing, count, cost, low, high = job.need - job.bought, 0, 0, nil, nil
 
@@ -94,6 +110,7 @@ local function ask()
     low, high = math.min(low or each, each), math.max(high or each, each)
   end
 
+  -- Not enough gold for this item ends everything, instead of buying something else.
   if cost > GetMoney() then
     return stop(L.PD_NO_GOLD:format(job.name, count, GetCoinTextureString(cost)))
   end
@@ -112,16 +129,19 @@ local function ask()
   StaticPopup_Show("EBONAPI_PROFESSIONDAILIES_BUY", text)
 end
 
+-- Gets all auctions of the item, picks the cheapest set and asks for the part that is on one page.
 local function onAuctions(rows)
   if not rows then return stop(L.PD_BUY_INTERRUPTED) end
 
   local auctions = {}
+  -- Leave out auctions without a buyout, own ones, those with the own bid, and items with a similar name.
   for _, row in ipairs(rows) do
     if row.buyout > 0 and not row.blocked and lower(row.name) == lower(job.name) then auctions[#auctions + 1] = row end
   end
 
   local list
   list, job.total, job.covered = ns.Plan(auctions, job.need - job.bought)
+  -- Nothing left to buy.
   if #list == 0 then return finish() end
 
   -- One click can only buy from the page the client has loaded.
@@ -137,6 +157,7 @@ local function onAuctions(rows)
   end
   job.parts = #job.batch < #list
 
+  -- The auctions are on another page, load that one first.
   if page == loaded then return ask() end
 
   ns.Scan({ job.name }, function(found)
@@ -144,10 +165,12 @@ local function onAuctions(rows)
   end, page)
 end
 
+-- Looks up the current auctions of the item. Prices are never taken from an older scan.
 function fetch()
   ns.Scan({ job.name }, onAuctions)
 end
 
+-- Books what a purchase has brought, then looks for the rest if something is still missing.
 local function settle(items, spent)
   if not items then
     return stop(L.PD_BUY_UNCLEAR)
@@ -167,6 +190,7 @@ local function place()
   sent = { money = money, cost = 0, auctions = {}, spent = 0, at = GetTime() }
 
   for _, auction in ipairs(job.batch) do
+    -- Buy only what is still exactly the auction the player has agreed to.
     local name, _, count, _, _, _, _, _, buyout = GetAuctionItemInfo("list", auction.index)
     if name == auction.name and count == auction.count and buyout == auction.buyout and sent.cost + buyout <= money then
       sent.cost = sent.cost + buyout
@@ -175,6 +199,7 @@ local function place()
     end
   end
 
+  -- Some were gone already, the next question says so.
   job.gone = #sent.auctions < #job.batch
   ns.Status(L.PD_BUYING:format(job.name))
   settler:Show()
@@ -184,6 +209,7 @@ end
 settler:SetScript("OnUpdate", function(self)
   local spent = sent.money - GetMoney()
 
+  -- The money still changes, so start the wait again.
   if spent ~= sent.spent then sent.spent, sent.at = spent, GetTime() end
 
   if spent >= sent.cost or GetTime() - sent.at > SETTLE then
@@ -195,10 +221,12 @@ settler:SetScript("OnUpdate", function(self)
   end
 end)
 
+-- The question before every purchase. Closing it cancels everything.
 StaticPopupDialogs.EBONAPI_PROFESSIONDAILIES_BUY = { text = "%s", button1 = L.PD_BUY, button2 = CANCEL, timeout = 0, whileDead = 1,
   hideOnEscape = 1, OnAccept = function() if job then place() end end,
   OnCancel = function() if job then stop(L.PD_BUY_CANCELLED) end end }
 
+-- Ends a running purchase, for example when the auction house closes.
 function ns.StopBuying(text)
   if job then stop(text) end
 end
