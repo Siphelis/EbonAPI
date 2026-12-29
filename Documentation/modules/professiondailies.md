@@ -18,7 +18,7 @@ If the addon ProfessionDailies is still installed, the module does not load: rem
 | --- | --- | --- |
 | **1x** | the line of the quest | accepts the quest and hands it in once |
 | **All 3x** | the line of the quest | repeats that as often as the quest is available and your materials last. |
-| **Complete All (n)** | the bottom of the board | does it for every profession quest, one after the other. A second click stops it |
+| **Complete All (n)** | on the right of the search bar, in the tab **Profession**. Without AutoCallboard, at the bottom of the board | does it for every profession quest, one after the other. A second click stops it |
 
 The buttons in the line of a quest change with your materials:
 
@@ -28,7 +28,7 @@ The buttons in the line of a quest change with your materials:
 | enough for at least one time | **1x** and **All 3x**. The number is how often you can hand in now, limited by your materials and by how often the quest is still available |
 | enough, but the quest is used up | only a gray **All 0x** |
 
-**Complete All (n)** shows on every page with a profession quest. It is gray when nothing can be handed in, and reads **Stop** while it works.
+**Complete All (n)** is gray when nothing can be handed in, and reads **Stop** while it works.
 
 A notification sums up the run: how many were completed, which were skipped, and why it stopped.
 
@@ -51,6 +51,7 @@ The tab **Dailies** lists the open profession quests with what they still need, 
 
 - The board sends the names of the materials in English. On a client in another language, the items in your bags are not recognized.
 - The compact view of the board has no buttons; use the large one.
+- With AutoCallboard, the buttons are in the list of the tab **Profession**, not in the list of the contracts you chose.
 
 ## Settings
 

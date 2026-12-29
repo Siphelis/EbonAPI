@@ -1,8 +1,8 @@
 -- Registers the module with EbonAPI. Everything the files share is in ns.
 local _, ns = ...
 
--- The handle of this module at EbonAPI. 3, 3 is the EbonAPI version it needs at least.
-ns.api = EbonAPI:NewAddon("ProfessionDailies", 3, 3, { icon = "Trade_BlackSmithing" })
+-- The handle of this module at EbonAPI. 3, 4 is the EbonAPI version it needs at least.
+ns.api = EbonAPI:NewAddon("ProfessionDailies", 3, 4, { icon = "Trade_BlackSmithing" })
 -- The texts, filled by the files in Locales.
 ns.L = ns.api:Locale({})
 -- Saved data. account.items: id and icon of each material, by name in lower case.

@@ -22,6 +22,10 @@ local waiting, tries, nextAt = nil, 0, 0
 local dirty, allButton = false, nil
 -- The two buttons of each line, by the line. The board uses its lines again, so the buttons are kept.
 local rowButtons = {}
+-- AutoCallboard covers the board with its own window. The places for our buttons in it, by its lines,
+-- and its own Complete All.
+local board = AutoCallboardRuntime and AutoCallboardRuntime.BoardPanel
+local cardSpots, pageButton = {}, nil
 local driver = CreateFrame("Frame")
 
 -- Worn items do not count, the server could take them once the bags are empty.
@@ -183,12 +187,12 @@ local function rowButton(row, once)
   end)
 end
 
--- Draws the buttons of one line. What they show depends on the materials and on what is left for today:
+-- Draws the buttons of one line and returns them. What they show depends on the materials and on what is left for today:
 --   not enough materials:              only "3/5", disabled (have / needed for one time)
 --   enough for at least one time:      "1x" and "All 3x" (as often as materials and quest allow)
 --   enough, but nothing left to do:    only "All 0x", disabled
 -- While a run is going, all of them are disabled.
-local function paintRow(row)
+local function paintButtons(row)
   local count, name, each, have = times(row.quest)
   local buttons = rowButtons[row]
 
@@ -211,6 +215,13 @@ local function paintRow(row)
     count > 0 and not queue[1])
   if count > 0 then buttons.once:Show() else buttons.once:Hide() end
   buttons.all:Show()
+  return buttons
+end
+
+-- A line of ProjectEbonhold's own board.
+local function paintRow(row)
+  local buttons = paintButtons(row)
+  if not buttons then return end
 
   -- The title ends where another addon has put its own control, so stay left of that too.
   local right, titleRight = row:GetRight(), row.title:GetRight()
@@ -218,15 +229,66 @@ local function paintRow(row)
   buttons.all:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -(right and titleRight and right - titleRight or 12), 5)
 end
 
+-- A line of AutoCallboard's list. Its texts end left of our buttons, or where AutoCallboard ends them itself.
+local function paintCard(row, spot)
+  -- Quests that are not on the board today have no state.
+  spot.quest = row.card.state and Callboard.GetQuest(row.card.quest.questId)
+  local buttons = spot.quest and paintButtons(spot)
+  if buttons then spot:Show() else spot:Hide() end
+
+  local edge = row.loop
+  if buttons then
+    buttons.all:SetPoint("RIGHT", row.loop, "LEFT", -4, 0)
+    edge = buttons.once:IsShown() and buttons.once or buttons.all
+  end
+  row.name:SetPoint("RIGHT", edge, "LEFT", -4, 0)
+  row.sub:SetPoint("RIGHT", edge, "LEFT", -4, 0)
+end
+
 -- The profession quests of the last board the server has sent, or an empty list.
 function ns.ProfessionQuests()
   return Callboard.board and Callboard.board.byCategory[PROFESSION] or {}
 end
 
--- Draws all buttons: those in the lines and Complete All at the bottom.
--- Complete All shows on every page with a profession quest. It is disabled if nothing can be handed in,
--- and reads Stop while a run is going.
-local function paint()
+local function newAllButton(parent)
+  return button(parent, function()
+    if queue[1] then stop(L.PD_CANCELLED) else start(ns.ProfessionQuests()) end
+  end, function(lines)
+    lines:Add(L.PD_COMPLETE_ALL_TIP, "text", true)
+  end)
+end
+
+-- Complete All is disabled if nothing can be handed in, and reads Stop while a run is going.
+local function paintAllButton(target, shown)
+  -- The number: every hand-in that is possible now, over all profession quests.
+  -- Quests that share a material each count it for themselves, so it can be too high.
+  local total = 0
+  for _, quest in ipairs(ns.ProfessionQuests()) do total = total + (times(quest)) end
+  paintButton(target, queue[1] and L.PD_STOP or L.PD_COMPLETE_ALL:format(total), queue[1] or total > 0)
+  if shown then target:Show() else target:Hide() end
+end
+
+-- Draws our buttons in the window of AutoCallboard.
+local function paintPage()
+  local page = board.page
+
+  if not page or not page:IsVisible() then return end
+
+  for row, spot in pairs(cardSpots) do
+    if row.name and row:IsVisible() then paintCard(row, spot) end
+  end
+
+  if not pageButton then
+    pageButton = newAllButton(page)
+    -- The right end of the bar with the search. Map and List are there on other tabs, but professions have no map.
+    pageButton:SetPoint("RIGHT", page, "TOPLEFT", board.WIDE - 6, -18)
+  end
+  paintAllButton(pageButton, board.state.tab == PROFESSION)
+end
+
+-- Draws our buttons on ProjectEbonhold's own board. AutoCallboard hides that board behind its window.
+-- Complete All shows on every page with a profession quest.
+local function paintBoard()
   local frame = EbonholdCallboardFrame
 
   if not frame or not frame:IsVisible() then return end
@@ -242,21 +304,12 @@ local function paint()
 
   local travel = frame.panel.travel
   if not allButton then
-    allButton = button(frame.panel.strip, function()
-      if queue[1] then stop(L.PD_CANCELLED) else start(ns.ProfessionQuests()) end
-    end, function(lines)
-      lines:Add(L.PD_COMPLETE_ALL_TIP, "text", true)
-    end)
+    allButton = newAllButton(frame.panel.strip)
     -- Profession quests have no waystone, so the place of the travel button is free.
     allButton:SetAllPoints(travel)
   end
 
-  -- The number on Complete All: every hand-in that is possible now, over all profession quests.
-  -- Quests that share a material each count it for themselves, so it can be too high.
-  local total = 0
-  for _, quest in ipairs(ns.ProfessionQuests()) do total = total + (times(quest)) end
-  paintButton(allButton, queue[1] and L.PD_STOP or L.PD_COMPLETE_ALL:format(total), queue[1] or total > 0)
-  if onPage and not travel:IsShown() then allButton:Show() else allButton:Hide() end
+  paintAllButton(allButton, onPage and not travel:IsShown())
 end
 
 -- Drawing one frame later puts it after everything other addons do to the refreshed board.
@@ -275,6 +328,23 @@ driver:SetScript("OnUpdate", function()
 
   if dirty then
     dirty = false
-    paint()
+    if board then paintPage() end
+    paintBoard()
   end
 end)
+
+-- Modules load by name, so AutoCallboard is already here. It builds its lines when they are first shown.
+if board then
+  -- Every line that can create an item passes here. Only those of the large list get a second click handler, and
+  -- the list of chosen contracts, which also gets one, has no name in its lines.
+  hooksecurefunc(board, "OnCard", function(row, _, other)
+    if not other then return end
+    local spot = CreateFrame("Frame", nil, row)
+    spot:SetAllPoints(row)
+    cardSpots[row] = spot
+  end)
+  -- A line shows another contract, also while scrolling.
+  hooksecurefunc(board, "Seat", function() dirty = true end)
+  -- The tab has changed.
+  hooksecurefunc(board, "Paint", function() dirty = true end)
+end
