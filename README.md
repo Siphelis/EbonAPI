@@ -8,7 +8,7 @@ In particular, it provides services to communicate with the server, exchange dat
 
 Addons can use only the services they need. They keep their own features and data, and can hand all or part of their interface to the [EbonAPI](https://github.com/Siphelis/EbonAPI) window.
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) comes with eight modules. Each one is an addon of its own: you turn on the ones you want, and the others are never loaded.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) comes with nine modules. Each one is an addon of its own: you turn on the ones you want, and the others are never loaded.
 
 | Module                                                                   | What it does                                                                                      |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
@@ -19,6 +19,7 @@ Addons can use only the services they need. They keep their own features and dat
 | [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Shows the talent trees and glyphs other players use, right in the talent window.                  |
 | [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | One window for all your bags and one for each of your banks, with search and filters.             |
 | [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Opens the merchants with several menus in a single window: each menu becomes a tab.               |
+| [ProfessionDailies](https://siphelis.github.io/EbonAPI/modules/professiondailies/) | Hands in the profession quests of the Hero's Call Board and buys the missing materials at the auction house. |
 | [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Windows for the Vendor and the Scavenger's Eye of the Toolbelt.                                   |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)

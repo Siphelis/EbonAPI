@@ -1,0 +1,23 @@
+## Interface: 30300
+## Title: EbonAPI - |cffb048f8ProfessionDailies|r
+## Notes: Hands in the profession quests of the Hero's Call Board as often as your materials allow, and buys what is missing at the auction house.
+## Notes-frFR: Rend les quêtes de métier du Tableau des Appels des Héros autant de fois que vos matériaux le permettent et achète ce qui manque à l'hôtel des ventes.
+## Notes-deDE: Gibt die Berufsquests vom Brett des Heldenrufs so oft ab, wie Ihre Materialien reichen, und kauft Fehlendes im Auktionshaus.
+## Notes-esES: Entrega las misiones de profesión del Tablón de Llamada del Héroe tantas veces como permitan sus materiales y compra lo que falta en la casa de subastas.
+## X-Part-Of: EbonAPI
+## Author: HNDRK
+## Dependencies: EbonAPI, ProjectEbonhold
+## LoadOnDemand: 1
+## X-EbonAPI-Module: 1
+## X-EbonAPI-Name: ProfessionDailies
+## X-EbonAPI-Legacy: ProfessionDailies
+
+Init.lua
+Locales\enUS.lua
+Locales\frFR.lua
+Locales\deDE.lua
+Locales\esES.lua
+Board.lua
+Scan.lua
+Buy.lua
+Auction.lua

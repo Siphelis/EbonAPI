@@ -85,6 +85,7 @@ nav:
       - EbonSpecs: modules/ebonspecs.md
       - EbonVault: modules/ebonvault.md
       - MerchantTabs: modules/merchanttabs.md
+      - ProfessionDailies: modules/professiondailies.md
       - Toolbelt: modules/toolbelt.md
   - Guides:
       - guides/index.md
