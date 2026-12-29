@@ -8,7 +8,7 @@ Il fournit notamment des services pour communiquer avec le serveur, échanger de
 
 Les addons peuvent utiliser uniquement les services dont ils ont besoin. Ils conservent leurs fonctionnalités et leurs données, et peuvent confier tout ou partie de leur interface à la fenêtre d'[EbonAPI](https://github.com/Siphelis/EbonAPI).
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) comprend huit modules. Chacun est un addon à part entière : vous activez ceux que vous voulez, les autres ne sont jamais chargés.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) comprend neuf modules. Chacun est un addon à part entière : vous activez ceux que vous voulez, les autres ne sont jamais chargés.
 
 | Module                                                                   | Ce qu'il fait                                                                                                        |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
@@ -19,6 +19,7 @@ Les addons peuvent utiliser uniquement les services dont ils ont besoin. Ils con
 | [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Montre dans la fenêtre des talents les arbres et les glyphes que les autres joueurs utilisent.                       |
 | [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | Une fenêtre pour tous vos sacs et une pour chacune de vos banques, avec recherche et filtres.                        |
 | [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Ouvre les marchands à plusieurs menus dans une seule fenêtre : chaque menu devient un onglet.                        |
+| [ProfessionDailies](https://siphelis.github.io/EbonAPI/modules/professiondailies/) | Rend les quêtes de métier du Tableau des Appels des Héros et achète les matériaux manquants à l'hôtel des ventes.    |
 | [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Des fenêtres pour le Marchand et l'Œil du charognard de la Trousse à outils.                                         |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)

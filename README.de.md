@@ -8,7 +8,7 @@ Es bietet unter anderem Dienste, um mit dem Server zu kommunizieren, Daten zwisc
 
 Addons können nur die Dienste nutzen, die sie brauchen. Sie behalten ihre Funktionen und Daten und können ihre Oberfläche ganz oder teilweise dem Fenster von [EbonAPI](https://github.com/Siphelis/EbonAPI) überlassen.
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) wird mit acht Modulen geliefert. Jedes ist ein eigenständiges Addon: Sie schalten nur die ein, die Sie möchten, die anderen werden nie geladen.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) wird mit neun Modulen geliefert. Jedes ist ein eigenständiges Addon: Sie schalten nur die ein, die Sie möchten, die anderen werden nie geladen.
 
 | Modul                                                                    | Was es tut                                                                                                            |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -19,6 +19,7 @@ Addons können nur die Dienste nutzen, die sie brauchen. Sie behalten ihre Funkt
 | [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Zeigt im Talentfenster die Talentbäume und Glyphen, die andere Spieler verwenden.                                     |
 | [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | Ein Fenster für alle Ihre Taschen und je ein Fenster für jede Ihrer Banken, mit Suche und Filtern.                    |
 | [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Öffnet die Händler mit mehreren Menüs in einem einzigen Fenster: Jedes Menü wird zu einem Reiter.                     |
+| [ProfessionDailies](https://siphelis.github.io/EbonAPI/modules/professiondailies/) | Gibt die Berufsquests vom Brett des Heldenrufs ab und kauft fehlende Materialien im Auktionshaus.                     |
 | [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Fenster für den Händler und das Auge des Aasfressers des Werkzeugkastens.                                             |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)

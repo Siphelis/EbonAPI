@@ -1,6 +1,6 @@
 # 🎮 Modules for players
 
-EbonAPI's package ships eight addons of its own, the **modules**. Each is an ordinary addon folder that EbonAPI loads when the player turns it on. These pages are written for players: what each module does on Ebonhold, its settings, its commands and its known limits.
+EbonAPI's package ships nine addons of its own, the **modules**. Each is an ordinary addon folder that EbonAPI loads when the player turns it on. These pages are written for players: what each module does on Ebonhold, its settings, its commands and its known limits.
 
 | Module | What it does | Guide |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ EbonAPI's package ships eight addons of its own, the **modules**. Each is an ord
 | EbonSpecs | shows the talent trees and the glyphs other players use, imports and shares trees with the talent calculator of the website | [EbonSpecs](ebonspecs.md) |
 | EbonVault | one window for all your bags, and one for each of your banks: bank, Extended Bank, Warband Bank and guild bank, with search and filters | [EbonVault](ebonvault.md) |
 | MerchantTabs | opens the merchants with several menus in one window, one tab per menu | [MerchantTabs](merchanttabs.md) |
+| ProfessionDailies | hands in the profession quests of the Hero's Call Board as often as your materials allow, and buys the missing ones at the auction house | [ProfessionDailies](professiondailies.md) |
 | Toolbelt | windows for the Peddler and the Scavenger's Eye, and `EbonAPI.Toolbelt` to ask which tools you own (`Owned("anvil")`) | [Toolbelt](toolbelt.md) |
 
 The modules ship inside EbonAPI and have no version of their own: each one has EbonAPI's version.
@@ -19,7 +20,7 @@ The modules ship inside EbonAPI and have no version of their own: each one has E
 
 1. Download the package from [the latest release](https://github.com/Siphelis/EbonAPI/releases/latest) and unzip **all** its folders into `Interface/AddOns/`:
     - `EbonAPI`, the addon itself;
-    - the modules: `EbonAPI-ActionBars`, `EbonAPI-AutoCallboard`, `EbonAPI-EbonBuilds`, `EbonAPI-EbonSpecs`, `EbonAPI-EbonVault`, `EbonAPI-MerchantTabs`, `EbonAPI-SkilltreeAutoload` and `EbonAPI-Toolbelt`.
+    - the modules: `EbonAPI-ActionBars`, `EbonAPI-AutoCallboard`, `EbonAPI-EbonBuilds`, `EbonAPI-EbonSpecs`, `EbonAPI-EbonVault`, `EbonAPI-MerchantTabs`, `EbonAPI-ProfessionDailies`, `EbonAPI-SkilltreeAutoload` and `EbonAPI-Toolbelt`.
 2. In the game, open the EbonAPI window (**Esc → EbonAPI**), page **Modules**, and tick **Enabled** on the modules you want.
 3. Click **Reload the interface**.
 

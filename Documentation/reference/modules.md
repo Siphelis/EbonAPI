@@ -14,6 +14,7 @@ A module is an addon in a folder `EbonAPI-<Name>` whose `.toc` has `## X-EbonAPI
 | `EbonAPI-EbonSpecs` | `EbonSpecs` | the talent trees and the glyphs of other players in the talent window, and links of the website's talent calculator |
 | `EbonAPI-EbonVault` | `EbonVault` | the windows of the bags, the bank, the Extended Bank, the Warband Bank and the guild bank |
 | `EbonAPI-MerchantTabs` | `MerchantTabs` | the merchants with several menus, in one window with tabs |
+| `EbonAPI-ProfessionDailies` | `ProfessionDailies` | hands in the profession quests of the Hero's Call Board and buys their materials at the auction house |
 | `EbonAPI-SkilltreeAutoload` | `SkillTreeAutoLoad` | saves and restores Skill Tree configurations |
 | `EbonAPI-Toolbelt` | `Toolbelt` | the Toolbelt |
 

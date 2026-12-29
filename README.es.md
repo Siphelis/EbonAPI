@@ -8,7 +8,7 @@ Proporciona, entre otros, servicios para comunicarse con el servidor, intercambi
 
 Los addons pueden usar solo los servicios que necesitan. Conservan sus funciones y sus datos, y pueden confiar toda o parte de su interfaz a la ventana de [EbonAPI](https://github.com/Siphelis/EbonAPI).
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) incluye ocho módulos. Cada uno es un addon propio: active los que quiera y los demás nunca se cargan.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) incluye nueve módulos. Cada uno es un addon propio: active los que quiera y los demás nunca se cargan.
 
 | Módulo                                                                   | Qué hace                                                                                                    |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -19,6 +19,7 @@ Los addons pueden usar solo los servicios que necesitan. Conservan sus funciones
 | [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Muestra en la ventana de talentos los árboles y glifos que usan otros jugadores.                            |
 | [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | Una ventana para todas sus bolsas y otra para cada uno de sus bancos, con búsqueda y filtros.               |
 | [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Abre los mercaderes con varios menús en una sola ventana: cada menú se convierte en una pestaña.            |
+| [ProfessionDailies](https://siphelis.github.io/EbonAPI/modules/professiondailies/) | Entrega las misiones de profesión del Tablón de Llamada del Héroe y compra los materiales que faltan en la casa de subastas. |
 | [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Ventanas para el Vendedor y el Ojo del carroñero del Estuche de herramientas.                               |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)
