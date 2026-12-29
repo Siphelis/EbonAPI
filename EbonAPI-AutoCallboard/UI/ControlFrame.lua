@@ -165,9 +165,11 @@ local function SourceText()
 end
 
 local function StatusText()
-  local problem = RT.GetBoardProblem()
+  local problem, refusal = RT.GetBoardProblem(), RT.GetDifficultyRefusal()
 
-  if problem then
+  if refusal then
+    return refusal, "danger"
+  elseif problem then
     return L[problem], "muted"
   elseif not RT.IsBoardEnabled() then
     return L.STATUS_BOARD_DISABLED, "muted"
@@ -409,7 +411,7 @@ local ACTIONS = {
   instance = function() RT.ToggleInstanceMode() end,
   zone = function() RT.ToggleZoneMode() end,
   routes = function() RT.ToggleRouteWindow() end,
-  portals = function() RT.TravelToNearestPortal("portals") end,
+  portals = function() RT.TravelToPortal("portals") end,
   arrow = function() RT.SetField("portalFollow", not state.portalFollow) end,
   travel = function() RT.TravelToSuggestion("button") end,
 }
@@ -424,14 +426,14 @@ local function MenuItems()
     { text = L.AUTO_CURRENT_INSTANCE_LABEL, checked = state.autoCurrentInstanceQuest, onClick = RT.ToggleInstanceMode },
     { separator = true },
     { title = true, text = L.PANEL_MENU_COLLECTION },
-    { text = L.PANEL_MENU_NONE, checked = active == nil, onClick = function() RT.RequestLoadCollection(nil) end },
+    { text = L.PANEL_MENU_NONE, checked = active == nil, onClick = function() RT.LoadCollection(nil) end },
   }
 
   for _, entry in ipairs(RT.GetAccountProfile().savedSelections or {}) do
     local id = entry.id
 
-    items[#items + 1] = { text = entry.name, checked = id == active, disabled = RT.IsSelectionDifficultyLocked(entry),
-      onClick = function() RT.RequestLoadCollection(id) end }
+    items[#items + 1] = { text = entry.name, checked = id == active,
+      onClick = function() RT.LoadCollection(id) end }
   end
 
   return items
@@ -1130,19 +1132,6 @@ local function SyncStatusTask()
   end
 end
 
-function RT.SyncOverlayFrameLevels()
-  local referenceFrame = RT.GetBoardWindow()
-  local referenceLevel = referenceFrame and referenceFrame:GetFrameLevel() or 20
-
-  if referenceLevel == RT.lastOverlayReferenceLevel or not lives.full then
-    return
-  end
-
-  RT.lastOverlayReferenceLevel = referenceLevel
-  lives.full.frame:SetFrameStrata("HIGH")
-  lives.full.frame:SetFrameLevel(referenceLevel + 20)
-end
-
 function RT.SetButtonEnabled(target, enabled)
   if not target then
     return
@@ -1192,7 +1181,7 @@ function RT.RefreshPanelStatus()
 end
 
 function RT.UpdateStartButtons()
-  RT.UpdateStartButtonState(RT.boardStartButton, RT.IsBoardAvailable())
+  RT.RefreshBoardStatus()
   RT.RefreshPanelStatus()
 end
 
@@ -1251,10 +1240,7 @@ local NEW = {
     })
 
     RT.DressBackdrop(frame)
-    frame:HookScript("OnShow", function()
-      RT.SyncOverlayFrameLevels()
-      SyncStatusTask()
-    end)
+    frame:HookScript("OnShow", SyncStatusTask)
     frame:HookScript("OnHide", SyncStatusTask)
 
     local P = NewPanel(frame.content, true)

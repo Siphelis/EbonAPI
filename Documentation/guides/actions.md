@@ -140,7 +140,7 @@ For the real requests prefer the action, which checks the arguments and uses the
 
 ## See also
 
-- [Actions reference](../reference/actions.md): the rules, the problem codes and the table of the 123 actions
+- [Actions reference](../reference/actions.md): the rules, the problem codes and the table of the 124 actions
 - [Client messages](client-messages.md): watch what PE and EbonAPI send, with `CLIENT_MESSAGE` and `api:OnClient`
 - [Server](server.md), [Decoders](decoders.md): read the answers
 - [Limits](../reference/limits.md), [Errors](../reference/errors.md)

@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.3.1
+## Version: 3.4.0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -62,6 +62,7 @@ Server\Decoders\RaidFinder.lua
 Server\Decoders\Toolbelt.lua
 Server\Decoders\RaidLockout.lua
 Server\Ebonhold.lua
+Server\PortalMap.lua
 Server\Toolbelt.lua
 Server\LootCards.lua
 Server\BagSort.lua
@@ -84,6 +85,8 @@ Server\BuildSlots.lua
 Server\EchoCatalog.lua
 Server\Actions.lua
 Server\ClientData.lua
+Server\Data\Crafts.lua
+Server\Crafts.lua
 Server\Actions\Boutique.lua
 Server\Actions\Callboard.lua
 Server\Actions\Checkpoints.lua
@@ -125,7 +128,8 @@ Net\Census.lua
 Net\Talents.lua
 Net\Legacy.lua
 Server\AffixLoot.lua
-Server\GroundMap.lua
+Server\Data\QuestTargets.lua
+Server\QuestSpots.lua
 
 UI\Catalog.lua
 UI\Skins.lua
@@ -135,6 +139,7 @@ UI\Parameters.lua
 UI\Palette.lua
 UI\Bricks.lua
 UI\Tip.lua
+Server\QuestMap.lua
 UI\Tiles.lua
 UI\Options.lua
 UI\Windows.lua

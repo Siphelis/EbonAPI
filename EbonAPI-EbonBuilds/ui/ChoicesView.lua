@@ -6,7 +6,7 @@ ns.ChoicesView = ChoicesView
 local L = ns.L
 local K = ns.K
 local Widgets, Choices, Column = ns.Widgets, ns.Choices, ns.FilterColumn
-local ceil, floor, max = math.ceil, math.floor, math.max
+local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local format, concat, date, wipe = string.format, table.concat, date, wipe
 local pairs = pairs
 
@@ -349,9 +349,20 @@ local function linkAll(blocks, open)
         if open and open.spend then link(steps.sent, open) end
         return
     end
-    for i = 1, open and #blocks + 1 or #blocks do
+    local count, level = open and #blocks + 1 or #blocks, K.MAX_LEVEL
+    for i = count, 1, -1 do
         local block = blocks[i] or open
-        if block.spend and links[block.level] then places[block] = block.level else link(block.level, block) end
+        if not block.spend then
+            level = min(level, block.level)
+            link(level, block)
+            level = level - 1
+        end
+    end
+    for i = 1, count do
+        local block = blocks[i] or open
+        if block.spend then
+            if links[block.level] then places[block] = block.level else link(block.level, block) end
+        end
     end
 end
 
@@ -403,7 +414,7 @@ local function dialTip(put)
     local block = links[index]
     if not block then return false end
     local card = picked(block)
-    put(format(steps and L.CHOICES_SEARCH or L.CHOICES_LEVEL, index), "title")
+    put(steps and format(L.CHOICES_SEARCH, index) or format(L.CHOICES_LEVEL, block.level), "title")
     if card then put(Widgets.EchoName(card.spellId, card.quality)) end
     put(author(block))
     put(L.CHOICES_GO, "muted")

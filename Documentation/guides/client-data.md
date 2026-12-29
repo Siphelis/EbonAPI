@@ -80,8 +80,11 @@ api:Debug(Data.Family("Caster DPS")) -- Caster
 | `ZoneName(key)` | the name of a zone in the language of the game, from its `WorldMapAreaId` or its map file, or `nil` |
 | `Dungeon(lfg)` | one dungeon card, or `nil` |
 | `CreatureName(npc)` | the name of a creature in the language of the game, or `nil` until the client has met it |
+| `CreatureOf(guid)` | the number of the creature a GUID names, or `nil` for a player, a pet or anything else |
 | `DungeonNamed(name)` | the LFG number of a dungeon from one of its names, or `nil` |
 | `DungeonHere()` | the LFG number of the dungeon you stand in, or `nil` |
+| `MapNumber(file)` | the `WorldMapAreaId` of a map file, or `nil` |
+| `ItemLink(item)` | the link of an item from its number; `false` while the client is asking for it, `nil` when no answer came |
 | `PlaceIn(text)` | the zone and the dungeon a text names: `area, lfg`, each one or both `nil` |
 | `FRAME_ART` | not a function: the folder of the ProjectEbonhold frame art (a text ending with a backslash) |
 

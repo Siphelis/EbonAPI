@@ -143,6 +143,16 @@ The matrix rates an echo from the builds of your class and specialization that E
 
 The score is `3 × share of builds that hold the echo × rarity − 5 × share of players who ban it`, where rarity counts 1, 1.5, 2 or 2.5 from common to epic. Bans count from three ban lists up.
 
+## Upgrading an echo
+
+A common echo of your build can become uncommon for 250 orbs, and an uncommon one rare for 500. Only the echoes that exist in several rarities can be upgraded: those that raise a statistic.
+
+1. Point at the echo, in the journal or in the **Hunt for Echoes** window. The last line of its tooltip gives the price, or says that you do not have enough orbs. Without this line, the echo cannot be upgraded.
+2. Hold the left button on it until the ring closes. Release before the end and nothing happens.
+3. Click the green check mark to pay, or the red cross to cancel.
+
+A click anywhere else, the mouse wheel, Escape or closing the journal cancels too. **No orb is spent before the check mark.** An upgrade is not offered while a hunt or a build reset is running, nor when the better version is already locked or cannot stack any more.
+
 ## Hunting an echo
 
 The hunt redraws an offer until one of the echoes you want shows up.
@@ -151,7 +161,7 @@ The hunt redraws an offer until one of the echoes you want shows up.
 2. **Ctrl+click** each echo you want. It gets a mark, and the window **Hunt for Echoes** opens. Ctrl+click it again to disarm it.
 3. In that window, right-click a wanted echo to set its lowest rarity.
 4. Set the orbs to spend, and **Orbs per draw** (1 to 100).
-5. With no offer on screen, click the echo of your build to replace.
+5. With no offer on screen, click the echo of your build to replace. The echoes that do not stack are gray and cannot be chosen. To replace one of them, use the orb of the journal: it opens the window of ProjectEbonhold.
 6. Click **Hunt**.
 
 Under an offer on screen, three buttons do the same: **Reroll (Orb)** for a single redraw, **Hunt**, and **Rarity sought**.
@@ -159,6 +169,8 @@ Under an offer on screen, three buttons do the same: **Reroll (Orb)** for a sing
 **The echo it finds is never taken for you.** The hunt stops and the offer opens: pick the card yourself. It also stops when the budget is spent, when you run out of orbs, when you take a card, when the echo taken comes back permanent, and when you click **Stop** or close the window. Draws are at least half a second apart. When the server does not confirm a pick within 8 seconds, the hunt stops and no orb is spent for that draw.
 
 The arrows at the top of the window switch between a compact and a large view.
+
+Point at an echo of the window, wanted, drawn or from your build, to see its rating, from zero to five [stars](#stars).
 
 A hunt does not start, and says why, when:
 
@@ -215,7 +227,7 @@ The zone is only usable at an Enchanted Anvil, or anywhere with the Portable Aff
 
 The column on the right lists pieces from your bags. Two icons above it choose which ones, and each icon shows how many pieces it holds:
 
-- **Extract**: the pieces whose affix you can extract.
+- **Extract**: the pieces whose affix you can extract, those that teach you something first: an affix you do not know, or a higher rank than the one you know.
 - **Engrave**: the pieces that can receive an affix, whether they already carry one or not. They are rare or better, and their type accepts affixes. A piece with another random enchantment is left out.
 
 To extract an affix:

@@ -17,6 +17,7 @@ local pendingTarget
 local retries = 0
 local requestedAt
 local arrowPortalId
+local chosen
 local reportedZone
 local drainExpires
 local drainTicking
@@ -45,7 +46,7 @@ local function IdBefore(a, b)
   return tostring(a) < tostring(b)
 end
 
-function Core.nearestPortal(portals, px, py, excludeId, continent)
+function Core.nearestPortal(portals, px, py, continent)
   if type(portals) ~= "table" or not tonumber(px) or not tonumber(py) then
     return nil
   end
@@ -60,7 +61,7 @@ function Core.nearestPortal(portals, px, py, excludeId, continent)
       ax, ay = PortalAcbXY(portal)
     end
 
-    if type(portal) == "table" and portal.id ~= nil and portal.id ~= excludeId and ax and ay then
+    if type(portal) == "table" and portal.id ~= nil and ax and ay then
       local same = continent == nil or tonumber(portal.map) == continent
       local score = Distance2(ax, ay, px, py)
 
@@ -72,10 +73,6 @@ function Core.nearestPortal(portals, px, py, excludeId, continent)
   end
 
   return best
-end
-
-function Core.nextAutoPortal(portals, usedId, px, py, continent)
-  return Core.nearestPortal(portals, px, py, usedId, continent)
 end
 
 function Core.shouldTeleportToPortal(player, portal, checkpoint)
@@ -332,8 +329,12 @@ local function StopDrainTick()
   end
 end
 
+local function Following()
+  return (state.portalFollow or chosen ~= nil) and RT.IsQuestArrowEnabled()
+end
+
 local function PaintDrain()
-  if not state.portalFollow then
+  if not Following() then
     drainExpires = nil
     StopDrainTick()
     return
@@ -403,7 +404,11 @@ local function Checkpoints()
   return type(list) == "table" and list or nil
 end
 
-local function NearestPortalTeleport(checkpoints)
+local function TargetPortal(portals, player)
+  return chosen or Core.nearestPortal(portals, player.x, player.y, player.continent)
+end
+
+local function PortalTeleport(checkpoints)
   local portals = OpenPortals()
 
   if not portals then
@@ -417,7 +422,7 @@ local function NearestPortalTeleport(checkpoints)
     return nil
   end
 
-  local portal = Core.nearestPortal(portals, player.x, player.y, nil, player.continent)
+  local portal = TargetPortal(portals, player)
 
   if not portal then
     arrowPortalId = nil
@@ -433,10 +438,6 @@ local function NearestPortalTeleport(checkpoints)
   return checkpoints and TeleportFor(checkpoints, portal, player) or nil, true
 end
 
-local function Following()
-  return state.portalFollow and RT.IsQuestArrowEnabled()
-end
-
 function RT.FollowPortalArrow()
   if not Following() then
     return false
@@ -446,7 +447,7 @@ function RT.FollowPortalArrow()
     RT.WatchPortalDrain()
   end
 
-  NearestPortalTeleport(nil)
+  PortalTeleport(nil)
 
   return true
 end
@@ -460,16 +461,16 @@ function RT.PortalSuggestion(checkpoints, location)
     RT.WatchPortalDrain()
   end
 
-  local target = NearestPortalTeleport(checkpoints)
+  local target = PortalTeleport(checkpoints)
 
   return target
 end
 
-function RT.TravelToNearestPortal(source)
+function RT.TravelToPortal(source)
   local checkpoints = Checkpoints()
   local target, found
   if checkpoints then
-    target, found = NearestPortalTeleport(checkpoints)
+    target, found = PortalTeleport(checkpoints)
   end
 
   if found then
@@ -530,50 +531,87 @@ local function TryAuto()
   RT.SendTravel(target, "portal")
 end
 
-local function RetargetArrow(excludeId)
+local function NextPortal()
   local portals = OpenPortals()
-  local player = PlayerWorldPoint()
+  local player = portals and PlayerWorldPoint()
 
-  if not portals or not player then
-    return nil
-  end
-
-  local portal = Core.nearestPortal(portals, player.x, player.y, excludeId, player.continent)
-
-  arrowPortalId = portal and portal.id
-  RT.OfferPortalArrow(portal and PortalPoint(portal))
-
-  return portal
+  return player and TargetPortal(portals, player), player
 end
 
-local function OnPortalUsed(_, id)
-  local portal
+local function RetargetArrow()
+  local portal, player = NextPortal()
 
-  if RT.HasPortalArrow() or Following() then
-    portal = RetargetArrow(id)
-  elseif state.portalAuto then
-    local portals = OpenPortals()
-    local player = PlayerWorldPoint()
+  if player then
+    arrowPortalId = portal and portal.id
+    RT.OfferPortalArrow(portal and PortalPoint(portal))
+  end
+end
 
-    if portals and player then
-      portal = Core.nextAutoPortal(portals, id, player.x, player.y, player.continent)
+local function SetChosen(portal)
+  chosen = portal
+  EbonAPI.Ebonhold.MarkPortal(portal)
+
+  if not Following() then
+    arrowPortalId = nil
+    RT.OfferPortalArrow(nil)
+  end
+end
+
+function RT.ForgetChosenPortal()
+  if chosen then
+    SetChosen(nil)
+  end
+end
+
+local function CheckChosen()
+  local portals, map = OpenPortals()
+
+  if not chosen or chosen.map ~= map then
+    return
+  end
+
+  for i = 1, #portals do
+    if portals[i].id == chosen.id then
+      return
     end
   end
 
-  if not state.portalAuto or not portal then
-    return
+  SetChosen(nil)
+end
+
+local function AimArrow()
+  arrowPortalId = nil
+
+  if Following() then
+    RT.RefreshTravelSuggestion("portals", true)
+    RT.FollowPortalArrow()
+  elseif RT.HasPortalArrow() then
+    RetargetArrow()
+  end
+end
+
+local function OnPortalEntered(_, id)
+  if chosen and chosen.id == id then
+    SetChosen(nil)
   end
 
-  local checkpoints = Checkpoints()
-  local target = checkpoints and TeleportFor(checkpoints, portal, nil)
+  RT.RefreshQuestArrow()
+end
 
-  if not target then
-    return
+local function OnPortalLeft(_, _, fought)
+  AimArrow()
+  RT.RefreshQuestArrow()
+  RT.WatchPortalDrain()
+
+  local portal = fought and state.portalAuto and NextPortal()
+  local checkpoints = portal and Checkpoints()
+
+  pendingTarget = checkpoints and TeleportFor(checkpoints, portal, nil)
+
+  if pendingTarget then
+    retries = 0
+    TryAuto()
   end
-
-  pendingTarget = target
-  retries = 0
-  TryAuto()
 end
 
 local function OnEvent(event, unit)
@@ -595,30 +633,42 @@ function RT.InitPortals()
   initialized = true
   events = RT.NewEventRelay(OnEvent)
   RT.api:On("SERVER_PORTALS", function()
-    arrowPortalId = nil
+    CheckChosen()
     RT.RefreshPanelPortals()
-    if Following() and RT.IsTravelEnabled() then
-      RT.RefreshTravelSuggestion("portals", true)
-    elseif Following() then
-      RT.FollowPortalArrow()
-    elseif RT.HasPortalArrow() then
-      RetargetArrow(nil)
-    end
+    AimArrow()
   end)
-  RT.api:On("SERVER_PORTAL_USED", OnPortalUsed)
+  RT.api:On("SERVER_PORTAL_ENTERED", OnPortalEntered)
+  RT.api:On("SERVER_PORTAL_LEFT", OnPortalLeft)
 end
 
-function RT.OnPortalFollowChanged()
+local function Follow(portal)
+  SetChosen(portal)
+
   if Following() then
     RT.ForgetChosenQuest()
-  else
-    arrowPortalId = nil
-    RT.OfferPortalArrow(nil)
   end
 
   RT.WatchPortalDrain()
   RT.RefreshTravelSuggestion("setting", true)
   RT.FollowPortalArrow()
+end
+
+function RT.OnPortalFollowChanged()
+  Follow(nil)
+end
+
+local function IsChosen(portal)
+  return chosen ~= nil and chosen.id == portal.id
+end
+
+local function OnPortalClick(portal)
+  if RT.IsQuestArrowEnabled() then
+    Follow(not IsChosen(portal) and portal or nil)
+  end
+end
+
+local function PortalHint(portal)
+  return RT.IsQuestArrowEnabled() and (IsChosen(portal) and L.PORTAL_PIN_RELEASE or L.PORTAL_PIN_FOLLOW) or nil
 end
 
 function RT.WatchPortalDrain()
@@ -633,4 +683,10 @@ function RT.WatchPortalDrain()
   end
 end
 
+function RT.ShowPortalsOnMap()
+  EbonAPI.Ebonhold.ShowOpenPortals(state.portalMap)
+end
+
 RT.api:On("READY", RT.WatchPortalDrain)
+RT.api:On("READY", RT.ShowPortalsOnMap)
+RT.api:On("READY", function() EbonAPI.Ebonhold.SetPortalClick(OnPortalClick, PortalHint) end)

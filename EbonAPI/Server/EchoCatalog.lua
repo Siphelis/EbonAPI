@@ -21,6 +21,8 @@ local CLASS_BITS = {
   DEATHKNIGHT = 32, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024,
 }
 
+local UPGRADE_COST = { 250, 500 }
+
 local NONE = {}
 local missingOpen = false
 local lastSource = nil
@@ -376,6 +378,35 @@ end
 
 function EchoCatalog.GroupSpell(key, classToken)
   return lookup(key, nil, groupSpell, classToken)
+end
+
+local function upgrade(database, spellId, classToken)
+  local quality = ((database[spellId] or NONE).quality or 0) + 1
+  local cost = UPGRADE_COST[quality]
+
+  if not cost or not hasGroup(database, spellId) then return nil end
+
+  local bitValue = CLASS_BITS[classToken] or 0
+  local target
+
+  for _, id in ipairs(groupsOf(database).members[database[spellId].groupId]) do
+    local entry = database[id]
+
+    if (entry.quality or 0) == quality and not entry.disabled then
+      if bit.band(entry.classMask or 0, bitValue) ~= 0 then
+        target = id
+        break
+      end
+
+      target = target or id
+    end
+  end
+
+  if target and UnitLevel("player") >= (database[target].minLevel or 1) then return target, cost end
+end
+
+function EchoCatalog.Upgrade(spellId, classToken)
+  return lookup(spellId, nil, upgrade, classToken)
 end
 
 function EchoCatalog.Names()

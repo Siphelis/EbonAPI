@@ -23,6 +23,7 @@ local WEAK = { __mode = "k" }
 
 local OWNER = EbonAPI.name
 local FRAME = "EbonholdCallboardFrame"
+local COMPACT = "EbonholdCallboardCompactFrame"
 local STYLES = Bricks.GROUP_FRAMES
 
 local CODES = {
@@ -1457,11 +1458,13 @@ end
 
 local function dressPages()
   for _, page in ipairs(pages) do
-    dressTab(page.tab, page.tab, page.tab:GetText() or "", page == shownPage)
+    if not page.fields.full then
+      dressTab(page.tab, page.tab, page.tab:GetText() or "", page == shownPage)
 
-    hide(page.paper)
+      hide(page.paper)
 
-    frameIt(page.detail, "small", S("board.panel.color"), S("board.panel.border"))
+      frameIt(page.detail, "small", S("board.panel.color"), S("board.panel.border"))
+    end
   end
 end
 
@@ -1630,7 +1633,11 @@ local function passAndTell(frame)
 end
 
 local function afterRefresh()
-  local frame = frameOf(FRAME)
+  local frame, compact = frameOf(FRAME), frameOf(COMPACT)
+
+  if compact and compact:IsShown() then
+    EbonAPI:Emit("CALLBOARD_COMPACT_REFRESHED", compact)
+  end
 
   if not frame then return end
 
@@ -1725,6 +1732,7 @@ local TAB_FIELDS = {
   tipKey = { string = true },
   onSelect = { ["function"] = true },
   onLeave = { ["function"] = true },
+  full = { boolean = true },
 }
 
 do
@@ -1824,7 +1832,8 @@ local TAB_TEXT_MAX = EbonAPI.Common.get("board.tabTextMax")
 local LIST_BAR = EbonAPI.Common.get("board.listBar")
 
 local made = 0
-local covered = false
+local covered = {}
+local full = {}
 local watched = setmetatable({}, WEAK)
 
 local function boardTabs()
@@ -1854,17 +1863,19 @@ local KINDS = { "header", "list", "detail", "actions", "nav" }
 local geo, owed, waiter, linked = nil, false, nil, false
 local hosts = {}
 local engaged = { header = false, list = false, detail = false, actions = false, nav = false }
-local rehomed = { header = {}, list = {}, detail = {}, actions = {}, nav = {} }
+local rehomed = { header = {}, list = {}, detail = {}, actions = {}, nav = {}, rail = {} }
 local mouseWas = nil
 
 local function inCombat()
   return InCombatLockdown and InCombatLockdown() and true or false
 end
 
-local function rehome(kind, region, frame, tile)
-  local map = rehomed[kind]
+local function keep(kind, region)
+  if not rehomed[kind][region] then rehomed[kind][region] = GET.points(region) end
+end
 
-  if not map[region] then map[region] = GET.points(region) end
+local function rehome(kind, region, frame, tile)
+  keep(kind, region)
 
   local points = GET.points(region)
 
@@ -2245,6 +2256,8 @@ end
 tilesApply = function(P)
   local wanted = EbonAPI.Window.detachedAll()
 
+  if shownPage and shownPage.fields.full then wanted.nav, wanted.page = false, false end
+
   if not (wanted.header or wanted.nav or wanted.page or geo) then return end
 
   if inCombat() then
@@ -2334,7 +2347,7 @@ if type(hooksecurefunc) == "function" then
   end
 end
 
-local function tabLook(tab, selected)
+local function tabLook(tab, selected, size)
   local name = tab:GetName()
 
   for _, part in ipairs({ "Left", "Middle", "Right" }) do
@@ -2346,16 +2359,16 @@ local function tabLook(tab, selected)
     end
   end
 
-  tab:SetNormalFontObject(selected and GameFontHighlightSmall or GameFontNormalSmall)
+  tab:SetNormalFontObject(_G["GameFont" .. (selected and "Highlight" or "Normal") .. (size or "Small")])
 end
 
 local function sizeTab(tab)
-  local text = tab.text
+  local text, limit = tab.text, tab.limit or TAB_TEXT_MAX
   local width = text:GetStringWidth() or 0
 
-  text:SetWidth(width > TAB_TEXT_MAX and TAB_TEXT_MAX or 0)
+  text:SetWidth(width > limit and limit or 0)
 
-  local middle = max(EbonAPI.Common.get("board.tabMiddleMin"), math.min(TAB_TEXT_MAX, width) + EbonAPI.Common.get("board.tabTextPad"))
+  local middle = max(EbonAPI.Common.get("board.tabMiddleMin"), math.min(limit, width) + EbonAPI.Common.get("board.tabTextPad")) - (tab.less or 0)
 
   tab.parts.Middle:SetWidth(middle)
   tab.parts.MiddleDisabled:SetWidth(middle)
@@ -2363,6 +2376,53 @@ local function sizeTab(tab)
 
   if overlays[tab] then tabSeat.fit(tab, overlays[tab]) end
 end
+
+local function newTab(parent)
+  made = made + 1
+
+  local name = "EbonAPIBoardTab" .. made
+  local tab = CreateFrame("Button", name, parent, "CharacterFrameTabButtonTemplate")
+
+  tab.parts = {}
+
+  for _, part in ipairs(TAB_PARTS) do
+    tab.parts[part] = frameOf(name .. part)
+  end
+
+  tab.text, tab.glow = frameOf(name .. "Text"), tab:GetHighlightTexture()
+  tab:SetHeight(EbonAPI.Common.get("board.tabHeight"))
+  tab:SetScript("OnShow", sizeTab)
+  tab:SetScript("OnEvent", sizeTab)
+
+  return tab
+end
+
+Kit.addKind("boardtab", function(owner, parent, spec)
+  local tab = newTab(parent)
+
+  tab.limit = math.huge
+  tab:SetHighlightFontObject(GameFontHighlight)
+  tab:SetScript("OnClick", function(self)
+    PlaySound("igCharacterInfoTab")
+    Dress.guard(owner, spec.onClick, self)
+  end)
+
+  function tab:SetLabel(text, selected)
+    self.less = 0
+    self:SetText(text)
+    tabLook(self, selected, "")
+    sizeTab(self)
+  end
+
+  function tab:Tighten(less)
+    self.less = math.min(less, EbonAPI.Common.get("board.tabTextPad"))
+    sizeTab(self)
+
+    return self:GetWidth()
+  end
+
+  return tab
+end)
 
 local function call(page, name)
   local fn = page.fields[name]
@@ -2388,6 +2448,96 @@ local function textOf(page, field, keyField)
   return value ~= nil and tostring(value) or nil
 end
 
+do
+local CHROME = { left = 420, fixed = 542 }
+
+local function widen(frame, more)
+  if not full.home then
+    full.home = { width = frame:GetWidth(), parts = {} }
+
+    for _, part in ipairs(texturesOf(frame, "BORDER")) do
+      local _, _, _, x, y = part:GetPoint(1)
+
+      full.home.parts[part] = { x = x, y = y, width = part:GetWidth() }
+    end
+  end
+
+  local width = full.home.width
+  local rate = 1 + more / (width - CHROME.fixed)
+
+  for part, at in pairs(full.home.parts) do
+    if at.x >= CHROME.left then
+      part:SetPoint("TOPLEFT", frame, "TOPLEFT", CHROME.left + (at.x - CHROME.left) * rate, at.y)
+
+      if at.x + at.width < width - 1 then part:SetWidth(at.width * rate) end
+    end
+  end
+
+  frame:SetWidth(width + more)
+end
+
+function full.free(frame)
+  if not full.home then return end
+
+  widen(frame, 0)
+  giveBack(rehomed.rail)
+end
+
+function full.seat(frame, page)
+  local rail = page.edge
+  local wide = rail:GetWidth()
+
+  widen(frame, (page.railed and wide - 1 or 0) + page.more)
+
+  if not rehomed.rail[rail] then
+    local _, _, _, x, y = rail:GetPoint(1)
+
+    keep("rail", rail)
+    SET.points(rail, { n = 1, { "TOPRIGHT", frame, "TOPRIGHT", x + wide - full.home.width, y } })
+  end
+
+  page:SetPoint("BOTTOMRIGHT", rail, page.railed and "BOTTOMLEFT" or "BOTTOMRIGHT", page.railed and 1 or 0, 0)
+end
+
+function full.rail(page, on, more)
+  local frame, rail = frameOf(FRAME), page.edge
+  local left, top = frame:GetLeft(), frame:GetTop()
+
+  if page.railed ~= nil and left then
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  end
+
+  page.railed, page.more = on and rail == frame.rail, more
+
+  if covered[rail] then
+    covered[rail] = nil
+    rail:Show()
+  end
+
+  applyPages()
+end
+
+function full.cover(frame, page)
+  local out = { frame.scroll, frame.panel }
+
+  if page.edge then
+    for _, tab in ipairs(boardTabs()) do out[#out + 1] = tab end
+
+    for _, page in ipairs(pages) do out[#out + 1] = page.tab end
+
+    for _, child in ipairs(original(frame).children) do
+      if child == frame.claimAll or child == page.edge and not page.railed or isType(child, "Button") and child:GetText() == CLOSE then out[#out + 1] = child end
+    end
+  end
+
+  for _, region in ipairs(out) do
+    covered[region] = true
+    region:Hide()
+  end
+end
+end
+
 applyPages = function()
   local frame = frameOf(FRAME)
 
@@ -2411,17 +2561,20 @@ applyPages = function()
   end
 
   if page then
-    frame.scroll:Hide()
-    frame.panel:Hide()
-    covered = true
+    if page.edge then full.seat(frame, page) end
+
+    full.cover(frame, page)
 
     local picker = Ebonhold.CallboardStartZone()
 
     if type(picker) == "table" and type(picker.Hide) == "function" then picker.Hide() end
-  elseif covered then
-    frame.scroll:Show()
-    frame.panel:Show()
-    covered = false
+  else
+    full.free(frame)
+
+    for region in pairs(covered) do
+      region:Show()
+      covered[region] = nil
+    end
   end
 end
 
@@ -2555,41 +2708,33 @@ local function newPage(owner, fields)
     return nil
   end
 
-  made = made + 1
-
-  local name = "EbonAPIBoardTab" .. made
-  local tab = CreateFrame("Button", name, frame, "CharacterFrameTabButtonTemplate")
-  local page = CreateFrame("Frame", nil, frame)
+  local tab, page = newTab(frame), CreateFrame("Frame", nil, frame)
 
   page.owner, page.fields, page.tab = owner, fields, tab
   page:SetPoint("TOPLEFT", frame.scroll, "TOPLEFT", 0, 0)
   page:SetPoint("BOTTOMRIGHT", frame.panel, "BOTTOMRIGHT", 0, 0)
   page:Hide()
-  page.list = CreateFrame("Frame", nil, page)
-  page.list:SetPoint("TOPLEFT", frame.scroll, "TOPLEFT", 0, 0)
-  page.list:SetPoint("BOTTOMRIGHT", frame.scroll, "BOTTOMRIGHT", LIST_BAR, 0)
-  page.bar = CreateFrame("Frame", nil, page.list)
-  page.bar:SetWidth(LIST_BAR)
-  page.bar:SetPoint("TOPRIGHT", page.list, "TOPRIGHT", 0, 0)
-  page.bar:SetPoint("BOTTOMRIGHT", page.list, "BOTTOMRIGHT", 0, 0)
-  page.detail = CreateFrame("Frame", nil, page)
-  page.detail:SetAllPoints(frame.panel)
-  page.paper = paper(page.detail)
+
+  if fields.full then
+    page.edge, page.SetRail, page.more = isType(frame.rail, "Frame") and frame.rail or frame.panel, full.rail, 0
+    shownPage = page
+  else
+    page.list = CreateFrame("Frame", nil, page)
+    page.list:SetPoint("TOPLEFT", frame.scroll, "TOPLEFT", 0, 0)
+    page.list:SetPoint("BOTTOMRIGHT", frame.scroll, "BOTTOMRIGHT", LIST_BAR, 0)
+    page.bar = CreateFrame("Frame", nil, page.list)
+    page.bar:SetWidth(LIST_BAR)
+    page.bar:SetPoint("TOPRIGHT", page.list, "TOPRIGHT", 0, 0)
+    page.bar:SetPoint("BOTTOMRIGHT", page.list, "BOTTOMRIGHT", 0, 0)
+    page.detail = CreateFrame("Frame", nil, page)
+    page.detail:SetAllPoints(frame.panel)
+    page.paper = paper(page.detail)
+  end
 
   for method, fn in pairs(Page) do
     page[method] = fn
   end
 
-  tab.parts = {}
-
-  for _, part in ipairs(TAB_PARTS) do
-    tab.parts[part] = frameOf(name .. part)
-  end
-
-  tab.text, tab.glow = frameOf(name .. "Text"), tab:GetHighlightTexture()
-  tab:SetHeight(EbonAPI.Common.get("board.tabHeight"))
-  tab:SetScript("OnShow", sizeTab)
-  tab:SetScript("OnEvent", sizeTab)
   tab:SetScript("OnClick", function()
     PlaySound("igCharacterInfoTab")
     choose(page)

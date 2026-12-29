@@ -96,7 +96,6 @@ local function press(grip, mouse)
     return
   end
 
-  Bricks.front(grip.window)
   grip.fromX, grip.fromY = cursor(grip.window)
   grip.x, grip.y = grip.fromX, grip.fromY
   grip:SetScript("OnUpdate", pull)

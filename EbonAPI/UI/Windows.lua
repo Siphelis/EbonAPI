@@ -7,7 +7,7 @@ local Skins = EbonAPI.Skins
 local DB = EbonAPI.DB
 local Catalog = EbonAPI.Catalog
 
-local type, ipairs, pairs, abs, max, min, select = type, ipairs, pairs, math.abs, math.max, math.min, select
+local type, ipairs, pairs, abs, max, min = type, ipairs, pairs, math.abs, math.max, math.min
 
 local S = Skins.value
 
@@ -127,88 +127,99 @@ local function locked()
   return InCombatLockdown and InCombatLockdown()
 end
 
-local layers = {}
+local SERVER = {
+  "CollectionsJournal", "CustomKnowledgeBaseFrame", "EbonholdCallboardCompactFrame", "EbonholdCallboardFrame",
+  "EbonholdContractsFrame", "EbonholdExtractionFrame", "EbonholdTalentFrame", "ExtBankFrame", "HardmodeFrame",
+  "ItemRecoveryFrame", "ProjectEbonholdPeddlerPanel", "ProjectEbonholdScavengersEyePanel", "TradeSkillFrame",
+  "VoidStorageFrame", "WardrobeFrame", "WorldMapFrame",
+}
+local LEVEL_ROOF, LEVEL_FLOOR = 95, 25
 
-function Windows.layer(key, roots)
-  if type(roots) == "function" then
-    layers[key] = roots
-  end
-end
+local pile = {}
+local owedSettle = false
 
 local function protectedNow(frame)
   return locked() and frame.IsProtected and frame:IsProtected()
 end
 
-local function highest(frame, top)
-  for _, child in ipairs({ frame:GetChildren() }) do
-    local level = child:GetFrameLevel()
+local function merge(window, high)
+  local base, list, top, apart = window:GetFrameLevel(), {}, 1, nil
 
-    top = highest(child, level > top and level or top)
+  local function walk(frame, inside)
+    for _, child in ipairs({ frame:GetChildren() }) do
+      local level, own = child:GetFrameLevel(), inside or child:GetFrameStrata() == high
+
+      list[#list + 1] = { child, level, own }
+
+      if own then
+        apart = min(apart or level, level)
+        if not inside then child:SetFrameStrata(window:GetFrameStrata()) end
+      else
+        top = max(top, level - base + 1)
+      end
+
+      walk(child, own)
+    end
+  end
+
+  walk(window, false)
+
+  if not apart then return end
+
+  window:SetFrameLevel(1)
+
+  for _, item in ipairs(list) do
+    local child, level, own = item[1], item[2], item[3]
+
+    child:SetFrameLevel(min(128, own and level - apart + top + 1 or level - base + 1))
+  end
+
+  local picked = nil
+
+  hooksecurefunc("WorldMapFrame_SelectQuestFrame", function(quest)
+    local level = WorldMapPOIFrame:GetFrameLevel()
+
+    if picked then picked:SetFrameLevel(level) end
+
+    picked = quest.poiIcon
+    picked:SetFrameLevel(level + 1)
+  end)
+end
+
+local function highest(frame, top, strata, strays)
+  for _, child in ipairs({ frame:GetChildren() }) do
+    local own = strays and child:GetFrameStrata()
+
+    if own and own ~= strata and not strays[child] then
+      strays[child] = own
+      strays[#strays + 1] = child
+    end
+
+    top = highest(child, max(top, child:GetFrameLevel()), strata, strays)
   end
 
   return top
 end
 
-local LEVEL_ROOF, LEVEL_SPARE = 127, 32
-
-local function above(frame)
-  local strata, top = frame:GetFrameStrata(), -1
+local function above(frame, need)
+  local strata, top = frame:GetFrameStrata(), 0
 
   for _, other in ipairs({ UIParent:GetChildren() }) do
-    if other ~= frame and other:IsShown() and other:GetFrameStrata() == strata then
+    if other ~= frame and not other.kitAttach and other:IsShown() and other:GetFrameStrata() == strata then
       top = highest(other, max(top, other:GetFrameLevel()))
     end
   end
 
-  local level = frame:GetFrameLevel()
-  local roof = max(1, LEVEL_ROOF - (highest(frame, level) - level) - LEVEL_SPARE)
-  local target = min(max(level, top + 1), roof)
-
-  if target ~= level then EbonAPI.Kit.relevel(frame, target) end
+  EbonAPI.Kit.relevel(frame, min(top + 1, max(1, LEVEL_ROOF - need)))
 end
-
-local function raise(frame)
-  if frame and frame.Raise and frame:IsShown() then
-    if protectedNow(frame) then
-      if not frame.raiseOwed then
-        frame.raiseOwed = true
-        later(function()
-          frame.raiseOwed = nil
-          raise(frame)
-        end)
-      end
-
-      return
-    end
-
-    frame:Raise()
-
-    if frame.frontOnShow then above(frame) end
-  end
-end
-
-local function layerOf(frame)
-  while frame do
-    for key, roots in pairs(layers) do
-      for _, root in ipairs(roots()) do
-        if root == frame then return key end
-      end
-    end
-
-    frame = frame.GetParent and frame:GetParent() or nil
-  end
-
-  return nil
-end
-
-local pile = {}
-local propagates = nil
 
 local function container(frame)
   while frame do
-    if frame.frontOnShow then return frame end
+    local at = frame.kitAttach
 
-    frame = frame.GetParent and frame:GetParent() or nil
+    if frame.frontOnShow and not at then return frame end
+
+    frame = at and (at.ancestor or at.frame) or frame.GetParent and frame:GetParent() or nil
   end
 
   return nil
@@ -218,75 +229,50 @@ local function managed(frame)
   return frame:GetParent() == UIParent and not frame.kitAttach and not frame.kitStrata
 end
 
-local function visit(old, new, ...)
-  for i = 1, select("#", ...) do
-    local child = select(i, ...)
+local function settle()
+  local order, high = Catalog.strataOrder, S("window.strata")
+  local rank, level, front, deferred = 1, LEVEL_FLOOR, true, false
 
-    if child:GetFrameStrata() == old then child:SetFrameStrata(new) end
-
-    visit(old, new, child:GetChildren())
-  end
-end
-
-local function sameStrata(old, ...)
-  for i = 1, select("#", ...) do
-    local child = select(i, ...)
-
-    if child:GetFrameStrata() == old then return child end
-  end
-
-  return nil
-end
-
-local function place(root, strata)
-  local old = root:GetFrameStrata()
-
-  if old == strata then return false end
-
-  if protectedNow(root) then return true end
-
-  local probe = nil
-
-  if propagates == nil then probe = sameStrata(old, root:GetChildren()) end
-
-  root:SetFrameStrata(strata)
-
-  if probe then propagates = probe:GetFrameStrata() == strata end
-
-  if propagates == false then visit(old, strata, root:GetChildren()) end
-
-  return false
-end
-
-local settle
-local owedSettle = false
-
-settle = function()
-  local top = nil
+  while order[rank] ~= high do rank = rank + 1 end
 
   for index = #pile, 1, -1 do
-    if managed(pile[index]) then
-      top = pile[index]
-      break
-    end
-  end
+    local window = pile[index]
 
-  if not top then return end
+    if managed(window) then
+      if protectedNow(window) then
+        deferred = true
+      else
+        local was = window:GetFrameStrata()
 
-  local high = S("window.strata")
-  local low = high
+        if window:GetName() == "WorldMapFrame" and was ~= high then merge(window, high) end
 
-  for index, name in ipairs(Catalog.strataOrder) do
-    if name == high and index > 1 then
-      low = Catalog.strataOrder[index - 1]
-    end
-  end
+        local base, strays = window:GetFrameLevel(), window.strays or {}
+        local need = highest(window, base, was, strays) - base + 1
 
-  local deferred = false
+        if not front and level - need < LEVEL_FLOOR and level < LEVEL_ROOF then
+          rank, level = max(1, rank - 1), LEVEL_ROOF
+        end
 
-  for _, window in ipairs(pile) do
-    if managed(window) and place(window, window == top and high or low) then
-      deferred = true
+        window.strays = not front and strays or nil
+        window:SetFrameStrata(order[rank])
+
+        for _, child in ipairs(strays) do
+          child:SetFrameStrata(child:IsObjectType("GameTooltip") and strays[child] or order[rank])
+        end
+
+        if front then
+          above(window, need)
+
+          for _, child in ipairs(strays) do child:SetFrameStrata(strays[child]) end
+        else
+          level = max(LEVEL_FLOOR, level - need)
+          EbonAPI.Kit.relevel(window, level)
+        end
+
+        if window:GetFrameStrata() ~= was or window:GetFrameLevel() ~= base then EbonAPI:Emit("WINDOW_STACKED", window) end
+      end
+
+      front = false
     end
   end
 
@@ -299,48 +285,65 @@ settle = function()
   end
 end
 
-local function stack(window)
-  if pile[#pile] == window then return end
-
-  for index, candidate in ipairs(pile) do
-    if candidate == window then
-      table.remove(pile, index)
-      break
-    end
-  end
-
-  pile[#pile + 1] = window
-  settle()
-end
-
 local function unstack(window)
   for index, candidate in ipairs(pile) do
     if candidate == window then
       table.remove(pile, index)
-      settle()
-      return
+      return settle()
     end
   end
 end
 
 function Windows.front(target)
-  local key = layers[target] and target or (type(target) == "table" and layerOf(target)) or nil
+  local window = container(target)
 
-  if key then
-    for _, root in ipairs(layers[key]()) do
-      raise(root)
+  if not (window and window:IsShown()) or pile[#pile] == window then return end
+
+  if not window.kitStrata then
+    for index = #pile, 1, -1 do
+      if pile[index] == window then table.remove(pile, index) end
     end
-  elseif type(target) == "table" then
-    local window = container(target)
 
-    if window then stack(window) end
+    pile[#pile + 1] = window
+    settle()
+  elseif not protectedNow(window) then
+    local level = window:GetFrameLevel()
 
-    raise(target)
+    above(window, highest(window, level) - level + 1)
   end
 end
 
-Bricks.front = Windows.front
-Bricks.opened = Windows.front
+function Windows.join(frame)
+  if frame.frontOnShow then return end
+
+  frame.frontOnShow = true
+  frame:HookScript("OnShow", function()
+    if not frame.kitAttach then Windows.front(frame) end
+  end)
+  frame:HookScript("OnHide", unstack)
+  Windows.front(frame)
+end
+
+Bricks.join = Windows.join
+
+local held = nil
+
+CreateFrame("Frame"):SetScript("OnUpdate", function()
+  for index = #SERVER, 1, -1 do
+    local frame = rawget(_G, SERVER[index])
+
+    if frame then
+      table.remove(SERVER, index)
+      Windows.join(frame)
+    end
+  end
+
+  local down = IsMouseButtonDown()
+
+  if down and not held then Windows.front(GetMouseFocus()) end
+
+  held = down
+end)
 
 function Windows.create(id, name, group, matter)
   local frame = containers[id]
@@ -356,8 +359,7 @@ function Windows.create(id, name, group, matter)
     UISpecialFrames[#UISpecialFrames + 1] = name
   end
 
-  frame:HookScript("OnHide", function(self)
-    unstack(self)
+  frame:HookScript("OnHide", function()
     Bricks.closeMenu()
 
     if not group and not anyShown() then Bricks.sound("window.sound.close") end

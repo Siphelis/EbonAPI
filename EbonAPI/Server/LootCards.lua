@@ -103,7 +103,8 @@ function LootCards.Evaluate(offer)
     if value > bestValue then best, bestValue = index, value end
   end
   if not best then return { allLower = false, best = 1, entry = nil } end
-  return { allLower = allLower, best = best, entry = offer.cards[best].entry }
+  local card = offer.cards[best]
+  return { allLower = allLower, best = best, entry = not EbonAPI.Toolbelt.IsKept(card.item) and card.entry or nil }
 end
 
 local function cacheFrame()
@@ -234,6 +235,12 @@ local function onPick(body)
   stopExamine()
 end
 
+local function holdsKept(entry)
+  for _, item in ipairs(EbonAPI.Toolbelt.BagItems()) do
+    if item.itemID == entry and item.kept then return true end
+  end
+end
+
 local function onOk(body)
   local entry = tonumber(body:match("^OK|(%d+)"))
   local previous = sentPick
@@ -249,7 +256,7 @@ local function onOk(body)
   end
   if entry and taken and entry == taken then
     taken = nil
-    if EbonAPI.Toolbelt.Owned("vendor") then EbonAPI.Actions.SellToolbeltList({ entry }) end
+    if EbonAPI.Toolbelt.Owned("vendor") and not holdsKept(entry) then EbonAPI.Actions.SellToolbeltList({ entry }) end
   end
 end
 

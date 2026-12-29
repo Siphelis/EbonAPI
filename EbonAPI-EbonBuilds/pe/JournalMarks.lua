@@ -58,7 +58,12 @@ function JournalMarks.Tome(button)
     return EbonAPI.AffixLoot.Tome(button.spellId)
 end
 
+function JournalMarks.Held(button)
+    return not picking() and button.orbSpellId or nil
+end
+
 local function onClick(self, mouseButton, down)
+    if ns.EchoUpgrade.Took(self) then return end
     local tome = mouseButton == "LeftButton" and not IsModifierKeyDown() and JournalMarks.Tome(self)
     local spellId = wished(self, mouseButton)
     if spellId then
@@ -87,6 +92,7 @@ local function hookEnter(button)
     if button._ebEnter then return end
     button._ebEnter = true
     button:HookScript("OnEnter", onEnter)
+    ns.EchoUpgrade.Bind(button, JournalMarks.Held)
 end
 
 function JournalMarks.StyleMark(mark)

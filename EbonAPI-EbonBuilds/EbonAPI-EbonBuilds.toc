@@ -62,6 +62,7 @@ ui\FilterColumn.lua
 ui\EchoStars.lua
 ui\EchoesFilters.lua
 ui\EchoesView.lua
+ui\EchoUpgrade.lua
 ui\ChoicesView.lua
 ui\ResetView.lua
 ui\AffixCommon.lua

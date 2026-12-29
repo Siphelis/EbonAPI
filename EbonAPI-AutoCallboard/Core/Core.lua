@@ -46,9 +46,12 @@ local DEFAULTS = {
   travelAuto = false,
   portalFollow = false,
   portalAuto = false,
+  portalMap = true,
   questArrow = true,
+  boardRail = true,
+  boardSide = true,
+  boardFilters = true,
   travelDefault = "auto",
-  showOffBoard = true,
   knownQuests = {},
   desiredQuests = {},
   characterProfiles = {},
@@ -69,6 +72,14 @@ local DEFAULTS = {
     spacing = 7,
     columns = 10,
   },
+  groundPath = {
+    on = true,
+    opacity = 0.5,
+    speed = 1,
+    quality = 3,
+  },
+  targetColors = { 0xa01208, 0x0d4fb8, 0x157a24, 0x7d1cae },
+  layouts = { [4] = "mosaic", out = "mosaic" },
   minimap = {
     stowed = false,
     angle = 225,
@@ -205,16 +216,6 @@ function Core.questCategory(quest)
   return Core.sanitizeCategory(quest.category)
 end
 
-function Core.displayCategory(quest)
-  local category = Core.questCategory(quest)
-
-  if CATEGORY_RANK[category] then
-    return category
-  end
-
-  return Core.CATEGORY.OTHER
-end
-
 function Core.categoryRank(category)
   return CATEGORY_RANK[tonumber(category) or 0] or (#(Core.CATEGORY_ORDER) + 1)
 end
@@ -229,7 +230,7 @@ end
 
 local MERGE_NONEMPTY_STRING = { "targetName", "travelDefault" }
 local MERGE_BOOLEAN = {
-  "autoClaim", "autoCurrentInstanceQuest", "autoCurrentZoneQuest", "zoneAbandon", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "questArrow", "showOffBoard",
+  "autoClaim", "autoCurrentInstanceQuest", "autoCurrentZoneQuest", "zoneAbandon", "travelEnabled", "travelAuto", "portalFollow", "portalAuto", "portalMap", "questArrow", "boardRail", "boardSide", "boardFilters",
   "presetsMigrated",
   "accountListSeeded",
 }
@@ -334,6 +335,18 @@ function Core.mergeState(saved, adopt)
     mergeNested(saved.compact, state.compact, { on = "boolean", scale = "number", spacing = "number", columns = "number" })
   end
 
+  if type(saved.groundPath) == "table" then
+    mergeNested(saved.groundPath, state.groundPath, { on = "boolean", opacity = "number", speed = "number", quality = "number" })
+  end
+
+  if type(saved.targetColors) == "table" then
+    mergeNested(saved.targetColors, state.targetColors, { "number", "number", "number", "number" })
+  end
+
+  if type(saved.layouts) == "table" then
+    state.layouts = Lib.copyDeep(saved.layouts)
+  end
+
   if type(state.accountProfile) ~= "table" or type(state.accountProfile.savedSelections) ~= "table"
       or type(state.accountProfile.groups) ~= "table" then
     state.accountProfile = Core.copyAccountProfile(state.accountProfile)
@@ -404,6 +417,7 @@ function Core.paysNothing(quest)
   return Core.outleveledAbove(quest) > 0 and tonumber(quest.payPct) == 0
 end
 
+local QUEST_PLACE_FIELDS = { "poiArea", "poiX", "poiY", "minLevel", "maxLevel" }
 local QUEST_REWARD_FIELDS = { "ashes", "xp", "copper", "artisan", "item", "itemCount", "orbs", "shards" }
 
 local indexedList, indexedMap, indexedCount
@@ -450,6 +464,12 @@ local function knownQuestIndex(quests)
   return map
 end
 
+function Core.knownQuest(quests, key)
+  local index = knownQuestIndex(quests)
+
+  return index and index[key]
+end
+
 local function noteIndexedQuest(quests, key, quest)
   if indexedList ~= quests then
     return
@@ -481,6 +501,11 @@ local function copyContractFields(target, source)
   for i = 1, #(QUEST_REWARD_FIELDS) do
     local field = QUEST_REWARD_FIELDS[i]
     changed = setField(target, field, count(source[field])) or changed
+  end
+
+  for i = 1, #(QUEST_PLACE_FIELDS) do
+    local field = QUEST_PLACE_FIELDS[i]
+    changed = setField(target, field, tonumber(source[field])) or changed
   end
 
   local description = trim(source.description)
@@ -619,24 +644,7 @@ function Core.captureKnownQuests(existing, quests, adopt)
           Core.onKnownQuestTouched(entry)
         end
       else
-        local created = Core.copyQuest({
-          key = key,
-          questId = quest.questId,
-          title = title,
-          objectiveText = Core.objectiveText(quest),
-          description = quest.description,
-          category = quest.category,
-          cadence = quest.cadence,
-          accountWide = quest.accountWide,
-          ashes = quest.ashes,
-          xp = quest.xp,
-          copper = quest.copper,
-          artisan = quest.artisan,
-          item = quest.item,
-          itemCount = quest.itemCount,
-          orbs = quest.orbs,
-          shards = quest.shards,
-        })
+        local created = Core.copyQuest(quest)
 
         table.insert(known, created)
         indexByKey[key] = created

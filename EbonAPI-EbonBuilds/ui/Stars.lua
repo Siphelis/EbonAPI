@@ -26,7 +26,7 @@ local function tint(star, lit)
 end
 
 function Stars.Text(count)
-    return rep(LIT, count)
+    return count > 0 and rep(LIT, count) or tostring(count)
 end
 
 function Stars.Create(parent, size, gap, layer)

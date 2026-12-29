@@ -148,6 +148,14 @@ local function onEntryClick(self, mouse)
     end
 end
 
+function HuntWindow.EchoTip(lines, id)
+    ns.Rail.EchoTip(id)(lines)
+    local stars = ns.Rating.Stars(id)
+    if not stars then return end
+    lines:Add(" ")
+    lines:Add(format(L.CHOICES_NOTE, ns.Stars.Text(stars)), "title")
+end
+
 local function newEntry(row, wanted)
     local cfg = view.cfg
     local tile
@@ -159,7 +167,7 @@ local function newEntry(row, wanted)
         tipFill = function(lines)
             local id = tile._spellId
             if not id then return end
-            ns.Rail.EchoTip(id)(lines)
+            HuntWindow.EchoTip(lines, id)
             local entryRow = tile._row
             if entryRow then
                 if wanted and entryRow.floor ~= entryRow.qualities[1] then
@@ -264,7 +272,7 @@ local function collectBuild()
 end
 
 local function onPick(self, button)
-    if button ~= "LeftButton" then return end
+    if button ~= "LeftButton" or ns.EchoUpgrade.Took(self) then return end
     local st = Hunt.State()
     if st.active then return end
     local id = self._spellId
@@ -286,13 +294,14 @@ local function newBuildTile()
         tipFill = function(lines)
             local id = tile._spellId
             if not id then return end
-            ns.Rail.EchoTip(id)(lines)
-            if not tile._can then
-                lines:Add(" ")
-                lines:Add(L.HUNT_PICK_LOCKED, "muted", true)
-            end
+            HuntWindow.EchoTip(lines, id)
+            local upgrade = ns.EchoUpgrade.Line(id)
+            if upgrade or not tile._can then lines:Add(" ") end
+            if upgrade then lines:Add(upgrade, "text", true) end
+            if not tile._can then lines:Add(L.HUNT_PICK_LOCKED, "muted", true) end
         end,
     })
+    ns.EchoUpgrade.Bind(tile, function() return tile._spellId end)
     return tile
 end
 

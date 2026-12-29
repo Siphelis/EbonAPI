@@ -1,6 +1,6 @@
 # Actions
 
-The catalogue of the 123 actions of `EbonAPI.Actions`: one call for each client message (CS) of ProjectEbonhold (PE) that an addon may send. This page holds the rules every action shares and the full table; each family page holds the entries (arguments and bounds, body, reply, refusals). How to call an action and read its result is in the [Actions guide](../guides/actions.md).
+The catalogue of the 124 actions of `EbonAPI.Actions`: one call for each client message (CS) of ProjectEbonhold (PE) that an addon may send. This page holds the rules every action shares and the full table; each family page holds the entries (arguments and bounds, body, reply, refusals). How to call an action and read its result is in the [Actions guide](../guides/actions.md).
 
 ## How an action works
 
@@ -34,7 +34,7 @@ All codes are raised through `Problems`, with the fact `action` set to the actio
 
 The player texts are `PROBLEM_ACTION_BAD_ARGS`, `PROBLEM_ACTION_REFUSED`, `PROBLEM_ACTION_NOT_SENT` and `PROBLEM_ACTION_NO_DECODER`; see [Errors](errors.md).
 
-## All 123 actions
+## All 124 actions
 
 Each action links to its entry. The CS number is the one of [Opcodes](opcodes.md). "Queue only" means PE has no public service for this CS, so the action always uses the queue.
 
@@ -61,6 +61,7 @@ Page: [actions-echoes.md](actions-echoes.md)
 | [RemoveEchoStack](actions-echoes.md#removeechostack) | 205 `REQUEST_DEV_REMOVE_PERK_STACK` | queue only |
 | [RequestOrbCharges](actions-echoes.md#requestorbcharges) | 1220 `REQUEST_ORB_CHARGES` | `OrbService.RequestCharges` |
 | [SpendOrbs](actions-echoes.md#spendorbs) | 1221 `REQUEST_ORB_CONSUME` | queue only |
+| [UpgradeEcho](actions-echoes.md#upgradeecho) | 1223 `REQUEST_ORB_UPGRADE` | `OrbService.ConfirmUpgrade` |
 | [RequestEchoDiscovery](actions-echoes.md#requestechodiscovery) | 330 `REQUEST_ECHO_DISCOVERY` | `PerkService.RequestEchoDiscovery` |
 | [RequestSharedLoadouts](actions-echoes.md#requestsharedloadouts) | 331 `REQUEST_ECHO_LOADOUTS_SHARED` | `PerkService.RequestSharedEchoLoadouts` |
 | [PublishEchoLoadout](actions-echoes.md#publishecholoadout) | 332 `REQUEST_ECHO_LOADOUT_PUBLISH` | `PerkService.PublishEchoLoadout` |

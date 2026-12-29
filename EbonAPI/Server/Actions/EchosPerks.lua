@@ -41,6 +41,11 @@ Actions.define({ name = "RemoveEchoStack", cs = "REQUEST_DEV_REMOVE_PERK_STACK",
 Actions.define({ name = "RequestOrbCharges", cs = "REQUEST_ORB_CHARGES", service = { "OrbService", "RequestCharges" } })
 
 Actions.define({
+  name = "UpgradeEcho", cs = "REQUEST_ORB_UPGRADE", service = { "OrbService", "ConfirmUpgrade" },
+  check = spellCheck, body = spellBody,
+})
+
+Actions.define({
   name = "SpendOrbs", cs = "REQUEST_ORB_CONSUME",
   check = function(spellIds, orbCount)
     if type(spellIds) ~= "table" or #spellIds == 0 then return "the list of echoes must not be empty" end

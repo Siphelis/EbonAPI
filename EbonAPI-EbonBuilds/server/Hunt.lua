@@ -200,8 +200,8 @@ end
 
 local function canSacrifice(spellId)
     if type(spellId) ~= "number" then return false end
-    if ownedStacks(spellId) < 1 then return false end
-    return not isPermanent(spellId)
+    local owned, maxStack = ownedStacks(spellId)
+    return owned > 0 and maxStack ~= 1 and not isPermanent(spellId)
 end
 
 local function sacrificable(spellId)
@@ -445,7 +445,7 @@ end
 
 local function directSpend(spellId)
     if not state.active then
-        setSacrifice(spellId)
+        if not setSacrifice(spellId) then return false end
         ns.Changed("hunt", "open")
         return true
     end
@@ -672,6 +672,8 @@ function Hunt.RoleOf(spellId)
 end
 
 Hunt.CanSacrifice = canSacrifice
+Hunt.IsPermanent = isPermanent
+Hunt.OwnedStacks = ownedStacks
 Hunt.SetSacrifice = setSacrifice
 Hunt.Refresh = refresh
 Hunt.Reroll = reroll

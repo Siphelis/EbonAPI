@@ -31,10 +31,11 @@ Guide: [Interface](../guides/interface.md).
 | `MINIMAP_DISPLAY` | addon name, display | no | the place of a minimap button changed: `display` is `"BUTTON"`, `"GROUP"` or `"HIDDEN"` |
 | `OPTIONS_CHANGED` | addon name | no | an addon registered its options with `api:Options`, or called `api:RefreshOptions` |
 | `WINDOW_PAGE` | owner, key | no | a page of the EbonAPI window was shown. `owner` is `"EbonAPI"` or the name of the addon whose tab it is, `key` the page, such as `"modules"`. EbonAPI uses it to retire its modules notification once the **Modules** page was seen |
+| `WINDOW_STACKED` | frame | no | a window moved in front of the others or behind them, and its frame strata or its frame level changed: `frame` is the window. Your own children of the window moved with it; read its level again if you keep one in a variable |
 | `CALLBOARD_UI_CREATED` | frame | yes | ProjectEbonhold built the window of its Hero's Call Board (`EbonholdCallboardFrame`), at its first opening of the session: `frame` is the window. It fires whether the skin dresses the board or not. See [Dressing the Hero's Call Board](../guides/skins.md#dressing-the-heros-call-board) |
 | `CALLBOARD_UI_REFRESHED` | frame | no | ProjectEbonhold refreshed the window of the board (a new board, `QUEST_LOG_UPDATE`, a tab or a row clicked, an opening), the window being shown, and EbonAPI dressed it again: what you place on the window after this event sits on the window as the player sees it. It also fires each time EbonAPI dresses the shown window again without a refresh (a change of the palette) or takes the dress off, since the dress can move the rows and set the height of the list. It fires whether the skin dresses the board or not, and also while the dress is cut |
+| `CALLBOARD_COMPACT_REFRESHED` | frame | no | ProjectEbonhold refreshed the compact window of its Hero's Call Board while it is shown: `frame` is that window |
 | `CALLBOARD_VOLET_CHANGED` | the open group key (`string`), or `false` when all are closed | no | the open group of the list of the Hero's Call Board changed, by a click of the player or by `api:BoardVoletSet`. See [Skins: the open group of the list](../guides/skins.md#the-open-group-of-the-list) |
-
 | `TREE_UI_CREATED` | frame | yes | the skill tree window was built, at its first opening of the session: `frame` is the window |
 | `TREE_UI_DRESSED` | surface, bottomFrame | yes | EbonAPI dressed the skill tree window (a first time, or again after the dress was cut): `surface` is the dressed area and `bottomFrame` the bottom bar. Place what you add to the tree after this event |
 | `TREE_UI_UNDRESSED` | | yes | EbonAPI took the dress off the skill tree window |
@@ -46,6 +47,7 @@ Guide: [Interface](../guides/interface.md).
 | `PROBLEM` | addon name, problem | no | a problem was reported to the error display (a bug, a rejected message, a repair). `problem` is the problem entry: `problem.addon`, `problem.code`, and for a repair or a rejection its `class` |
 | `PROBLEM_OPEN` | addon name, key | no | the **Problems** page was opened on one problem. `key` is the problem's key |
 | `PROBLEM_CLOSED` | addon name, code | no | a problem left the list: it was repaired, or the list was cleared (once for each problem) |
+| `ERRORS_SHOWN` | shown | no | the player changed **Show errors** in the **Problems** page: `shown` is `true` or `false`. See [Logging: what the player sees](../guides/logging.md#what-the-player-sees) |
 
 ## Quest log
 
@@ -73,6 +75,8 @@ Guide: [Server](../guides/server.md).
 | `SERVER_CALLBOARD_RESULT` | result | no | the server answered an accept or a claim at the Hero's Call Board (opcode 1241): `result.ok`, `result.op` (`"accept"` or `"claim"`) and the fields of the answer. A body that is not an answer, such as the player's own request coming back, fires nothing |
 | `SERVER_PORTALS` | none | no | the list of torment portals changed (SS 1294, 1295, 1296 or 1297); read it with `Ebonhold.OpenPortals()` |
 | `SERVER_PORTAL_USED` | id | no | a torment portal was used (SS 1297); `id` is the portal number. The portal has already left `Ebonhold.OpenPortals()`, and `SERVER_PORTALS` fires right after this event |
+| `SERVER_PORTAL_ENTERED` | id | no | the player goes into a Demonic Portal: SS 1297 arrived, or the portal closed (SS 1295) less than 100 yards away. Fires before `SERVER_PORTAL_USED` and `SERVER_PORTALS`. Read the state with `Ebonhold.InPortal()` |
+| `SERVER_PORTAL_LEFT` | id, fought | no | the player is out of the portal. The server sends no message for this. EbonAPI reads the end of the fight in the countdown the server shows (`CHAT_MSG_RAID_BOSS_EMOTE`, the number of seconds left). After that end, it fires the event one second after a right-click on an object or a friendly NPC that gives no loot, Soul Ashes or Orb charge (the portal out; a conversation or a cast is waited for), more than 40 yards away, or 30 seconds later at the latest. At any time it also fires on death, more than 100 yards away or on another continent. When no countdown was seen, the click counts out of combat, and the limit is five minutes. `fought` is `nil` when the player never fought: another player opened the portal, and the event comes after five seconds |
 | `SERVER_RESULT` | kind, ok, problem | no | the server answered an action of the player. `kind` is `"build"` (opcode 541), `"tree"` (6), `"pick"` (1000), `"freeze"` (104) or `"prestige"` (1201). `ok` is `true` when the server accepted, and `problem` is `nil`; otherwise `ok` is `false` and `problem` is a refusal object (`SERVER.BUILD_REFUSED`, `SERVER.TREE_REFUSED`, `SERVER.PICK_REFUSED`, `SERVER.FREEZE_REFUSED`, `SERVER.PRESTIGE_REFUSED`) with the facts of the refusal and a `why` sentence in the player's language. A body of the wrong form fires nothing and is reported as `SERVER.BODY_REJECTED` |
 | `SERVER_OFFER` | offer | yes | the echoes on offer changed (opcode 16). Decoded only on request: see [Echo state](../guides/echo-state.md). Fires after `State.WatchEchoes()` or a first getter call, once per valid message, and once at once when a value is already held |
 | `SERVER_PERKS` | perks | yes | the owned echoes changed (opcode 18): `{ maxSlots, owned, locked }`. Same condition as `SERVER_OFFER` |
@@ -86,6 +90,8 @@ Guide: [Server](../guides/server.md).
 | `STREAM_TIMEOUT` | opcode, id, received, total | no | a multi-part server message was dropped because no new part arrived within 20 seconds. `id` is a text, `received` and `total` count parts |
 | `AFFIXES_CHANGED` | | no | the affixes may have changed: after the equipped pieces changed, after the bags changed, after an affix was engraved, or after the learned affixes were received. Several changes close together give one event, 0.2 seconds after the last one |
 | `BUILD_SLOTS_CHANGED` | | no | the server sent a build list (`SERVER_BUILDS`). The event carries no argument: read the slots in the subscriber with `EbonAPI.BuildSlots.GetServerSlots()` |
+| `CRAFT_CHANGED` | none | no | a series of `EbonAPI.Crafts` started, created an item, was asked to stop or ended. Read `EbonAPI.Crafts.run` in the subscriber. See [Server data](server-data.md#event-craft_changed) |
+| `TALENT_SPEC` | index | no | the server sent the talents of one of the player's specializations, 1 to 5, after a call to `EbonAPI.Talents.SpecRanks(index)` that returned `nil`: call it again to read them |
 
 The fields of `run`, `ash`, `pools`, `builds` and `loadout` are described in the [Server guide](../guides/server.md#parsed-events), those of `board` and `result` in [Call Board](../guides/server.md#call-board). The fields of `offer`, `perks`, `orbs` and `catalog` are in [Echo state](../guides/echo-state.md). Nothing is decoded unless it is asked for: see [Decoders](../guides/decoders.md).
 
@@ -109,7 +115,9 @@ Guide: [Sharing](../guides/sharing.md).
 | --- | --- | --- | --- |
 | `SHARE_RECEIVED` | addon, name, state, sender | no | a dataset from another player was accepted and stored, for any addon. A state equal to yours is refused, and so is one your share rule refuses. Fired after `SHARE_KEY_CHANGED` when the key changed |
 | `SHARE_KEY_CHANGED` | addon, name, state | no | a key was created, changed or removed on this player, by a call or by a dataset received from another player. `state` is `nil` when the key was removed |
+| `QUEST_SPOTS_CHANGED` | none | no | the known places of the quest targets changed: a creature died near the player, the instance was reset, or a place came from another player |
 | `TALENTS_SHARED` | none | no | the shared talent trees or glyphs of the player's class changed: read `EbonAPI.Talents.Trees()` and `EbonAPI.Talents.GlyphSets()` again |
+| `AFFIX_LOOT_CHANGED` | none | no | the known places where affixes drop changed, by the player's own loot or by the loot of another player. EbonBuilds draws its icons on the world map again |
 
 ## Versions
 

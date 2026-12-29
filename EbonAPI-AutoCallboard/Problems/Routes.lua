@@ -10,7 +10,6 @@ RT.api:Problems("ACB", {
   ["ROUTE.CHECKPOINT_UNKNOWN"] = { class = "partiel", key = "checkpoint" },
   ["SELECTION.REPAIRED"] = { class = "reparation", key = "field" },
   ["SELECTION.DIFFICULTY_INVALID"] = { class = "reparation" },
-  ["SELECTION.QUEST_KEY_INVALID"] = { class = "bug" },
   ["API.BAD_ARGUMENT"] = { class = "rejet" },
 })
 
@@ -25,7 +24,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_ROUTE_CHECKPOINT_UNKNOWN = "checkpoint {checkpoint} is unknown to Project Ebonhold, so a placeholder name is shown instead",
     PROBLEM_SELECTION_REPAIRED = "an invalid {field} entry was dropped: {lost} lost",
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "the difficulty {value} is outside {min} to {max}, so no difficulty was kept",
-    PROBLEM_SELECTION_QUEST_KEY_INVALID = "the quest key {key} is not valid, so the list was not changed",
     PROBLEM_API_BAD_ARGUMENT = "the zone {areaId} or the quest type {questType} is not valid, so no quest was returned",
   },
   frFR = {
@@ -38,7 +36,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_ROUTE_CHECKPOINT_UNKNOWN = "le checkpoint {checkpoint} est inconnu de Project Ebonhold, un nom de remplacement est donc affiché",
     PROBLEM_SELECTION_REPAIRED = "une entrée {field} invalide a été écartée : {lost} perdue",
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "la difficulté {value} est hors de {min} à {max}, aucune difficulté n'a donc été conservée",
-    PROBLEM_SELECTION_QUEST_KEY_INVALID = "la clé de quête {key} n'est pas valide, la liste n'a donc pas été modifiée",
     PROBLEM_API_BAD_ARGUMENT = "la zone {areaId} ou le type de quête {questType} n'est pas valide, aucune quête n'a donc été renvoyée",
   },
   deDE = {
@@ -51,7 +48,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_ROUTE_CHECKPOINT_UNKNOWN = "der Checkpoint {checkpoint} ist Project Ebonhold unbekannt, daher wird ein Ersatzname angezeigt",
     PROBLEM_SELECTION_REPAIRED = "ein ungültiger Eintrag ({field}) wurde verworfen: {lost} verloren",
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "die Schwierigkeit {value} liegt nicht zwischen {min} und {max}, daher wurde keine Schwierigkeit behalten",
-    PROBLEM_SELECTION_QUEST_KEY_INVALID = "der Questschlüssel {key} ist ungültig, daher wurde die Liste nicht geändert",
     PROBLEM_API_BAD_ARGUMENT = "die Zone {areaId} oder der Questtyp {questType} ist ungültig, daher wurde keine Quest zurückgegeben",
   },
   esES = {
@@ -64,7 +60,6 @@ EbonAPI.Locale.register("AutoCallboard", {
     PROBLEM_ROUTE_CHECKPOINT_UNKNOWN = "el checkpoint {checkpoint} es desconocido para Project Ebonhold, por lo que se muestra un nombre de sustitución",
     PROBLEM_SELECTION_REPAIRED = "se descartó una entrada {field} no válida: {lost} perdida",
     PROBLEM_SELECTION_DIFFICULTY_INVALID = "la dificultad {value} está fuera de {min} a {max}, por lo que no se conservó ninguna dificultad",
-    PROBLEM_SELECTION_QUEST_KEY_INVALID = "la clave de misión {key} no es válida, por lo que no se modificó la lista",
     PROBLEM_API_BAD_ARGUMENT = "la zona {areaId} o el tipo de misión {questType} no es válido, por lo que no se devolvió ninguna misión",
   },
 })

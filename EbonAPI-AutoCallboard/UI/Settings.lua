@@ -1,4 +1,5 @@
 local RT, Core, Skin, L = AutoCallboardRuntime, AutoCallboardCore, AutoCallboardSkin, AutoCallboardLocale
+local Palette = EbonAPI.Palette
 local LOOK = {background = true, accent = true, scale = true, opacity = true, locked = true}
 local ARROW_FIELDS = {"arrowScale", "arrowFont", "arrowSkin"}
 local lookWaiting, setting
@@ -46,12 +47,42 @@ local function Box(order, column, key, args, width)
   return {type = "group", inline = true, order = order, column = column, width = width, name = T(key), args = args}
 end
 
+local function ArrowGoesStraight() return not RT.GroundWaypoint end
+local function PathOption(option, field)
+  option.hidden = ArrowGoesStraight
+  option.get = function() return RT.state.groundPath[field] end
+  option.set = Setter(function(_, value) RT.state.groundPath[field] = value end)
+
+  if field ~= "on" then
+    option.indent, option.labelLeft, option.width = 1, true, "full"
+    option.disabled = function() return not RT.state.groundPath.on end
+  end
+
+  return option
+end
+
+function RT.ShowQuestTargets()
+  EbonAPI.Ebonhold.ShowQuestTargets(RT.state.targetColors)
+end
+RT.api:On("READY", RT.ShowQuestTargets)
+
+local function TargetColor(rank)
+  return {type = "color", order = rank, name = T("TARGET_COLOR_" .. rank),
+    get = function() return Palette.unpackColor(RT.state.targetColors[rank]) end,
+    set = Setter(function(_, r, g, b)
+      RT.state.targetColors[rank] = Palette.packColor(r, g, b)
+      RT.ShowQuestTargets()
+    end)}
+end
+
 local function GeneralPage()
   local function travelOff() return not RT.state.travelEnabled end
   return {type = "group", order = 1, name = T("UI_GENERAL"), columns = 2, args = {
     contracts = Box(1, 1, "GENERAL_BOX_CONTRACTS", {
       claim = Toggle(1, "UI_AUTO_CLAIM", "UI_AUTO_CLAIM_TOOLTIP", Field("autoClaim")),
       eternals = Toggle(2, "UI_ETERNALS", nil, function() return RT.IsEternalsEnabled() end, RT.SetEternalsEnabled),
+      zone = Toggle(3, "AUTO_CURRENT_ZONE_LABEL", "PANEL_BAR_BODY_ZONE", Field("autoCurrentZoneQuest")),
+      instance = Toggle(4, "AUTO_CURRENT_INSTANCE_LABEL", "PANEL_BAR_BODY_INSTANCE", Field("autoCurrentInstanceQuest")),
     }),
     journey = Box(2, 1, "GENERAL_BOX_TRAVEL", {
       travelAuto = Toggle(1, "TRAVEL_AUTO_LABEL", "TRAVEL_AUTO_TOOLTIP", (Field("travelAuto")),
@@ -64,6 +95,14 @@ local function GeneralPage()
         set = Setter(function(_, value) RT.SetTravelDefault(value) end),
         disabled = travelOff},
       portalAuto = Toggle(3, "PORTAL_AUTO_LABEL", "PORTAL_AUTO_TOOLTIP", Field("portalAuto")),
+      portalMap = Toggle(4, "PORTAL_MAP_LABEL", "PORTAL_MAP_TOOLTIP", Field("portalMap")),
+      groundPath = PathOption({type = "toggle", order = 5, name = T("GROUND_PATH_LABEL"), desc = T("GROUND_PATH_TOOLTIP")}, "on"),
+      groundOpacity = PathOption({type = "range", order = 6, name = T("GROUND_PATH_OPACITY"),
+        min = 0.1, max = 1, step = 0.05, isPercent = true}, "opacity"),
+      groundSpeed = PathOption({type = "range", order = 7, name = T("GROUND_PATH_SPEED"), desc = T("GROUND_PATH_SPEED_TOOLTIP"),
+        min = 0, max = 2, step = 0.1, isPercent = true}, "speed"),
+      groundQuality = PathOption({type = "select", order = 8, name = T("GROUND_PATH_QUALITY"), desc = T("GROUND_PATH_QUALITY_TOOLTIP"),
+        values = function() return {L.GROUND_PATH_LOW, L.GROUND_PATH_MEDIUM, L.GROUND_PATH_HIGH} end, sorting = {1, 2, 3}}, "quality"),
     }),
     bar = Box(3, 2, "GENERAL_BOX_ECHOBAR", {
       echoBar = Toggle(1, "ECHO_BAR_LABEL", "ECHO_BAR_TOOLTIP", function() return RT.IsEchoBarEnabled() end, RT.SetEchoBarEnabled),
@@ -78,6 +117,13 @@ local function GeneralPage()
       minimap = Toggle(1, "MINIMAP_BUTTON_LABEL", "MINIMAP_BUTTON_TOOLTIP",
         function() return RT.IsMinimapShown() end, RT.SetMinimapShown),
       stowed = Toggle(2, "PANEL_STOW", "PANEL_STOW_TOOLTIP", function() return RT.state.minimap.stowed end, RT.SetStowed),
+    }),
+    targets = Box(5, 2, "GENERAL_BOX_TARGETS", {
+      first = TargetColor(1), second = TargetColor(2), third = TargetColor(3), fourth = TargetColor(4),
+      defaults = Defaults(function()
+        RT.state.targetColors = Core.defaultState().targetColors
+        RT.ShowQuestTargets()
+      end),
     }),
   }}
 end
@@ -181,11 +227,18 @@ local function ToolbarPage()
   }}
 end
 
+local function BoardPage()
+  return {type = "group", order = 4, name = T("UI_BOARD"), args = {
+    layouts = {type = "frame", order = 1, build = RT.BuildLayouts, height = RT.LayoutsHeight},
+  }}
+end
+
 function RT.RegisterOptions()
   RT.api:Options({type = "group", name = RT.ADDON_TITLE, args = {
     general = GeneralPage(),
     appearance = AppearancePage(),
     toolbar = ToolbarPage(),
+    board = BoardPage(),
   }})
 end
 

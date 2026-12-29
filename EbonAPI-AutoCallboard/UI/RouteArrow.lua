@@ -26,6 +26,8 @@ local TEXT_GAP = 2
 local REFRESH_INTERVAL = RT.REFRESH_INTERVAL
 local ARRIVED_YARDS = 12
 local ARRIVED_FLYING_YARDS = 45
+local AMONG_YARDS = 60
+local LEFT_YARDS = 80
 local TWO_PI = math.pi * 2
 
 local CurrentSkin
@@ -313,7 +315,7 @@ local function ChosenTarget()
   local point = contract and contract.state == Core.STATE.ACCEPTED and RT.ContractWorldPoint(contract)
     or RT.QuestMapPoint(chosenId)
 
-  return { source = "quest", point = point, title = chosenTitle, zone = ZoneLabel(point) }
+  return { source = "quest", quest = chosenId, point = point, title = chosenTitle, zone = ZoneLabel(point) }
 end
 
 local function PortalTarget()
@@ -329,13 +331,30 @@ local function ContractTarget()
     return nil
   end
 
-  local contract, point = RT.NearestContractTarget()
+  local contract, point = RT.NextContractTarget()
 
   if not contract then
     return nil
   end
 
-  return { source = "quest", point = point, title = Core.questTitle(contract), zone = ZoneLabel(point) }
+  return { source = "quest", quest = contract.questId, point = point, title = Core.questTitle(contract), zone = ZoneLabel(point) }
+end
+
+local function AimAtSpot(wanted)
+  local point = wanted.quest and not IsInInstance() and wanted.point
+  local here = point and RT.PlayerWorldPoint()
+
+  if not here or here.map ~= point.map then
+    return
+  end
+
+  local world = tonumber(string.match(point.map, "^%d+"))
+  local yards, north, west = EbonAPI.QuestSpots.Nearest(wanted.quest, world, here.y, here.x, point.y, point.x)
+
+  if yards then
+    wanted.point = { x = west, y = north, map = point.map }
+    wanted.among = yards <= (target and target.quest == wanted.quest and target.among and LEFT_YARDS or AMONG_YARDS)
+  end
 end
 
 function RT.RefreshQuestArrow()
@@ -345,7 +364,7 @@ function RT.RefreshQuestArrow()
     return false
   end
 
-  local wanted = ChosenTarget() or PortalTarget() or ContractTarget()
+  local wanted = not EbonAPI.Ebonhold.InPortal() and (ChosenTarget() or PortalTarget() or ContractTarget())
 
   if not wanted then
     if target then
@@ -355,6 +374,7 @@ function RT.RefreshQuestArrow()
     return false
   end
 
+  AimAtSpot(wanted)
   target = wanted
   RT.CreateRouteArrow()
   RT.RefreshRouteArrowLabel()
@@ -394,6 +414,8 @@ local function Choose(questId)
   if not questId or questId <= 0 then
     return
   end
+
+  RT.ForgetChosenPortal()
 
   if questId ~= chosenId then
     chosenId, chosenTitle = questId, nil
@@ -549,8 +571,9 @@ function RT.UpdateRouteArrow(force)
   local bearing, distance = RT.RouteArrowBearing(here.x, here.y, there.x, there.y)
   local yards = math.floor(distance + 0.5)
   local flying = IsFlying and IsFlying() and true or false
+  local among = target.among and not flying
 
-  if not flying and RT.GroundWaypoint then
+  if not flying and not among and RT.GroundWaypoint then
     local wx, wy = RT.GroundWaypoint(here, there)
 
     if wx then
@@ -562,7 +585,7 @@ function RT.UpdateRouteArrow(force)
 
   RT.ShowArrowTarget(target, yards)
 
-  if overhead and not flying then
+  if among or overhead and not flying then
     arrowFrame.status:SetText(L.ROUTE_ARROW_ARRIVED)
     RT.HideRouteArrowShape()
     return

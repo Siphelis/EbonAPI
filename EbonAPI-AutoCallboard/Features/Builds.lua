@@ -320,10 +320,6 @@ function RT.ToggleBuildsWindow()
   RT.RequestBuildsRefresh("ouverture de la fenetre")
   RT.RefreshBuildsWindow()
   buildsWindow:Show()
-
-  if buildsWindow.Raise then
-    buildsWindow:Raise()
-  end
 end
 
 local ECHO_SLOTS = Core.ECHO_BAR_SLOTS

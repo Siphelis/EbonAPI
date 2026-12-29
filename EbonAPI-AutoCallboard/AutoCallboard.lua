@@ -53,7 +53,10 @@ local function CommitStateChange()
 end
 
 function RT.SetField(field, value)
-  state[field] = value
+  state[field], RT.kept[field] = value, nil
+
+  if not value then RT.ForgetSkips(field) end
+
   CommitStateChange()
 
   if field == "travelEnabled" then
@@ -67,6 +70,8 @@ function RT.SetField(field, value)
     RT.LayoutPanel()
   elseif field == "travelDefault" then
     RT.RefreshTravelSuggestion("setting", true)
+  elseif field == "portalMap" then
+    RT.ShowPortalsOnMap()
   elseif field == "portalFollow" then
     RT.OnPortalFollowChanged()
     RT.RefreshPanel()
@@ -80,12 +85,12 @@ function RT.SetField(field, value)
   end
 
   if field == "autoCurrentInstanceQuest" or field == "autoCurrentZoneQuest" or field == "zoneAbandon" then
+    RT.KeepFills()
     RT.RefreshPanel()
   end
 end
 
 local nextTickAt
-local ACTIVE_INTERVAL = 0.066
 local IDLE_INTERVAL = 0.25
 
 local UpdateBrowserAnimations = RT.UpdateBrowserAnimations
@@ -102,14 +107,8 @@ local TASKS = {
   end, every = 1 },
 }
 
-RT.api:Tick("overlays", 0.5, RT.SyncOverlayFrameLevels)
-
 local function Busy()
   return RT.IsAnyBrowserAnimating()
-end
-
-local function Awake()
-  return RT.IsCollectionsShown()
 end
 
 local taskNow
@@ -124,7 +123,7 @@ function RT.SchedulerTick()
       return
     end
 
-    nextTickAt = now + (Awake() and ACTIVE_INTERVAL or IDLE_INTERVAL)
+    nextTickAt = now + IDLE_INTERVAL
   end
 
   UpdateBrowserAnimations()
@@ -231,6 +230,7 @@ EVENTS.ADDON_LOADED = function(arg1)
   Boot("appearance", RT.InitAppearance)
   Boot("ready", function()
     RT.api:On("READY", CreateInterface)
+    RT.api:On("READY", RT.AdoptPlan)
     RT.api:On("READY", EVENTS.ZONE_CHANGED_NEW_AREA)
   end)
   Boot("bindings", RT.RefreshBindingNames)
@@ -266,12 +266,7 @@ end
 EVENTS.GOSSIP_SHOW = function()
   local npcName = GossipFrameNpcNameText and GossipFrameNpcNameText:GetText()
 
-  if RT.IsBoardName(npcName) or RT.GetNpcBoardInfo() then
-    RT.SyncOverlayFrameLevels()
-    return
-  end
-
-  RouteDialogue("GOSSIP_SHOW")
+  if not RT.IsBoardName(npcName) and not RT.GetNpcBoardInfo() then RouteDialogue("GOSSIP_SHOW") end
 end
 
 EVENTS.QUEST_GREETING = function()
@@ -325,6 +320,7 @@ EVENTS.QUEST_LOG_UPDATE = function()
     RT.WatchBoardQuestLog()
   end
 
+  RT.OnJournalChanged()
   RT.RefreshQuestArrow("QUEST_LOG_UPDATE")
   RT.CheckEternalQuestStillActive("QUEST_LOG_UPDATE")
 end
@@ -356,6 +352,8 @@ EVENTS.ZONE_CHANGED_INDOORS = EVENTS.ZONE_CHANGED
 
 EVENTS.PLAYER_DEAD = function()
   RT.StopByDeath()
+  RT.ForgetLoose()
+  RT.ForgetTours()
   RT.LoadCollection(nil)
 end
 

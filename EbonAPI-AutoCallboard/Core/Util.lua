@@ -46,20 +46,6 @@ local function FormatNumber(value)
   return text .. out
 end
 
-local function FormatDuration(seconds)
-  seconds = math.floor(math.max(0, tonumber(seconds) or 0))
-
-  local days = math.floor(seconds / 86400)
-  local clock = string.format("%02d:%02d:%02d",
-    math.floor((seconds % 86400) / 3600), math.floor((seconds % 3600) / 60), seconds % 60)
-
-  if days > 0 then
-    return string.format("%dd %s", days, clock)
-  end
-
-  return clock
-end
-
 local function SecondsRemaining(untilTime)
   if not untilTime then
     return 0
@@ -342,7 +328,6 @@ RT.Localized = Localized
 RT.GetQuestCategoryName = GetQuestCategoryName
 RT.GetAddonVersion = GetAddonVersion
 RT.FormatNumber = FormatNumber
-RT.FormatDuration = FormatDuration
 RT.SecondsRemaining = SecondsRemaining
 RT.FormatSeconds = FormatSeconds
 RT.RegisterSpecialFrame = RegisterSpecialFrame

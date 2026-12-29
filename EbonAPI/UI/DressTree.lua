@@ -986,29 +986,8 @@ local function maximized()
   return tree ~= nil and tree:IsShown() and Ebonhold.SkillTreeMaximized()
 end
 
-local stackHook, tilesApply
+local tilesApply
 do
-local BOARD_FRAME = "EbonholdCallboardFrame"
-
-local function layerRoots(names)
-  return function()
-    local out = {}
-    if journalOn then
-      for _, name in ipairs(names) do
-        local frame = Frame(name)
-        if frame and frame.GetFrameStrata then out[#out + 1] = frame end
-      end
-    end
-    return out
-  end
-end
-
-function stackHook()
-  local Windows = EbonAPI.Windows
-  Windows.layer("journal", layerRoots({ "CollectionsJournal", "skillTreeFrame" }), { shallow = { skillTreeFrame = true } })
-  Windows.layer("callboard", layerRoots({ BOARD_FRAME }))
-end
-
 local TILE_GROUP = "journal"
 
 local function footItems(journal)
@@ -1385,12 +1364,12 @@ end
 local function dressJournal()
   local journal = Frame("CollectionsJournal")
   if not wanted or not journal then return false end
-  local fresh = not journalOn
   buildJournal(journal)
   journalOn = true
-  local top = journal:GetFrameLevel()
+  local top, lifted = journal:GetFrameLevel(), { [jplate] = true, [jchrome] = true, [closeOf() or jplate] = true }
+  for _, tab in ipairs(tabsOf()) do lifted[tab] = true end
   for _, child in ipairs({ journal:GetChildren() }) do
-    if child ~= jplate and child ~= jchrome then top = max(top, child:GetFrameLevel()) end
+    if not lifted[child] then top = max(top, child:GetFrameLevel()) end
   end
   jplate:SetFrameLevel(journal:GetFrameLevel())
   jplate:Show()
@@ -1409,8 +1388,6 @@ local function dressJournal()
   tilesApply()
   jfondOf(journal)
   DressTree.crown()
-  stackHook()
-  if fresh then EbonAPI.Windows.front("journal") end
   return true
 end
 

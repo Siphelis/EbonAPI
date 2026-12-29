@@ -4,7 +4,7 @@
 
 AutoCallboard works next to the **Hero's Call Board** of ProjectEbonhold. You tick the contracts you want; while the board is open, AutoCallboard takes them for you, one at a time, and can claim the finished ones. It also remembers every contract the board posts, records and replays routes, takes you to your contract, and switches your echo builds.
 
-ProjectEbonhold's own board window stays in charge: AutoCallboard adds its parts to that window (a tick box on each contract, the contracts the board does not post today, its status line and **Start**, and a tab **Collections**) and does the clicking. The old way of the live realm, rerolling the Objectives Board until the right objective came up, is gone with that board.
+In the large view of ProjectEbonhold's board window, AutoCallboard shows its own page: a map of the contracts, a list, and your collections. ProjectEbonhold's compact view keeps its lists, and AutoCallboard adds other layouts to it. The old way of the live realm, rerolling the Objectives Board until the right objective came up, is gone with that board.
 
 AutoCallboard reads the board through EbonAPI, which reads the form of the current server (since 2026-10-08, with each contract's quest text and level range). When the server sends a board EbonAPI does not recognize, AutoCallboard takes nothing until the next board EbonAPI recognizes, and its status line says so: an update of EbonAPI is needed.
 
@@ -12,8 +12,8 @@ AutoCallboard reads the board through EbonAPI, which reads the form of the curre
 
 1. Turn AutoCallboard on in the EbonAPI window, page **Modules**, then reload the interface.
 2. Open the Hero's Call Board: talk to a board, use the **Callboard** button or `/callboard`, or use the Toolbelt's Call Board. The **Callboard** button opens the same window from anywhere, to look at it.
-3. Tick the box on the right of each contract you want taken, or the box of a group header for a whole zone or group.
-4. Click **Start**, in the bottom bar of the board's window or on AutoCallboard's bar.
+3. Choose a region on the map, then click the contracts you want, or tick **Whole region**.
+4. Click **Start**, at the bottom right of the board's window or on AutoCallboard's bar.
 5. While the board is open, AutoCallboard takes your contracts one at a time. **Stop** stops it.
 
 **Start** is not kept through a reload or a new login: click it again each session.
@@ -25,7 +25,7 @@ AutoCallboard's window has two layouts, chosen on the page **Main bar** of its s
 - **Full**: the window with the contracts to take, the status, the destination and the travel button.
 - **Compact**: only buttons, in the look and size of the game's action bars, without a background. The bar fits the buttons you keep, down to a single one. Everything else is in the tooltips.
 
-In the compact layout, a right-click on any button opens **Contracts to take**. The portals button makes the arrow and travel follow the contracts or the Demonic Portals, with the number of open portals on it; the hearthstone teleports you, to the portal when the arrow follows the portals. The running speed and the frames per second only show in the full layout.
+In the compact layout, a right-click on any button opens **Contracts to take**. The portals button makes the arrow and travel follow the contracts or the Demonic Portals, with the number of open portals on it; the hearthstone teleports you, to the portal when the arrow follows the portals or a portal you clicked on the map. The running speed and the frames per second only show in the full layout.
 
 **Moving it.** Hold Shift and drag any button, or drag the window in ProjectEbonhold's Edit Mode. Click it there to set the layout, and in compact its **Size**, **Spacing** and **Columns**. The place is shared by your characters.
 
@@ -66,7 +66,15 @@ After **Start**, AutoCallboard takes the wanted contracts that the board offers 
 
 When only one contract is wanted, it is taken at once. When several are wanted, a contract that is done waits until the others are done too; the status line says so. The contracts of the current zone count as wanted for this rule.
 
+A contract you set to repeat does not follow this rule: it is taken again as soon as the board offers it, whatever else is in progress, and it does not make the others wait either. This also holds when you turn the repeat on after having turned the contract in once.
+
+None of this needs the board's window. When a contract gets finished, AutoCallboard asks for the board, at most once every 10 seconds; one that finishes in between is asked for when the 10 seconds are over. The server sends the new board just before the quest leaves your quest log, so a contract still in the log is looked at again when the log changes.
+
 ### Leaving the zone
+
+With **Auto Current Zone** or **Auto Current Instance** on, choosing a contract yourself (a tick or a loop) opens a question: **Yes** turns these options off and keeps only your contracts, **No** keeps both. It names the options that are on, and is asked once for each, until the option is turned on again or the interface is reloaded. Unticking a contract that one of these options ticked opens the same question, since the option is what keeps ticking the others.
+
+**Untick everything** only unticks the contracts you chose, and their loops. **Auto Current Zone**, **Auto Current Instance** and the filters you kept stay on: each one has its own cross in the list.
 
 With **Auto Current Zone** on, the zone followed is the one where you clicked **Start**, or the first zone with Open World contracts on the board that you enter after it. Entering another zone that has Open World contracts on the board opens a **Zone left** dialog. **No** keeps your contracts and continues in the new zone. Without contracts in progress in the zone you left, **Yes** stops AutoCallboard. Until you answer, no contracts are taken from the new zone; coming back to the followed zone closes the dialog.
 
@@ -109,58 +117,102 @@ Not checked in the game: if EbonAPI refuses a batch (`busy` or `empty`), AutoCal
 
 ### The reset
 
+Each contract can be turned in a number of times a day (or a week), which the server decides and sends with the board (`done` and `max`). A line shows it once the contract was turned in at least once: `Turned in 1/2` while it can still be taken, `Turned in 2/2 · 4h 12m` when it is used up, with the time left before it comes back. The tooltip and the contract's sheet say it in full. Dying changes nothing to it. A once per account contract has neither count nor time.
+
 Daily and weekly contracts come back at the reset. AutoCallboard asks for the new board when the reset is due, forgets the contracts it had left out, and takes them again at your next visit.
 
 ### The status line
 
-In the bottom bar of the board's window, refreshed every second: what AutoCallboard does and why, then the contracts wanted, in progress and ready to claim, the time to the next reset and the Torment tier (in an instance, the instance's). When it does not fit, it is cut with `...`; its tooltip gives the whole text. The bar is as wide as its buttons, down to the room its title needs, even with a single button: that line is cut with `...` when it does not fit, its tooltip giving the whole text, and **Show running speed** puts the speed under it when both do not fit on one line.
+Under the name of the collection, on the right of the board's window: what AutoCallboard does and why, for 8 seconds; a refusal of the board stays until the board is talked to again or **Start** is pressed. Then the step of the tour while one runs, else the number of contracts and steps with what they pay. When it does not fit, it is cut with `...`; its tooltip gives the whole text.
+
+### The medals
+
+In a column at the right of the board's window, outside its frame: the contracts in progress (a click opens their list), the ones to claim (a click claims them), your quest log and the difficulty (a click opens the difficulty window of ProjectEbonhold). Each one says the rest in its tooltip. The compact view has the same column, without the contracts to claim.
 
 ## In the board's window
 
-AutoCallboard adds its parts to ProjectEbonhold's Hero's Call Board when the window is born, and draws them again after each refresh of the board. They take the look of the EbonAPI skin, like the rest of the window (see [Dressing the Hero's Call Board](../guides/skins.md#dressing-the-heros-call-board)). They never take or claim anything themselves: a box only marks a contract wanted for this character, and the engine takes it at the board; the board's own **Accept**, **Abandon** and **Claim Reward** button stays yours.
+The page has four parts: the filters in a column at the left, outside the frame, the map or the list, your contracts on the right, and the tabs below. **This Week**, the board's weekly rewards, stays at the right of the page. It takes the look of the EbonAPI skin. Choosing a contract sends nothing by itself: the engine takes it at the board once you click **Start**, or at once with **Take**.
 
-| Part | Where | What it does |
+### The tabs
+
+The tabs under the window are the board's own, in its order: **Open World**, **Dungeons**, **Raids**, **Profession**, **Other**, **Torment**, and the ones of an event while it runs. Each one shows its contracts and nothing else. The number in green is the contracts to claim; during a search, each tab says how many contracts it finds. Two more follow:
+
+- **Starting zone**: the board's choice of a starting zone.
+- **Off the board**: the known contracts the board does not post now: another level, another day. The filters pick their kind. A contract chosen there is taken when the board posts it again. AutoCallboard only knows a contract once a board has posted it to one of your characters.
+
+A step of your collection opens the tab of its contracts. The large view and the compact one stay on the same tab.
+
+### This Week
+
+The column at the right of the window is the board's own: the contracts of the week, the item levels and the caches they give. Its arrow hides it and shows it again: the window gets narrower or wider, and its left edge stays in place. The contracts chosen, on its left, have the same arrow; while they are hidden, so are **Take** and **Start**. Both choices are kept for all your characters.
+
+### The map
+
+A tab whose contracts have no place, such as **Profession**, only has the list.
+
+| Where | What it shows | Clicks |
 | --- | --- | --- |
-| A box on each contract | on the right of the row; the title and the line under it stop before it | ticks or unticks the contract. The row keeps its hover while the mouse is on the box; a click beside the box selects the row, as before |
-| A box on each group header | on the right of the header (`Today - <zone>`, `This Week`, `Once Per Account`); the header's line stops before it and before its count, and the box is never taller than the header | ticks or unticks every contract of the group, down to the next header. Half filled, with a count such as `3/12`, when some of them are ticked; a click then ticks them all |
-| **Take automatically** | in the detail, above the board's travel button when it shows one, else above its action button | the same box, for the contract the detail shows; hidden when it shows none. It sits above the button because the reward slots and the gold fill the band on its left |
-| **Not on the board now** | at the end of the list, under the board's last row, in the same scroll | the known contracts of the tab shown that the board does not post today (another level, done for now; with several contracts wanted, a finished one waits for the others and the state says so), each with its box, its tooltip (category, cadence, state on the board, objective, quest text, rewards) and the menu of the collections. Ticked, a contract is taken when the board posts it again. Shown once a board was received; tab **Call Board** of the settings turns it off |
-| Status line and **Start** / **Stop** | bottom bar, before **Close** | see [The status line](#the-status-line); **Start** is the same as on AutoCallboard's bar |
-| Right-click on a contract | the board's rows and the cards of **Not on the board now** | the menu of the collections: file the contract into one, or start a new one with it |
-| Tooltip of a tab | the board's tabs | adds `N wanted` under the board's own lines, when some contracts of the tab are wanted |
-| Tab **Collections** | after the board's tabs | your collections and their content, in place of the board's list and detail: see [Collections](#collections) |
+| A continent | a wax seal on each region with its number of contracts, which changes once some are chosen and is broken when nothing is left; in **Dungeons**, **Raids** and **Torment**, a round picture for each dungeon and raid | a region, anywhere inside its borders, opens it; a round picture opens the dungeon or raid; the small maps at the edge change continent |
+| A region | its contracts at their place, and its dungeons and raids | left-click chooses a contract, right-click opens its sheet; **Whole region** chooses every outdoor contract, not the dungeons and raids; a right-click on the map goes back |
+| A dungeon or a raid | the list of its contracts under its picture | as in the list; **Whole dungeon** or **Whole raid** chooses them all |
 
-**Callboard** on AutoCallboard's bar opens and closes the board's window, as `/callboard` does; nothing is summoned. Away from the board, without the Toolbelt's Call Board, the window only shows the board: the boxes can be ticked, nothing is taken.
+The tooltip of a contract gives its objective, rewards, state and place. Contracts without a place are under **No location**, in the list.
 
-The old **Contracts** panel of AutoCallboard is gone: its list of known contracts is the board's own window, its filters are the board's tabs. Its search is gone too, since ProjectEbonhold's window has none.
-The contracts of the old Objectives Board (ids 6006xx) that the known contracts still hold stay in **Not on the board now**: nothing shows that the board can no longer post them. They are only taken if the board posts them.
+### The list and the filters
+
+**Map** and **List** switch between the two. The list is grouped by region, by dungeon and raid, and by profession. The box of a line chooses its contract, the box of a header its whole group; a click on a line opens the sheet of the contract.
+
+- **Search**: a monster, a place, a profession, a word of the contract.
+- **Goals**, in **Open World**: a single target, 3 to 6 monsters, 8 to 12 monsters. Several can be on.
+- **Professions**, in **Profession**: only the ones you want.
+- **Rewards**: Soul Ashes, gold, experience, Soul Shards, Orbs of Lost Memories, Artisan Souls; one at a time, highest reward first. **Distance** puts the nearest first.
+
+The filters apply to the map as well as to the list. **Filters**, before the search box, hides them and shows them again. Hidden, they no longer act: every contract of the tab shows, and only the search still applies. Your filters come back as you left them. The cross in the search box clears the search, and the filters when they are shown.
+
+### The sheet of a contract
+
+A right-click on a contract of the map, or a click on its line anywhere else, opens its sheet, except for the contracts below: objective, rewards, count and time before the reset, then **Take**, **Claim** or **Abandon**, **Travel** (to the nearest checkpoint), **Ticked**, **Repeat** and **Add to...** (one of your collections).
+
+### Creating the items of a contract
+
+When a contract asks for items one of your professions creates, you create them from the board, in the large view and in the compact one.
+
+- A click creates once. Hold the click until the ring around the icon is full, and AutoCallboard creates all the contract still needs today, as far as your reagents go. A click stops it.
+- The number on the icon is what your reagents let you create, over what the contract asks. While it creates, it is what is done, over what is to do.
+- Creating takes the contract too. Once the items are ready, a click claims it. With **Claim finished contracts automatically**, it is claimed by itself, and taken again while a series goes on.
+- The tooltip gives the reagents you have and need, the anvil or the cooking fire to stand at, and what is missing: the profession or the recipe.
+- A right-click opens a small menu instead of the sheet: take, claim or abandon, **Repeat** and **Add to...**.
+
+### The compact view
+
+ProjectEbonhold's compact view gets a seventh tab, **Off the board**, and a row of icons that shows only the professions you pick. Each tab has its own layout, chosen in the settings, page **Call Board**: **List**, **Mosaic**, **Deck** or **Flip cards**. Professions and **Off the board** start in **Mosaic**, the others in **List**.
+
+**Callboard** on AutoCallboard's bar opens and closes the board's window, as `/callboard` does; nothing is summoned. Away from the board, without the Toolbelt's Call Board, the window only shows the board: contracts can be chosen, nothing is taken.
 
 ## Collections
 
-A collection is a set of contracts saved under a name, shared by all your characters. Your **selection** is the contracts ticked for this character, the ones AutoCallboard takes; loading a collection makes its contracts your selection.
+The right side of the board's window holds the contracts chosen for this character. A **collection** is a set of contracts saved under a name, shared by all your characters. Opening one makes its contracts the ones AutoCallboard takes. While it is open, every change is saved in it at once; **Undo my changes** puts back what it held when you opened it.
 
-The tab **Collections**, after the board's own tabs, shows them in the board's window, in place of the board's list and detail; a click on one of the board's tabs gives the window back. It stays the tab shown when the window is closed and opened again, until the next reload. The main bar has no **Lists** button any more: everything is in that tab.
+| Part | What it does |
+| --- | --- |
+| **My collections** | the list of your collections by group, with their number of contracts and their difficulty; a click opens one. **Ticked contracts** goes back to the contracts chosen without a collection, which are kept while a collection is open |
+| **+ New** | leaves the open collection. Choose contracts, type a name, click **Create**. Without a name, the collection takes the name of its region, its dungeon or its kind of contracts |
+| The name | click it to rename the collection |
+| The loop | on a contract: takes it again as soon as the board offers it. At the top: the same for all. Not for the once per account contracts |
+| The three dots | **Step order**, **Difficulty**, **Group**, **Move up**, **Move down**, **Undo my changes**, **Delete** |
+| The steps | the contracts by region, dungeon and raid, in the order of the tour. Drag a step to change the order; the map draws it. The cross of a contract removes it |
+| **+ Fill automatically** | adds contracts by itself, for this collection: **The contracts of my zone**, **The contracts of my dungeon or raid**, and everything the open tab shows with your filters. Each one is shown at the top of the list with a cross to turn it off |
+| **Untick everything** | removes every contract, after a question when a collection is open |
+| **Take** | takes the contracts shown right away, without starting |
+| **Start** / **Stop** | the same as on AutoCallboard's bar |
 
-| Part | Where | What it does |
-| --- | --- | --- |
-| **+ Collection**, **+ Group** | top of the left side | save your selection in a new collection, which becomes the one loaded; create a group |
-| **(No selection)** | first on the left | clears every pick |
-| A collection | on the left, the ones without a group first, then each group in its order | a click shows its content on the right; its line gives its number of contracts, its difficulty, and **loaded**, or **loaded, modified** when your selection changed since; a right-click opens its menu. Dragged, it goes where the line shows: above the collection it is dropped on, or under it from its lower half, in that collection's group; dropped on a group's header (**No group** included), first in that group. The line turns red when the group is full |
-| A group | its header, with its number of collections; with groups, **No group** has a header too, even empty | one group is open at a time, as the bands of the old **Lists** window: a click on a header opens its group and closes the other, a click on the open group closes it, with a chevron turned down when open. **No group** is open until you choose; a new group opens, and when the open group is deleted, **No group** opens again. The group open is kept for the character. A group opened again comes back where it was scrolled during the session, and the header clicked stays where it is. A right-click opens its menu. Dragged by its header, the group takes the place of the group it is dropped on; dropped among the collections without a group, it becomes the first. A collection dropped on a closed group's header goes first in it |
-| Pinned headers | top of each side | while scrolling, the header of the group you are in stays at the top of the left side, and the category you are in at the top of the right side, until the next one pushes it up; it does all the real one does: its box, its click, its menu, a drop on it |
-| The collection shown | the right side | its name and line; **Load**, or **Unload** when it is the one loaded (it clears every pick); **Revert**, while it is loaded and modified, takes your selection back to its content; **Save the selection** replaces its content by your selection; **Options** opens its menu |
-| Its contracts | under them, by category, in the order of the board's tabs | each with its box **In the collection**, which changes the collection without loading it; when it is the one loaded, your selection follows. The box of a category does it for all of them, half filled with a count such as `3/12` when some are in. The tooltip and the right-click are those of the board's rows. A contract the known contracts do not have comes last, under **Unknown contracts** |
-| **All known contracts** | above the contracts | shows every known contract, to add some to the collection; off, only its own |
+**Step order**: **Nearest first** (from where you are), **My order** (the one you set by dragging), or the order of one of your [routes](#routes).
 
-The menu of a collection: **Move to** (a group, or **No group**), **Move up**, **Move down**, **Difficulty**, **Save the selection**, **Rename**, **Delete**. The menu of a group: **New collection here**, **Move up**, **Move down**, **Rename**, **Delete** (with its collections). Up to 50 collections without a group and in each group, 10 groups, names of 40 letters.
+**Groups**: **Group** files the open collection in a group, creates, renames or deletes one. Deleting a group keeps its collections. Up to 50 collections without a group and in each group, 10 groups, names of 40 letters.
 
-Before replacing a selection that would be lost, AutoCallboard asks: when it changed since its collection was loaded, or, with none loaded, when no collection holds it as it is. **Load** and **(No selection)** ask the same way.
+**Difficulty**: Normal, or a Torment tier up to the highest one ProjectEbonhold knows (Torment XXX, 31 levels with Normal). Opening the collection asks for that tier, only when the change is allowed: in the open world, out of combat, at level 10 or below or in a rest area (an inn, a capital city), and with the tier unlocked. Anywhere else, the collection still opens and the difficulty stays as it is: for 8 seconds, the line under the collection's name and AutoCallboard's bar say so, and the tooltip of the difficulty medal gives the conditions as long as they are not met. **Start** asks for the tier again. While the server has not told your current tier yet, AutoCallboard sends nothing.
 
-A right-click on a contract of the board files it into a collection, or starts a new one with it.
-
-A collection can carry a **difficulty**: Normal, or a Torment tier up to the highest one ProjectEbonhold knows (Torment XXX, 31 levels with Normal). Loading it asks for that tier, only when the change is allowed: in the open world, out of combat, at level 10 or below or in a rest area (an inn, a capital city), and with the tier unlocked. While the server has not told your current tier yet, AutoCallboard sends nothing.
-
-The collections made before ProjectEbonhold 37 name the old objectives (ids 6006xx). Today's contracts have other ids (620xxx): such collections are kept as they are, their contracts under **Unknown contracts**, and cannot be converted automatically. Tick your contracts again in the board's window.
+The collections made before ProjectEbonhold 37 name the old objectives (ids 6006xx). Today's contracts have other ids (620xxx): such collections are kept as they are and cannot be converted. Choose your contracts again in the board's window.
 
 ## Travel
 
@@ -172,9 +224,39 @@ Once the contracts of the place you are in are done and AutoCallboard has nothin
 
 ### The arrow
 
-The arrow follows, in this order: the next step of a route being played back, the quest you chose, an open Demon Portal, then the nearest contract you hold.
+The arrow follows, in this order: the next step of a route being played back, the quest or the portal you clicked last, the nearest open Demon Portal when the arrow follows the portals, then the nearest contract you hold.
 
-You choose a quest by clicking it: its line or its badge in the quest list of the map, its pin on the map, its title in the tracker on screen (in combat too), or its line in the game's old quest log. Only these clicks count: an addon that reads the quest log, such as the nameplates, never changes your choice. The choice is kept when the map closes, and ends when the quest leaves your log or when you point the arrow back at the portals. A quest the game gives no position for in this zone shows "No map point in this zone".
+You choose a quest by clicking it: its line or its badge in the quest list of the map, its pin on the map, its title in the tracker on screen (in combat too), or its line in the game's old quest log. Only these clicks count: an addon that reads the quest log, such as the nameplates, never changes your choice. The choice is kept when the map closes, and ends when the quest leaves your log, when you click a portal on the map or when you point the arrow back at the portals. A quest the game gives no position for in this zone shows "No map point in this zone".
+
+On the ground and in flight, the arrow points at the nearest creature the quest still needs, within 600 yards of the point the server gives for it. On the ground, within 60 yards of one of them, it reads "You are there". It leads you again when you are more than 80 yards from all of them. A quest whose creatures are not known, or that asks for something else, keeps the point of the server.
+
+### Targets on the map
+
+On the map of a dungeon or a raid, watercolor stains show where the creatures of your quests are: those to kill, those that drop an item to collect, and the bosses.
+
+- Each objective has its color, and its line has the same color in the quest panel of the map. With the list open, the map shows every quest of the place; with one quest open, only that quest.
+- Hover a stain to read its quest and its objective.
+- Opening a quest that has nothing on the floor shown takes you to the floor that has the most targets. The floor menu marks each floor with the colors of its objectives.
+- A stain shrinks as you or your group kill the creatures under it. The game never says which creatures are alive: AutoCallboard removes the place closest to where you met the one that died. If every place is gone and the objective is not finished, they all come back. They also come back when the instance is reset.
+- The box **Show Quest Objectives** of the map hides the stains too.
+
+The places of the bosses are those of ProjectEbonhold's journal. The others start from a public table, and the server has moved some creatures. When you fight one more than 50 yards from its known places, EbonAPI keeps the place where you met it and shares it (see [Sharing](../guides/sharing.md)). A place reported by another player is used once two players have seen it.
+
+The four colors are in the settings, page **General**, box **Targets on the map**. From the fifth objective on, they start again from the first.
+
+The public table comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL v2).
+
+### Demonic Portals on the map
+
+The zone maps show every Demonic Portal open on the continent you are on. The server alone only shows the ones your character has already come near. The pins are the server's: they follow the portals as they move, close and open, and the filter button of the map still hides them.
+
+The continent map shows one icon per zone, with the number of portals open there. Click the zone to open its map, as usual.
+
+Click a portal on a zone map to point the arrow and travel at it: a blue ring marks it. Click it again to give the choice back to AutoCallboard. The choice also ends when the portal closes, when you finish it, when you click a quest, or when you use the button that switches the arrow between contracts and portals. This works even when the arrow follows the contracts; it needs the arrow to be on.
+
+While you are inside a portal, the arrow goes away. It comes back one second after you take the portal out, and then leads to the next one. It also comes back if you die, if you walk away from the portal once the fight is over, or 30 seconds after the end of the fight at the latest. The automatic teleport to the next portal waits for the same moment. When another player opens the portal in front of you, the arrow is back after five seconds.
+
+The other continents only show the portals you have found: the server does not send their list. To go back to the server's own map, turn off **Show every open portal on the map** in the settings, page **General**.
 
 ## Routes
 
@@ -194,11 +276,12 @@ In the EbonAPI window, tab **AutoCallboard** under **Addons**, or a right-click 
 
 | Tab | Settings |
 | --- | --- |
-| General | Box **Call Board contracts**: **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests). Box **Travel and portals**: **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**. Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button**, **Tuck the window into the minimap** |
+| General | Box **Call Board contracts**: **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests), **Auto Current Zone** and **Auto Current Instance** (off by default, also in the bar's menu and in the board's **Fill automatically**). Box **Travel and portals**: **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**, **Show every open portal on the map** (on by default). Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button**, **Tuck the window into the minimap**. Box **Targets on the map**: the four colors of the [targets](#targets-on-the-map), and **Defaults** |
 | Appearance | the route arrow: **Arrow size**, **Arrow text size**, and a gallery of the arrow's styles (hover a style to preview it); **Defaults** puts them back |
 | Main bar | Box **Window**: **Layout** (**Full** or **Compact**). Box **Compact bar**: **Size**, **Spacing** and **Columns** (greyed out in **Full**). Box **Buttons**: a preview of the bar; click an element to show or hide it, drag an icon to move it (the last button shown stays); hidden elements are greyed out. The running speed and the frames per second are shown or hidden on EbonAPI's **General** page |
+| Call Board | the layout of each tab of the compact view: pick a tab on the left, then one of the four cards, which show your current contracts |
 
-Colors, scale, opacity and window lock are EbonAPI's, in its **Appearance** page. **Show running speed** and **Show frames per second** are on EbonAPI's **General** page, in the box **AutoCallboard window**. The setting `showOffBoard` decides whether the group **Not on the board now** is shown; this module has no switch for it.
+Colors, scale, opacity and window lock are EbonAPI's, in its **Appearance** page. **Show running speed** and **Show frames per second** are on EbonAPI's **General** page, in the box **AutoCallboard window**.
 
 ## Commands
 
@@ -211,57 +294,43 @@ AutoCallboard never writes in the chat: its messages are on its status line, in 
 
 ## Saved data
 
-`EbonAPIAutoCallboardDB` (settings, known contracts, collections, routes; `showOffBoard` for **Not on the board now**), `EbonAPIAutoCallboardQuestDB` and `EbonAPIAutoCallboardEternalsDB`. The old names `AutoCallboardDB`, `AutoCallboardQuestDB` and `AutoCallboardEternalsDB` are the legacy names the .toc maps to the new ones (`X-EbonAPI-Legacy-Variables`). The known contracts keep the fields of older versions, and the settings that no longer exist (the rerolls, their speed and count, the gold page...) are kept untouched but no longer read. Each known contract keeps its quest text, the text of ProjectEbonhold's detail panel (`description`), so a contract the board no longer posts can still be shown with it. A board whose text is empty leaves the known one as it is; a new text replaces it.
+`EbonAPIAutoCallboardDB` (settings, known contracts, collections, routes), `EbonAPIAutoCallboardQuestDB` and `EbonAPIAutoCallboardEternalsDB`. The old names `AutoCallboardDB`, `AutoCallboardQuestDB` and `AutoCallboardEternalsDB` are the legacy names the .toc maps to the new ones (`X-EbonAPI-Legacy-Variables`). The known contracts keep the fields of older versions, and the settings that no longer exist (the rerolls, their speed and count, the gold page...) are kept untouched but no longer read. Each known contract keeps its quest text, the text of ProjectEbonhold's detail panel (`description`), so a contract the board no longer posts can still be shown with it. A board whose text is empty leaves the known one as it is; a new text replaces it.
 
 ## Known limits
 
 - Some behaviors of the server could not be checked outside the game: whether taking a contract from a distance opens the quest's own window, the order of the server's answers, its answer for a checkpoint that no longer exists, and the titles of the profession contracts for the Eternals.
 - On each contract taken, ProjectEbonhold itself may show `Call Board: nil` in the error frame. It comes from ProjectEbonhold reading back its own request; AutoCallboard is not involved, and the contract is taken.
-- Seen on the test bench only, not yet in the game: the tab **Collections** and its page under each skin, the fold of its groups and its pinned headers, the pinned header of the board's list (the bench does not draw: the cut under it and the push are checked by their numbers, not by the eye), the look of the boxes over the board's rows under each skin, the hover kept while the mouse is on a box, the width of the status line in the real fonts (it is cut to its room with `...`), and the box of a group header in Azeroth, made as small as the header (20 pixels instead of the skin's 26).
 
 ## For developers
 
 ### The engine, for the board window
 
-The interface AutoCallboard adds to ProjectEbonhold's board window (`UI\BoardWindow.lua`) only calls these functions of `AutoCallboardRuntime`. A contract is named by its key, `AutoCallboardCore.questKey(contract)`: `"id:<questId>"`. What is wanted is kept per character; the collections are the account's.
+The page of the board's window (`UI\Board*.lua`) goes through these functions of `AutoCallboardRuntime`. A contract is named by its key, `AutoCallboardCore.questKey(contract)`: `"id:<questId>"`. What is wanted is kept per character; the collections are the account's.
 
 | Function | Does |
 | --- | --- |
-| `IsWanted(key)` | `true` when the contract is ticked for this character |
-| `SetWanted(key, wanted)` | ticks or unticks one contract; `true` when that changed something |
-| `SetWantedKeys(keys, wanted)` | the same for a list of keys, a whole zone or group at once: the board is looked at once, after them all. Ticking a contract lifts what left it out until the reset (an abandon, a refusal) |
-| `GetWantedState(keys)` | `"all"`, `"some"` or `"none"` of the keys wanted, for a group's tick box; `"none"` for an empty list |
-| `GetKnownOffBoard(category)` | the known contracts of a board category that ProjectEbonhold does not show today, by title: not posted (another level, another zone) or exhausted. Every known contract of the category while no board was received. They are the known contracts themselves, with their `description`: read them, do not change them |
-| `LoadCollection(id)` | loads a collection: its contracts become the selection; `nil` clears the selection. It does not ask; `RequestLoadCollection(id)` asks first, for the player. `false` when no collection has that id or when it is locked |
-| `Start()`, `Stop()`, `IsStarted()` | starts and stops taking the wanted contracts; the state of **Start**. The buttons follow through `UpdateStartButtons()`: the bar's and the board window's, `boardStartButton` |
-| `GetBoardStatusText()` | the text of the status line |
-| `CanActAtBoard()` | `"near"` next to the board, `"remote"` through the Toolbelt's Call Board (window open or not), `nil` when contracts cannot be taken right now (a window that only shows the board without the Toolbelt, no board, a board AutoCallboard cannot use, or a board that answered "too far" or "dead", until you talk to it again or press **Start**) |
-| `GetBoardStop()` | the refusal that stopped the session at the board, `"far"`, `"dead"`, `"full"` or `"cannot"`, until the board is talked to again or **Start** is pressed; `nil` while the session goes on or with no board open |
+| `PostedCards()`, `AbsentCards()`, `CardOf(key)` | the contracts the board posts, the known ones it does not post, one contract by its key. A card holds the contract (`quest`), its `key`, `title`, `kind`, `cadence`, `state`, `area` and `lfg` |
+| `Matcher(filter)` | a function that says whether a card passes a filter of the page |
+| `Content()`, `InContent()` | the cards of the open collection, or the ones chosen without a collection; a test on one card |
+| `SetContent(cards, wanted)` | chooses or removes cards; the open collection is saved at once |
+| `SetLooped(cards, on)` | sets contracts to repeat |
+| `SetWantedKeys(keys, wanted)` | chooses or removes contracts by key: the board is looked at once, after them all. Choosing a contract lifts what left it out until the reset (an abandon, a refusal) |
+| `ActiveSelection()`, `LoadCollection(id)` | the open collection; opens one, `nil` goes back to the contracts chosen without a collection |
+| `AcceptBoardLot(ids)` | takes these contracts now, one at a time, without starting |
+| `Start()`, `Stop()`, `IsStarted()` | starts and stops taking the wanted contracts; the state of **Start** |
+| `GetBoardStatusText()` | what AutoCallboard has to say now: why the board cannot be used, or its last message for 8 seconds, a refusal for as long as it holds; `nil` otherwise |
 
 The board's categories, states, cadences and the zone of a contract come from EbonAPI: see [Server: Call Board](../guides/server.md#call-board).
 
-### The parts in the board window
+### The page in the board window
 
-They are built on `CALLBOARD_UI_CREATED`, once, each one only when the piece of ProjectEbonhold it hangs on is there (the list, the detail and its action button, Claim All, the tabs), and drawn again on `CALLBOARD_UI_REFRESHED`, which also comes at every `QUEST_LOG_UPDATE`: the drawing reads and draws, it sends nothing. No part is secure. The rows and headers are found as the dress finds them (a button with the fields of a row, a frame with a text), the tab shown by its `Disabled` textures; nothing local to ProjectEbonhold is read, and nothing of it is written but the right end of a row's two lines and of a header's line, which EbonAPI moves for the box (`api:BoardRowInset`, `api:BoardHeaderInset`). A box is never taller than the row or the header of ProjectEbonhold it sits on: its square is made smaller, in its proportions, when the skin's is taller. A header's line stops 4 pixels before the box, or before the count the box shows when its group is ticked in part. The group **Not on the board now** is placed under the last row of ProjectEbonhold, read on the rows themselves rather than on the height of the list, which AutoCallboard grows. Folded, it draws its header only; open, it draws only the cards in view, a few cards used again as the list scrolls, so its cost does not follow the number of known contracts. A fault of the graft goes to the game's error display and the trace, never the chat, and stops the graft for the session; ProjectEbonhold's window goes on without it, the boxes hidden and its rows and headers given back their room (the title and the line under it 12 pixels from the edge of a row, the line 4 pixels from the edge of a header, as ProjectEbonhold lays them out).
-
-| Function | Does |
-| --- | --- |
-| `RefreshBoardGraft()` | draws the parts again without waiting for ProjectEbonhold, after a change of AutoCallboard (a tick, a collection, the status line, a setting, the language), and the tab **Collections** when it is shown |
-| `RefreshBoardStatus()` | the status line alone, every second while the window is open |
-| `ToggleBoardWindow()` | opens or closes ProjectEbonhold's window, as `/callboard` does: the **Callboard** button |
-
-### The tab Collections
-
-`UI\CollectionsTab.lua` builds the page on `CALLBOARD_UI_CREATED`, through `api:BoardTab` (see [Skins: a tab of an addon on the board](../guides/skins.md#a-tab-of-an-addon-on-the-board)), and draws it again while it is shown: on `CALLBOARD_UI_REFRESHED` and through `RefreshBoardGraft()`. Its rows are the Kit's `card` and `cardHeader`, the bricks that dress the board's own rows, in two `stack` elements of the Kit, which pin the headers and fold the groups; their scrolls are the skin's `scroll` brick. The group open is `openGroupId` of the character's state: `nil` for **No group**, `0` for none, or the id of the group. On the left, the cards stop before `page.bar`, the column of the board's scroll bar, and the scroll's bar sits in it. The cards and the headers of the left side are dragged with the Kit's `drag` and `onDrop`; one function decides where a drop goes, for the line drawn during the drag and for the drop, which goes through `RequestMoveSelectionTo` and `RequestMoveGroupTo` of `UI\Lists.lua`. It sends nothing: what it does goes through `UI\Lists.lua`. A fault of the page goes to the game's error display and the trace, never the chat, and takes the tab away for the session.
+`UI\BoardPanel.lua` builds the page on `CALLBOARD_UI_CREATED`, once, through `api:BoardTab` (see [Skins: a tab of an addon on the board](../guides/skins.md#a-tab-of-an-addon-on-the-board)), and draws it again on `CALLBOARD_UI_REFRESHED`, which also comes at every `QUEST_LOG_UPDATE`: the drawing reads and draws, it sends nothing. The compact view (`UI\BoardCompact.lua`) is drawn on `CALLBOARD_COMPACT_REFRESHED`. No part is secure.
 
 | Function | Does |
 | --- | --- |
-| `RequestLoadCollection(id)` | loads a collection, `nil` clears the selection, after asking when the selection would be lost; `false` for an unknown or locked collection |
-| `CollectionState(collection)` | `"loaded"`, `"modified"` when the selection changed since it was loaded, `nil` when it is not loaded |
-| `IsSelectionUnsaved()` | `true`, and the collection loaded, when replacing the selection would lose it |
-| `RequestSetQuestInSelection(collection, key, inside)`, `RequestSetQuestsInSelection(collection, keys, inside)` | puts contracts in a collection or takes them out; the selection follows when it is the one loaded |
-| `RequestMoveSelectionBy(collection, step)`, `RequestMoveGroupBy(group, step)` | one step up (`-1`) or down (`1`) among its neighbours |
-| `RefreshCollections()`, `IsCollectionsShown()`, `ShowCollection(id)` | draws the page again when it is shown; whether it is; the collection the page shows next |
+| `RefreshBoardGraft()` | draws the page again without waiting for ProjectEbonhold, after a change of AutoCallboard (a contract chosen, a collection, a setting, the language) |
+| `RefreshBoardStatus()` | the message under the collection's name alone, every second while the window is open |
+| `ToggleBoardWindow()` | opens or closes ProjectEbonhold's window, large or compact, as `/callboard` does: the **Callboard** button |
 
 ### AutoCallboardAPI
 

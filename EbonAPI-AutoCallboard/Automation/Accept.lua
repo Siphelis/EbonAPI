@@ -8,6 +8,7 @@ local Log = RT.Log
 local PENDING_TIMEOUT = 5
 local MAX_ACCEPT_EXPIRIES = 3
 local FRESH_BOARD_TIMEOUT = 3
+local STATUS_STAY = 8
 
 local SESSION_STOPS = {
   far = "BOARD_REFUSED_FAR",
@@ -28,7 +29,7 @@ local session
 local excluded = {}
 local readOnlyNoted = false
 local closedAt = 0
-local statusKey, statusArgs
+local statusKey, statusArgs, statusEnd
 local finishedMemory = {}
 local previousDone
 
@@ -43,7 +44,7 @@ local function StatusText()
 end
 
 local function SetQuestStatus(key, ...)
-  statusKey = key
+  statusKey, statusEnd = key, GetTime() + STATUS_STAY
   statusArgs = { n = select("#", ...), ... }
 
   Log("board", StatusText())
@@ -51,7 +52,7 @@ local function SetQuestStatus(key, ...)
 end
 
 local function CountDesiredQuests()
-  return Core.desiredQuestCount(state and state.desiredQuests)
+  return Core.desiredQuestCount(RT.WantedNow())
 end
 
 local function NewSession(access)
@@ -96,11 +97,17 @@ local function SessionExclusions()
     merged[key] = true
   end
 
+  local chosen = RT.Chosen()
+
+  for key in pairs(RT.Plan().skips) do
+    merged[key] = merged[key] or not chosen[key]
+  end
+
   return merged
 end
 
 local function NothingWanted()
-  return CountDesiredQuests() == 0 and not RT.RefreshCurrentInstanceQuestTarget("status") and not RT.GetZoneTarget()
+  return not Core.hasDesiredQuests(RT.WantedNow()) and not RT.RefreshCurrentInstanceQuestTarget("status") and not RT.GetZoneTarget()
 end
 
 local function TargetSignature()
@@ -153,15 +160,15 @@ local function ClearFinished()
   RT.TouchState()
 end
 
-local function IsBusy(board, target, area)
-  local accepted = board.accepted
+local function IsBusy(board, wanted, target, area)
+  local accepted, loops = board.accepted, RT.Plan().loops
 
   for i = 1, #(accepted or {}) do
     local quest = accepted[i]
     local key = Core.questKey(quest)
 
-    if (key and state.desiredQuests[key] == true) or Core.questMatchesInstanceTarget(quest, target)
-        or (area and Core.contractZone(quest) == area) then
+    if not loops[key or ""] and ((key and wanted[key] == true) or Core.questMatchesInstanceTarget(quest, target)
+        or (area and Core.contractZone(quest) == area)) then
       return true
     end
   end
@@ -172,14 +179,25 @@ end
 local function NextContract(board, source)
   local target = RT.RefreshCurrentInstanceQuestTarget(source)
   local area = RT.GetZoneTarget()
-  local wanted, unpaid = Core.wantedContracts(board.quests, state.desiredQuests, target, SessionExclusions(), area)
+  local desired = RT.WantedNow()
+  local wanted, unpaid = Core.wantedContracts(board.quests, desired, target, SessionExclusions(), area)
+  local finished, loops = FinishedSet(), RT.Plan().loops
 
   session.unpaid = unpaid[1]
   session.target = TargetSignature()
+  session.leaving = nil
 
   local quest, release, held = Core.pickContract(wanted, function(candidate)
-    return RT.FindQuestLogIndexByID(candidate.questId)
-  end, FinishedSet(), IsBusy(board, target, area))
+    local index = RT.FindQuestLogIndexByID(candidate.questId)
+
+    session.leaving = session.leaving or index
+
+    return index
+  end, function(candidate)
+    local key = Core.questKey(candidate)
+
+    return finished[key] and not loops[key]
+  end, IsBusy(board, desired, target, area))
 
   local was = session.held
 
@@ -349,6 +367,12 @@ function RT.EvaluateBoard(source)
   return false
 end
 
+function RT.OnJournalChanged()
+  if session and session.leaving then
+    session.done = nil
+  end
+end
+
 function RT.IsBoardWorking()
   if not session or session.stopped then
     return false
@@ -388,6 +412,7 @@ local function NoteRendered(board)
   local current = {}
   local finished = FinishedSet()
   local rendered = {}
+  local loops = RT.Plan().loops
 
   for i = 1, #(board.quests) do
     local quest = board.quests[i]
@@ -403,7 +428,9 @@ local function NoteRendered(board)
         finished[key] = true
       end
 
-      rendered[#(rendered) + 1] = Core.questIndexKey(quest)
+      if not loops[key or ""] then
+        rendered[#(rendered) + 1] = Core.questIndexKey(quest)
+      end
     end
   end
 
@@ -439,6 +466,7 @@ function RT.OnBoardChanged()
     end
   end
 
+  RT.FollowCraft()
   RT.RefreshBoardGraft()
   RT.RefreshTravelSuggestion("board", true)
   RT.EvaluateBoard("board")
@@ -665,6 +693,12 @@ end
 function RT.Start()
   armed = true
   stoppedByDeath = false
+
+  if RT.ActiveSelection() and not Core.hasDesiredQuests(state.desiredQuests) then
+    RT.SetDesiredQuests(RT.Chosen())
+  end
+
+  RT.ApplyListDifficulty(RT.GetActiveSelectionDifficulty(), "start")
   RT.RefreshZoneTarget("start")
 
   if session then
@@ -761,14 +795,6 @@ function RT.SetWantedKeys(keys, wanted)
   return true
 end
 
-function RT.ToggleDesiredQuest(key)
-  if type(key) ~= "string" or key == "" then
-    return
-  end
-
-  RT.SetWantedKeys({ key }, state.desiredQuests[key] ~= true)
-end
-
 local function KeyForAbandoned(questId)
   questId = tonumber(questId) or 0
 
@@ -850,30 +876,7 @@ function RT.GetBoardStatusText()
     return L.STATUS_BOARD_DISABLED
   end
 
-  local summary = RT.GetBoardSummary()
-  local text
-
-  if summary then
-    text = string.format(L.STATUS_BOARD_SUMMARY, CountDesiredQuests(), summary.accepted, summary.claimable)
-
-    if summary.resetIn then
-      text = text .. string.format(L.STATUS_BOARD_RESET_SUFFIX, RT.FormatDuration(summary.resetIn))
-    end
-  else
-    text = string.format(L.STATUS_BOARD_IDLE, CountDesiredQuests())
-  end
-
-  local zoneName = RT.GetZoneTargetName()
-
-  if zoneName then
-    text = text .. string.format(L.STATUS_BOARD_ZONE_SUFFIX, zoneName)
-  end
-
-  if statusKey then
-    return StatusText() .. "  |  " .. text
-  end
-
-  return text
+  return RT.GetDifficultyRefusal() or statusKey and (GetTime() < statusEnd or session and session.stopped) and StatusText()
 end
 
 RT.CountDesiredQuests = CountDesiredQuests

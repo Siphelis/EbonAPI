@@ -286,6 +286,7 @@ Use these to declare and report the problems of your addon. A problem has a code
 | `EbonAPI.Toolbelt.Durability()` | the durability of the gear in percent, or `nil` |
 | `EbonAPI.Toolbelt.RepairCost()` | the repair cost in copper, or `nil` |
 | `EbonAPI.Toolbelt.BagItems()` | list of the sellable items in the bags |
+| `EbonAPI.Toolbelt.IsKept(link)` | `true` when the item carries an affix the player has not learned and the player keeps those, `false` otherwise |
 | `EbonAPI.Toolbelt.ItemClass(item)` | the class number of an item, from its id or link, the same as `classID` in `BagItems`, or `nil` while the game has not loaded the item |
 | `EbonAPI.Toolbelt.Family(itemID, classID)` | the family of an item: its class for 2, 4, 0, 7, 3, 9 and 12, 100 for an Echo Tome, 15 for everything else; `classID` is optional |
 | `EbonAPI.Toolbelt.Families()` | the family numbers in display order |
@@ -307,7 +308,7 @@ Calls that belong to no addon. They are made on `EbonAPI` itself.
 
 | Function | Returns | Raises when |
 | --- | --- | --- |
-| `EbonAPI:GetVersion()` | `"3.1.0", 3, 1, 0`: the text, then major, minor, patch | never |
+| `EbonAPI:GetVersion()` | `"x.y.z", x, y, z`: the version as text, then its major, minor and patch numbers | never |
 | `EbonAPI:IsReady()` | `true` after `READY` | never |
 | `EbonAPI:AddonNames()` | sorted list of the connected addon names | never |
 | `EbonAPI:Modules()` | the installed modules (`## X-EbonAPI-Module: 1`), sorted by name, each `{ name, title, version, enabled, loaded, reason }`. See [Modules](../guides/modules.md) | never |
@@ -334,4 +335,4 @@ Calls that belong to no addon. They are made on `EbonAPI` itself.
 | `EbonAPI:TreeDress()` | the state of the skill tree's dress | never |
 | `EbonAPI:BoardRowInset(row, inset)`, `EbonAPI:BoardHeaderInset(header, inset)`, `EbonAPI:BoardHeaderTone(header, r, g, b)` | like `api:BoardRowInset`, `api:BoardHeaderInset` and `api:BoardHeaderTone` | never |
 
-Constants: `EbonAPI.version` (the `## Version` line of `EbonAPI.toc`, such as `"3.1.0"`), `EbonAPI.MAJOR`, `EbonAPI.MINOR`, `EbonAPI.PATCH`, `EbonAPI.NAME_MAX` (32).
+Constants: `EbonAPI.version` (the version as text, from the `## Version` line of `EbonAPI.toc`), `EbonAPI.MAJOR`, `EbonAPI.MINOR`, `EbonAPI.PATCH`, `EbonAPI.NAME_MAX` (32).

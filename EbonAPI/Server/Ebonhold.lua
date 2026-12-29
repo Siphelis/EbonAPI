@@ -226,11 +226,11 @@ end
 local function clientPosition()
   if type(EbonholdGetPlayerPosition) ~= "function" then return nil, nil, "absent" end
 
-  local x, y = EbonholdGetPlayerPosition()
+  local x, y, z = EbonholdGetPlayerPosition()
 
   if type(x) ~= "number" or type(y) ~= "number" then return nil, nil, "no-numbers" end
 
-  return x, y
+  return x, y, nil, tonumber(z)
 end
 
 local function mapPlaced()
@@ -345,10 +345,10 @@ end
 function Ebonhold.PlayerPosition()
   local indoors = IsInInstance() and true or false
   local tried = {}
-  local x, y, why = clientPosition()
+  local x, y, why, z = clientPosition()
 
   if x then
-    return { north = x, west = y, serverMap = serverMapFor(x, y), source = "client" }
+    return { north = x, west = y, height = z, serverMap = serverMapFor(x, y), source = "client" }
   end
 
   tried[#tried + 1] = "client:" .. why
@@ -364,6 +364,18 @@ function Ebonhold.PlayerPosition()
   return nil, { tried = tried, indoors = indoors }
 end
 
+function Ebonhold.PlayerSpot()
+  local north, west, _, height = clientPosition()
+
+  return north, west, height
+end
+
+function Ebonhold.ToScreen(north, west, height)
+  if type(EbonholdWorldToScreen) ~= "function" then return nil end
+
+  return EbonholdWorldToScreen(north, west, height)
+end
+
 function Ebonhold.WorldPoint(file, x, y)
   local all = file and service("WorldMapBounds")
   local bounds = all and (all[file] or all[string.match(file, "^(.-)%d+$") or ""])
@@ -373,6 +385,36 @@ function Ebonhold.WorldPoint(file, x, y)
   local north, west = worldFromMap(bounds, x, y)
 
   return north, west, bounds[5]
+end
+
+local SHIFTED = {
+  [0] = { from = 530, south = 4800, north = 16000, east = -10133.333, west = -2666.667, up = -2400, left = 2400 },
+  [1] = { from = 530, south = -6933.333, north = 533.333, east = -16000, west = -8000, up = 10133.333, left = 17600 },
+}
+
+function Ebonhold.MapPoint(file, north, west, world)
+  local all = north and file and service("WorldMapBounds")
+  local bounds = all and all[file]
+
+  if not bounds then return nil end
+
+  if world ~= bounds[5] then
+    local shift = SHIFTED[bounds[5]]
+
+    if not shift or world ~= shift.from or north < shift.south or north > shift.north or west < shift.east
+        or west > shift.west then
+      return nil
+    end
+
+    north, west = north + shift.up, west + shift.left
+  end
+
+  local x = (west - bounds[1]) / (bounds[2] - bounds[1])
+  local y = (north - bounds[3]) / (bounds[4] - bounds[3])
+
+  if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
+
+  return x, y
 end
 
 function Ebonhold.CurrencyHelp(currency)
@@ -529,9 +571,32 @@ function Ebonhold.OpenPortals()
   return EbonAPI.Portals.Open()
 end
 
+function Ebonhold.InPortal()
+  return EbonAPI.Portals.Inside()
+end
+
 function Ebonhold.RequestPortals()
   EbonAPI.Actions.RequestPortals()
 end
+
+local portalsShown = false
+
+function Ebonhold.ShowOpenPortals(shown)
+  local pins, problem, draw = entry("PortalPins", "RefreshWorldMap", "ShowOpenPortals")
+
+  if not pins then
+    return false, problem
+  end
+
+  portalsShown = shown and true or false
+  EbonAPI.PortalMap.Show(portalsShown)
+
+  return call("RefreshWorldMap", draw)
+end
+
+EbonAPI:On("SERVER_PORTALS", function()
+  if portalsShown then Ebonhold.ShowOpenPortals(true) end
+end)
 
 function Ebonhold.ConfirmSpend(spellId, orbs)
   if type(spellId) ~= "number" or spellId <= 0 or type(orbs) ~= "number" or orbs < 1 or orbs % 1 ~= 0 then
@@ -659,6 +724,14 @@ function Ebonhold.EffectiveHardmodeTier()
   end
 
   return Ebonhold.CurrentHardmodeTier()
+end
+
+function Ebonhold.OpenHardmode()
+  local window, button = rawget(_G, "HardmodeFrame"), service("HardmodeButton")
+
+  if window and window:IsShown() then return EbonAPI.Windows.front(window) end
+
+  if button then return call("ToggleHardmodeFrame", button:GetScript("OnClick"), button) end
 end
 
 function Ebonhold.SkillTreeFrame()
@@ -1299,12 +1372,11 @@ function Handle:Ebonhold()
 end
 
 do
-  local hooksecurefunc, GetSpellInfo, GetItemInfo, GetTime, CreateFrame = hooksecurefunc, GetSpellInfo, GetItemInfo, GetTime, CreateFrame
+  local hooksecurefunc, GetSpellInfo = hooksecurefunc, GetSpellInfo
   local tonumber, ipairs, format = tonumber, ipairs, string.format
   local find, sub, lower = string.find, string.sub, string.lower
-  local WAIT, LIMIT = 0.25, 3
-  local asked = {}
-  local tip, box, missing
+  local WAIT = 0.25
+  local box, missing
 
   local function rarity(entry, quality, hex)
     local data = EbonAPI.ClientData
@@ -1317,30 +1389,17 @@ do
     return data.Quality(0)
   end
 
-  local function tome(item)
-    local _, itemLink = GetItemInfo(item)
-    if itemLink then return itemLink end
-    local now = GetTime()
-    if not asked[item] then
-      asked[item] = now
-      tip = tip or CreateFrame("GameTooltip", "EbonAPIEchoLinkTip", nil, "GameTooltipTemplate")
-      tip:SetOwner(WorldFrame, "ANCHOR_NONE")
-      tip:SetHyperlink("item:" .. item)
-    end
-    if now - asked[item] < LIMIT then
-      missing = true
-      return false
-    end
-  end
-
   local function echoLink(spellId, quality, hex)
     local id = tonumber(spellId)
     local entry = EbonAPI.EchoCatalog.Entry(id)
     local item = entry and entry.isTome and entry.requiredSpell
     if item then
-      local itemLink = tome(item)
+      local itemLink = EbonAPI.ClientData.ItemLink(item)
       if itemLink then return itemLink end
-      if itemLink == false then return nil end
+      if itemLink == false then
+        missing = true
+        return nil
+      end
     end
     local name = GetSpellInfo(id)
     if not name then return nil end

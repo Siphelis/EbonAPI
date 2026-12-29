@@ -2946,6 +2946,7 @@ function Bricks.openMenu(anchor, items, current, onPick)
   hideAll(menu.titles)
   hideAll(menu.ranges)
   hideAll(menu.separators)
+  menu:Show()
 
   for _, item in ipairs(items) do
     local widget, size
@@ -3037,7 +3038,6 @@ function Bricks.openMenu(anchor, items, current, onPick)
   menu:ClearAllPoints()
   menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -S("widgets.menu.offset"))
   Bricks.under(menu, anchor:GetFrameStrata() == menu:GetFrameStrata() and anchor:GetFrameLevel() + MENU_ABOVE or 0)
-  menu:Show()
 end
 
 function Bricks.dropArrow(button)
@@ -4296,10 +4296,6 @@ function Bricks.drag(frame)
   frame:SetMovable(true)
   frame:RegisterForDrag("LeftButton")
   frame:SetScript("OnDragStart", function(self)
-    if Bricks.front then
-      Bricks.front(self)
-    end
-
     if not Parameters.value(nil, "locked") then
       self:StartMoving()
     end
@@ -4487,17 +4483,7 @@ function Bricks.Container(name, matter)
 
   roots[frame] = true
   frame:SetScale(Parameters.value(nil, "scale"))
-  frame.frontOnShow = true
-  frame:HookScript("OnMouseDown", function(self)
-    if Bricks.front then
-      Bricks.front(self)
-    end
-  end)
   frame:HookScript("OnShow", function(self)
-    if Bricks.opened then
-      Bricks.opened(self)
-    end
-
     local fade = S("window.fade")
 
     if fade > 0 and UIFrameFadeIn then
@@ -4516,6 +4502,7 @@ function Bricks.Container(name, matter)
   end
 
   frame:Hide()
+  Bricks.join(frame)
 
   return frame
 end

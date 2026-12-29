@@ -43,7 +43,8 @@ local function build(mark)
   local size = mark.size
   local unit = size / 40
 
-  local selected, active = false, false
+  local rise = mark.rise
+  local selected, active, spent = false, false, false
   local sel, act = 0, 0
   local t, ts = STILL_TIME, STILL_SINCE
   local rings, flash, trail, ticks
@@ -215,7 +216,7 @@ local function build(mark)
     end
 
     if sel > 0 then
-      local shown = ceil(count * ease(sel))
+      local shown = ceil(count * (rise and sel or ease(sel)))
       local rot = -t * 0.25 - pi / 2
       local alpha = min(1, sel * 1.5)
       local r1 = radius(SUN_RADIUS)
@@ -252,7 +253,7 @@ local function build(mark)
       for i = 1, count do vanish(ticks[i]) end
     end
 
-    burst(flash, sel > 0 and ts or STILL_SINCE, 1, WHOLE)
+    burst(flash, (sel > 0 or spent) and ts or STILL_SINCE, 1, WHOLE)
 
     for q, fold in ipairs(folds) do burst(fold.flash, sel > 0 and fold.since or STILL_SINCE, 0.5, CORNERS[q]) end
   end
@@ -262,10 +263,10 @@ local function build(mark)
     isActive = isActive and true or false
 
     if isSelected and not selected then
-      ts = 0
+      ts = rise and STILL_SINCE or 0
     end
 
-    selected, active = isSelected, isActive
+    selected, active, spent = isSelected, isActive, false
 
     if not (selected or active) then
       sel, act = 0, 0
@@ -277,13 +278,17 @@ local function build(mark)
     draw()
   end
 
+  function engine.burst()
+    sel, act, ts, spent = 0, 0, 0, true
+  end
+
   function engine.step(dt)
     dt = dt or 0
 
     if not (selected or active) then return end
 
-    local targetSel = selected and 1 or 0
-    local targetAct = active and 1 or 0
+    local targetSel = selected and not spent and (mark.part or 1) or 0
+    local targetAct = active and not spent and 1 or 0
 
     local still = dt <= 0
 
@@ -293,7 +298,7 @@ local function build(mark)
     else
       t = t + dt
       ts = ts + dt
-      sel, act = EbonAPI.BuildMark.glide(sel, act, targetSel, targetAct, dt)
+      sel, act = EbonAPI.BuildMark.glide(sel, act, targetSel, targetAct, dt, rise)
     end
 
     for q, fold in ipairs(folds) do

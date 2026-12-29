@@ -46,7 +46,8 @@ local function annotate(button)
     local spellId = Marks.Spell(button)
     if annotated or not spellId or not GameTooltip:IsOwned(button) then return end
     local hint, tome, stars = Marks.Hint(button), Marks.Tome(button), Rating.Stars(spellId)
-    annotated = (hint or tome or stars) ~= nil
+    local upgrade = ns.EchoUpgrade.Line(Marks.Held(button))
+    annotated = (hint or tome or stars or upgrade) ~= nil
     if tome then GameTooltip:AddLine(L.LOOT_ON_MAP, 0.4, 0.4, 0.4) end
     if hint then GameTooltip:AddLine(hint, 0.4, 0.4, 0.4) end
     if stars then
@@ -54,6 +55,7 @@ local function annotate(button)
         local partners = Rating.Partners(spellId)
         if partners then GameTooltip:AddLine(companions[partners], 0.5, 0.75, 1, true) end
     end
+    if upgrade then GameTooltip:AddLine(upgrade, 1, 1, 1, true) end
     if annotated then GameTooltip:Show() end
 end
 

@@ -129,15 +129,15 @@ local function fromLine(trace, wanted)
   return false
 end
 
-local function previewIsActive()
+local function isPlayed(build)
   local service = perkService()
-  if preview == nil or not service or type(service.GetServerActiveSlot) ~= "function" then return false end
+  if previewBuild ~= nil or not service or type(service.GetServerActiveSlot) ~= "function" then return false end
   local ok, active = pcall(service.GetServerActiveSlot)
-  return ok and tonumber(active) == tonumber(preview)
+  return ok and tonumber(active) == tonumber(build.slot)
 end
 
 local function buildLocked(build)
-  if previewBuild == nil then return previewIsActive() and originalLocked and originalLocked() or {} end
+  if previewBuild == nil then return isPlayed(build) and originalLocked and originalLocked() or {} end
   local locked = {}
   for _, echo in ipairs(build.echoes) do
     if type(echo) == "table" and echo.spellId ~= nil and echo.locked and not echo.avoid then locked[#locked + 1] = { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 } end
@@ -145,12 +145,26 @@ local function buildLocked(build)
   return locked
 end
 
+local function buildEchoes(build)
+  if not originalGranted or not isPlayed(build) then return build.echoes end
+  local echoes = {}
+  for _, instances in pairs(originalGranted()) do
+    for _, echo in ipairs(instances) do
+      echoes[#echoes + 1] = { spellId = echo.spellId, quality = echo.quality, stacks = echo.stack }
+    end
+  end
+  for _, echo in ipairs(buildLocked(build)) do
+    echoes[#echoes + 1] = { spellId = echo.spellId, quality = echo.quality, stacks = echo.stack }
+  end
+  return echoes
+end
+
 local function buildGranted(build)
   local granted, kept = {}, {}
   for _, echo in ipairs(buildLocked(build)) do
     kept[echo.spellId] = (kept[echo.spellId] or 0) + (echo.stack or 1)
   end
-  for _, echo in ipairs(build.echoes) do
+  for _, echo in ipairs(buildEchoes(build)) do
     if type(echo) == "table" and echo.spellId ~= nil and not echo.avoid then
       local spellId, stack = echo.spellId, echo.stacks or 1
       local held = min(stack, kept[spellId] or 0)
@@ -293,7 +307,7 @@ local function swirlMembers()
   swirlSet = {}
   local build = shownBuild()
   if build == nil then return swirlSet end
-  for _, echo in ipairs(build.echoes) do
+  for _, echo in ipairs(buildEchoes(build)) do
     if type(echo) == "table" and echo.spellId ~= nil and not echo.avoid then swirlSet[echo.spellId] = true end
   end
   if type(build.memory) == "table" then

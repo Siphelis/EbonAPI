@@ -254,6 +254,7 @@ Source: `Interface/AddOns/ProjectEbonhold/projectebonhold.lua`, table `CS`. Alia
 | 1220 | `REQUEST_ORB_CHARGES` | echos-perks | `no` | `ORBS` | - | - |
 | 1221 | `REQUEST_ORB_CONSUME` | echos-perks | `no` | `ORB_FORGET` | - | - |
 | 1222 | `REQUEST_ORB_REROLL` | echos-perks | `no` | - | - | - |
+| 1223 | `REQUEST_ORB_UPGRADE` | echos-perks | `no` | - | - | - |
 | 1230 | `REQUEST_CLASS_TREE_DATA` | arbre de classe | `no` | - | - | - |
 | 1231 | `REQUEST_CLASS_NODE_BUY` | arbre de classe | `no` | - | - | - |
 | 1235 | `REQUEST_REAPER_STATE` | reaper | `no` | - | - | - |

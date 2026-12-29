@@ -4,14 +4,14 @@ EbonAPI.Affixes = {}
 local Affixes, Bus = EbonAPI.Affixes, EbonAPI.Bus
 
 local type, tonumber, gsub, pcall = type, tonumber, string.gsub, pcall
-local sub, match, format = string.sub, string.match, string.format
+local sub, match, format, max = string.sub, string.match, string.format, math.max
 
 local MIN_ENCHANT, MIN_QUALITY = 10000, 3
 local CHANGE_ID, CHANGE_DELAY, APPLIED_DELAY = "affixes-changed", 0.2, 0.5
 local OPCODE_APPLIED, OPCODE_LEARNED = 512, 513
 local ENCHANT_FIELD = "^[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]*)"
 
-local learnedReceived, learnedSpells, learnedFamilies, linePrefixes = false, nil, {}, {}
+local learnedReceived, learnedSpells, learnedRanks, linePrefixes = false, nil, {}, {}
 local bagLinks, bagCount = {}, nil
 local NO_AFFIX = {}
 
@@ -370,7 +370,13 @@ function Affixes.IsLearned(enchantId)
 
   local ref = reference("byEnchant", enchantId)
 
-  return ref ~= nil and learnedFamilies[ref.familyId] == true
+  return ref ~= nil and (learnedRanks[ref.familyId] or 0) >= ref.rank
+end
+
+function Affixes.IsUnlearned(link)
+  local enchantId = enchantOf(link)
+
+  return enchantId ~= nil and not Affixes.IsLearned(enchantId)
 end
 
 local function matches(prefixes, current)
@@ -461,12 +467,12 @@ Bus.on("BAG_UPDATE", onBagUpdate)
 
 local function onLearned(value)
   learnedSpells = type(value) == "table" and value.spellIds or {}
-  learnedFamilies = {}
+  learnedRanks = {}
 
   for index = 1, #learnedSpells do
     local ref = reference("bySpell", learnedSpells[index])
 
-    if ref then learnedFamilies[ref.familyId] = true end
+    if ref then learnedRanks[ref.familyId] = max(learnedRanks[ref.familyId] or 0, ref.rank) end
   end
 
   learnedReceived = true

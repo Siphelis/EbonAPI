@@ -6,7 +6,7 @@ local Lib = EbonAPI.Lib
 
 local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
 local GetContainerNumSlots, GetContainerItemInfo = GetContainerNumSlots, GetContainerItemInfo
-local GetContainerItemID, GetItemInfo = GetContainerItemID, GetItemInfo
+local GetContainerItemID, GetContainerItemLink, GetItemInfo = GetContainerItemID, GetContainerItemLink, GetItemInfo
 local GetAuctionItemClasses = GetAuctionItemClasses
 
 local QUEST, TOMES, MISC = 12, 100, 15
@@ -80,6 +80,12 @@ function Toolbelt.RepairCost()
   return known and tonumber(known.repairCost) or nil
 end
 
+local seller
+
+function Toolbelt.IsKept(link)
+  return EbonAPI.Affixes.IsUnlearned(link) and not (seller and seller.keeps and not seller.keeps())
+end
+
 function Toolbelt.BagItems()
   local items = {}
   if type(GetContainerNumSlots) ~= "function" then return items end
@@ -89,7 +95,9 @@ function Toolbelt.BagItems()
     for slot = 1, (GetContainerNumSlots(bag) or 0) do
       local itemID = GetContainerItemID(bag, slot)
       if itemID then
-        local entry = byId[itemID]
+        local kept = Toolbelt.IsKept(GetContainerItemLink(bag, slot))
+        local key = kept and -itemID or itemID
+        local entry = byId[key]
         local _, count = GetContainerItemInfo(bag, slot)
         if entry then
           entry.count = entry.count + (count or 1)
@@ -102,8 +110,9 @@ function Toolbelt.BagItems()
               classID = classID, price = price,
               quest = classID == QUEST,
               level = level, equipLoc = equipLoc,
+              kept = kept,
             }
-            byId[itemID] = entry
+            byId[key] = entry
             items[#items + 1] = entry
           end
         end
@@ -189,8 +198,6 @@ function Toolbelt.Toggle(tool)
   return true
 end
 
-local seller
-
 function Toolbelt.SetSeller(spec)
   if spec ~= nil and (type(spec) ~= "table" or type(spec.preview) ~= "function" or type(spec.sell) ~= "function") then
     error("EbonAPI.Toolbelt.SetSeller expects { preview = function, sell = function } or nil", 2)
@@ -237,7 +244,7 @@ local function sellNow(wanted)
   for bag = 0, 4 do
     for slot = 1, (GetContainerNumSlots(bag) or 0) do
       local itemID = GetContainerItemID(bag, slot)
-      if itemID and wanted[itemID] then
+      if itemID and wanted[itemID] and not Toolbelt.IsKept(GetContainerItemLink(bag, slot)) then
         local _, _, locked = GetContainerItemInfo(bag, slot)
         local price = select(11, GetItemInfo(itemID))
         if not locked and price and price > 0 and merchantOpen() then UseContainerItem(bag, slot) end

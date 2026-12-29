@@ -749,7 +749,7 @@ end
 local SCROLLS = { NONE = true, VERTICAL = true, HORIZONTAL = true, BOTH = true }
 local SCROLLING = { bar = true, grid = true, group = true, panel = true, window = true }
 local CONTAINERS = { bar = true, grid = true, group = true, panel = true, window = true }
-local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, medal = true, picture = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true }
+local CLICKABLE = { button = true, secure = true, icon = true, slot = true, round = true, medal = true, picture = true, handle = true, card = true, cardHeader = true, echoTile = true, railDisc = true, emblem = true, tabs = true, itemCell = true, boardtab = true }
 local MENUS = { list = true, tree = true, table = true }
 local RIGHT_MENU = { button = true, secure = true, icon = true, slot = true, round = true, handle = true, card = true, cardHeader = true, list = true, tree = true, table = true }
 local NAMED = { secure = true, icon = true }
@@ -5283,8 +5283,11 @@ local function track(window)
 end
 
 local function relevel(frame, level)
-  local children = { frame:GetChildren() }
-  local base, offsets = frame:GetFrameLevel(), {}
+  local base = frame:GetFrameLevel()
+
+  if base == level then return end
+
+  local children, offsets = { frame:GetChildren() }, {}
 
   for index, child in ipairs(children) do
     offsets[index] = child:GetFrameLevel() - base
@@ -5293,7 +5296,7 @@ local function relevel(frame, level)
   frame:SetFrameLevel(level)
 
   for index, child in ipairs(children) do
-    relevel(child, level + offsets[index])
+    relevel(child, max(0, level + offsets[index]))
   end
 end
 
@@ -6080,11 +6083,6 @@ function Kit.window(owner, id, spec)
       screen = CreateFrame("Frame", nil, frame)
       screen:EnableMouse(true)
       screen:RegisterForDrag("LeftButton")
-      screen:SetScript("OnMouseDown", function()
-        if Bricks.front then
-          Bricks.front(frame)
-        end
-      end)
       screen:SetScript("OnDragStart", function()
         local script = frame:GetScript("OnDragStart")
 

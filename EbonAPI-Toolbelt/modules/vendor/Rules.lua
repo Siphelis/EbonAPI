@@ -88,6 +88,7 @@ function R.LevelChosen(entry, settings)
 end
 
 function R.Chosen(entry, settings)
+    if entry.kept then return false end
     settings = settings or {}
     local matrix = settings.matrix or {}
     if R.Has(matrix[R.Family(entry.itemID, entry.classID)] or 0, entry.quality) then

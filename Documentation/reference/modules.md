@@ -65,8 +65,7 @@ Also returned by `api:State()`. Guide: [Server](../guides/server.md).
 | `State.GetActiveWishlist()` | `{ slot, name, echoes }` when the active build is a wishlist, each echo `{ spellId, stacks, avoid }` (`avoid` is `true` for a locked entry); `nil` otherwise |
 | `State.GetAutoAcceptLoadoutEchoes()` | `true` or `false` as ProjectEbonhold's option says, `nil` without the option service |
 | `State.HasServer()` | `true` once ProjectEbonhold is present or a message was received |
-| `State.snapshot(name)` | a deep copy of `"run"`, `"intensity"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |
-| `State.GetIntensity()` | obsolete: the last intensity message, else the intensity ProjectEbonhold publishes, else `nil`; the current server sends none |
+| `State.snapshot(name)` | a deep copy of `"run"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |
 | `State.RUN_FIELDS` | the list of the 21 run field names, in the order the server sends them; a message needs at least `State.RUN_FIELDS_REQUIRED` (14) of them |
 | `State.MAX_ASH` | the largest ash amount the server can send, as a string: `"18446744073709551615"` |
 | `State.CALLBOARD_STATE` | the states of a contract, as ProjectEbonhold names them: `{ AVAILABLE = 0, ACCEPTED = 1, COMPLETE = 2, EXHAUSTED = 3 }` |
@@ -89,7 +88,7 @@ New in the next version (see [Changes](changes.md)): `Ebonhold.Callboard()` and 
 
 The skin's dress of that window has no table an addon uses: `EbonAPI.Dress` is internal. Ask `EbonAPI:BoardDress()`, `EbonAPI:BoardRowInset(row, inset)` and `EbonAPI:BoardHeaderInset(header, inset)`, or the same methods on the handle, listed in [Handle: Skins](handle.md#skins); a tab of your own on the board is `api:BoardTab(fields)`, on the handle only.
 
-`Objectives()` and `ObjectivesUI()` are obsolete and return `nil` when ProjectEbonhold has no Objectives Board. `PublishedIntensity()` returns the intensity table the client publishes, or `nil`.
+`Objectives()` and `ObjectivesUI()` are obsolete and return `nil` when ProjectEbonhold has no Objectives Board.
 
 ## `EbonAPI.Profile`
 
@@ -131,7 +130,7 @@ Text formatting, in the shared language where it matters.
 | `Format.boolean(value)` | `Format.boolean(true)` | `yes`, in the shared language |
 | `Format.money(copper)` | `Format.money(12345)` | `1g 23s 45c`; the gold part only above 0, grouped by thousands like `Format.number` (`Format.money(123456789)` is `12 345g 67s 89c`), the silver part from 1 silver or 1 gold, the copper part always; a negative amount gets a leading `-` |
 | `Format.moneyRich(copper)` | `Format.moneyRich(12345)` | the same layout with the game's coin colors on the units (gold, silver, copper; they do not follow the skin); the gold amount is grouped by thousands like `Format.number`, such as `12 345g`; a negative amount gets a leading `-` |
-| `Format.duration(seconds)` | `Format.duration(3725)` | `1h 2m`; `2m 5s` under an hour; `45s` under a minute; hours keep counting past 24 |
+| `Format.duration(seconds)` | `Format.duration(3725)` | `1h 2m`; `2m 5s` under an hour; `45s` under a minute; `3d 11h` from 24 hours on |
 | `Format.seconds(value)` | `Format.seconds(30)` | `30s` |
 | `Format.secondsRemaining(untilTime)` | `Format.secondsRemaining(GetTime() + 10)` | the text `10s`: `Format.duration` of the seconds left, rounded up; `0s` when `untilTime` is `nil` or already past |
 | `Format.list(values, separator?)` | `Format.list({ "a", "b" })` | `a, b`; `separator` defaults to `", "` |

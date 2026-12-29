@@ -6,10 +6,12 @@ EbonAPI.ClientData.FRAME_ART = "Interface\\AddOns\\ProjectEbonhold\\modules\\col
 local ClientData, EchoCatalog, Handle = EbonAPI.ClientData, EbonAPI.EchoCatalog, EbonAPI.Handle
 
 local type, ipairs, pairs, floor = type, ipairs, pairs, math.floor
-local match, find, lower, gsub, gmatch, format, concat = string.match, string.find, string.lower, string.gsub, string.gmatch, string.format, table.concat
+local match, find, sub, lower, upper, gsub, gmatch, format, concat = string.match, string.find, string.sub, string.lower, string.upper, string.gsub, string.gmatch, string.format, table.concat
 
 local CLASS_TEXTURE = "Interface\\TargetingFrame\\UI-Classes-Circles"
 local FAMILY_ART = "Interface\\AddOns\\ProjectEbonhold\\assets\\perk_families\\"
+local ITEM_WAIT = 3
+local asked, itemTip = {}, nil
 
 local CLASS_ORDER = {
   { token = "WARRIOR", label = "Warrior", specs = {
@@ -324,9 +326,15 @@ function ClientData.CreatureName(npc)
   return name and name ~= "" and name or nil
 end
 
+function ClientData.CreatureOf(guid)
+  local high = type(guid) == "string" and upper(sub(guid, 3, 5))
+
+  if high == "F13" or high == "F15" then return tonumber(sub(guid, 7, 12), 16) end
+end
+
 local mapNumbers
 
-local function mapNumber(file)
+function ClientData.MapNumber(file)
   if not mapNumbers then
     local areas = EbonAPI.Ebonhold.Service("CallboardMapAreas")
     if not areas then return nil end
@@ -338,10 +346,10 @@ end
 
 function ClientData.OpenMap(file)
   if type(file) ~= "string" or not WorldMapFrame then return false end
-  local number, level = mapNumber(file), nil
+  local number, level = ClientData.MapNumber(file), nil
   if not number then
     local base, floorNumber = match(file, "^(.-)(%d+)$")
-    number, level = base and mapNumber(base), tonumber(floorNumber)
+    number, level = base and ClientData.MapNumber(base), tonumber(floorNumber)
   end
   if not number then return false end
   if not WorldMapFrame:IsShown() then
@@ -459,7 +467,12 @@ function ClientData.PlaceIn(text)
   if hit then return hit[1], hit[2] end
   if not zoneWords and mapAreaZones() then
     zoneWords = {}
-    for area, name in pairs(mapAreaZone) do addWord(zoneWords, name, area) end
+    for area, name in pairs(mapAreaZone) do
+      addWord(zoneWords, name, area)
+      for file, named in pairs(mapAreaFile) do
+        if named == name then addWord(zoneWords, file, area) end
+      end
+    end
   end
   if not dungeonWords then
     dungeons()
@@ -473,6 +486,19 @@ function ClientData.PlaceIn(text)
   local lfg = dungeonWords and lastNamed(short, dungeonWords)
   if zoneWords and dungeonWords then placed[text] = { area, lfg } end
   return area, lfg
+end
+
+function ClientData.ItemLink(item)
+  local _, link = GetItemInfo(item)
+  if link then return link end
+  local now = GetTime()
+  if not asked[item] then
+    asked[item] = now
+    itemTip = itemTip or CreateFrame("GameTooltip", "EbonAPIItemTip", nil, "GameTooltipTemplate")
+    itemTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    itemTip:SetHyperlink("item:" .. item)
+  end
+  if now - asked[item] < ITEM_WAIT then return false end
 end
 
 function ClientData.DungeonHere()

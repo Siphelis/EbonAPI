@@ -1,6 +1,6 @@
 # Actions: echoes, wishlists and loadouts
 
-The 29 actions of the echo family: drawing, picking, locking, banishing and freezing echoes, tomes, orbs, wishlists, the echo loadouts and the skill-tree loadouts. Each entry gives the client message (CS) it sends, the ProjectEbonhold (PE) service it prefers, its arguments and what it refuses, the body it sends when it goes through EbonAPI's queue, and the reply.
+The 30 actions of the echo family: drawing, picking, locking, banishing and freezing echoes, tomes, orbs, wishlists, the echo loadouts and the skill-tree loadouts. Each entry gives the client message (CS) it sends, the ProjectEbonhold (PE) service it prefers, its arguments and what it refuses, the body it sends when it goes through EbonAPI's queue, and the reply.
 
 Back to [Actions](actions.md). How an action chooses between the PE service and the queue, what `sent` means and how the result table is built are explained once, in the [Actions guide](../guides/actions.md); this page does not repeat it.
 
@@ -33,6 +33,7 @@ Back to [Actions](actions.md). How an action chooses between the PE service and 
 | [RemoveEchoStack](#removeechostack) | 205 `REQUEST_DEV_REMOVE_PERK_STACK` | queue only |
 | [RequestOrbCharges](#requestorbcharges) | 1220 `REQUEST_ORB_CHARGES` | `OrbService.RequestCharges` |
 | [SpendOrbs](#spendorbs) | 1221 `REQUEST_ORB_CONSUME` | queue only |
+| [UpgradeEcho](#upgradeecho) | 1223 `REQUEST_ORB_UPGRADE` | `OrbService.ConfirmUpgrade` |
 | [RequestEchoDiscovery](#requestechodiscovery) | 330 `REQUEST_ECHO_DISCOVERY` | `PerkService.RequestEchoDiscovery` |
 | [RequestSharedLoadouts](#requestsharedloadouts) | 331 `REQUEST_ECHO_LOADOUTS_SHARED` | `PerkService.RequestSharedEchoLoadouts` |
 | [PublishEchoLoadout](#publishecholoadout) | 332 `REQUEST_ECHO_LOADOUT_PUBLISH` | `PerkService.PublishEchoLoadout` |
@@ -261,6 +262,19 @@ The reply columns name the SS message; see [Echo decoders](decoders-echoes.md) a
 | BAD_ARGS | `the list of echoes must not be empty`; `echo <n> has no valid spell id`; `the orb count must be an integer of 1 or more`; `a batch spends one orb per echo: the orb count must be 1` |
 | REFUSED | never (no service) |
 | Pitfall | PE also forces `orbCount = 1` for a batch. The queue path does not lower the charges optimistically, does not request them and does not close the journal |
+
+### UpgradeEcho
+
+| Field | Value |
+| --- | --- |
+| Call | `EbonAPI.Actions.UpgradeEcho(spellId)` |
+| CS | 1223 `REQUEST_ORB_UPGRADE` |
+| Service | `OrbService.ConfirmUpgrade` |
+| Arguments | `spellId`: integer > 0, the echo you own, not its better version |
+| Body | the spell id |
+| Reply | the charges (SS 1220) and the granted echoes (SS 18) |
+| BAD_ARGS | `the spell id must be a positive integer` |
+| Pitfall | nothing checks the price or the balance here. Ask [`EchoCatalog.Upgrade`](echo-catalog.md) for the better version and its price first |
 
 ## Discovery, shared loadouts and publication
 
