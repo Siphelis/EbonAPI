@@ -1,13 +1,13 @@
 # 🎨 Skins
 
-Change the whole look of the interface in one Lua file: colors, fonts, sizes, textures and sounds. The EbonAPI window, every window built with the Kit and ProjectEbonhold's Hero's Call Board follow it. The player picks the skin under **Appearance**.
+Change the whole look of the interface in one Lua file: colors, fonts, sizes, textures and sounds. The EbonAPI window, every window built with the Kit and ProjectEbonhold's Hero's Call Board follow it. The player picks the skin in the EbonAPI window, tab **EbonAPI**, box **Skin**.
 
 ## What it does
 
 - A skin sets **skin parameters**. Each color, dimension, font, texture and sound has a named skin parameter; [Skin parameters](../reference/skin-parameters.md) is the complete catalog.
 - A skin can start from another one, its **parent**, and change only what it wants.
 - A skin can replace the **bricks** the interface is built from: the buttons, the tabs, the check boxes, the sliders.
-- The player picks a skin under **Esc → EbonAPI → Appearance**. The EbonAPI window, the pages of the addons, and every window built with the [Kit](kit.md) take its look.
+- The player picks a skin under **Esc → EbonAPI**, tab **EbonAPI**, box **Skin**. The EbonAPI window, the pages of the addons, and every window built with the [Kit](kit.md) take its look.
 - A skin can **dress ProjectEbonhold's Hero's Call Board**, the whole window, and give it back as it was. See [Dressing the Hero's Call Board](#dressing-the-heros-call-board).
 
 One skin comes with EbonAPI: **Azeroth**, the default, inside EbonAPI itself. It looks like the game's own windows and leaves the Hero's Call Board as ProjectEbonhold draws it.
@@ -37,7 +37,7 @@ EbonAPI:RegisterSkin("Night", {
 Night.lua
 ```
 
-A skin is its own addon: a folder with a `.toc` file that depends on `EbonAPI`, and the Lua file. Enable it, then open **Esc → EbonAPI → Appearance**, choose **Night** under **Skin** and press **Reload the interface**.
+A skin is its own addon: a folder with a `.toc` file that depends on `EbonAPI`, and the Lua file. Enable it, then open **Esc → EbonAPI**, tab **EbonAPI**, choose **Night** in the box **Skin** and press **Reload the interface**.
 
 ## How it works
 
@@ -88,9 +88,9 @@ The parent has to exist when the skin is applied. A parent that does not exist, 
 
 ### What the player changes
 
-Eight parameters belong to the player. The **Appearance** page has a control for each one:
+Eight parameters belong to the player. The tab **EbonAPI** of the window has a control for each one:
 
-| Parameter | Control in **Appearance** |
+| Parameter | Control |
 | --- | --- |
 | `background` | **Background**, under **Colors** |
 | `accent` | **Accent**, under **Colors** |
@@ -327,7 +327,7 @@ The tab is dressed like the board's tabs, with the `tab` brick on a plate of `bo
 
 ### Choosing a skin
 
-The player picks the skin under **Esc → EbonAPI → Appearance → Skin**, for the whole account. The list shows the default skin first, then the others in alphabetical order. The new skin applies at the next reload of the interface: the page says `The skin "<name>" applies at the next interface reload.` and shows the **Reload the interface** button next to the list. When the chosen skin is no longer installed, the default skin applies. With **Trace** on, kind `skin` shows `skin <name> is not installed, Azeroth applies`, where `<name>` is the skin that was saved.
+The player picks the skin under **Esc → EbonAPI**, tab **EbonAPI**, box **Skin**, for the whole account. The list shows the default skin first, then the others in alphabetical order. The new skin applies at the next reload of the interface: the page says `The skin "<name>" applies at the next interface reload.` and shows the **Reload the interface** button next to the list. When the chosen skin is no longer installed, the default skin applies. With **Trace** on, kind `skin` shows `skin <name> is not installed, Azeroth applies`, where `<name>` is the skin that was saved.
 
 ## API
 
@@ -363,7 +363,7 @@ The parameters the player changes are read with `api:GetParameter`, see [Interfa
 | Skins | one name each |
 
 !!! tip "🎮 Try it"
-    Open **Esc → EbonAPI → Appearance**. Choose **Night** under **Skin**, press **Reload the interface** and look at the EbonAPI window. Then change **Accent** under **Colors**: the window repaints at once, and the player's choice passes over your skin's. **Defaults** gives the skin's accent back.
+    Open **Esc → EbonAPI**, tab **EbonAPI**. Choose **Night** in the box **Skin**, press **Reload the interface** and look at the EbonAPI window. Then change **Accent** under **Colors**: the window repaints at once, and the player's choice passes over your skin's. **Defaults** gives the skin's accent back.
 
 ## See also
 

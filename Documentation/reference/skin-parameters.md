@@ -16,7 +16,7 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 | [Art](#art) | 2 |
 | [Header](#header) | 54 |
 | [Footer](#footer) | 14 |
-| [Column](#column) | 45 |
+| [Column](#column) | 46 |
 | [Page](#page) | 47 |
 | [Controls](#controls) | 409 |
 | [Kit](#kit) | 215 |
@@ -25,7 +25,7 @@ Every value a skin can set, with the values it accepts and its value in Azeroth,
 
 ## Player settings
 
-The eight parameters of the **Appearance** page. A skin gives their starting values; the player's choice passes over them, whatever the skin. See [What the player changes](../guides/skins.md#what-the-player-changes).
+The eight parameters the player sets in the EbonAPI window, tab **EbonAPI**. A skin gives their starting values; the player's choice passes over them, whatever the skin. See [What the player changes](../guides/skins.md#what-the-player-changes).
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
@@ -149,6 +149,7 @@ The textures EbonAPI draws with, such as the plain texture of fills, the arrow o
 | `media.ring` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Ring"` |
 | `media.rosace` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Rosace\\"` |
 | `media.icons` | the icon sheet a skin can replace: a 128×128 image, 8×8 cells of 16 px, same cell order as the default sheet (cell 0 at top left) | `"Interface\\AddOns\\EbonAPI\\Media\\Icons"` |
+| `media.signs` | folder of the gold signs: `Back`, `Broom`, `Copy`, `Eye`, `EyeShut`, `Pause`, `Play`, `Reset`, `Stop` | `"Interface\\AddOns\\EbonAPI\\Media\\Signs\\"` |
 | `media.skin.echoes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Living\\EchoLeather"` |
 | `media.skin.affixes` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\Affixes"` |
 | `media.skin.playerBuilds` | texture path, or `""` for none | `"Interface\\AddOns\\EbonAPI\\Media\\Azeroth\\PlayerBuilds"` |
@@ -352,10 +353,13 @@ The status bar at the bottom of the EbonAPI window.
 
 ## Column
 
-The column of tabs of the EbonAPI window: width, frame, icon rail, tree, section titles and tabs.
+The tabs of the EbonAPI window: their place, then the column with its width, frame, icon rail, tree, section titles and tabs.
+
+With `nav.place = "TABS"`, the window has its tabs at the bottom, its medals at the side and the four icons that change the layout of a page; the size of the window, the column and the `page` parameters of the options do not apply. A skin does not inherit this value from its parent: without `nav.place` in its own table, it keeps the column.
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
+| `nav.place` | `COLUMN`, `TABS` | `"TABS"` |
 | `nav.width` | whole number, 60 to 500 | `175` |
 | `nav.inset` | whole number, 0 to 40 | `10` |
 | `nav.padding` | whole number, 0 to 60 | `6` |
@@ -404,7 +408,7 @@ The column of tabs of the EbonAPI window: width, frame, icon rail, tree, section
 
 ## Page
 
-The page of the EbonAPI window: size, title, descriptions, the layout of options, the tab strip and the path above the page, and the look of **Connected addons**.
+The page of the EbonAPI window: size, title, descriptions, the layout of options, the tab strip and the path above the page, and the cards of the **Addons** page. With `page.addons = "LIST"`, the cards leave out the notes and the author.
 
 | Parameter | Accepts | Default |
 | --- | --- | --- |
@@ -558,6 +562,13 @@ The controls of the pages and of the Kit: tooltips, buttons, check boxes, slider
 | `widgets.choice.segment.reached.fill` | palette name | `"well"` |
 | `widgets.choice.segment.reached.border` | palette name | `"focus"` |
 | `widgets.choice.segment.reached.text` | palette name | `"checked"` |
+| `widgets.choice.switch.height` | whole number, 16 to 48 | `22` |
+| `widgets.choice.switch.gap` | whole number, 0 to 10 | `0` |
+| `widgets.choice.switch.fill` | palette name | `"bg"` |
+| `widgets.choice.switch.border` | palette name | `"buttonBorder"` |
+| `widgets.choice.switch.text` | palette name | `"heading"` |
+| `widgets.choice.switch.selected` | palette name | `"heading"` |
+| `widgets.choice.switch.ink` | palette name | `"readInk"` |
 | `widgets.choice.chips.height` | whole number, 14 to 40 | `20` |
 | `widgets.choice.chips.gap` | whole number, 0 to 12 | `4` |
 | `widgets.choice.chips.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
@@ -783,9 +794,9 @@ Pieces the Kit and the modules draw: summary tiles, pills, tiles, counters, roun
 | `widgets.map.border` | palette name | `"borderDim"` |
 | `widgets.map.label.font` | `small`, `normal`, `large` or `button` | `"small"` |
 | `widgets.map.label.min` | whole number, 16 to 200 | `36` |
-| `widgets.map.accent.fill` | palette name | `"focus"` |
-| `widgets.map.gray.low` | palette name | `"bgSoft"` |
-| `widgets.map.gray.high` | palette name | `"buttonBorder"` |
+| `widgets.map.accent.fill` | palette name | `"buttonBorder"` |
+| `widgets.map.gray.low` | palette name | `"card"` |
+| `widgets.map.gray.high` | palette name | `"borderDim"` |
 
 ### Queue
 
@@ -855,9 +866,9 @@ The Saves panel of the skill tree: rows, cells, groups, the drawer and the sizes
 | `widgets.saves.drawer.frame` | `FLAT`, `LARGE`, `SMALL` | `"SMALL"` |
 | `widgets.saves.drawer.fill` | palette name | `"well"` |
 | `widgets.saves.drawer.border` | palette name | `"borderDim"` |
-| `widgets.saves.owned` | palette name | `"heading"` |
-| `widgets.saves.now` | palette name | `"success"` |
-| `widgets.saves.later` | palette name | `"caution"` |
+| `widgets.saves.owned` | palette name | `"success"` |
+| `widgets.saves.now` | palette name | `"caution"` |
+| `widgets.saves.later` | palette name | `"heading"` |
 | `widgets.saves.ring.size` | whole number, 12 to 32 | `18` |
 | `widgets.saves.ring.big` | whole number, 24 to 64 | `38` |
 | `widgets.saves.dot.size` | whole number, 4 to 24 | `8` |
@@ -1002,8 +1013,8 @@ Sizes and colors of the [Kit](../guides/kit.md): margins, icons, badges, progres
 | `kit.table.row` | whole number, 10 to 60 | `18` |
 | `kit.table.sort` | whole number, 4 to 24 | `8` |
 | `kit.table.column` | whole number, 10 to 200 | `20` |
-| `kit.table.selected` | palette name | `"selected"` |
-| `kit.table.hover` | palette name | `"rowHover"` |
+| `kit.table.selected` | palette name | `"buttonHoverFill"` |
+| `kit.table.hover` | palette name | `"buttonHoverFill"` |
 | `kit.table.indent` | whole number, 0 to 40 | `14` |
 | `kit.table.bar.height` | whole number, 2 to 20 | `6` |
 | `kit.table.bar.fill` | palette name | `"checked"` |
@@ -1312,9 +1323,7 @@ The Journal window (Echoes, Skill Tree, Transmog, Mounts, Companions, Prestige) 
 | `tree.dense.textMinZoom` | number, 0 to 5 | `0.45` |
 | `tree.dense.hubKey` | palette key | `"heading"` |
 | `tree.dense.hubPx` | whole number, 1 to 16 | `4` |
-| `tree.dense.centerIcon` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01"` |
 | `tree.dense.hubRing` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring"` |
-| `tree.dense.hubIcon` | texture path | `"Interface\\TargetingFrame\\UI-Classes-Circles"` |
 | `tree.dense.nodeKeptTex` | texture path | `"Interface\\AddOns\\EbonAPI\\Media\\Octagon"` |
 | `tree.dense.nodeHaloTex` | texture path | `"Interface\\Buttons\\WHITE8x8"` |
 | `tree.dense.normalHaloTex` | texture path | `"Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring_glow"` |

@@ -77,6 +77,7 @@ api:Debug(Data.Family("Caster DPS")) -- Caster
 | `Quality(q)` | one quality card (`q` is 0 to 4), or `nil` |
 | `Families()` | the 7 family cards, in display order |
 | `Family(raw)` | the clean key of a family |
+| `FamilyName(raw)` | the name of a family in the player's language |
 | `ZoneName(key)` | the name of a zone in the language of the game, from its `WorldMapAreaId` or its map file, or `nil` |
 | `Dungeon(lfg)` | one dungeon card, or `nil` |
 | `CreatureName(npc)` | the name of a creature in the language of the game, or `nil` until the client has met it |

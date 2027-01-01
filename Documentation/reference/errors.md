@@ -195,7 +195,7 @@ The pieces of [Elements: Pieces](elements.md) check their fields the same way. T
 | `EbonAPI: MyAddon: choice item 2 text expects a string, got nil` | give each item a `text` |
 | `EbonAPI: MyAddon: choice item 2 count expects a number, got x` | `count` is a number, or leave it out |
 | `EbonAPI: MyAddon: choice item 2 reached expects a boolean, got x` | `reached` is `true` or `false`; it marks a step the player has already reached |
-| `EbonAPI: MyAddon: choice shape expects segment or chips, got row` | give `shape` `"segment"` or `"chips"` |
+| `EbonAPI: MyAddon: choice shape expects segment, switch or chips, got row` | give `shape` `"segment"`, `"switch"` or `"chips"` |
 | `EbonAPI: MyAddon: choice value x is not one of the items` | give `value` the `id` of one of the items |
 | `EbonAPI: MyAddon: onChange expects a function, got x` | pass a function |
 | `EbonAPI: MyAddon: affixTile state expects equipped, learned, bag or unlearned, got x` | use one of the four states |

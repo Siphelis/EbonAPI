@@ -59,7 +59,7 @@ The bit 512 is not used. Test a class with `bit.band(entry.classMask, Catalog.Cl
 | `Database()` | the PE table, `[spellId] = entry`; or `nil, "source_missing"` | yes | yes (PE's own table) |
 | `Entry(spellId)` | the entry of `spellId`, or `nil` when the id is not in the database or not a number | yes, but returns `nil` without reason | yes |
 | `Count()` | the number of entries (the count depends on the data of the server); `0` when the source is missing | yes, but returns `0` | no |
-| `TomeEcho(itemID)` | the spell id of the echo that the item `itemID` unlocks: the entry with `isTome` whose `requiredSpell` is `itemID`. One tome can unlock several echoes: the smallest spell id wins. `nil` when the item is not a tome or `itemID` is not a number | yes, but returns `nil` without reason | no |
+| `TomeEcho(itemID, classToken)` | the spell id of the echo that the item `itemID` unlocks: the entry with `isTome` whose `requiredSpell` is `itemID`. One tome can unlock several echoes: the smallest spell id wins, or the smallest one that `classToken` can use when you pass a class token. `nil` when the item is not a tome or `itemID` is not a number | yes, but returns `nil` without reason | no |
 
 `Count()` walks the table at each call. `Entry` and `Count` read the live table, they do not use the derived caches. `TomeEcho` uses a derived cache, built at its first call.
 
@@ -165,6 +165,26 @@ Returns the description text of an echo, as ProjectEbonhold writes it. `stacks` 
 ```lua
 local text = Catalog.Description(200000, 3)  -- the text for 3 stacks, or nil
 ```
+
+### `Rating()`
+
+Returns the rating of the echoes, or `nil` when no module gives one. EbonBuilds gives it. It is a table:
+
+| Field | What it is |
+| --- | --- |
+| `Stars(spellId)` | the stars of an echo for your class, from `0` to `5`, or `nil` when the echo has no rating |
+| `Row.Create(parent, size, gap, layer?)` | a row of five stars, hidden until it has a count |
+| `Row.Place(row, ...)` | anchors the middle star of the row, with the arguments of `SetPoint` |
+| `Row.Set(row, count)` | shows `count` lit stars out of five; `nil` hides the row |
+
+```lua
+local rating = Catalog.Rating()
+local stars = rating and rating.Stars(200000)
+```
+
+### `SetRating(provider)`
+
+Gives the rating that `Rating()` returns: a table with a function `Stars` and a table `Row`. Anything else raises an error. The last one given wins.
 
 ## Problem
 

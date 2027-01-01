@@ -4,8 +4,8 @@ One window for EbonAPI and the addons that use it, and one set of appearance par
 
 ## What it does
 
-- EbonAPI has its own window: a column of tabs, pages with titled groups of settings, and a search box that finds an option by name.
-- EbonAPI's own settings live there: the appearance, the connected addons, the modules (the **Enabled** box of a module and the game's own addon list are one and the same state), the performance page and the problems. There are no slash commands. Players open the window from the game menu (**Esc → EbonAPI**), from **Interface → AddOns → EbonAPI**, or from the EbonAPI minimap button.
+- EbonAPI has its own window: one tab per addon, pages with titled boxes of settings that the player shows as a list, a mosaic, a deck or flip cards, and a search box that finds an option by its name or its tooltip.
+- EbonAPI's own settings live there: the appearance, the connected addons and the modules (the **Enabled** box of a module and the game's own addon list are one and the same state), the performance page and the problems. There are no slash commands. Players open the window from the game menu (**Esc → EbonAPI**), from **Interface → AddOns → EbonAPI**, or from the EbonAPI minimap button.
 - Your addon can hand all of its interface, or only part of it, to EbonAPI: describe the settings in an options table and EbonAPI draws them in its window. Your addon keeps its logic.
 - Your addon can also keep its own interface and read EbonAPI's appearance parameters, with values of its own.
 - To build that interface, the [Kit](kit.md) gives you windows and elements that follow the player's skin.
@@ -90,7 +90,7 @@ flowchart LR
 
 ### Parameters
 
-EbonAPI offers these parameters. The player sets them in **Appearance**; the **Defaults** button gives every parameter its default back, and your values apply again. The defaults below are those of Azeroth, the default skin; each [skin](skins.md) gives its own.
+EbonAPI offers these parameters. The player sets them in the EbonAPI window, tab **EbonAPI**; the **Defaults** button gives every parameter its default back, and your values apply again. The defaults below are those of Azeroth, the default skin; each [skin](skins.md) gives its own.
 
 | Name | Kind | Default | Range |
 | --- | --- | --- | --- |
@@ -100,10 +100,12 @@ EbonAPI offers these parameters. The player sets them in **Appearance**; the **D
 | `opacity` | number, background alpha | `1` | `0.25` to `1` |
 | `shadow` | number, shadow under windows | `0.5` | `0` to `1` |
 | `corners` | whole number | `0`, sharp | `0` to `16`, softer as it grows |
-| `tabs` | `"LEFT"` or `"RIGHT"` | `"LEFT"` | |
+| `tabs` | `"LEFT"` or `"RIGHT"`, the side of the tabs or of the medals | `"LEFT"` | |
 | `locked` | boolean, window positions locked | `false` | |
 
 The player's choices are saved for the account. Your own values are not saved: set them at every load, before you draw. `api:SetParameter(name, nil)` removes yours.
+
+With Azeroth, the medals of the EbonAPI window stand on the right until the player chooses a side, even though `tabs` is `"LEFT"`.
 
 ### The options table
 
@@ -111,7 +113,7 @@ The root is a group; its `args` table lists the options, each under a key of you
 
 | Type | Draws | Specific fields |
 | --- | --- | --- |
-| `group` | a tab in the column, or a titled box with `inline = true` | `args`, `inline`, `columns`, `align` |
+| `group` | a part of your page, or a titled box with `inline = true` | `args`, `inline`, `columns`, `align`, `icon`, `place`, `wide`, `banner`, `sum`; see [Boxes and cards](#boxes-and-cards) |
 | `header` | a title across the page, its `name` | |
 | `description` | a paragraph, its `name` | `fontSize`: `"small"`, `"medium"`, `"large"` |
 | `toggle` | a check box | |
@@ -135,12 +137,11 @@ Every option except `frame` requires `name`, and every option may declare `desc`
 - `width` is `"half"`, `"normal"` (the default), `"double"`, `"full"`, or a number of standard widths. A standard width is 170 pixels in the default skin.
 - `get`, `set`, `func` and `handler` come from the nearest parent group that defines them when the option has none. `disabled` is read the same way. `hidden = true` on a group hides everything inside it.
 - A field may be a literal value or a function. `get`, `set`, `func`, `disabled`, `hidden` and `values` may also be the name of a method of `handler`.
-- The root group may have an `icon`; without one, your addon's icon is used.
 - `arg` is any value of yours; callbacks get it back as `info.arg`. `handler` is a table of your methods: a field given as a method name calls `handler[name](handler, info, ...)`.
 
 Every callback receives an `info` table first. `info[1]`, `info[2]`, ... are the keys from the root down to the option, so `info[#info]` is the option's own key: that is how the quick example reads and writes the right entry of `db.account`. `info` also has the fields `option`, `options` (the root table), `arg`, `handler`, `type`, `uiType` (always `"dialog"`), and `uiName` and `appName` (both the addon name). A `set` callback receives the new value after `info`. A color `get` callback returns `r, g, b, a`; its `set` callback receives those four numbers after `info`.
 
-**Layout.** The root of your table is your addon's tab. A group directly under the root becomes a tab under it in the column, unless it has `inline = true`; it is then a titled box on your root page. Groups deeper than that are always titled boxes.
+**Layout.** The root of your table is your addon's tab. A group with `inline = true` is a titled box on your page. A group directly under the root, without `inline`, is a part of your page: the boxes it holds join the page, and the options it holds itself make one box with its name. When the skin keeps its tabs in a column, such a group is a tab under yours instead. Groups deeper than that are always titled boxes.
 
 **Names.** A `name` is a string or a function. A string does not change. A function is called each time the page is drawn, so the name can follow your data; the quick example gives functions:
 
@@ -154,7 +155,39 @@ While a page is drawn, an option whose `get`, `desc`, `disabled` or `values` rai
 
 **Refresh.** After the player changes an option or presses a button, EbonAPI draws the page again, so `hidden` and `disabled` follow. When your values change from elsewhere, call `api:RefreshOptions()`.
 
-**Search.** The search box finds options by name, whatever the case, in the tabs of every addon. Groups, headers, descriptions and frames are not searched.
+**Search.** The search box finds options by their name and their `desc`, whatever the case, in the tabs of every addon. When the name of a box matches, the whole box shows. Headers, descriptions and frames are not searched.
+
+### Boxes and cards
+
+The player shows a page as a list, a mosaic, a deck or flip cards. Each box of your page is then a card. These fields are optional:
+
+| Field | On | Value | What it does |
+| --- | --- | --- | --- |
+| `icon` | a group | name of an icon of the game, or path of a texture | the picture of the card. Without it, the card shows the icon of the root group, else the one of your addon |
+| `wide` | a box | boolean | the box needs the whole width of the page: in **Mosaic** and **Flip cards**, it opens larger |
+| `sum` | a box | function | returns the text shown under the name of the closed card. Without it, EbonAPI writes the number of ticked boxes, the first value and the colors |
+| `banner` | a box | boolean | the box is a message at the top of the page, not a card. Use it with `hidden` |
+| `place` | a group under the root | `"tab"`, `"tool"` or `"section"` | `"tab"`: a tab of its own at the bottom of the window. `"tool"`: a medal at the side. `"section"`: one of several parts of a long page; a row of names switches between them, and the page shows one at a time |
+| `note` | a `description` | boolean | the text is the note of the card, under its name, instead of a line of the box |
+| `tuck` | any option | boolean | while it is disabled, the option is left out of the card instead of being gray |
+| `signs` | a `select` | table, key to sign | the choices are small icons at the top of the card, not a list. A sign is a picture of `EbonAPI\Media\Signs`, such as `"Full"` and `"Compact"` |
+| `around` | the root group | function | builds a frame around your page, see below |
+
+```lua
+sounds = {
+  type = "group", inline = true, order = 1, name = function() return L.SOUNDS end, icon = "INV_Misc_Bell_01",
+  sum = function() return db.account.sounds and L.ON or L.OFF end,
+  args = {
+    on = { type = "toggle", order = 1, name = function() return L.PLAY end },
+    volume = { type = "range", order = 2, tuck = true, name = function() return L.VOLUME end, min = 0, max = 1, step = 0.05,
+      disabled = function() return not db.account.sounds end },
+  },
+},
+```
+
+`around(parent, width, height)` is called once, the first time your page shows. It returns your frame, the width it keeps at the left and the height it keeps at the top. EbonAPI puts your settings in the room left. EbonBuilds uses it for its search bar and its grid of echoes.
+
+These fields only change how the page looks. A skin that keeps its tabs in a column only reads `around` and the `icon` of the root group.
 
 ### Rows and columns
 
@@ -172,7 +205,7 @@ Options can share a line, and a page or a box can be split into two columns. `la
   reset = { type = "execute", order = 9, name = function() return L.RESET end, labelLeft = true, buttonText = "Reset", func = resetAll },
   ```
 
-- `row`, a string or a number, on an option: consecutive options with the same `row` sit on one line. An option without `row`, or a group, ends the line, and a group cannot have a `row`. The line is as tall as its tallest option; when the options are too wide for the page, the line wraps.
+- `row`, a string or a number, on an option: consecutive options with the same `row` sit on one line. An option without `row`, or a group, ends the line, and a group cannot have a `row`. The line is as tall as its tallest option; its sliders share the width left over; when the options are too wide for the page, the line wraps.
 
   ```lua
   posX = { type = "range", order = 4, row = "pos", name = function() return L.POS_X end, min = 0, max = 100, step = 1 },
@@ -262,11 +295,11 @@ The rule: everything `fill` reads must be part of `key`. If `fill` shows a count
 | --- | --- |
 | Parameters | the eight in the table above |
 | Option types | the ten in the table above |
-| Tabs in the column | your root and one level of groups |
+| Tabs | your root; one level of groups when the skin keeps its tabs in a column |
 | Width unit | 170 pixels in the default skin |
 
 !!! tip "🎮 Try it"
-    **Esc → EbonAPI → Appearance**: change the accent under **Colors** and the window repaints at once; set **Tabs** to **On the right** under **Layout** and the column moves. Type `vol` in the search box to find the Volume option of the first example.
+    **Esc → EbonAPI**, tab **EbonAPI**: change the accent under **Colors** and the window repaints at once; set **Tabs** to **On the left** under **Layout** and the medals move. Type `vol` in the search box to find the Volume option of the first example.
 
 ## See also
 

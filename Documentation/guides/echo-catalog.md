@@ -69,7 +69,7 @@ end
 | `Database()` | PE's table, `[spellId] = entry` |
 | `Entry(spellId)` | one entry, or `nil` |
 | `Count()` | the number of entries |
-| `TomeEcho(itemID)` | the echo a Tome of Echo item unlocks, or `nil` |
+| `TomeEcho(itemID, classToken)` | the echo a Tome of Echo item unlocks, or `nil`; `classToken` is optional and picks the echo of that class |
 | `StripQuality(text)` | the text without " - Common", " - Uncommon", " - Rare", " - Epic" or " - Legendary" at its end |
 | `NormalizeName(text)` | a name in lower case, without its prefix ("tome of ", "scroll of ", ...) and with one quality suffix (common, uncommon, rare, epic, legendary) removed at the end of the name, in any letter case |
 | `BaseName(spellId)` | the echo name without its quality suffix |
@@ -78,6 +78,7 @@ end
 | `GroupMembers(key)` | every spell id of a group, increasing |
 | `GroupSpell(key, classToken?)` | the first spell of the group a class can play |
 | `Upgrade(spellId, classToken?)` | the next rarity of an echo and its price in orbs, or `nil` |
+| `Rating()` | the rating of the echoes and its row of stars, given by EbonBuilds, or `nil` |
 | `ClassBit(token)` | the class bit of a class token, as used in `classMask` |
 | `Names()` | one record per base name, with the best quality |
 | `NameKey(spellId)` | the base name of a spell id |

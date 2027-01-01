@@ -201,11 +201,11 @@ A one-line field calls `onChange` on **Enter**; **Esc** puts the previous text b
 
 ### choice
 
-A row of options, one button each: equal segments, or chips that wrap to the next line.
+A row of options, one button each: equal segments, a switch, or chips that wrap to the next line.
 
 | Field | Effect |
 | --- | --- |
-| `shape` | `"segment"` (equal segments on one line) or `"chips"` (chips that wrap); any other value raises an error |
+| `shape` | `"segment"` (equal segments on one line), `"switch"` (the same, joined in one frame, with the selected option filled) or `"chips"` (chips that wrap); any other value raises an error |
 | `items` | a list of `{ id, text, count?, reached? }`: `id` (a string or a number, unique in the list), `text` (a string), `count` (a number, shown after the text of a chip), `reached` (a boolean) |
 | `value` | the `id` selected at first; an `id` that is not in `items` raises an error |
 | `onChange` | `function(id)`, after the player picks an option |
@@ -409,7 +409,7 @@ win:Add("table", {
 
 | Field | Effect |
 | --- | --- |
-| `columns` | the list of columns, set when the table is created: `id`, `text` or `key` for the header (the id by default), `width`, `align` (`"LEFT"`, `"CENTER"`, `"RIGHT"`), `sort = false` to keep a column from sorting |
+| `columns` | the list of columns, set when the table is created: `id`, `text` or `key` for the header (the id by default), `width`, `align` (`"LEFT"`, `"CENTER"`, `"RIGHT"`), `sort = false` to keep a column from sorting, `format` (`function(value, row)` that returns the text to show; the column still sorts by the value itself; an error in it is reported and the value is shown as it is) |
 | `rows` | the list of rows, or a function that returns it; a list is read at the first refresh only, a function at every refresh; each row holds one value per column `id` |
 | `menu` | the menu of a right-click on a row: a list, or `function(row)` that returns one; an error in it is reported and the click goes on as a normal click |
 | `onSelect` | `function(element, row, mouseButton)` |
@@ -451,6 +451,7 @@ Bars from left to right, scaled to the largest value. Two units wide and 60 pixe
 | --- | --- |
 | `values` | a list of numbers, or a function that returns it; a list is read at the first refresh only, a function at every refresh |
 | `color` | a palette name for the bars |
+| `gap` | the space between two bars, in pixels |
 | `width`, `height` | the size |
 
 | Method | Returns | Effect |
@@ -784,7 +785,7 @@ row:SetState("locked")
 
 ### codeBox
 
-A text box for a code, such as an export string: a black box with a gold border, several lines, and an optional footer with the copy hint. 600 by 250 pixels by default.
+A text box for a code, such as an export string: a black box with a gold border, several lines, and an optional footer with the copy hint. 600 by 250 pixels by default. Only whole lines are shown; the box scrolls to the others.
 
 | Field | Default | Effect |
 | --- | --- | --- |
@@ -1033,7 +1034,7 @@ A box with a label, a big value, a line under it, and an optional gauge, for a f
 | --- | --- | --- |
 | `label`, `value`, `sub` | | texts |
 | `tip` | | text of the tooltip |
-| `level` | `"ok"` | `"ok"`, `"warn"` or `"bad"`; anything else raises `tile level expects ok, warn or bad, got x` |
+| `level` | `"ok"` | `"ok"`, `"warn"` or `"bad"`: the color of the gauge, or of the value when there is no gauge; anything else raises `tile level expects ok, warn or bad, got x` |
 | `gauge` | | a number from 0 to 1 draws a bar under the texts |
 | `accent` | | `true` draws the value with the accent color |
 | `width` | | the width |
@@ -1170,7 +1171,7 @@ A round button with an animated mark drawn by the skin: `get` says whether it is
 | `onClick` | | `function()` |
 | `tip` | | the tooltip |
 
-Methods: `element:SetActive(on)`, `element:Refresh()`. Skins add a provider with `EbonAPI.Emblem.register(name, skinName, { build = function(button, size, on) ... end })`; a bad `name` or `skinName` raises `EbonAPI: Emblem.register: name expects a non-empty string, got x`, and a provider without `build` raises `provider expects a table with a build function`. `EbonAPI.Emblem.available(name)` is `true` when the active skin has one.
+Methods: `element:SetActive(on)`, `element:Refresh()`. `element.pace` multiplies the speed of the animation: 1 when absent. Skins add a provider with `EbonAPI.Emblem.register(name, skinName, { build = function(button, size, on) ... end })`; a bad `name` or `skinName` raises `EbonAPI: Emblem.register: name expects a non-empty string, got x`, and a provider without `build` raises `provider expects a table with a build function`. `EbonAPI.Emblem.available(name)` is `true` when the active skin has one.
 
 ### picture
 
@@ -1179,6 +1180,7 @@ A picture you click, without a frame: in color when it is on, gray when it is of
 | Field | Default | Effect |
 | --- | --- | --- |
 | `icon` | | the picture: a path or an icon name, or a function that returns it |
+| `glyph` | none | a short text on the picture, or alone without `icon`: a text or a function that returns it; gold when it is on, gray when it is off |
 | `coords` | the whole picture | the part to show, `{ left, right, top, bottom }`, or a function that returns it |
 | `round` | `false` | cuts the picture into a disc; not with `coords` |
 | `size` | the size of an `icon` | width and height in pixels |
@@ -1203,13 +1205,14 @@ A round dial of ticks, open at the bottom, with a title and a caption at its cen
 | `count` | `0` | the number of ticks, or a function that returns it |
 | `tick` | required | `function(element, index)`: returns red, green and blue from 0 to 1, then `true` for a long tick |
 | `size` | 158 | width and height in pixels |
-| `icon` | | a picture shown darkened in the center disc |
+| `icon` | | a picture shown in the center disc, darkened when the dial has a `title` |
+| `coords` | | the part of the picture to show: `{ left, right, top, bottom }`, from 0 to 1. Use it for a picture that is already round, such as a class icon |
 | `title`, `caption` | | the large text of the center and the small one under it |
 | `mark` | | the tick a small mark points at, or `nil` for none |
 | `onPick` | | `function(index, element)`, on a click and at each new tick of a drag |
 | `onWheel` | | `function(delta, element)`: 1 up, -1 down |
 
-`count`, `icon`, `title`, `caption` and `mark` may be functions, read at every refresh. `element:SetMark(index)` moves the mark without a refresh, and `element.at` is the tick under the pointer, or `nil`: a `tip` function can read it, and the tooltip follows the pointer from tick to tick.
+`count`, `icon`, `coords`, `title`, `caption` and `mark` may be functions, read at every refresh. `element:SetMark(index)` moves the mark without a refresh, `element.disc` and `element.ring` are the center disc and its gold ring, and `element.at` is the tick under the pointer, or `nil`: a `tip` function can read it, and the tooltip follows the pointer from tick to tick.
 
 ```lua
 win:Add("dial", {
@@ -1481,7 +1484,7 @@ EchoMark.set(tile, nil)
 | `EbonAPI.LivingPage.model(model)` | marks a 3D model as part of the scene |
 | `EbonAPI.LivingPage.closeScene()` | clears the scene and hides its front layer |
 | `EbonAPI.LivingPage.levels()` | puts the front layer just under the page again, after you changed the page's frame level |
-| `EbonAPI.LivingPage.kit` | a table of drawing helpers for scenes: `draw`, `pin`, `media`, `shelf`, `level`, `sparks`, `quench`, `smooth`, `follow`, `moving`, `glowGrid` |
+| `EbonAPI.LivingPage.kit` | a table of drawing helpers for scenes: `draw`, `pin`, `media`, `shelf`, `level`, `sparks`, `quench`, `smooth`, `follow`, `moving`, `glowGrid`, `cell` |
 
 Nothing is shown while the active skin has no art folder for it (`page` then does nothing). The prestige reward calls `reward(model)`, `restLine(reward)` and `cast(model, reward, name, view)` belong to the prestige page itself; do not call them.
 
@@ -1491,7 +1494,9 @@ The scene named `ashTree`, registered with `LivingPage.add`. It is the ash tree 
 
 | Call | Returns | Effect |
 | --- | --- | --- |
-| `EbonAPI.LivingTree.raise(level, strata, trim)` | nothing | lifts the scene to a frame level, so your frames can stand over or under it |
+| `EbonAPI.LivingTree.raise(level, strata, trim, trunk)` | nothing | lifts the front of the scene to a frame level, so your frames can stand over or under it. With `trunk`, the front carries the trunk; the branches always stay behind |
+| `EbonAPI.LivingTree.shift(lead)` | nothing | moves the painted tree to the right by `lead`. The branches and their light stay behind the nodes; the mist and the root of the left edge stay at the left edge |
+| `EbonAPI.LivingTree.axis(y)` | number | where the middle of the trunk is at the height `y` of the picture |
 | `EbonAPI.LivingTree.layer()` | `strata, level` or nothing | where to put a frame to stand just above the raised scene |
 | `EbonAPI.LivingTree.raised()` | number or `nil` | the raised level while the scene is shown, otherwise `nil` |
 | `EbonAPI.LivingTree.steady()` | `true` or `false` | `true` when the scene sits at the level you asked for |

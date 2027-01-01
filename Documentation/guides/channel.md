@@ -85,7 +85,7 @@ Each source `.` or `!` becomes a two-byte token (`!0` or `!1`). That adds one by
 
 Clients that use the old dot-separated header cannot read the new slash-separated data format. To tell them a newer version exists, EbonAPI relays its version list in the old format: `EA1:EbonAPI:V:<number>.1/1:~~,<versions>`, with the body not coded. The mark `~~,` identifies a relay sent by this version. A relay from an older client carries the mark `~,`; EbonAPI takes it as a relay and passes it on, without reading the versions it contains.
 
-A relay is scheduled when EbonAPI joins the channel, when it receives a version list in the old format and when it hears the announcement of a player on version 3.2.5 or older. A relay heard from another player cancels it. It leaves at most once every 10 minutes, as one old-format line, or as several old-format parts when the line is longer than 255 bytes. Old-format lines are never delivered to `OnChannel` listeners and never counted as rejections.
+A relay is scheduled when EbonAPI joins the channel, when it receives a version list in the old format and when it hears the announcement of a player on version 3.4.0 or older. A relay heard from another player cancels it. It leaves at most once every 10 minutes, as one old-format line, or as several old-format parts when the line is longer than 255 bytes. Old-format lines are never delivered to `OnChannel` listeners and never counted as rejections.
 
 ## API
 

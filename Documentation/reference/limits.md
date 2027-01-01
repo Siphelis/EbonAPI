@@ -44,7 +44,7 @@ Every size, count and delay a developer may run into, in one place. Sizes are in
 | Option fields that can be a method name | `get`, `set`, `func`, `disabled`, `hidden`, `values` |
 | Option `range` step | `step`, else 0.01 for a percent, else 1 when the range spans 10 or more, else 0.01. The value is kept between `min` and `max` |
 | Option `input` with `multiline = true` | the number of lines comes from the skin (`widgets.input.lines`, 2 to 30) |
-| Tabs in the column | the root of an options table and one level of groups |
+| Tabs of an addon | the root of an options table; one level of groups under it when the skin keeps its tabs in a column |
 | Control width unit | the skin's `page.unit`, 170 pixels in Azeroth, from 60 to 600 |
 | Pages remembered for back and forward | 50 |
 | Tabs open at once in the page strip | the skin's `page.strip.tabs`, 1 to 12, 1 in Azeroth. With 1, no tab is remembered. When there are more, the oldest other tab closes |

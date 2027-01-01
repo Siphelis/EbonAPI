@@ -6,7 +6,7 @@ The Toolbelt is the set of tools ProjectEbonhold gives your character: the **Ven
 
 ## Getting started
 
-1. Turn Toolbelt on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn Toolbelt on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Open the Peddler or the Scavenger's Eye the usual way, from ProjectEbonhold's toolbelt. The game's own panel closes at once and the Toolbelt window opens in its place.
 3. Or type `/ebtrousse marchand` or `/ebtrousse oeil` (see below).
 
@@ -74,6 +74,7 @@ All of these are on `EbonAPI.Toolbelt`.
 | `Toolbelt.ItemClass(item)` | The class number of an item, from its id or link, whether you carry it or not: the same number as `classID` in `BagItems`. A class the auction house does not list counts as 15 (Miscellaneous). `nil` while the game has not loaded the item yet. |
 | `Toolbelt.Family(itemID, classID)` | The family an item belongs to: 2 Weapons, 4 Armor, 0 Consumables, 7 Trade Goods, 3 Gems, 9 Recipes, 100 Echo Tomes, 12 Quest Items, and 15 Miscellaneous for everything else. `classID` is optional: pass the one `ItemClass` already gave you to save a lookup. |
 | `Toolbelt.Families()` | The family numbers in display order: `{ 2, 4, 0, 7, 3, 9, 100, 12, 15 }`. |
+| `Toolbelt.FamilyIcon(family)` | The icon of a family, or `nil` for any other number. |
 | `Toolbelt.ClassName(classID)` | The name of a class or family in the player's language, such as "Weapons" or "Quest Items". |
 | `Toolbelt.GetAutomation()` | `{ sell = true/false, repair = true/false }`, the two automations, or `nil`. |
 | `Toolbelt.SellAtMerchant(itemIDs)` | Sells a list of item ids at a merchant. It opens the merchant for you if none is open. Copies for which `IsKept` is `true` stay in the bags. Returns `true` if it started, `false` if the list was empty or had no valid id. |

@@ -129,7 +129,7 @@ The question is sent at most once every 120 seconds, and a player answers the sa
 | Reply to an older version | 2 to 16 seconds later, at most once every 30 seconds |
 
 !!! tip "🎮 Try it"
-    **Esc → EbonAPI → Connected addons** shows each declared addon with its version, and the newer version on your card when one was seen.
+    **Esc → EbonAPI → Addons** shows each declared addon with its version, and the newer version on your card when one was seen.
 
 ## See also
 

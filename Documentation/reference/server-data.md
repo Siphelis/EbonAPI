@@ -46,10 +46,35 @@ An item link is split with `strsplit(":", link)`. The eighth field is the `encha
 - **Argument.** None.
 - **Return.** The `families` table of the database, keyed by `familyId`, or `nil` when there is no database. The table is the database's own table: read it, do not write in it.
 
+### Categories()
+
+- **Argument.** None.
+- **Return.** The list of the 5 categories, in the order of their numbers: `{ key, icon, color }`, where `color` is `{ r, g, b }`. The keys are `"offensive"`, `"defensive"`, `"resource"`, `"utility"` and `"mobility"`. The table is shared: read it, do not write in it.
+
+### CategoryName(index)
+
+- **Argument.** `index`, a category number from 1 to 5.
+- **Return.** The name of the category in the player's language, or `nil` for any other number.
+
+### Category(enchantId)
+
+- **Argument.** `enchantId`, a number.
+- **Return.** The category number of the affix, or `nil` for an unknown enchant.
+
 ### GetBySpell(spellId)
 
 - **Argument.** `spellId`, a number.
 - **Return.** `{ familyId, rank, family, entry }`, or `nil` when the spell is unknown or the database is missing. `entry` is `nil` when the family has no entry for that rank.
+
+### Rank(enchantId)
+
+- **Argument.** `enchantId`, a number.
+- **Return.** The rank of the affix, from `1`, or `nil` for an unknown enchant.
+
+### TopRank()
+
+- **Argument.** None.
+- **Return.** The highest rank an affix has, or `0` when the database is missing. It walks the families at each call.
 
 ### GetByEnchant(enchantId)
 

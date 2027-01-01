@@ -8,18 +8,19 @@ In particular, it provides services to communicate with the server, exchange dat
 
 Addons can use only the services they need. They keep their own features and data, and can hand all or part of their interface to the [EbonAPI](https://github.com/Siphelis/EbonAPI) window.
 
-[EbonAPI](https://github.com/Siphelis/EbonAPI) comes with eight modules. Each one is an addon of its own: you turn on the ones you want, and the others are never loaded.
+[EbonAPI](https://github.com/Siphelis/EbonAPI) comes with nine modules. Each one is an addon of its own: you turn on the ones you want, and the others are never loaded.
 
-| Module                                                                   | What it does                                                                                      |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| [AutoCallboard](https://github.com/Siphelis/autocallboard)               | Takes the contracts you want on the Hero's Call Board, takes you to them and records your routes. |
-| [EbonBuilds](https://github.com/Siphelis/EbonBuilds)                     | Rates the Echoes for your builds, picks them for you, and shares your builds with other players.  |
-| [SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)       | Saves your Skill Tree configurations and restores one in a click.                                 |
-| [ActionBars](https://siphelis.github.io/EbonAPI/modules/actionbars/)     | Up to ten extra action bars of twelve buttons, placed where you want and bound to your own keys.  |
-| [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Shows the talent trees and glyphs other players use, right in the talent window.                  |
-| [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | One window for all your bags and one for each of your banks, with search and filters.             |
-| [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Opens the merchants with several menus in a single window: each menu becomes a tab.               |
-| [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Windows for the Vendor and the Scavenger's Eye of the Toolbelt.                                   |
+| Module                                                                   | What it does                                                                                                                    |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| [AutoCallboard](https://github.com/Siphelis/autocallboard)               | Takes the contracts you want on the Hero's Call Board, takes you to them and records your routes.                               |
+| [EbonBuilds](https://github.com/Siphelis/EbonBuilds)                     | Rates the Echoes for your builds, picks them for you, and shares your builds with other players.                                |
+| [SkillTreeAutoLoad](https://github.com/Siphelis/SkillTreeAutoLoad)       | Saves your Skill Tree configurations and restores one in a click.                                                               |
+| [ActionBars](https://siphelis.github.io/EbonAPI/modules/actionbars/)     | Up to ten extra action bars of twelve buttons, placed where you want and bound to your own keys.                                |
+| [EbonRoad](https://siphelis.github.io/EbonAPI/modules/ebonroad/)         | On the ground, AutoCallboard's arrow takes the fastest way to your target: roads, bridges, lifts, or a swim when it saves time. |
+| [EbonSpecs](https://siphelis.github.io/EbonAPI/modules/ebonspecs/)       | Shows the talent trees and glyphs other players use, right in the talent window.                                                |
+| [EbonVault](https://siphelis.github.io/EbonAPI/modules/ebonvault/)       | One window for all your bags and one for each of your banks, with search and filters.                                           |
+| [MerchantTabs](https://siphelis.github.io/EbonAPI/modules/merchanttabs/) | Opens the merchants with several menus in a single window: each menu becomes a tab.                                             |
+| [Toolbelt](https://siphelis.github.io/EbonAPI/modules/toolbelt/)         | Windows for the Vendor and the Scavenger's Eye of the Toolbelt.                                                                 |
 
 [English](README.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Español](README.es.md)
 
@@ -131,7 +132,7 @@ The **Problems** page lists what [EbonAPI](https://github.com/Siphelis/EbonAPI) 
 2. Unzip **all** the folders of the archive into:
    `Interface/AddOns/`
 3. From the World of Warcraft AddOns selection screen, make sure **[EbonAPI](https://github.com/Siphelis/EbonAPI)** is enabled.
-4. In the game, open the [EbonAPI](https://github.com/Siphelis/EbonAPI) window (**Esc → EbonAPI**), page **Modules**. Tick **Enabled** on the modules you want, then click **Reload the interface**.
+4. In the game, open the [EbonAPI](https://github.com/Siphelis/EbonAPI) window (**Esc → EbonAPI**), tab **Addons**. Tick **Enabled** on the modules you want, then click **Reload the interface**.
 
 The `EbonAPI` folder is the addon itself. The `EbonAPI-*` folders are its modules.
 
@@ -145,17 +146,18 @@ Compatible addons detect [EbonAPI](https://github.com/Siphelis/EbonAPI) and can 
 
 Open it from the game menu (**Esc → EbonAPI**), or from the interface options, in the AddOns tab.
 
-| Page                 | Contents                                                                                                                                                                                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **General**          | The [EbonAPI](https://github.com/Siphelis/EbonAPI) minimap button, the display options of the ProjectEbonhold journal, and the running speed and frames per second in the [AutoCallboard](https://github.com/Siphelis/autocallboard) window. |
-| **Appearance**       | The skin and its animations, colors, scale, opacity, shadow under windows, corners, tabs on the left or on the right, window lock.                                                                                                           |
-| **Connected addons** | The addons using [EbonAPI](https://github.com/Siphelis/EbonAPI) and their versions.                                                                                                                                                          |
-| **Modules**          | The modules that come with [EbonAPI](https://github.com/Siphelis/EbonAPI), with a box to turn each one on or off.                                                                                                                            |
-| **Performance**      | The CPU time and the memory used by the interface and its addons.                                                                                                                                                                            |
-| **Send queue**       | The messages waiting to be sent, and those already sent.                                                                                                                                                                                     |
-| **Problems**         | What [EbonAPI](https://github.com/Siphelis/EbonAPI) and its addons refused or could not do.                                                                                                                                                  |
+The addons are tabs at the bottom of the window. **Performance**, **Send queue** and **Problems** are round buttons at the side.
 
-Addons that hand their settings to [EbonAPI](https://github.com/Siphelis/EbonAPI) have their own tab, under **Addons**. The search box at the top finds a setting in every tab.
+| Tab or button   | Contents                                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Addons**      | The addons using [EbonAPI](https://github.com/Siphelis/EbonAPI) and their versions. The modules that come with [EbonAPI](https://github.com/Siphelis/EbonAPI) also have a box to turn them on or off.                                                                                                                                                                |
+| **EbonAPI**     | The [EbonAPI](https://github.com/Siphelis/EbonAPI) minimap button, the display options of the ProjectEbonhold journal, the running speed and frames per second in the [AutoCallboard](https://github.com/Siphelis/autocallboard) window, the skin and its animations, colors, scale, opacity, shadow under windows, corners, side of the round buttons, window lock. |
+| The other tabs  | The settings that each addon hands to [EbonAPI](https://github.com/Siphelis/EbonAPI).                                                                                                                                                                                                                                                                                |
+| **Performance** | The CPU time and the memory used by the interface and its addons.                                                                                                                                                                                                                                                                                                    |
+| **Send queue**  | The messages waiting to be sent, and those already sent.                                                                                                                                                                                                                                                                                                             |
+| **Problems**    | What [EbonAPI](https://github.com/Siphelis/EbonAPI) and its addons refused or could not do.                                                                                                                                                                                                                                                                          |
+
+Four icons at the top right show the settings of a page as a list, a mosaic, a deck of cards or cards to turn over. Each page keeps its choice. The search box finds a setting in every tab.
 
 To report a problem, please include a screenshot of the **Problems** page.
 

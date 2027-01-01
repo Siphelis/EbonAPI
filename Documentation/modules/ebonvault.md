@@ -6,7 +6,7 @@ EbonVault replaces the windows of your bags and of your banks: one window for al
 
 ## Getting started
 
-1. Turn EbonVault on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn EbonVault on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Open your bags with your usual key: the EbonVault window opens in place of the game's bags.
 3. Talk to a banker: the bank opens beside your bags.
 4. Drag the bottom right corner of a window to give it the number of columns or rows you want.
@@ -83,12 +83,15 @@ Click a red bag slot of the bag column to buy it, then confirm.
 | To | Do this |
 | --- | --- |
 | Put an item in | right-click it in your bags, or drop it on a slot |
-| Take an item out | right-click it |
-| Move an item | click it, then click another slot; or drag it |
+| Take an item out | right-click it; or click it, then click an empty slot of your bags |
+| Move an item | click it, then click another slot; or drag it. The pointer shows the item you hold |
+| Put back the item you hold | click it again, or click outside the windows |
 | Link an item in the chat | Shift + click it |
 | Buy a bag slot | click the red slot at the end of the bag column, then confirm. Its tooltip shows the price |
 | Place a bag | drop it on an empty bag slot, or Shift + right-click it in your bags |
 | Take a bag back | right-click it in the bag column. It must be empty |
+
+When the **Bank** window is open too, a right-click in your bags sends the item to the bank that already holds it and has room for the whole stack. If both do, or neither does, the item goes to the Extended Bank or the Warband Bank. To choose the bank yourself, drop the item on one of its slots.
 
 While a search or a filter is on, the foot of the window also shows the number of results.
 
@@ -118,16 +121,16 @@ Their tooltips show the gold you will receive, or the cost of the repair.
 
 ## Settings
 
-In the EbonAPI window, tab **EbonVault** under **Addons**. They are shared by all your characters.
+In the EbonAPI window, tab **EbonVault**. They are shared by all your characters.
 
-| Tab | Settings |
+| Box | Settings |
 | --- | --- |
 | General | **Bags**, **Bank**, **Guild bank**: the windows EbonVault replaces (all on by default). **Lock window positions**. **Let hidden Blizzard bags through**: the game's own bags open when the matching EbonVault window is off |
 | Automatic opening | opens the bags with the **Bank**, a **Vendor**, the **Mailbox** and the **Guild bank** (on by default), the **Auction house**, a **Trade**, a **Tradeskill** and the **Character sheet** (off by default). Bags opened this way close with the window that opened them |
-| Window | one section for each window, see below |
+| **Bags**, **Bank**, **Extended Bank**, **Warband Bank**, **Guild bank** | one box for each window, see below |
 | Colors | **Color item borders by quality**, **Highlight quest items**, **Border opacity**, **Show the empty slot texture**, **Color specialized bags** and its four colors (ammo, profession, soul shard, keyring) |
 
-The sections of the **Window** tab:
+The boxes of the windows:
 
 | Setting | Values | What it does |
 | --- | --- | --- |

@@ -149,7 +149,7 @@ These functions call ProjectEbonhold's own services. Each returns `true` when th
 | --- | --- | --- |
 | `Ebonhold.SelectPerk(spellId)` | chooses one of the echoes offered now | `PE.PERK_BAD_ID` (not a positive number), `PE.PERK_BUSY` (the previous choice is not answered yet), `PE.PERK_NO_OFFER` (nothing is offered), `PE.PERK_NOT_OFFERED` (that echo is not among the offered ones), `PE.PERK_REFUSED` (refused without a reason), `PE.CALL_FAILED` |
 | `Ebonhold.UseCheckpoint(checkpointId)` | uses a checkpoint | `PE.CHECKPOINT_INVALID` (not a positive number), `PE.MISSING`, `PE.CALL_FAILED` |
-| `Ebonhold.ConfirmSpend(spellId, orbs)` | confirms spending `orbs` orbs on an echo | `PE.SPEND_INVALID` (`spellId` not a positive number, or `orbs` not a whole number of 1 or more), `PE.MISSING`, `PE.CALL_FAILED` |
+| `Ebonhold.ConfirmSpend(spellId, orbs, stay)` | confirms spending `orbs` orbs on an echo. ProjectEbonhold then closes the echoes window; with `stay` true, the window stays open | `PE.SPEND_INVALID` (`spellId` not a positive number, or `orbs` not a whole number of 1 or more), `PE.MISSING`, `PE.CALL_FAILED` |
 | `Ebonhold.ShowEchoes(shown)` | shows or hides the echo collections window (`shown` is true or false) | returns `false` alone when ProjectEbonhold or that function is absent |
 | `Ebonhold.OpenHardmode()` | opens the difficulty window of ProjectEbonhold, the one its skull icon opens; when it is already open, brings it in front | returns nothing when ProjectEbonhold or its skull icon is absent |
 | `Ebonhold.SetSpendBlocker(fn)` | `fn(spellId)` runs before each orb spend; when it returns true, the spend is dropped. One blocker at a time; a new one replaces the old | `PE.SPEND_INVALID` when `fn` is not a function |
@@ -185,7 +185,7 @@ api:HookEbonhold("PerkUI", "Show", function(original, ...)
 end)
 ```
 
-`api:HookEbonhold(path, key, wrapper)` replaces `target[key]` with a function that calls your wrapper, giving it the original function first, and returns whatever your wrapper returns. It returns `true` when the hook is in place. Otherwise it returns `false` and a `PE.HOOK_FAILED` problem object, whose `reason` fact is `"the function to hook does not exist"` when the target is missing or `target[key]` is not a function, `"no wrapper function was given"` when `wrapper` is not a function (nothing is replaced), and `"already hooked"` when this same wrapper is already registered on that function. The first two failures are also kept in the diagnostics until a later hook of the same function succeeds. EbonAPI checks the hooks at each loading screen: a hook ProjectEbonhold replaced since is reported as `PE.HOOK_REPLACED`.
+`api:HookEbonhold(path, key, wrapper)` replaces `target[key]` with a function that calls your wrapper, giving it the original function first, and returns whatever your wrapper returns. It returns `true` when the hook is in place. Otherwise it returns `false` and a `PE.HOOK_FAILED` problem object, whose `reason` fact is `"the function to hook does not exist"` when the target is missing or `target[key]` is not a function, `"no wrapper function was given"` when `wrapper` is not a function (nothing is replaced), and `"already hooked"` when this same wrapper is already registered on that function. The first two failures are also kept in the diagnostics until a later hook of the same function succeeds. EbonAPI checks the hooks at each loading screen. When another function has taken the place of the hook, EbonAPI watches the next calls: an addon that still calls the hook changes nothing, and a call that no longer reaches it is reported as `PE.HOOK_REPLACED`. Adding or removing a wrapper never removes what another addon placed on the same function.
 
 The wrapper belongs to your addon: `api:OffAll()` makes it transparent. It stays in the chain but only passes the call on to `original`, so the other addons' hooks keep working. `Ebonhold.Hook(path, key, wrapper)` does the same without an owner; nothing ever removes such a hook.
 
@@ -242,7 +242,7 @@ This uses ProjectEbonhold's own sender and its own opcode names. It returns `tru
 | `Ebonhold.ShowQuestTargets(colors)` | a list of colors, each a number `0xRRGGBB`: the first is for the first objective, and they start again after the last | nothing. Shows the targets of the player's quests on the maps of the dungeons and raids. Call it again to change the colors. The quest objectives filter of the map still applies | never |
 | `Ebonhold.SelectPerk(spellId)` | echo spell ID | `true`, or `false` and a problem object (see [Acting through ProjectEbonhold](#acting-through-projectebonhold)) | never |
 | `Ebonhold.UseCheckpoint(checkpointId)` | checkpoint ID | the same | never |
-| `Ebonhold.ConfirmSpend(spellId, orbs)` | echo spell ID, whole number of orbs | the same | never |
+| `Ebonhold.ConfirmSpend(spellId, orbs, stay)` | echo spell ID, whole number of orbs, true to keep the echoes window open (optional) | the same | never |
 | `Ebonhold.ShowEchoes(shown)` | true or false | `true`, or `false` | never |
 | `Ebonhold.OpenHardmode()` | none | `true`, or `false` when the window fails to open; nothing when it was already open | never |
 | `Ebonhold.SetSpendBlocker(fn)`, `Ebonhold.OnSpendRequest(fn)` | `fn(spellId)` | `true`, or `false` and a problem object | never |

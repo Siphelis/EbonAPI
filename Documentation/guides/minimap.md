@@ -79,13 +79,13 @@ When your addon has problems in progress, the button shows their number instead 
 | `"GROUP"` | goes into EbonAPI's button |
 | `"HIDDEN"` | does not show |
 
-`display` is only where the button starts. The player can choose another place on your card under **Connected addons**, and the player's choice wins. Choosing your `display` again there hands the decision back to your code.
+`display` is only where the button starts. The player can choose another place on your card, on the **Addons** page, and the player's choice wins. Choosing your `display` again there hands the decision back to your code.
 
-**EbonAPI's button** shows as soon as one addon is grouped, or always when the player ticks **Always show the EbonAPI button** on the **General** page. A left-click opens the pop-up of the grouped buttons, a right-click opens the EbonAPI window. With no grouped button, a click opens the window. Clicking a grouped button closes the pop-up. The pop-up sorts the buttons by addon name, four to a row in the default skin. When EbonAPI or a grouped addon has news, EbonAPI's button shows the dot.
+**EbonAPI's button** shows as soon as one addon is grouped, or always when the player ticks **Always show the EbonAPI button** on the tab **EbonAPI**. A left-click opens the pop-up of the grouped buttons, a right-click opens the EbonAPI window. With no grouped button, a click opens the window. Clicking a grouped button closes the pop-up. The pop-up sorts the buttons by addon name, four to a row in the default skin. When EbonAPI or a grouped addon has news, EbonAPI's button shows the dot.
 
-**Position.** The player drags a button around the minimap with the left mouse button, square minimaps included. The position is saved for the account. A button inside the pop-up cannot be dragged. The player can lock one button, or all of them with **Lock positions** under **Appearance → Layout**, and put one back at its first place.
+**Position.** The player drags a button around the minimap with the left mouse button, square minimaps included. The position is saved for the account. A button inside the pop-up cannot be dragged. The player can lock one button, or all of them with **Lock positions** on the tab **EbonAPI**, box **Layout**, and put one back at its first place.
 
-**On your card.** Under **Esc → EbonAPI → Connected addons**, your card has three controls: **Minimap button** (**On the minimap**, **In the EbonAPI button** or **Hidden**), **Lock its position** and **Reset its position**. The last two work while the button is on the minimap. EbonAPI's own button has its controls on the **General** page, under **Minimap button**: **Always show the EbonAPI button**, **Lock its position** and **Reset its position**.
+**On your card.** Under **Esc → EbonAPI → Addons**, your card has three controls: **Minimap button** (**On the minimap**, **In the EbonAPI button** or **Hidden**), **Lock its position** and **Reset its position**. The last two work while the button is on the minimap. EbonAPI's own button has its controls on the tab **EbonAPI**, box **Minimap button**: **Always show the EbonAPI button**, **Lock its position** and **Reset its position**.
 
 **LibDataBroker.** When a LibDataBroker display is installed, such as a data bar, your addon appears there too, under its name, with the same icon, click and tooltip. EbonAPI appears there as well under the name `EbonAPI`, and a click opens its window.
 
@@ -122,7 +122,7 @@ All are listed in [Errors](../reference/errors.md#minimap-button). An error insi
 | Size of a button | the skin's, 31 pixels in the default skin |
 
 !!! tip "🎮 Try it"
-    On your card under **Esc → EbonAPI → Connected addons**, set **Minimap button** to **In the EbonAPI button**: your button leaves the minimap and appears in the pop-up of EbonAPI's button.
+    On your card under **Esc → EbonAPI → Addons**, set **Minimap button** to **In the EbonAPI button**: your button leaves the minimap and appears in the pop-up of EbonAPI's button.
 
 ## See also
 

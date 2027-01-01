@@ -4,11 +4,14 @@ EbonAPI is licensed under the **PolyForm Strict License 1.0.0**, reproduced in f
 below. In short: EbonAPI is free to use for any noncommercial purpose, but it may not be
 sold, modified, or redistributed.
 
-One file is not under this license: `EbonAPI/Server/Data/QuestTargets.lua` is derived in
-part from the world database of [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk)
-and is under the **GNU General Public License, version 2**. You may modify and
-redistribute that file under its terms, reproduced in
-`EbonAPI/Server/Data/QuestTargets-LICENSE.txt`.
+Five files are not under this license. They are derived in part from the world database of
+[AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) and are under the **GNU
+General Public License, version 2**. You may modify and redistribute them under its terms:
+
+- `EbonAPI/Server/Data/QuestTargets.lua`, terms reproduced in
+  `EbonAPI/Server/Data/QuestTargets-LICENSE.txt`;
+- `0.lua`, `1.lua`, `530.lua` and `571.lua` in `EbonAPI-EbonRoad/Maps`, terms reproduced in
+  `EbonAPI-EbonRoad/Maps/LICENSE.txt`.
 
 ---
 

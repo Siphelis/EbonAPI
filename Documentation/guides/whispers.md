@@ -122,7 +122,7 @@ The line stays in chat when it answers a chat whisper, such as the player's `/w`
 | `EbonAPI.Whisper.stream: body of <length> bytes for MyAddonW:ROUTE, the limit is <limit> bytes` | the body needs more than 400 parts |
 
 !!! tip "🎮 Try it"
-    The **Send queue** page opens the send queue window. When a message is refused because the queue is full or a send fails, turn on **Problems → Show network errors** to see the alert on screen; it is always recorded on the **Problems** page.
+    The **Send queue** medal opens the send queue. When a message is refused because the queue is full or a send fails, turn on **Problems → Show network errors** to see the alert on screen; it is always recorded on the **Problems** page.
 
 ## See also
 

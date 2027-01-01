@@ -11,6 +11,7 @@ A module is an addon in a folder `EbonAPI-<Name>` whose `.toc` has `## X-EbonAPI
 | `EbonAPI-ActionBars` | `ActionBars` | up to ten action bars of twelve buttons, placed where you want and bound to your own keys |
 | `EbonAPI-AutoCallboard` | `AutoCallboard` | takes and claims the contracts the player wants on the Hero's Call Board; saves and switches between several selections |
 | `EbonAPI-EbonBuilds` | `EbonBuilds` | the builds window |
+| `EbonAPI-EbonRoad` | `ACB-EbonRoad` | the fastest way to the target of AutoCallboard's arrow on the ground, and its drawing; needs AutoCallboard |
 | `EbonAPI-EbonSpecs` | `EbonSpecs` | the talent trees and the glyphs of other players in the talent window, and links of the website's talent calculator |
 | `EbonAPI-EbonVault` | `EbonVault` | the windows of the bags, the bank, the Extended Bank, the Warband Bank and the guild bank |
 | `EbonAPI-MerchantTabs` | `MerchantTabs` | the merchants with several menus, in one window with tabs |
@@ -19,7 +20,7 @@ A module is an addon in a folder `EbonAPI-<Name>` whose `.toc` has `## X-EbonAPI
 
 The name is what the module gives to `EbonAPI:NewAddon`. When the `.toc` has no `X-EbonAPI-Name`, the folder name is used. The skin addons (`EbonAPI-Skin-*`) are not modules.
 
-Whether a module is on or off is the game's state: the one of the addon list. EbonAPI keeps no switch of its own. Turn a module on or off there, on the **Modules** page of the EbonAPI window, or with the calls below; the change applies at the next reload.
+Whether a module is on or off is the game's state: the one of the addon list. EbonAPI keeps no switch of its own. Turn a module on or off there, on the **Addons** page of the EbonAPI window, or with the calls below; the change applies at the next reload.
 
 | Call | Returns |
 | --- | --- |
@@ -49,7 +50,7 @@ Also returned by `api:State()`. Guide: [Server](../guides/server.md).
 | `State.CallboardEnabled()` | `nil` before the first board message, `false` once the server turned the board off, `true` while it sends one, recognized or not |
 | `State.CallboardProblem()` | what EbonAPI did not recognize in the last board the server sent, in English, such as `contract 3: field 17 is not a title`; `nil` when it was read. See [Server: the form EbonAPI reads](../guides/server.md#the-form-ebonapi-reads) |
 | `State.CallboardResets(now)` | `daily, weekly`, the seconds left before each reset counted from the board's reception, never below `0`; `now` defaults to `GetTime()`; `nil` without a board |
-| `State.CallboardCategories()` | the categories of the board in the order of ProjectEbonhold's tabs, a new list of `{ id, name, icon }` at each call: read from ProjectEbonhold's `Callboard.CATEGORIES` when it has the board and that list holds a category, else EbonAPI's copy of that list, Open World (`3`), Dungeons (`1`), Raids (`2`), Profession (`4`), Other (`6`), Torment (`7`). See [Server: Call Board](../guides/server.md#call-board) |
+| `State.CallboardCategories()` | the categories of the board in the order of ProjectEbonhold's tabs, a new list of `{ id, name, icon, hideEmpty }` at each call: read from ProjectEbonhold's `Callboard.CATEGORIES` when it has the board and that list holds a category, else EbonAPI's copy of that list, Open World (`3`), Dungeons (`1`), Raids (`2`), Profession (`4`), Other (`6`), Torment (`7`), then the categories of an event, Frostveil (`8`) and Special Event (`9`). `hideEmpty` is `true` when ProjectEbonhold shows the tab only while it holds a contract. See [Server: Call Board](../guides/server.md#call-board) |
 | `State.CallboardZone(contract)` | the zone a contract's objectives end with, `"... in <zone>."`, read as ProjectEbonhold reads it; `contract` is a contract of the board or its objectives text; `nil` when they name no zone |
 | `State.parseCallboard(body, now)` | the board a body of opcode 1240 holds, in the form of the current server (28 fields per contract), `receivedAt = now` or `0`; `nil` for an empty body or a value that is not a text; `nil, problem` for a board EbonAPI does not recognize. Changes no state |
 | `State.parseCallboardResult(body)` | the result a body of opcode 1241 holds, or `nil` when it is not an answer EbonAPI recognizes: `OK` or `FAIL`, then `accept` or `claim`, then the fields of the current server. Changes no state |
@@ -61,7 +62,8 @@ Also returned by `api:State()`. Guide: [Server](../guides/server.md).
 | `State.GetOrbs()` | a copy of the orb charges (SS 1220), or `nil` |
 | `State.GetCatalog()` | a copy of the echo catalogue (SS 530), or `nil` |
 | `State.GetPendingPick()` | the spell id of the echo you asked to pick and the server has not answered yet, or `nil`. See [Echo state](../guides/echo-state.md) |
-| `State.GetActiveWishlist()` | `{ slot, name, echoes }` when the active build is a wishlist, each echo `{ spellId, stacks, avoid }` (`avoid` is `true` for a locked entry); `nil` otherwise |
+| `State.GetActiveWishlist()` | the wishlist highlighted in the game (`design` of the build list): `{ slot, name, echoes }`, each echo `{ spellId, stacks, avoid }` (`avoid` is `true` for a refused echo); `nil` when none is highlighted |
+| `State.GetWishlists()` | every wishlist of the character, by slot, each as in `State.GetActiveWishlist()`; an empty list when there is none or no build list was received |
 | `State.GetAutoAcceptLoadoutEchoes()` | `true` or `false` as ProjectEbonhold's option says, `nil` without the option service |
 | `State.HasServer()` | `true` once ProjectEbonhold is present or a message was received |
 | `State.snapshot(name)` | a deep copy of `"run"`, `"ash"`, `"pools"`, `"builds"` or `"loadout"`; `nil` when that state is empty and for any other name (the Call Board is not in it: use `State.GetCallboard()`) |

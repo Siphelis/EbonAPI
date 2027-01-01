@@ -76,7 +76,7 @@ button = api:MinimapButton({
 
 ## What happens
 
-1. `NewAddon` gives the addon its icon: the minimap button, the notification and the card under **Connected addons** show it.
+1. `NewAddon` gives the addon its icon: the minimap button, the notification and the card on the **Addons** page show it.
 2. `api:Window("main", ...)` creates the window, hidden until opened. Its title comes from the translations and follows the language.
 3. The list reads its items from a function, called again at each `list:Refresh()`. Each item carries its own menu: a right-click on a note offers **Delete**.
 4. **Add a note** opens a prompt. On **OK**, the note is saved for the account, the list and the button are refreshed, and a notification appears at the top of the screen.

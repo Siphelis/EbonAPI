@@ -6,7 +6,7 @@ EbonSpecs adds the choices of other players to the talent window: the talent tre
 
 ## Getting started
 
-1. Turn EbonSpecs on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn EbonSpecs on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Open your talents.
 3. Click **Player trees** at the bottom of the window. On the glyph side, the same button reads **Player glyphs**.
 

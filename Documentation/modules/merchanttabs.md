@@ -6,7 +6,7 @@ Some merchants ask you to go through one or two menus before they show what they
 
 ## Getting started
 
-1. Turn MerchantTabs on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn MerchantTabs on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Talk to a merchant with several menus, such as the ones that sell equipment sets.
 3. Click the icons on the left to change menu, and the tabs at the top to change submenu.
 

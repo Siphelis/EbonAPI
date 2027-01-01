@@ -6,7 +6,7 @@ ActionBars gives you up to ten extra action bars of twelve buttons each. You pla
 
 ## Getting started
 
-1. Turn ActionBars on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn ActionBars on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Open the Edit Mode of ProjectEbonhold. A section named **Action bars** appears in its panel, with an **Add bar** button.
 3. Click **Add bar**. A new bar shows up. Drag it where you want.
 4. Drag a spell, an item, a macro or a companion from your bags, spellbook or macro window onto a button of the bar.

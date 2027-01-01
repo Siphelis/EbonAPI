@@ -10,7 +10,7 @@ AutoCallboard reads the board through EbonAPI, which reads the form of the curre
 
 ## Getting started
 
-1. Turn AutoCallboard on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn AutoCallboard on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Open the Hero's Call Board: talk to a board, use the **Callboard** button or `/callboard`, or use the Toolbelt's Call Board. The **Callboard** button opens the same window from anywhere, to look at it.
 3. Choose a region on the map, then click the contracts you want, or tick **Whole region**.
 4. Click **Start**, at the bottom right of the board's window or on AutoCallboard's bar.
@@ -20,7 +20,7 @@ AutoCallboard reads the board through EbonAPI, which reads the form of the curre
 
 ## The window
 
-AutoCallboard's window has two layouts, chosen on the page **Main bar** of its settings or in Edit Mode. Each one keeps its own buttons and their order.
+AutoCallboard's window has two layouts, chosen in the box **Main bar** of its settings or in Edit Mode. Each one keeps its own buttons and their order.
 
 - **Full**: the window with the contracts to take, the status, the destination and the travel button.
 - **Compact**: only buttons, in the look and size of the game's action bars, without a background. The bar fits the buttons you keep, down to a single one. Everything else is in the tooltips.
@@ -61,7 +61,7 @@ Until the new board arrives, nothing is taken from the old one. Without an answe
 After **Start**, AutoCallboard takes the wanted contracts that the board offers and that are not in your quest log yet:
 
 1. the contract of the instance you stand in, or of the instance you asked for, when **Auto Current Instance** is on;
-2. then the contracts you ticked, in the order of the board's tabs: Open World, Dungeons, Raids, Profession, Other, Torment. The order is ProjectEbonhold's own, read through EbonAPI: it follows the board when its tabs change;
+2. then the contracts you ticked, in the order of the board's tabs: Open World, Dungeons, Raids, Profession, Other, Torment, then the ones of an event. The order is ProjectEbonhold's own, read through EbonAPI: it follows the board when its tabs change;
 3. then, when **Auto Current Zone** is on and no collection is loaded, the Open World contracts of the zone you stand in, as they come up. The zone is recognised by its map number (`poiArea` of the contract + 1 = `GetCurrentMapAreaID()`), never by its name. Contracts that cost gold are left out. The status line names the zone.
 
 When only one contract is wanted, it is taken at once. When several are wanted, a contract that is done waits until the others are done too; the status line says so. The contracts of the current zone count as wanted for this rule.
@@ -97,7 +97,7 @@ A contract you abandon, from the quest log or with the board's own button, is no
 
 ### Claiming
 
-The option **Claim finished contracts automatically** (tab **General** of AutoCallboard's settings) is **off by default**. Turned on, it claims every finished contract at once as soon as the board opens, whether **Start** is on or not (with the Toolbelt's Call Board, with no window open), and claims again each time another contract gets finished while the board stays open, a repeatable one claimed earlier in the visit included. A claim the board refused is not sent again for the same contracts during the visit; it goes out again when another one is finished, or at the next visit. Turned off, use the board's own claim button. The rewards are paid at the board, and ProjectEbonhold lists them itself. When some of the claimed contracts were turned in above their level range, the status line says how many.
+The option **Claim finished contracts automatically** (AutoCallboard's settings, box **Call Board contracts**) is **off by default**. Turned on, it claims every finished contract at once as soon as the board opens, whether **Start** is on or not (with the Toolbelt's Call Board, with no window open), and claims again each time another contract gets finished while the board stays open, a repeatable one claimed earlier in the visit included. A claim the board refused is not sent again for the same contracts during the visit; it goes out again when another one is finished, or at the next visit. Turned off, use the board's own claim button. The rewards are paid at the board, and ProjectEbonhold lists them itself. When some of the claimed contracts were turned in above their level range, the status line says how many.
 
 ### Abandoning quests
 
@@ -127,7 +127,7 @@ Under the name of the collection, on the right of the board's window: what AutoC
 
 ### The medals
 
-In a column at the right of the board's window, outside its frame: the contracts in progress (a click opens their list), the ones to claim (a click claims them), your quest log and the difficulty (a click opens the difficulty window of ProjectEbonhold). Each one says the rest in its tooltip. The compact view has the same column, without the contracts to claim.
+In a column at the right of the board's window, outside its frame: the contracts in progress (a click opens their list), the ones to claim (a click claims them), your quest log (a click opens it, or closes it) and the difficulty (a click opens the difficulty window of ProjectEbonhold). Each one says the rest in its tooltip. The compact view has the same column, without the contracts to claim.
 
 ## In the board's window
 
@@ -139,6 +139,8 @@ The tabs under the window are the board's own, in its order: **Open World**, **D
 
 - **Starting zone**: the board's choice of a starting zone.
 - **Off the board**: the known contracts the board does not post now: another level, another day. The filters pick their kind. A contract chosen there is taken when the board posts it again. AutoCallboard only knows a contract once a board has posted it to one of your characters.
+
+The contracts of an event work like the others: you can tick them, loop them, put them in a collection and travel to their zone. The ones already seen stay under **Off the board**, with their own filter, so you can prepare them with a character the board does not post them to. The server does not give the exact place of the world bosses, so the arrow does not point at them.
 
 A step of your collection opens the tab of its contracts. The large view and the compact one stay on the same tab.
 
@@ -160,7 +162,13 @@ The tooltip of a contract gives its objective, rewards, state and place. Contrac
 
 ### The list and the filters
 
-**Map** and **List** switch between the two. The list is grouped by region, by dungeon and raid, and by profession. The box of a line chooses its contract, the box of a header its whole group; a click on a line opens the sheet of the contract.
+The icons at the end of the search bar change how the tab shows its contracts: **Map**, **List**, **Mosaic**, **Deck** or **Flip cards**. The compact view has the same icons at the top of its window, without the map. Each tab keeps its choice, and both views share it. The list is grouped by region, by dungeon and raid, and by profession. The box of a line chooses its contract, the box of a header its whole group; a click on a line opens the sheet of the contract.
+
+In the three other layouts, each region, dungeon, raid or profession is a card, with the same lines inside. The box of a card chooses all its contracts, and a click on its name opens the place on the map.
+
+- **Mosaic**: the cards side by side. Only one region is open at a time, yours at first. The **+** opens another one and closes the first; the **-** closes it. A search or a filter opens the first region it finds.
+- **Deck**: one card at a time. The mouse wheel, or a click on a card at the side, brings the next one.
+- **Flip cards**: small cards with the total of their rewards. A click turns one over, the cross turns it back.
 
 - **Search**: a monster, a place, a profession, a word of the contract.
 - **Goals**, in **Open World**: a single target, 3 to 6 monsters, 8 to 12 monsters. Several can be on.
@@ -185,7 +193,7 @@ When a contract asks for items one of your professions creates, you create them 
 
 ### The compact view
 
-ProjectEbonhold's compact view gets a seventh tab, **Off the board**, and a row of icons that shows only the professions you pick. Each tab has its own layout, chosen in the settings, page **Call Board**: **List**, **Mosaic**, **Deck** or **Flip cards**. Professions and **Off the board** start in **Mosaic**, the others in **List**.
+ProjectEbonhold's compact view gets a seventh tab, **Off the board**, and a row of icons that shows only the professions you pick. Each tab has [its own layout](#the-list-and-the-filters), the same one as in the large view. Professions and **Off the board** start in **Mosaic**, the others in **List**.
 
 **Callboard** on AutoCallboard's bar opens and closes the board's window, as `/callboard` does; nothing is summoned. Away from the board, without the Toolbelt's Call Board, the window only shows the board: contracts can be chosen, nothing is taken.
 
@@ -228,21 +236,24 @@ The arrow follows, in this order: the next step of a route being played back, th
 
 You choose a quest by clicking it: its line or its badge in the quest list of the map, its pin on the map, its title in the tracker on screen (in combat too), or its line in the game's old quest log. Only these clicks count: an addon that reads the quest log, such as the nameplates, never changes your choice. The choice is kept when the map closes, and ends when the quest leaves your log, when you click a portal on the map or when you point the arrow back at the portals. A quest the game gives no position for in this zone shows "No map point in this zone".
 
-On the ground and in flight, the arrow points at the nearest creature the quest still needs, within 600 yards of the point the server gives for it. On the ground, within 60 yards of one of them, it reads "You are there". It leads you again when you are more than 80 yards from all of them. A quest whose creatures are not known, or that asks for something else, keeps the point of the server.
+On the ground and in flight, the arrow points at the nearest creature the quest still needs, within 600 yards of the point the server gives for it. On the ground, within 60 yards of one of them, it reads "You are there" and the [way on the ground](ebonroad.md#the-way-on-the-ground) goes away. It starts again when you are more than 80 yards from all of them. A quest whose creatures are not known, or that asks for something else, keeps the point of the server.
+
+In flight, the arrow points straight at its target. On the ground too, unless you turn on the module [EbonRoad](ebonroad.md): the arrow then follows the fastest way, by the roads, the bridges and the lifts, and a stream of light shows that way on the ground.
 
 ### Targets on the map
 
 On the map of a dungeon or a raid, watercolor stains show where the creatures of your quests are: those to kill, those that drop an item to collect, and the bosses.
 
 - Each objective has its color, and its line has the same color in the quest panel of the map. With the list open, the map shows every quest of the place; with one quest open, only that quest.
+- In a dungeon or a raid, the bosses still alive on the server's instance panel have a stain too, all in the same color, even when no quest asks for them. They hide while a quest is open in the panel of the map.
 - Hover a stain to read its quest and its objective.
 - Opening a quest that has nothing on the floor shown takes you to the floor that has the most targets. The floor menu marks each floor with the colors of its objectives.
-- A stain shrinks as you or your group kill the creatures under it. The game never says which creatures are alive: AutoCallboard removes the place closest to where you met the one that died. If every place is gone and the objective is not finished, they all come back. They also come back when the instance is reset.
+- A stain shrinks as you or your group kill the creatures under it. The game never says which creatures are alive: AutoCallboard removes the place closest to where you met the one that died, among those within 50 yards of your way during the fight. If no place is left and the objective is not finished, the map shows no stain for it: you have killed every creature known there, so reset the instance. The stains come back when the instance is reset, or at your first fight in a new one.
 - The box **Show Quest Objectives** of the map hides the stains too.
 
-The places of the bosses are those of ProjectEbonhold's journal. The others start from a public table, and the server has moved some creatures. When you fight one more than 50 yards from its known places, EbonAPI keeps the place where you met it and shares it (see [Sharing](../guides/sharing.md)). A place reported by another player is used once two players have seen it.
+The places of the bosses are those of ProjectEbonhold's journal. The floor is the one where you fight the boss, even when the journal gives another one. In Blackrock Depths, Blackrock Spire, Dire Maul and Maraudon, the first floor of the map draws the whole dungeon: every stain shows there, and on the floor of its room. The others start from a public table, and the server has moved some creatures. When you fight a creature more than 50 yards from its known places, EbonAPI keeps the place where you met it and shares it (see [Sharing](../guides/sharing.md)). For a boss, EbonAPI keeps the place and the floor where you stand when it dies, if you fought it and are alive with the map closed: this place replaces the one of the journal, and a later kill replaces it in turn. A place reported by another player is used once two players have seen it.
 
-The four colors are in the settings, page **General**, box **Targets on the map**. From the fifth objective on, they start again from the first.
+The four colors are in the settings, box **Targets on the map**. From the fifth objective on, they start again from the first.
 
 The public table comes from [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (GPL v2).
 
@@ -254,9 +265,9 @@ The continent map shows one icon per zone, with the number of portals open there
 
 Click a portal on a zone map to point the arrow and travel at it: a blue ring marks it. Click it again to give the choice back to AutoCallboard. The choice also ends when the portal closes, when you finish it, when you click a quest, or when you use the button that switches the arrow between contracts and portals. This works even when the arrow follows the contracts; it needs the arrow to be on.
 
-While you are inside a portal, the arrow goes away. It comes back one second after you take the portal out, and then leads to the next one. It also comes back if you die, if you walk away from the portal once the fight is over, or 30 seconds after the end of the fight at the latest. The automatic teleport to the next portal waits for the same moment. When another player opens the portal in front of you, the arrow is back after five seconds.
+While you are inside a portal, the arrow and the way on the ground go away. They come back one second after you take the portal out, and then lead to the next one. They also come back if you die, if you walk away from the portal once the fight is over, or 30 seconds after the end of the fight at the latest. The automatic teleport to the next portal waits for the same moment. When another player opens the portal in front of you, the arrow is back after five seconds.
 
-The other continents only show the portals you have found: the server does not send their list. To go back to the server's own map, turn off **Show every open portal on the map** in the settings, page **General**.
+The other continents only show the portals you have found: the server does not send their list. To go back to the server's own map, turn off **Show every open portal on the map** in the settings, box **Travel and portals**.
 
 ## Routes
 
@@ -272,16 +283,19 @@ A checkpoint the server merged into another is followed under its new id. A chec
 
 ## Settings
 
-In the EbonAPI window, tab **AutoCallboard** under **Addons**, or a right-click on AutoCallboard's minimap button.
+In the EbonAPI window, tab **AutoCallboard**, or a right-click on AutoCallboard's minimap button.
 
-| Tab | Settings |
+| Box | Settings |
 | --- | --- |
-| General | Box **Call Board contracts**: **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests), **Auto Current Zone** and **Auto Current Instance** (off by default, also in the bar's menu and in the board's **Fill automatically**). Box **Travel and portals**: **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**, **Show every open portal on the map** (on by default). Box **Echo bar**: **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off). Box **Minimap**: **Minimap Button**, **Tuck the window into the minimap**. Box **Targets on the map**: the four colors of the [targets](#targets-on-the-map), and **Defaults** |
-| Appearance | the route arrow: **Arrow size**, **Arrow text size**, and a gallery of the arrow's styles (hover a style to preview it); **Defaults** puts them back |
-| Main bar | Box **Window**: **Layout** (**Full** or **Compact**). Box **Compact bar**: **Size**, **Spacing** and **Columns** (greyed out in **Full**). Box **Buttons**: a preview of the bar; click an element to show or hide it, drag an icon to move it (the last button shown stays); hidden elements are greyed out. The running speed and the frames per second are shown or hidden on EbonAPI's **General** page |
-| Call Board | the layout of each tab of the compact view: pick a tab on the left, then one of the four cards, which show your current contracts |
+| **Call Board contracts** | **Claim finished contracts automatically** (off by default), **Eternals assistance** (a switch for the Eternals assistance button, which converts your crystals for the Eternals quests), **Auto Current Zone** and **Auto Current Instance** (off by default, also in the bar's menu and in the board's **Fill automatically**) |
+| **Travel and portals** | **Travel automatically** (off by default, greyed out while the travel button is off), **Default destination** (greyed out while the travel button is off), **Automatic teleport to the next portal**, **Show every open portal on the map** (on by default), and with [EbonRoad](ebonroad.md#the-way-on-the-ground), **Draw the path on the ground** (on by default), its opacity, animation speed and quality |
+| **Echo bar** | **Echo quick bar**, then its layout (horizontal or vertical, greyed out while the quick bar is off) |
+| **Minimap** | **Minimap Button**, **Tuck the window into the minimap** |
+| **Targets on the map** | the four colors of the [targets](#targets-on-the-map), and **Defaults** |
+| **Arrow** | the route arrow: a gallery of its styles (hover a style to preview it), **Arrow size**, **Arrow text size**; **Text side** puts the text above, below, left or right of the arrow, then **Text vertical position** and **Text horizontal position** move it, and each side keeps its own; **Defaults** puts them all back |
+| **Main bar** | the bar as it is in the game. Two icons choose its layout, **Full** or **Compact**. Click an element to show or hide it, drag an icon to move it (the last button shown stays); hidden elements are greyed out. In **Compact**, **Size**, **Spacing** and **Columns** are under the bar |
 
-Colors, scale, opacity and window lock are EbonAPI's, in its **Appearance** page. **Show running speed** and **Show frames per second** are on EbonAPI's **General** page, in the box **AutoCallboard window**.
+Colors, scale, opacity and window lock are EbonAPI's, on the tab **EbonAPI**. **Show running speed** and **Show frames per second** are there too, in the box **AutoCallboard window**.
 
 ## Commands
 

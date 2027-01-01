@@ -6,10 +6,10 @@ Ship your addon inside EbonAPI's package as a module: the player turns it on in 
 
 - A module is an ordinary addon folder, loaded on demand, that EbonAPI recognizes from its `.toc`.
 - EbonAPI loads the modules that are turned on with `LoadAddOn` at `PLAYER_LOGIN`, before it emits `READY`.
-- The **Modules** page of the EbonAPI window lists every module installed, with a box to turn each on or off.
+- The **Addons** page of the EbonAPI window shows a card for every module installed, with a box to turn it on or off.
 - A change takes effect when the interface reloads.
-- There is one state only: the game's own addon list. The **Modules** page, `SetModuleEnabled` and the game's addon list all read and change the same thing, so they always agree. See [One state: the game's addon list](#one-state-the-games-addon-list).
-- While a module is off, a notification tells the player that modules come with EbonAPI, until they open the **Modules** page once.
+- There is one state only: the game's own addon list. The **Addons** page, `SetModuleEnabled` and the game's addon list all read and change the same thing, so they always agree. See [One state: the game's addon list](#one-state-the-games-addon-list).
+- While a module is off, a notification tells the player that modules come with EbonAPI, until they open the **Addons** page once.
 
 The modules shipped with EbonAPI are documented for players under [Modules for players](../modules/index.md).
 
@@ -51,7 +51,7 @@ end)
 | Line | Why |
 | --- | --- |
 | `## LoadOnDemand: 1` | the game does not load the module by itself; EbonAPI does, when the player turned it on |
-| `## X-EbonAPI-Module: 1` | marks the folder as a module of EbonAPI: it appears on the **Modules** page and in `EbonAPI:Modules()` |
+| `## X-EbonAPI-Module: 1` | marks the folder as a module of EbonAPI: it appears on the **Addons** page and in `EbonAPI:Modules()` |
 | `## Dependencies: EbonAPI` | EbonAPI is loaded first, and the module is never loaded without it |
 
 The folder name is the module's name, the one `IsModuleEnabled` and `SetModuleEnabled` take. The modules shipped with EbonAPI are named `EbonAPI-<Name>`. Give `NewAddon` the same name, or, when the folder name has characters `NewAddon` refuses (a `-`), add `## X-EbonAPI-Name: <Name>` to the `.toc` and give `NewAddon` that name: it is the name of the module's data and of its place in the window, while the folder stays the name the game and `SetModuleEnabled` know.
@@ -68,17 +68,17 @@ Ask `NewAddon` for the version of EbonAPI whose functions you use: 2.3 for `Ebon
 
 EbonAPI keeps no choice of its own for modules. A module is on when the game's addon list says it is enabled, and off when it says it is disabled. That is the only state.
 
-- Tick or untick a module in the game's addon list: the **Modules** page and `IsModuleEnabled` show the same answer.
-- Tick or untick it on the **Modules** page, or call `SetModuleEnabled`: the game's addon list shows the same answer.
+- Tick or untick a module in the game's addon list: the **Addons** page and `IsModuleEnabled` show the same answer.
+- Tick or untick it on the **Addons** page, or call `SetModuleEnabled`: the game's addon list shows the same answer.
 - If an older EbonAPI saved a choice of its own (`account.modules` in `EbonAPIDB`), EbonAPI applies a saved "off" to the game's addon list once at the next login, then forgets it.
 
 ### The notification
 
-At `READY`, while at least one installed module is off and the player never opened the **Modules** page, EbonAPI shows a notification: `Modules come with EbonAPI and some are off. Click to choose them.` A click opens the **Modules** page. The notification comes back at each session until that page has been shown once, by the click or from the window: EbonAPI then saves that the page was seen (`account.modulesSeen` in its data) and removes the notification. It never writes in the chat.
+At `READY`, while at least one installed module is off and the player never opened the **Addons** page, EbonAPI shows a notification: `Modules come with EbonAPI and some are off. Click to choose them.` A click opens the **Addons** page. The notification comes back at each session until that page has been shown once, by the click or from the window: EbonAPI then saves that the page was seen (`account.modulesSeen` in its data) and removes the notification. It never writes in the chat.
 
 ### Turning a module on or off
 
-`SetModuleEnabled(name, true)` runs `EnableAddOn` for the module, and `SetModuleEnabled(name, false)` runs `DisableAddOn`. The game reads the list at the next login. EbonAPI does not load or unload an addon in the middle of a session: a module turned on waits for the reload, and a module turned off keeps running until the reload. The **Modules** page shows a message and **Reload the interface** while a change waits.
+`SetModuleEnabled(name, true)` runs `EnableAddOn` for the module, and `SetModuleEnabled(name, false)` runs `DisableAddOn`. The game reads the list at the next login. EbonAPI does not load or unload an addon in the middle of a session: a module turned on waits for the reload, and a module turned off keeps running until the reload. The **Addons** page shows a message and **Reload the interface** while a change waits.
 
 A module can also stay unloaded for another reason. `reason` in `EbonAPI:Modules()` says why:
 
@@ -126,22 +126,22 @@ end
 
 ## Events
 
-Modules emit no event of their own. A module starts on `READY`; see [Events and tickers](events.md). `WINDOW_PAGE("EbonAPI", "modules")` fires when the **Modules** page is shown.
+Modules emit no event of their own. A module starts on `READY`; see [Events and tickers](events.md). `WINDOW_PAGE("EbonAPI", "addons")` fires when the **Addons** page is shown.
 
 ## Limits
 
 | | Value |
 | --- | --- |
 | State of a module | the game's addon list, nothing else |
-| Modules notification | at each session while a module is off, until the **Modules** page was opened once |
+| Modules notification | at each session while a module is off, until the **Addons** page was opened once |
 | When a change takes effect | at the next reload of the interface |
 
 !!! tip "🎮 Try it"
-    Open the EbonAPI window on **Modules**, tick a module, then press **Reload the interface**. After the reload, the module's line says it is loaded, and its own tab appears under **Addons** when it registered options.
+    Open the EbonAPI window on **Addons**, tick a module, then press **Reload the interface**. After the reload, the module's card says it is loaded, and its own tab appears when it registered options.
 
 ## See also
 
-- [Options window](../reference/options-window.md#modules) for the **Modules** page.
+- [Options window](../reference/options-window.md#modules) for the **Addons** page.
 - [Getting started](../getting-started.md) for `NewAddon`.
 - [Events and tickers](events.md) for `READY`.
 - [Modules for players](../modules/index.md) for the modules shipped with EbonAPI.

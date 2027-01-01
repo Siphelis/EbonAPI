@@ -97,6 +97,7 @@ The palette is the one ProjectEbonhold uses to draw echoes. The values of `r`, `
 | `Quality(q)` | `q`: a whole number from 0 to 4 | The quality card, or `nil` for any other value (5, -1, 2.5, a text, `nil`). *Shared* |
 | `Families()` | none | A list of the 7 family cards, in this order: Tank, Survivability, Healer, Caster, Melee, Ranged, No family. *Shared* |
 | `Family(raw)` | `raw`: a family text, or `nil` | The clean key (see below) |
+| `FamilyName(raw)` | `raw`: a family text or key, in any letter case, or `nil` | The name of the family in the player's language, or the key itself when it is not one of the 7 families |
 | `ZoneName(key)` | `key`: a `WorldMapAreaId` (number) or a map file (string, `"Hellfire"`) | The name of the zone in the language of the game, or `nil` when unknown, or while the world map is open if the zones were never read on this account |
 | `Dungeon(lfg)` | `lfg`: an LFG number | The dungeon card, or `nil`. *Shared* |
 | `CreatureName(npc)` | `npc`: the number of a creature | Its name as the client knows it, in the language of the game, or `nil`. The client only knows the creatures met since its cache was last cleared, and this call asks the server nothing |

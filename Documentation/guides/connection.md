@@ -5,7 +5,7 @@ Tell EbonAPI who your addon is when you get your handle: its icon, its project p
 ## What it does
 
 - `EbonAPI:NewAddon` takes a fourth argument: the **connection options** `icon`, `url`, `updates`, `version` and `globals`.
-- Your addon gets a **card** under **Connected addons** in the EbonAPI window: icon, name, version, the `## Notes` and `## Author` lines of your `.toc`, a newer version when one was seen, and buttons to your settings and your project page.
+- Your addon gets a **card** on the **Addons** page of the EbonAPI window: icon, name, version, the `## Notes` and `## Author` lines of your `.toc`, a newer version when one was seen, and buttons to your settings and your project page.
 - Your icon is the default icon of your minimap button and of your notifications.
 - `api:OpenLink` opens a link in the player's browser when the Ebonhold client can, or copies it otherwise.
 - `ADDON_CONNECTED` tells every addon that another one got its handle.
@@ -51,7 +51,7 @@ This gives MyAddon an icon and a **Project page** button on its card, and lets E
 
 ### Your card
 
-**Esc → EbonAPI → Connected addons** shows one card per addon that got a handle, sorted by name. Before any addon connects, the page says `No addon uses EbonAPI yet.`
+**Esc → EbonAPI → Addons** shows one card per addon that got a handle and per module, sorted by name. Without any of them, the page says `No addon uses EbonAPI yet.`
 
 | Part | Comes from |
 | --- | --- |
@@ -120,7 +120,7 @@ The feature `openLink` is present when the client can open or copy, once EbonAPI
 | Version text | `major.minor.patch`, with an optional `-N` suffix (N = digits), 20 characters |
 
 !!! tip "🎮 Try it"
-    **Esc → EbonAPI → Connected addons** shows your card. Hover **Project page** to read the tooltip given by `api:LinkTip()`.
+    **Esc → EbonAPI → Addons** shows your card. Hover **Project page** to read the tooltip given by `api:LinkTip()`.
 
 ## See also
 

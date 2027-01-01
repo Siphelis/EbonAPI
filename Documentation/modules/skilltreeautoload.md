@@ -6,14 +6,14 @@ SkillTreeAutoLoad saves configurations of the Skill Tree and restores one in a c
 
 ## Getting started
 
-1. Turn SkillTreeAutoLoad on in the EbonAPI window, page **Modules**, then reload the interface.
+1. Turn SkillTreeAutoLoad on in the EbonAPI window, tab **Addons**, then reload the interface.
 2. Open the Skill Tree. SkillTreeAutoLoad's panel sits beside it. It has two tabs: **Saves** and **Presets**.
-3. Set the tree the way you want, then use the **+** button of the list (or **New save** in the **...** menu) and give the save a name.
+3. Set the tree the way you want, then use the **+** button of the list (or **New save** in the **...** menu) and give the save a name and an icon.
 4. Later, click **Activate** on a save: the tree takes its nodes. Then click the game's **Apply Changes** to confirm with the server.
 
 ## Saves and groups
 
-The **...** menu of the panel creates a **New save** from the current tree, or a **New group** to sort them. The **...** menu of a save offers **Rename**, **Move to a group** (a second menu lists the groups), **Update from current tree**, **Export** and **Delete**; that of a group, **Rename group** and **Delete group** (its saves go back to **Uncategorized**). A save that would lose nodes on an update asks first. The menus and the name prompts are EbonAPI's.
+The **...** menu of the panel creates a **New save** from the current tree, or a **New group** to sort them. The **...** menu of a save offers **Name and icon**, **Move to a group** (a second menu lists the groups), **Update from current tree**, **Export** and **Delete**; that of a group, **Rename group** and **Delete group** (its saves go back to **Uncategorized**). The icon stands in for the letters of the name on the round seal of the save; **No icon** brings the letters back. A code from **Export** does not carry the icon. A save that would lose nodes on an update asks first. The menus and the name prompts are EbonAPI's.
 
 ## Presets
 
@@ -40,7 +40,9 @@ The tree is paid in several currencies: Soul Ashes, Soul Shards, Soul Essence an
 **Activate** puts the save's nodes into the tree through the game's own import, takes their cost from your currencies, then asks you to click **Apply Changes**. Each save has a mode:
 
 - **Full mode** waits until the whole save can be activated at once.
-- **Progressive mode** (**ON** on the save's line) activates as many nodes as possible now, the cheapest first, with a budget per currency. It goes on past a node it cannot pay, and the line tells what is missing for the next one. Activate again later to go further; green nodes in the tooltip are activated now, amber ones later.
+- **Progressive mode** (**ON** on the save's line) activates as many nodes as possible now, the cheapest first, with a budget per currency. It goes on past a node it cannot pay, and the line tells what is missing for the next one. Activate again later to go further; the orange part of the gauge is what it activates now.
+
+Both modes follow the conditions of the server, not only the price: a node counts as buyable when the nodes leading to it are bought, when your class level allows it and, for an infinite node, when its own lock is open. *Endless Vitality*, for example, costs 2,200 Soul Ashes but asks for every Soul Ash milestone, 215,000,000 Soul Ashes earned, then for *Mastery on Gear* at rank 50. When such a condition blocks a save or a preset, its line and its tooltip name it.
 
 **Activate** is refused, with a message in the game's error frame or on the save's line:
 
@@ -58,13 +60,15 @@ When **Automatic add** is on, SkillTreeAutoLoad places and applies for you, out 
 
 ## The dense view
 
-When the Skill Tree window is open, SkillTreeAutoLoad shows the tree in its own dense view, with a minimap, an **Apply** button, a **Center of the tree** button and **Go to** buttons for each class. A tooltip on a node gives its rank, its cost, and its state: **Active**, **Available**, **Not enough points**, **Locked** or **State unknown**.
+When the Skill Tree window is open, SkillTreeAutoLoad shows the tree in its own dense view, with a minimap, an **Apply** button, a **Center of the tree** button and **Go to** buttons for each class. The icon of a class moves while you point at it. The **Center of the tree** button is a book with a golden map of the sky: its galaxy rises from the pages and turns while you point at it, then lies down again. A tooltip on a node gives its rank, its cost, and its state: **Active**, **Available**, **Not enough points**, **Locked** or **State unknown**.
 
 Two shapes stand out: the nodes you keep after a Prestige are octagons, and the infinite nodes are octagons with spikes.
 
 **Full screen.** Use ProjectEbonhold's own button to enlarge the Skill Tree: the dense view, its bottom bar and the save panel follow.
 
 **Your currencies.** The bottom bar shows four medallions: Soul Ashes, Soul Shards, Soul Essence and Artisan Soul. Each gives your balance on the server; the purchases waiting for **Apply** are not taken off yet. During an expedition, a green `+N` beside the Soul Ashes and the Soul Shards is what you earned since it began.
+
+With the **Azeroth** skin, the branches, their light, the leaves and the ashes move behind the nodes, in compact mode and outside it. In compact mode, the trunk stays in front, so that you can see your saves and presets.
 
 If the dense view fails, it switches itself off and the game's standard tree comes back, with the reason in the **Problems** page.
 
@@ -77,21 +81,25 @@ If the dense view fails, it switches itself off and the game's standard tree com
 
 With the **Azeroth** skin, when the panel is on the right, your saves and presets are round seals on a branch beside the tree:
 
+- the ring of a seal is **green** for the nodes you own, **orange** for the ones you can take now, and **gray** for the rest. The list and the details of a save use the same three colors;
+- each of the nine presets has its own icon, gray at first, which fills with color from the bottom as you own its nodes. It moves while you point at it, and all the time once the preset is complete;
+- each class shows its own icon, always in color. It stays still when you own none of its nodes, moves a little while the class is in progress, and moves fully once it is complete;
 - point at a seal to read its name and its progress;
-- click it to open the panel on it, or right-click a save for its menu;
+- click it to place its points on the nodes, then click **Apply**; if nothing can be bought, a message says what is missing. Right-click a save for its menu;
 - turn the mouse wheel over the branch, or drag its bead, to see more seals;
-- click the arrow button to open or close the panel.
+- click the arrow button to go from compact mode to expanded mode, and back. It points to the right when the window will get wider, and to the left when it will get narrower;
+- click the button under the arrow to open or close the list of your saves and presets. The window gets wider while the list is open, so that it never covers the nodes.
 
-The settings of the panel:
+The settings:
 
 - **Panel side**: left or right of the tree.
-- **Compact mode**: a narrower panel over the tree. When the screen has no room for the panel beside the tree, SkillTreeAutoLoad uses the compact layout by itself for that time, without changing your setting.
-- **Frame the tree on hover**: hovering a save moves the view onto its nodes, without changing the zoom, then back where it was. The zoom and its mouse wheel are the game's own.
-- **Detail at the bottom of the panel**: shows the detail of a save at the bottom of the panel instead of in its line.
+- **Compact mode**: the panel stands over the tree. Without it, the panel stands beside the tree. With the **Azeroth** skin and the panel on the right, the window gets wider and the trunk, the seals and the minimap move to its right, away from the nodes; the branches and their light stay behind the nodes; in full screen, they take their place on the view. When the screen has no room for the panel beside the tree, SkillTreeAutoLoad uses the compact layout by itself for that time, without changing your setting.
+- **Frame the tree on hover**: hovering a save or a preset moves and zooms the view onto the nodes you can buy now, and circles them; when you can buy none, onto the nodes still missing. The view then goes back where it was.
+- **Details of the save at the bottom of the list**: in the list of your saves, the detail of the open save stays at the bottom of the panel. Without it, the detail opens under the save itself.
 - **Panel width**: 200, 240 or 280.
 - **Automatic add**: see above.
 
-These settings, with **New group** and **Import a save...**, are in the EbonAPI window, tab **SkillTreeAutoLoad** under **Addons**. SkillTreeAutoLoad has no slash command.
+These settings, with **New group** and **Import a save...**, are in the EbonAPI window, tab **SkillTreeAutoLoad**, in the boxes **Panel**, **Tree** and **Saves**. SkillTreeAutoLoad has no slash command.
 
 ## Saved data
 

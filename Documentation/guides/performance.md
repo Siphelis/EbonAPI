@@ -5,7 +5,7 @@ Measure how much memory and CPU every addon uses, and find which of your frames,
 ## What it does
 
 - In the EbonAPI window, the **Performance** page shows the memory and CPU of every loaded addon, EbonAPI and its modules included.
-- **Measure for…** records the addons for 1, 5, 15 or 30 minutes while you play. Click an addon to see its history, one bar per time slice.
+- **Measure for…** records the addons for 1, 5, 15 or 30 minutes while you play. Double-click an addon to see its history, one bar per time slice.
 - With **Also analyze functions**, the end of the measure also lists the heaviest frames, functions and event handlers, under the names you registered with `api:Track` and `api:TrackFunction`.
 - Nothing goes to the chat. Messages (`Counters reset.`, `Memory freed: ...`) appear as notices in the window.
 
@@ -28,23 +28,23 @@ Then open **Performance**, choose **Measure for…**, tick **Also analyze functi
 
 ## How it works
 
-**CPU** needs the game's profiler. When it is off, the page shows **Profiler off** and a **Turn the profiler on…** button. The game must reload to turn it on or off, so the page asks first (`The game profiler must be on to measure. The interface will reload. Continue?`). When it is on, the page shows `CPU measured – since 5 min`. The time counts from the last reset, because the game resets the CPU counters of every addon at once.
+**CPU** needs the game's profiler. When it is off, the page shows **Profiler off**. The game must reload to turn it on or off, so **Measure for…** asks first (`The game profiler must be on to measure. The interface will reload. Continue?`). When it is on, the page shows `CPU measured – since 5 min`. The time counts from the last reset, because the game resets the CPU counters of every addon at once.
 
 The page has three views:
 
 | View | Shows |
 | --- | --- |
-| **Dashboard** | four tiles (**Addon CPU**, **Interface memory**, **Frames/s**, **Allocations**) and one row per addon: **ms/s**, **Peak**, **Memory**, **KB/s** |
+| **Dashboard** | four tiles (**Addon CPU**, **Interface memory**, **Frames/s**, **Allocations**) and one row per addon: **ms/s**, **Peak**, **Memory**, **KB/s**. It lists the first 11 addons of the column you sort by. On the right: the CPU of the last 60 seconds, and the parts of the addon you click, for that column |
 | **Proportional map** | one cell per addon, sized by CPU, memory or growth (tabs **CPU**, **Memory**, **Growth**). EbonAPI and its modules are in color, other addons in gray. Hover a cell for details |
 | **Freezes** | each freeze of 100 ms or more seen during a measure, with its cause: `Cause: EbonAPI`, `Cause: other Lua code` or `Cause: client (outside Lua)` |
 
 **Measure for…** needs the profiler. It shows `Measuring: 1:20 of 5:00` while it runs and `Measurement finished.` at the end. If you reload or log out first, the run is still saved and marked as interrupted. The Performance page then shows `Measurement interrupted (interface reloaded or closed).`, or says that the function analysis is missing when it had been requested.
 
-**The red square** ends a running measure at once: click it on the Performance page while it runs (its tip reads "Stop the measurement now (the run is kept)"). It closes the run by the same path as a normal end: totals per addon, series, freezes, pieces, the function analysis if **Also analyze functions** was ticked, and then the profiler is restored. The recorded duration is the real elapsed time, and every rate (ms/s, KB/s) is computed on that real duration. You type no command.
+**The square** ends a running measure at once: it takes the place of the triangle at the bottom right while the measure runs (its tip reads "Stop the measurement now (the run is kept)"). It closes the run by the same path as a normal end: totals per addon, series, freezes, pieces, the function analysis if **Also analyze functions** was ticked, and then the profiler is restored. The recorded duration is the real elapsed time, and every rate (ms/s, KB/s) is computed on that real duration. You type no command.
 
 **Logout or reload during a run.** On `PLAYER_LOGOUT`, a run in progress (running or scanning) is saved at once with everything that can be measured: totals, series, freezes and pieces. It is marked interrupted and keeps its real duration and its timed functions. The function analysis cannot run at that moment: when it had been requested, the Performance page says it is missing. If saving fails, the error is reported like any other Lua error. A client crash gives no `PLAYER_LOGOUT`, so it still leaves only the freezes, as before.
 
-Click an addon row to see its history. Without a measure running, the page says `No measurement session running: start 'Measure for…' to see this addon's history.`
+Double-click an addon row to see its history. Without a measure running, the page says `No measurement session running: start 'Measure for…' to see this addon's history.`
 
 **Reset counters** notes the current memory of every addon as its new baseline and starts the CPU counters again. The page says `Counters reset.`
 
@@ -126,11 +126,11 @@ The measure of CPU per event was removed, because its values were not reliable a
 
 | Control, on the Performance page | Effect |
 | --- | --- |
-| **Measure for…** and its duration list (1, 5, 15, 30 min) | records CPU, memory and freezes for that long |
-| **Also analyze functions** | heavier: adds the per-piece analysis at the end of the measure |
-| **Free memory** | full collection, memory before and after |
-| **Reset counters** | new memory baseline, CPU counters started again |
-| **Game profiler always on** | warning shown while the profiler stays on after a measure; **Turn the profiler off** reloads the interface to stop it |
+| **Measure for…** (triangle) and its duration list (1, 5, 15, 30 min) | records CPU, memory and freezes for that long |
+| **Also analyze functions**, in the same list | heavier: adds the per-piece analysis at the end of the measure |
+| **Free memory** (broom) | full collection, memory before and after |
+| **Reset counters** (round arrow) | new memory baseline, CPU counters started again |
+| **Turn the profiler off**, in the same list while the profiler is on | reloads the interface to stop the profiler |
 
 ## API
 
@@ -164,7 +164,7 @@ Performance emits no event.
 | Frames listed by the function analysis | 30 |
 
 !!! tip "🎮 Try it"
-    Open **Performance** right after login and read the **Memory** column. Press **Measure for…** with 5 min, play, then open the **Proportional map** to see which addon costs the most. Click your addon to read its history.
+    Open **Performance** right after login and read the **Memory** column. Press **Measure for…** with 5 min, play, then open the **Proportional map** to see which addon costs the most. Double-click your addon to read its history.
 
 ## See also
 

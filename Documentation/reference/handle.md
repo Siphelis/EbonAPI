@@ -290,6 +290,7 @@ Use these to declare and report the problems of your addon. A problem has a code
 | `EbonAPI.Toolbelt.ItemClass(item)` | the class number of an item, from its id or link, the same as `classID` in `BagItems`, or `nil` while the game has not loaded the item |
 | `EbonAPI.Toolbelt.Family(itemID, classID)` | the family of an item: its class for 2, 4, 0, 7, 3, 9 and 12, 100 for an Echo Tome, 15 for everything else; `classID` is optional |
 | `EbonAPI.Toolbelt.Families()` | the family numbers in display order |
+| `EbonAPI.Toolbelt.FamilyIcon(family)` | the icon of a family, or `nil` |
 | `EbonAPI.Toolbelt.ClassName(classID)` | the name of a class or family in the player's language |
 | `EbonAPI.Toolbelt.GetAutomation()` | `{ sell, repair }`, two booleans: the Toolbelt's auto-sell and auto-repair settings, or `nil` |
 | `EbonAPI.Toolbelt.SellAtMerchant(itemIDs)` | `false` when `itemIDs` is not a non-empty list of item ids; otherwise the sale is requested |

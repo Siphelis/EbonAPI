@@ -133,7 +133,7 @@ local win = api:Window(id, fields)
 
 `win.body` is the frame that holds the elements. With a header, `win.head` is the title bar, `win.title` its text, `win.close` the close button and `win.headButtons` the list of your extra header buttons. A bare window has none of these but `win.body`. Your header buttons are refreshed once per refresh. A skin can leave the close button out (`header.close.show`) or move it (`header.close.y`); the header buttons then start at the edge of the header.
 
-The position of each window is saved for the account, and the window opens there next time. When the player ticks **Lock positions** under **Esc → EbonAPI → Appearance → Layout**, no window moves.
+The position of each window is saved for the account, and the window opens there next time. When the player ticks **Lock positions** under **Esc → EbonAPI**, tab **EbonAPI**, box **Layout**, no window moves.
 
 #### Resize grip
 
@@ -393,6 +393,7 @@ A click outside the menu, with any mouse button, closes it, and the click still 
 | `text`, `key` | the label |
 | `onClick` | `function(item)`, then the menu closes |
 | `checked` | marks the current choice |
+| `tip` | the text of the tooltip of the item |
 | `title` | `true` makes the line a title that cannot be clicked |
 | `disabled` | greys the line; a click does nothing and the menu stays open |
 | `range` | a slider in the line: `min`, `max`, `step`, `value`, `percent`, `format` |
@@ -555,7 +556,7 @@ All of them are listed in [Errors](../reference/errors.md#kit).
 Sizes, gaps and colors come from the player's skin: see [Skin parameters](../reference/skin-parameters.md#kit).
 
 !!! tip "🎮 Try it"
-    Open the window of the quick example, then pick another **Skin** under **Esc → EbonAPI → Appearance** and press **Reload the interface**: your window takes the new look.
+    Open the window of the quick example, then pick another **Active skin** under **Esc → EbonAPI**, tab **EbonAPI**, box **Skin**, and press **Reload the interface**: your window takes the new look.
 
 ## See also
 

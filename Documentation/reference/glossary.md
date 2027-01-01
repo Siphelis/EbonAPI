@@ -33,7 +33,7 @@ The words these pages use. Each has one meaning.
 : The mark the build rail draws on a build: one look for the build you selected, one for the build that is active. Each skin has its own (`EbonAPI.BuildMark`, and a version for Azeroth).
 
 **Card**
-: The box of an addon under **Connected addons**: its icon, name and version, its notes and author, and its buttons. Not the `card` element of the Kit nor the `card` brick slot, a row of the Hero's Call Board (see [Elements: Board](elements.md#board)), nor the `card` brick of the `group` slot, nor the `card` color of the palette.
+: The box of an addon on the **Addons** page: its icon, name and version, its notes and author, and its buttons. Not the `card` element of the Kit nor the `card` brick slot, a row of the Hero's Call Board (see [Elements: Board](elements.md#board)), nor the `card` brick of the `group` slot, nor the `card` color of the palette.
 
 **Catalog**
 : Two things. The **echo catalog** is the lookup of every echo by spell id, see [Echo catalog](echo-catalog.md). The skin **Catalog** is EbonAPI's list of every skin parameter and brick slot.
@@ -45,7 +45,7 @@ The words these pages use. Each has one meaning.
 : The fourth argument of `EbonAPI:NewAddon`: `icon`, `url`, `updates` and `version`.
 
 **Consumer**
-: An addon registered with `NewAddon`. **Connected addons** lists them.
+: An addon registered with `NewAddon`. The **Addons** page lists them.
 
 **Contract error**
 : A Lua error raised because a call broke the rules: wrong type, invalid name, body too long. A bug to fix.
@@ -117,7 +117,7 @@ The words these pages use. Each has one meaning.
 : An addon's button around the minimap, from `api:MinimapButton`. The player places it, groups it in EbonAPI's button, or hides it.
 
 **Module**
-: An addon shipped in EbonAPI's package. The player turns it on or off on the **Modules** page or in the game's addon list: both show the same state. Examples: AutoCallboard, EbonBuilds, SkillTreeAutoLoad. See [Modules](../guides/modules.md).
+: An addon shipped in EbonAPI's package. The player turns it on or off on the **Addons** page or in the game's addon list: both show the same state. Examples: AutoCallboard, EbonBuilds, SkillTreeAutoLoad. See [Modules](../guides/modules.md).
 
 **Performance**
 : The EbonAPI window page that measures the memory and running frames of every addon. See [Performance](../guides/performance.md).
@@ -165,7 +165,7 @@ The words these pages use. Each has one meaning.
 : A period of play. A new session starts when a character logs in 10 minutes or more after the last time it was seen.
 
 **Skin**
-: A Lua file that sets the look of the interface: its parameters, its palette and its bricks. The player picks one under **Appearance**.
+: A Lua file that sets the look of the interface: its parameters, its palette and its bricks. The player picks one in the EbonAPI window, tab **EbonAPI**.
 
 **Skin parameter**
 : One value a skin sets, such as `header.height`. All of them are listed in [Skin parameters](skin-parameters.md).

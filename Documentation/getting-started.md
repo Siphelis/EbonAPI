@@ -107,6 +107,6 @@ end)
 - [Storage](guides/storage.md): `api:DB()` gives you account and character data with defaults.
 - [Localization](guides/localization.md): `api:Locale()` gives your addon the language of the game client.
 - [Kit](guides/kit.md): your own windows, built from EbonAPI's elements.
-- [Modules](guides/modules.md): ship your addon inside EbonAPI's package. The player turns it on or off on the **Modules** page, and that is the same switch as the game's addon list.
+- [Modules](guides/modules.md): ship your addon inside EbonAPI's package. The player turns it on or off on the **Addons** page, and that is the same switch as the game's addon list.
 - [Performance](guides/performance.md): the **Performance** page measures the memory and CPU of your addon.
 - [Cookbook: minimal addon](cookbook/minimal-addon.md): a complete small addon with saved data, translations, a version and a minimap button.
