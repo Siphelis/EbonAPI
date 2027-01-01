@@ -12,6 +12,17 @@ local GetAuctionItemClasses = GetAuctionItemClasses
 local QUEST, TOMES, MISC = 12, 100, 15
 local CLASS_IDS = { 2, 4, 1, 0, 16, 7, 6, 11, 9, 3, MISC, QUEST }
 local FAMILIES = { 2, 4, 0, 7, 3, 9, TOMES, QUEST, MISC }
+local FAMILY_ICONS = {
+  [2] = "INV_Sword_04",
+  [4] = "INV_Chest_Chain_04",
+  [0] = "INV_Potion_93",
+  [7] = "INV_Fabric_Silk_02",
+  [3] = "INV_Misc_Gem_01",
+  [9] = "INV_Scroll_03",
+  [TOMES] = "INV_Misc_Book_09",
+  [QUEST] = "INV_Misc_Note_01",
+  [MISC] = "INV_Misc_Rune_01",
+}
 local classByName
 local isFamily = {}
 for _, classID in pairs(FAMILIES) do isFamily[classID] = true end
@@ -55,6 +66,10 @@ function Toolbelt.Family(itemID, classID)
   if EbonAPI.EchoCatalog.TomeEcho(itemID) then return TOMES end
   if classID == nil then classID = Toolbelt.ItemClass(itemID) end
   return isFamily[classID] and classID or MISC
+end
+
+function Toolbelt.FamilyIcon(family)
+  return FAMILY_ICONS[family]
 end
 
 function Toolbelt.ClassName(classID)

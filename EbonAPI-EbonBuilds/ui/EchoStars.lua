@@ -3,13 +3,17 @@ local _, ns = ...
 local L = ns.L
 local EbonAPI = EbonAPI
 local GameTooltip = GameTooltip
-local format, concat = string.format, table.concat
+local format, match, concat, tonumber = string.format, string.match, table.concat, tonumber
+local abs, ceil = math.abs, math.ceil
 
 local TIP_SIZE, TIP_GAP = 12, 1
 local CARD_SIZE, CARD_GAP, CARD_DROP = 14, 2, -12
 local SPACER = "|TInterface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Common\\spacer:%d:%d|t"
 
-local tipRow, spacer, interest
+local ITEM_TIPS = { GameTooltip, ItemRefTooltip }
+
+local rowWidth, spacerWidth, interest
+local tipRows = {}
 local annotated = false
 local cards, cardCount = {}, -1
 local cardRows = {}
@@ -26,19 +30,44 @@ local companions = setmetatable({}, {
     end,
 })
 
-local function forget()
-    if annotated and tipRow then ns.Stars.Set(tipRow, nil) end
-    annotated = false
+local function forget(tooltip)
+    if tipRows[tooltip] then ns.Stars.Set(tipRows[tooltip], nil) end
+    if tooltip == GameTooltip then annotated = false end
 end
 
-local function writeInterest(stars)
+local function reserve(right)
+    local got = right:GetStringWidth()
+    if got > 0 and abs(got - rowWidth) > 1 then
+        spacerWidth = ceil(spacerWidth * rowWidth / got)
+        right:SetText(format(SPACER, TIP_SIZE, spacerWidth))
+    end
+end
+
+local function writeInterest(tooltip, stars)
     local Stars = ns.Stars
+    local row = tipRows[tooltip] or Stars.Create(tooltip, TIP_SIZE, TIP_GAP, "ARTWORK")
+    tipRows[tooltip] = row
+    if row.count then return end
     interest = interest or format(L.INTEREST_FOR, ns.ClassName(ns.Class()))
-    tipRow = tipRow or Stars.Create(GameTooltip, TIP_SIZE, TIP_GAP, "ARTWORK")
-    GameTooltip:AddDoubleLine(interest, spacer, 1, 0.82, 0.1, 1, 1, 1)
-    local rightText = _G["GameTooltipTextRight" .. GameTooltip:NumLines()]
-    Stars.Place(tipRow, "CENTER", rightText, "CENTER", 0, 0)
-    Stars.Set(tipRow, stars)
+    tooltip:AddDoubleLine(interest, format(SPACER, TIP_SIZE, spacerWidth), 1, 0.82, 0.1, 1, 1, 1)
+    local right = _G[tooltip:GetName() .. "TextRight" .. tooltip:NumLines()]
+    reserve(right)
+    Stars.Place(row, "CENTER", right, "RIGHT", -rowWidth / 2, 0)
+    Stars.Set(row, stars)
+end
+
+local function rateTome(tooltip)
+    local _, link = tooltip:GetItem()
+    local item = link and tonumber(match(link, "item:(%d+)"))
+    local spellId = item and EbonAPI.EchoCatalog.TomeEcho(item, ns.Class())
+    local stars = spellId and ns.Rating.Stars(spellId)
+    if not stars then return end
+    writeInterest(tooltip, stars)
+    tooltip:Show()
+end
+
+local function onItem(tooltip)
+    ns.api:Guard("echo_stars", rateTome, tooltip)
 end
 
 local function annotate(button)
@@ -51,7 +80,7 @@ local function annotate(button)
     if tome then GameTooltip:AddLine(L.LOOT_ON_MAP, 0.4, 0.4, 0.4) end
     if hint then GameTooltip:AddLine(hint, 0.4, 0.4, 0.4) end
     if stars then
-        writeInterest(stars)
+        writeInterest(GameTooltip, stars)
         local partners = Rating.Partners(spellId)
         if partners then GameTooltip:AddLine(companions[partners], 0.5, 0.75, 1, true) end
     end
@@ -91,8 +120,14 @@ local function rateCards()
 end
 
 local function init()
-    spacer = format(SPACER, TIP_SIZE, ns.Stars.Width(TIP_SIZE, TIP_GAP))
+    EbonAPI.EchoCatalog.SetRating({ Stars = ns.Rating.Stars, Row = ns.Stars })
+    rowWidth = ns.Stars.Width(TIP_SIZE, TIP_GAP)
+    spacerWidth = rowWidth
     hooksecurefunc(GameTooltip, "SetOwner", forget)
+    for i = 1, #ITEM_TIPS do
+        ITEM_TIPS[i]:HookScript("OnTooltipCleared", forget)
+        ITEM_TIPS[i]:HookScript("OnTooltipSetItem", onItem)
+    end
     ns.Watch("journal", onJournal)
     ns.Draw.After("Show", rateCards)
     ns.Draw.After("UpdateSinglePerk", rateCards)

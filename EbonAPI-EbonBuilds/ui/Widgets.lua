@@ -121,9 +121,9 @@ local function describeSpell(add, element)
     if effect then add(effect, "text", true) end
 end
 
-function Widgets.SpellTip(element, spellOf)
+function Widgets.SpellTip(element, spellOf, anchor)
     spells[element] = spellOf
-    Widgets.Tip(element, describeSpell, "ANCHOR_RIGHT")
+    Widgets.Tip(element, describeSpell, anchor or "ANCHOR_RIGHT")
 end
 
 local function classColored(card)
@@ -228,10 +228,14 @@ local function resize(element, side, value)
     return true
 end
 
+function Widgets.Size(element, width, height)
+    local wider, taller = resize(element, "width", width), resize(element, "height", height)
+    if wider or taller then element:Layout() end
+end
+
 function Widgets.ScrollSize(scroll, width, height)
     if (width or 0) <= 0 or (height or 0) <= 0 then return end
-    local wider, taller = resize(scroll, "width", width), resize(scroll, "height", height)
-    if wider or taller then scroll:Layout() end
+    Widgets.Size(scroll, width, height)
     if resize(scroll._content, "width", scroll.kitScroll.child:GetWidth()) then scroll:Layout() end
 end
 
@@ -338,7 +342,7 @@ end
 local function starOn(holder)
     local tile = holder.tile
     local quality = EbonAPI.ClientData.Quality(holder.quality or 0)
-    tile.star = tile.star or EbonAPI.EchoSwirl.new(tile, tile.icon, tile.disc:GetWidth())
+    tile.star = tile.star or EbonAPI.EchoSwirl.new(holder, tile.icon, tile.disc:GetWidth())
     EbonAPI.EchoSwirl.show(tile.star, quality)
 end
 

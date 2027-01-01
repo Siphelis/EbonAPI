@@ -404,6 +404,7 @@ local function pose(target)
   local backdrop = backdropFor(framed[target])
   local alpha = grounds[target]
 
+  target:GetLeft()
   target:SetBackdrop(alpha and solidFor(backdrop) or backdrop)
 
   if framedKeys[target] then
@@ -451,6 +452,37 @@ function Bricks.unframe(target)
   target:SetBackdrop(nil)
 
   return target
+end
+
+Bricks.GEMS = "Interface\\AddOns\\ProjectEbonhold\\DragonUI\\Textures\\UI\\RarityGemAtlas"
+
+do
+local GEM_CELLS = { [0] = 11, [1] = 8, [2] = 4, [3] = 5, [4] = 6, [5] = 7, [7] = 9 }
+local GEM_SOCKET, GEM_SPARK = 0, 3
+
+local function cutGem(cell, texture, index)
+  local x, y = index % 4 * 32, floor(index / 4) * 32
+
+  texture:SetTexture(Bricks.GEMS)
+  texture:SetTexCoord((x + 4) / 128, (x + 28) / 128, (y + 2) / 128, (y + 30) / 128)
+  texture:ClearAllPoints()
+  texture:SetAllPoints(cell)
+end
+
+function Bricks.gem(cell, quality)
+  local r, g, b = GetItemQualityColor(quality)
+
+  Bricks.unframe(cell)
+  cutGem(cell, cell.icon, GEM_CELLS[quality])
+  cutGem(cell, cell:CreateTexture(nil, "BACKGROUND"), GEM_SOCKET)
+  cell:SetHighlightTexture(Bricks.GEMS)
+
+  local spark = cell:GetHighlightTexture()
+
+  cutGem(cell, spark, GEM_SPARK)
+  spark:SetBlendMode("ADD")
+  spark:SetVertexColor(r, g, b)
+end
 end
 
 local function insetOf(target)
@@ -837,17 +869,16 @@ function Bricks.reading(frame)
   end
 
   if not reads[frame] then
-    local left = frame:CreateTexture(nil, "BACKGROUND")
-    local right = frame:CreateTexture(nil, "BACKGROUND")
+    local left, right, edge = frame:CreateTexture(nil, "BORDER"), frame:CreateTexture(nil, "BORDER"), insetOf(frame)
 
     left:SetTexture(GAME_PARCHMENT_LEFT)
     right:SetTexture(GAME_PARCHMENT_RIGHT)
     left:SetTexCoord(0.6816, 1, 0.1484, 0.793)
     right:SetTexCoord(0, 0.5313, 0.1484, 0.793)
-    left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    left:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", 0, 0)
-    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    right:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 0, 0)
+    left:SetPoint("TOPLEFT", frame, "TOPLEFT", edge, -edge)
+    left:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", 0, edge)
+    right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -edge, -edge)
+    right:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 0, edge)
     reads[frame] = { left, right }
   end
 
@@ -1765,21 +1796,11 @@ local function gamePanelVisual(button)
   labelFont(button, "buttonText")
   Palette.unpaint(button.label, "SetTextColor")
   setPanelTexture(button.face, GAME_PANEL .. (button.disabledState and "Disabled" or (pushed and "Down" or "Up")))
-  if button.hoverBand and not button.band then
-    gameBand(button, GAME_ROW, "HIGHLIGHT")
-  end
-
-  local live = button.hovered and not button.disabledState
-
-  setPanelShown(button.glow, live and not button.hoverBand)
-
-  if button.band then
-    Lib.setShown(button.band, live and button.hoverBand)
-  end
+  setPanelShown(button.glow, button.hovered and not button.disabledState)
 
   if button.disabledState then
     button.label:SetTextColor(0.5, 0.5, 0.5)
-  elseif button.hovered and not button.hoverBand then
+  elseif button.hovered then
     button.label:SetTextColor(1, 1, 1)
   else
     button.label:SetTextColor(1, 0.82, 0)
@@ -1831,6 +1852,58 @@ function Bricks.flatButton(parent)
   button:Visual()
 
   return button
+end
+
+local function headVisual(button)
+  labelFont(button, "buttonText")
+  Palette.unpaint(button.label, "SetTextColor")
+  button.label:SetTextColor(1, button.hovered and 1 or 0.82, button.hovered and 1 or 0)
+end
+
+function Bricks.header(parent, align, onSort)
+  local game = gameArt("art.game")
+  local header = game and baseButton(parent, headVisual) or Bricks.flatButton(parent)
+  local label, mark = header.label, header:CreateTexture(nil, "OVERLAY")
+  local inset, arrow, right = S("kit.inset"), S("kit.table.sort"), align == "RIGHT"
+
+  label:SetJustifyH(align)
+  mark:SetTexture(Bricks.media("chevron"))
+  mark:SetWidth(arrow)
+  mark:SetHeight(arrow)
+  mark:SetPoint("LEFT", label, "RIGHT", 3, 0)
+  paint(mark, "SetVertexColor", game and "heading" or "muted")
+  mark:Hide()
+  header.onClick = onSort
+
+  local function fit()
+    label:SetWidth(0)
+
+    local natural = ceil(label:GetStringWidth() or 0)
+
+    label:SetWidth(max(1, min(natural, header:GetWidth() - arrow - inset * 2 - 3)))
+
+    return natural
+  end
+
+  function header:SetLabel(text)
+    label:SetText(text or "")
+
+    return fit()
+  end
+
+  function header:SetSort(direction)
+    label:ClearAllPoints()
+    label:SetPoint(align, header, align, right and -inset - (direction and arrow + 3 or 0) or align == "LEFT" and inset or 0, 0)
+    Lib.setShown(mark, direction)
+
+    if direction then Bricks.turn(mark, direction) end
+  end
+
+  header:HookScript("OnSizeChanged", fit)
+  header:SetSort()
+  header:Visual()
+
+  return header
 end
 
 local TURNS = {
@@ -2655,7 +2728,7 @@ local function closeOnOutsidePress(self)
 end
 
 local function menuGround(frame)
-  local ground = frame:CreateTexture(nil, "BACKGROUND")
+  local ground = frame:CreateTexture(nil, "BORDER")
 
   ground:SetTexture(Bricks.media("solid"))
 
@@ -3012,6 +3085,7 @@ function Bricks.openMenu(anchor, items, current, onPick)
       widget:SetLabel(item.text)
       widget:SetSelected(item.checked and true or (current ~= nil and item.key == current))
       widget:SetDisabledState(item.disabled and true or false)
+      widget.tipTitle, widget.tipBody = item.tip and item.text, item.tip
       widget.onClick = function()
         menu:Hide()
         onPick(item.key)
@@ -3301,7 +3375,8 @@ end
 
 local function inputBox(parent, dress)
   local box = CreateFrame("Frame", nil, parent)
-  local top = S("widgets.input.top")
+  local above = S("widgets.input.top")
+  local top = above
   local padding, paddingY = S("widgets.input.padding"), S("widgets.input.paddingY")
 
   box:SetHeight(S("widgets.input.height"))
@@ -3377,6 +3452,9 @@ local function inputBox(parent, dress)
 
   function box:SetTitle(text)
     self.title:SetText(text or "")
+    top = text and above or 0
+    self.field:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -top)
+    self.field:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -top)
   end
 
   function box:SetValue(text)
@@ -3398,7 +3476,7 @@ local function inputBox(parent, dress)
       self:SetHeight(height + top + S("widgets.input.bottom"))
     else
       self.field:SetHeight(S("widgets.input.field"))
-      self:SetHeight(S("widgets.input.height"))
+      self:SetHeight(S("widgets.input.height") - above + top)
     end
 
     self.area:SetMultiLine(self.multiline)
@@ -3582,10 +3660,9 @@ local CARD_BADGES = {
   ready = { "success", "" },
 }
 
-local function fillOf(row, sub)
+local function fillOf(row)
   local texture = row:CreateTexture(nil, "BACKGROUND")
 
-  texture:SetDrawLayer("BACKGROUND", sub)
   texture:SetTexture(gameArt("art.game") and "Interface\\Tooltips\\UI-Tooltip-Background" or Bricks.media("solid"))
   texture:SetAllPoints(row)
 
@@ -3626,8 +3703,8 @@ end
 
 Bricks.register("card", "default", function(row)
   local look = { inset = 12 }
-  local bg, hover, pick = fillOf(row, -8), fillOf(row, -7), fillOf(row, -6)
-  local ring = row:CreateTexture(nil, "BACKGROUND")
+  local bg, hover, pick = fillOf(row), fillOf(row), fillOf(row)
+  local ring = row:CreateTexture(nil, "BORDER")
   local disk = row:CreateTexture(nil, "OVERLAY")
   local check = row:CreateTexture(nil, "OVERLAY")
   local glyph = Bricks.text(row, "small", "bg")
@@ -3638,7 +3715,6 @@ Bricks.register("card", "default", function(row)
   paint(pick, "SetVertexColor", "selected")
   Bricks.alpha(pick, 0.35)
   look.edges = edgesOf(row, "BORDER", "focus")
-  ring:SetDrawLayer("BACKGROUND", 1)
   ring:SetTexture(Bricks.media("circle"))
   paint(ring, "SetVertexColor", "borderDim")
   disk:SetTexture(Bricks.media("circle"))
@@ -3947,8 +4023,123 @@ function Bricks.scrollOn(native)
   return look
 end
 
-function Bricks.scrollBox(parent, dress, width, inset)
+do
+local abs, frexp, ldexp = math.abs, math.frexp, math.ldexp
+local STRAY, REST, NUDGE = 4, 0.1, 0.1
+local screen, probe
+
+EbonAPI.Bus.on("DISPLAY_SIZE_CHANGED", function()
+  screen = nil
+end)
+
+local function measure()
+  if not probe then
+    probe = Bricks.text(UIParent, "small")
+    probe:SetText("0\n0")
+    probe:Hide()
+  end
+
+  probe:SetSpacing(0)
+
+  local closed, unit = probe:GetStringHeight(), UIParent:GetEffectiveScale()
+
+  probe:SetSpacing(NUDGE)
+
+  local dot = (probe:GetStringHeight() - closed) * unit
+
+  if dot <= 0 then
+    return
+  end
+
+  local rows = floor(768 / dot + 0.5)
+  local cols = tonumber(string.match(GetCVar("gxResolution") or "", "^(%d+)x"))
+    or floor(rows * GetScreenWidth() / GetScreenHeight() + 0.5)
+
+  screen = { rows = rows, cols = cols, up = rows / 768, across = cols / (GetScreenWidth() * unit) }
+
+  return screen
+end
+
+local function single(value)
+  local mantissa, exponent = frexp(value)
+  local scaled = mantissa * 16777216
+  local whole = floor(scaled)
+  local rest = scaled - whole
+
+  if rest > 0.5 or rest == 0.5 and whole % 2 == 1 then
+    whole = whole + 1
+  end
+
+  return ldexp(whole, exponent - 24)
+end
+
+local function steady(edge, size, step, out)
+  local function walk(way)
+    local dot = step * (way > 0 and ceil(edge / step) or floor(edge / step))
+
+    while dot > 0 and single(single(dot / size) * size) < dot do
+      dot = dot + way * step
+    end
+
+    return dot
+  end
+
+  local dot = walk(out)
+
+  return abs(dot - edge) > STRAY and walk(-out) or dot
+end
+
+local function settle(scroll, x, y, width, height, scale)
+  local across, up = screen.across * scale, screen.up * scale
+  local left, right = steady(x * across, screen.cols, 1, -1), steady((x + width) * across, screen.cols, 1, 1)
+  local top = 2 * ceil((y + height) * up / 2)
+  local bottom = min(steady(y * up, screen.rows, 2, -1), top - 2)
+
+  scroll:SetHitRectInsets((left + NUDGE) / across - x, x + width - (right + NUDGE) / across,
+    y + height - (top + NUDGE) / up, (bottom + NUDGE) / up - y)
+  scroll.cut = max(0, bottom / up - y)
+
+  if scroll.contentHeight then
+    scroll:SetContentHeight(scroll.contentHeight)
+  end
+end
+
+function Bricks.viewport(parent)
   local scroll = CreateFrame("ScrollFrame", nil, parent)
+  local eye = CreateFrame("Frame", nil, scroll)
+  local wait, seen = 0, {}
+
+  eye:SetScript("OnShow", function()
+    wait = 0
+  end)
+  eye:SetScript("OnUpdate", function(_, elapsed)
+    wait = wait - elapsed
+
+    if wait > 0 or not (screen or measure()) or scroll:IsProtected() and InCombatLockdown() then
+      return
+    end
+
+    local x, y, width, height = scroll:GetRect()
+    local scale = scroll:GetEffectiveScale()
+
+    if not x or width <= 0 or height <= 0 then
+      return
+    end
+
+    wait = REST
+
+    if seen[1] ~= x or seen[2] ~= y or seen[3] ~= width or seen[4] ~= height or seen[5] ~= scale or seen[6] ~= screen then
+      seen = { x, y, width, height, scale, screen }
+      settle(scroll, x, y, width, height, scale)
+    end
+  end)
+
+  return scroll
+end
+end
+
+function Bricks.scrollBox(parent, dress, width, inset)
+  local scroll = Bricks.viewport(parent)
   local child = CreateFrame("Frame", nil, scroll)
   local thickness = width or S("widgets.scroll.width")
   local step = S("widgets.scroll.step")
@@ -4113,7 +4304,7 @@ function Bricks.scrollBox(parent, dress, width, inset)
   function scroll:SetContentHeight(height)
     self.contentHeight = height
     self.child:SetHeight(max(1, height))
-    range(self.bar, SCROLL_VERTICAL[self.mode] and max(0, height - self.viewHeight) or 0)
+    range(self.bar, SCROLL_VERTICAL[self.mode] and max(0, height - self.viewHeight + (self.cut or 0)) or 0)
   end
 
   function scroll:SetContentWidth(width)
@@ -4214,7 +4405,6 @@ function Bricks.editArea(field, edit, widthOf)
 
   Bricks.font(measure, "small")
   measure:Hide()
-  scroll:SetAllPoints(field)
   scroll:SetMode("VERTICAL")
   scroll:Hide()
   area.scroll = scroll
@@ -4239,9 +4429,10 @@ function Bricks.editArea(field, edit, widthOf)
     end
 
     local padding, paddingY = S("widgets.input.padding"), S("widgets.input.paddingY")
-    local viewWidth = max(1, ((widthOf and widthOf()) or field:GetWidth() or 0) - S("widgets.scroll.width")
+    local inset = insetOf(field)
+    local viewWidth = max(1, ((widthOf and widthOf()) or field:GetWidth() or 0) - inset * 2 - S("widgets.scroll.width")
       - S("widgets.input.gap"))
-    local viewHeight = max(1, field:GetHeight() or 0)
+    local viewHeight = max(1, (field:GetHeight() or 0) - inset * 2)
     local text = edit:GetText() or ""
 
     measure:SetWidth(max(1, viewWidth - padding * 2))
@@ -4254,6 +4445,8 @@ function Bricks.editArea(field, edit, widthOf)
     end
 
     height = max(viewHeight, ceil(height))
+    scroll:SetPoint("TOPLEFT", field, "TOPLEFT", inset, -inset)
+    scroll:SetPoint("BOTTOMRIGHT", field, "BOTTOMRIGHT", -inset, inset)
     scroll:SetView(viewWidth, viewHeight)
     edit:SetWidth(viewWidth)
     edit:SetHeight(height)
@@ -4322,26 +4515,26 @@ Bricks.PORTRAIT = {
 
 Bricks.PORTRAIT.sheet = {
   width = 460, height = 400, right = 400, bottom = 380,
-  { -8, "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 29, 444, 365, true },
-  { -7, "_UI-Frame", 256, 128, 0, 37, 256, 17, 10, 11, 421, 17, true },
-  { -6, "_UI-Frame", 256, 128, 0, 86, 256, 37, 8, 29, 446, 37, true },
-  { -5, "UI-Frame", 128, 128, 1, 81, 14, 14, 2, 387, 14, 14 },
-  { -5, "UI-Frame", 128, 128, 17, 115, 11, 11, 445, 390, 11, 11 },
-  { -5, "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 392, 429, 9, true },
-  { -5, "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 75, 16, 312, true },
-  { -5, "!UI-Frame", 64, 256, 11, 0, 10, 256, 446, 40, 10, 350, true },
-  { -3, "UI-Frame", 128, 128, 1, 1, 78, 78, -6, -3, 78, 78, false, "ARTWORK" },
-  { -3, "UI-Frame", 128, 128, 81, 1, 33, 33, 423, 7, 33, 33 },
-  { -3, "_UI-Frame", 256, 128, 0, 56, 256, 28, 72, 7, 351, 28, true },
-  { -2, "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 68, 438, 324, true },
-  { -1, "UI-Frame", 128, 128, 81, 70, 6, 6, 12, 68, 6, 6 },
-  { -1, "UI-Frame", 128, 128, 116, 28, 6, 6, 444, 68, 6, 6 },
-  { -1, "UI-Frame", 128, 128, 89, 70, 6, 6, 12, 387, 6, 6 },
-  { -1, "UI-Frame", 128, 128, 97, 70, 6, 6, 444, 387, 6, 6 },
-  { -1, "_UI-Frame", 256, 128, 0, 11, 256, 3, 18, 68, 426, 3, true },
-  { -1, "_UI-Frame", 256, 128, 0, 1, 256, 3, 18, 390, 426, 3, true },
-  { -1, "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 74, 3, 313, true },
-  { -1, "!UI-Frame", 64, 256, 1, 0, 3, 256, 447, 74, 3, 313, true },
+  { "BACKGROUND", "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 29, 444, 365, true },
+  { "BACKGROUND", "_UI-Frame", 256, 128, 0, 37, 256, 17, 10, 11, 421, 17, true },
+  { "BORDER", "_UI-Frame", 256, 128, 0, 86, 256, 37, 8, 29, 446, 37, true },
+  { "ARTWORK", "UI-Frame", 128, 128, 1, 81, 14, 14, 2, 387, 14, 14 },
+  { "ARTWORK", "UI-Frame", 128, 128, 17, 115, 11, 11, 445, 390, 11, 11 },
+  { "ARTWORK", "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 392, 429, 9, true },
+  { "ARTWORK", "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 75, 16, 312, true },
+  { "ARTWORK", "!UI-Frame", 64, 256, 11, 0, 10, 256, 446, 40, 10, 350, true },
+  { "OVERLAY", "UI-Frame", 128, 128, 1, 1, 78, 78, -6, -3, 78, 78 },
+  { "ARTWORK", "UI-Frame", 128, 128, 81, 1, 33, 33, 423, 7, 33, 33 },
+  { "ARTWORK", "_UI-Frame", 256, 128, 0, 56, 256, 28, 72, 7, 351, 28, true },
+  { "BORDER", "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 68, 438, 324, true },
+  { "OVERLAY", "UI-Frame", 128, 128, 81, 70, 6, 6, 12, 68, 6, 6 },
+  { "OVERLAY", "UI-Frame", 128, 128, 116, 28, 6, 6, 444, 68, 6, 6 },
+  { "OVERLAY", "UI-Frame", 128, 128, 89, 70, 6, 6, 12, 387, 6, 6 },
+  { "OVERLAY", "UI-Frame", 128, 128, 97, 70, 6, 6, 444, 387, 6, 6 },
+  { "OVERLAY", "_UI-Frame", 256, 128, 0, 11, 256, 3, 18, 68, 426, 3, true },
+  { "OVERLAY", "_UI-Frame", 256, 128, 0, 1, 256, 3, 18, 390, 426, 3, true },
+  { "OVERLAY", "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 74, 3, 313, true },
+  { "OVERLAY", "!UI-Frame", 64, 256, 1, 0, 3, 256, 447, 74, 3, 313, true },
 }
 
 function Bricks.drawParts(frame, sheet, parts)
@@ -4379,7 +4572,7 @@ function Bricks.drawParts(frame, sheet, parts)
     local part = parts[index]
 
     if not part then
-      part = frame:CreateTexture(nil, def[14] or "BACKGROUND", nil, def[1])
+      part = frame:CreateTexture(nil, def[1])
       parts[index] = part
     end
 
@@ -4428,7 +4621,7 @@ local function layoutPortrait(frame)
     art = { parts = Bricks.drawParts(frame, Bricks.PORTRAIT.sheet) }
     frame.portraitArt = art
 
-    art.portrait = frame:CreateTexture(nil, "BORDER")
+    art.portrait = frame:CreateTexture(nil, "ARTWORK")
     art.portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, 0)
     art.portrait:SetSize(61, 61)
   end

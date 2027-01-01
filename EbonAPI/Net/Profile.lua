@@ -464,19 +464,17 @@ local function lockedOf(build)
   return lockedIds
 end
 
-local SHARED = { p_ = 3, d_ = 1 }
-
 local function current(echoes)
   return Profile.IsRetired(echoes) and "" or nil
 end
 
 function Profile.isWorthSharing(name, text)
-  local version, body = match(text or "", "^(%d+)|[^|]+|%d+|(.*)$")
-  local least = SHARED[sub(name, 1, 2)]
+  if match(name, "^d_") or match(name, "^%x+$") then return false end
+  if not text or sub(name, 1, 2) ~= "p_" then return text ~= "" end
 
-  if not least then return text ~= nil and text ~= "" and not match(name, "^%x+$") end
+  local version, body = match(text, "^(%d+)|[^|]+|%d+|(.*)$")
 
-  return version ~= nil and tonumber(version) >= least and find(gsub(body, "[^;]*,([%w%-_]*)", current), "[^;]") ~= nil
+  return version ~= nil and tonumber(version) >= 3 and find(gsub(body, "[^;]*,([%w%-_]*)", current), "[^;]") ~= nil
 end
 
 local function say(key, op, body, apply)

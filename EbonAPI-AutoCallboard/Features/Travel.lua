@@ -359,7 +359,7 @@ function Core.chooseTravelCheckpoint(checkpoints, location, zoneOnly, poi, lfg)
     for _, door in ipairs(dungeon and dungeon.doors or {}) do
       local zone = door.area and zonesByMap[door.area + 1]
       if zone then
-        zones[zone.mapId] = true
+        zones[zone.mapId], zones[NormalizeLocation(zone.name)] = true, true
         local point = WorldPoint({ mapId = zone.mapId, serverMapId = zone.serverMapId,
           x = door.x, y = door.y }, boundsByName)
         if point then
@@ -404,7 +404,7 @@ function Core.chooseTravelCheckpoint(checkpoints, location, zoneOnly, poi, lfg)
           end
         end
       end
-      local inZone = exact or sameZone or zones[tonumber(checkpoint.mapId) or 0] == true
+      local inZone = exact or sameZone or zones[tonumber(checkpoint.mapId) or 0] or zones[zone]
       if zoneOnly and not inZone then
         score = nil
       elseif not score and (exact or (zoneOnly and inZone)) then
@@ -777,7 +777,7 @@ local function ChooseFor(contract, checkpoints)
   chosen = chosen or Core.chooseTravelCheckpoint(checkpoints, location, true, PoiOf(contract), lfg)
 
   if chosen then
-    return chosen, location, true, lfg
+    return chosen, location, not lfg or chosen ~= UnlockedCapital(checkpoints, "dalaran"), lfg
   end
 
   return Core.chooseDefaultCapital(checkpoints, state and state.travelDefault, PlayerRaceToken()), location, false, lfg

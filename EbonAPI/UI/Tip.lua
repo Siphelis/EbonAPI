@@ -2,12 +2,21 @@ EbonAPI = EbonAPI or {}
 EbonAPI.Tip = {}
 
 local Tip = EbonAPI.Tip
-local Bricks, Bus = EbonAPI.Bricks, EbonAPI.Bus
+local Bricks, Bus, EchoCatalog = EbonAPI.Bricks, EbonAPI.Bus, EbonAPI.EchoCatalog
 local THEME = EbonAPI.Palette.THEME
 local S = Bricks.value
 
 local CLOCK = "EbonAPI.Tip"
 local PERIOD = TOOLTIP_UPDATE_TIME or 0.2
+local ITEM_TIPS = {
+  "GameTooltip",
+  "ItemRefTooltip",
+  "ShoppingTooltip1",
+  "ShoppingTooltip2",
+  "ShoppingTooltip3",
+  "ItemRefShoppingTooltip1",
+  "ItemRefShoppingTooltip2",
+}
 
 local current
 local clocked = false
@@ -207,4 +216,59 @@ function Tip.bind(element, def)
   end
 
   return element
+end
+
+local function flattenHidden(tooltip)
+  local name = tooltip:GetName()
+  local changed = false
+
+  for i = 2, tooltip:NumLines() do
+    local left, right = _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i]
+
+    if not left:IsShown() and not right:IsShown() and (left:GetText() or "") == "" then
+      left:Show()
+      changed = true
+    end
+  end
+
+  if changed then
+    tooltip:Show()
+  end
+end
+
+local function describeOwnEcho(tooltip)
+  local _, link = tooltip:GetItem()
+  local item = link and tonumber(link:match("item:(%d+)"))
+  local shown = item and EchoCatalog.TomeEcho(item)
+  local own = shown and EchoCatalog.TomeEcho(item, select(2, UnitClass("player")))
+
+  if own == shown then return end
+
+  local before, after = EchoCatalog.Description(shown), EchoCatalog.Description(own)
+
+  if not before or not after then return end
+
+  local name = tooltip:GetName()
+
+  for i = 2, tooltip:NumLines() do
+    local left = _G[name .. "TextLeft" .. i]
+
+    if left:GetText() == before then
+      left:SetText(after)
+      tooltip:Show()
+
+      return
+    end
+  end
+end
+
+function Tip.install()
+  for _, name in ipairs(ITEM_TIPS) do
+    local tooltip = _G[name]
+
+    if tooltip then
+      tooltip:HookScript("OnTooltipSetItem", flattenHidden)
+      tooltip:HookScript("OnTooltipSetItem", describeOwnEcho)
+    end
+  end
 end

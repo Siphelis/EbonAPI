@@ -516,7 +516,7 @@ local function AzerothHeight(width)
   local k = AzerothScale(width)
   local top = floor((CROWN_RADIUS * cos(rad(18)) + MEDAL / 2) * k + 0.5)
 
-  return 2 * top + floor(LABEL_ROOM * k + 0.5)
+  return 2 * (top + floor(LABEL_ROOM * k + 0.5))
 end
 
 local function BuildAzeroth(parent, width)
@@ -536,11 +536,10 @@ local function BuildAzeroth(parent, width)
   local root = Frame(parent, width, height)
   local c = Controller(root)
   local side = floor(ASTRO_SIDE * k + 0.5)
-  local top = floor((height - floor(LABEL_ROOM * k + 0.5)) / 2)
   local hubX, hubY = HUB_X * side, HUB_Y * side
 
   local body = Frame(root, side, side)
-  body:SetPoint("CENTER", root, "TOPLEFT", width / 2, -top)
+  body:SetPoint("CENTER", root, "TOPLEFT", width / 2, -height / 2)
 
   local plans = {}
 

@@ -11,26 +11,6 @@ local ITEM_FIELD = "item:%d+"
 
 Affix.ICON_SIZE = 46 * 0.8
 
-Affix.CATEGORY_KEYS = { "offensive", "defensive", "resource", "utility", "mobility" }
-Affix.CATEGORY_TEXT = {
-    "AFF_CATEGORY_OFFENSIVE", "AFF_CATEGORY_DEFENSIVE", "AFF_CATEGORY_RESOURCE",
-    "AFF_CATEGORY_UTILITY", "AFF_CATEGORY_MOBILITY",
-}
-Affix.CATEGORY_ICONS = {
-    "Interface\\Icons\\Ability_Warrior_OffensiveStance",
-    "Interface\\Icons\\Ability_Warrior_DefensiveStance",
-    "Interface\\Icons\\INV_Elemental_Mote_Mana",
-    "Interface\\Icons\\INV_Misc_Gear_01",
-    "Interface\\Icons\\Ability_Rogue_Sprint",
-}
-Affix.CATEGORY_COLORS = {
-    { 0xE0 / 255, 0x5A / 255, 0x4E / 255 },
-    { 0x4A / 255, 0x9B / 255, 0xE0 / 255 },
-    { 0x4C / 255, 0xC2 / 255, 0x6A / 255 },
-    { 0xF0 / 255, 0x8A / 255, 0x28 / 255 },
-    { 0xB0 / 255, 0x6A / 255, 0xE0 / 255 },
-}
-
 Affix.UPGRADE_GREEN = "|cff20ff20"
 Affix.UPGRADE_RED = "|cffff2020"
 Affix.TIP_GREEN = "|cff1eff00"

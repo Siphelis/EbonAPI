@@ -27,8 +27,8 @@ local wraps = setmetatable({}, WEAK)
 
 local sortScores, sortOrder, sortOut = {}, {}, {}
 
-local cMine, cFav, cRecv
-local cStamp, cOwned, cBase
+local cMine, cFav, cRecv, cWish
+local cStamp, cOwned, cBase, cAimed
 local listedRev = 0
 local slotsGen = 0
 
@@ -417,13 +417,46 @@ local function markListed(favorites, received)
     for i = 1, #favorites do favorites[i].listed = listed[favorites[i].id] end
 end
 
+local function sumOf(list, light)
+    local sum = 0
+    for i = 1, #list do sum = sum + (light and floor(list[i] / 64) or list[i].spellId) end
+    return sum
+end
+
+local function learnLocks(entries, class, unknown)
+    for i = 1, #entries do
+        local entry = entries[i]
+        if entry.class == class then
+            local list, light = idsOf(entry)
+            local sums = unknown[#list]
+            if sums and sums[sumOf(list, light)] then ns.Target.Learn(entry) end
+        end
+    end
+end
+
+local function wishedBuilds(class, aimed)
+    local wishes = {}
+    for i = 1, #aimed do
+        local list, locked, echoes = aimed[i], {}, {}
+        local locks = ns.Target.Locks(list.slot) or EMPTY
+        for j = 1, #locks do locked[locks[j]] = true end
+        for j = 1, #list.echoes do
+            local echo = list.echoes[j]
+            echoes[j] = { spellId = echo.spellId, stacks = echo.stacks, avoid = echo.avoid, locked = locked[echo.spellId] }
+        end
+        wishes[i] = { kind = "wish", id = list.slot, name = list.name, class = class, echoes = echoes }
+    end
+    return sortByScore(qualified(wishes))
+end
+
 function PlayerBuilds.Lists()
     local recovered = ns.Recovered.List()
     local owned = ns.Owned.GetOwnedEchoes()
     local stamp = ns.Matrix.Version() + gen.favorites + gen.recovered + gen.active + slotsGen
     local base = EbonAPI.EchoCatalog.Database()
-    if cMine and stamp == cStamp and owned == cOwned and base == cBase then
-        return cMine, cFav, cRecv
+    local aimed = ns.Target.List()
+    if cMine and stamp == cStamp and owned == cOwned and base == cBase and aimed == cAimed then
+        return cMine, cFav, cRecv, cWish
     end
     if base ~= cBase then wraps = setmetatable({}, WEAK) end
 
@@ -435,10 +468,18 @@ function PlayerBuilds.Lists()
     local received = receivedFrom(recovered)
     markListed(favorites, received)
 
+    local unknown = ns.Target.Unknown()
+    if unknown then
+        learnLocks(favorites, playerClass, unknown)
+        learnLocks(received, playerClass, unknown)
+        learnLocks(mine, playerClass, unknown)
+    end
+
     cMine, cFav, cRecv = qualified(mine), qualified(favorites), received
-    cStamp, cOwned, cBase = stamp, owned, base
+    cWish = wishedBuilds(playerClass, aimed)
+    cStamp, cOwned, cBase, cAimed = stamp, owned, base, aimed
     listedRev = listedRev + 1
-    return cMine, cFav, cRecv
+    return cMine, cFav, cRecv, cWish
 end
 
 local function onServerBuilds()

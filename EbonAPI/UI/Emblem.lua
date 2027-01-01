@@ -1021,7 +1021,7 @@ local function runClock(button, run)
   if not button.clock then
     if not run then return end
 
-    button.clock = EbonAPI.LivingPage.kit.clock(button, function(dt) button.engine.step(dt) end, STEP - 0.000001, "emblem")
+    button.clock = EbonAPI.LivingPage.kit.clock(button, function(dt) button.engine.step(dt * (button.pace or 1)) end, STEP - 0.000001, "emblem")
   end
 
   if run then button.clock:Show() else button.clock:Hide() end

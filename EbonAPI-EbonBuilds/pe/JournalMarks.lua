@@ -17,8 +17,8 @@ local PICKING = { "EchoJournalLockAlert", "EchoJournalBuilderAlert" }
 ns.Domain("journal")
 
 local grids = {
-    { scroll = nil, child = nil, buttons = {}, n = 0, held = -1, probe = 0, skinned = nil },
-    { scroll = nil, child = nil, buttons = {}, n = 0, held = -1, probe = 0, skinned = nil },
+    { scroll = nil, child = nil, buttons = {}, n = 0, held = -1, skinned = nil },
+    { scroll = nil, child = nil, buttons = {}, n = 0, held = -1, skinned = nil },
 }
 
 local token = 0
@@ -33,15 +33,14 @@ local function orbArmed()
     local orb = EbonAPI.Ebonhold.Orbs()
     return (orb and orb.IsArmed and orb.IsArmed()) and true or false
 end
-
-local function marking()
-    if ns.Hunt.GetArmed() then return true end
-    return not orbArmed()
-end
+JournalMarks.OrbArmed = orbArmed
 
 local function wished(button, mouseButton)
-    if mouseButton == "LeftButton" and IsControlKeyDown() and marking() then return button.spellId end
-    return nil
+    return mouseButton == "LeftButton" and IsControlKeyDown() and not orbArmed() and button.spellId
+end
+
+local function reopens(spellId)
+    return ns.Wishes.Floor(spellId) and not ns.HuntWindow.IsOpen()
 end
 
 local function picking()
@@ -67,7 +66,7 @@ local function onClick(self, mouseButton, down)
     local tome = mouseButton == "LeftButton" and not IsModifierKeyDown() and JournalMarks.Tome(self)
     local spellId = wished(self, mouseButton)
     if spellId then
-        ns.Wishes.Toggle(spellId)
+        if reopens(spellId) then ns.HuntWindow.Open() else ns.Wishes.Toggle(spellId) end
         local hover = self:GetScript("OnEnter")
         if hover then hover(self) end
     elseif self._ebOriginal then
@@ -81,16 +80,10 @@ local function onEnter(self)
     ns.Changed("journal", "enter", self)
 end
 
-local function hookClick(button)
-    local current = button:GetScript("OnClick")
-    if current == onClick then return end
-    button._ebOriginal = current
+local function adopt(button)
+    if button._ebOriginal ~= nil then return end
+    button._ebOriginal = button:GetScript("OnClick") or false
     button:SetScript("OnClick", onClick)
-end
-
-local function hookEnter(button)
-    if button._ebEnter then return end
-    button._ebEnter = true
     button:HookScript("OnEnter", onEnter)
     ns.EchoUpgrade.Bind(button, JournalMarks.Held)
 end
@@ -114,10 +107,8 @@ end
 
 function JournalMarks.Hint(button)
     local id = button.spellId
-    if not id or button:GetScript("OnClick") ~= onClick or not marking() then return nil end
-    local key = EbonAPI.EchoCatalog.GroupKey(id) or id
-    if ns.db.char.huntSelection[key] then return L.HUNT_UNMARK end
-    return L.HUNT_MARK
+    if not id or button._ebOriginal == nil or orbArmed() then return nil end
+    return reopens(id) and L.HUNT_REOPEN or ns.Wishes.Floor(id) and L.HUNT_UNMARK or L.HUNT_MARK
 end
 
 local function toggleMark(button, on)
@@ -166,8 +157,6 @@ end
 local function paint(grid)
     local buttons, n = grid.buttons, grid.n
     if n == 0 then return end
-    grid.probe = (grid.probe % n) + 1
-    hookClick(buttons[grid.probe])
     local mark = skin()
     local skinned = mark and true or false
     if grid.skinned ~= skinned then
@@ -181,8 +170,7 @@ local function paint(grid)
         local id = b.spellId
         if b._ebId ~= id then
             b._ebId = id
-            hookClick(b)
-            hookEnter(b)
+            adopt(b)
             b._ebGen = nil
         end
         if b._ebGen ~= token then
@@ -198,7 +186,7 @@ local function paint(grid)
                     if EbonAPI.EchoMark then EbonAPI.EchoMark.set(b, nil) end
                     b._ebRole = nil
                 end
-                toggleMark(b, id and Wishes.Shown(id))
+                toggleMark(b, id and Wishes.Has(id))
             end
         end
     end

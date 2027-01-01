@@ -61,6 +61,7 @@ local function Sanitize(db)
             if not IsTable(save.nodeRanks) then save.nodeRanks = {} end
             RepairRanks(save.nodeRanks, save.name)
             if save.progressive ~= true then save.progressive = nil end
+            if type(save.icon) ~= "string" then save.icon = nil end
         end
     end
 
@@ -203,11 +204,12 @@ function Data.GetSortedGroupIds()
     return Index(DB()).groups
 end
 
-function Data.CreateSave(name, groupId, nodeRanks)
+function Data.CreateSave(name, groupId, nodeRanks, icon)
     local db = DB()
     local id = NewId(db)
     db.saves[id] = {
-        name = name or L.DEFAULT_SAVE_NAME,
+        name = name,
+        icon = icon,
         groupId = groupId,
         nodeRanks = nodeRanks or {},
     }
@@ -232,10 +234,10 @@ function Data.UpdateSaveContent(saveId, nodeRanks)
     return true
 end
 
-function Data.RenameSave(saveId, newName)
+function Data.EditSave(saveId, name, icon)
     local save = DB().saves[saveId]
     if not save then return false end
-    save.name = newName
+    save.name, save.icon = name, icon
     Touch()
     return true
 end

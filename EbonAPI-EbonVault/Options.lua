@@ -9,6 +9,10 @@ local FRAME_NAMES = {
   inventory = "EV_OPT_FRAME_INVENTORY", bank = "EV_OPT_FRAME_BANK", guildbank = "EV_OPT_FRAME_GUILDBANK",
   extbank = "EV_TAB_EXTBANK", warband = "EV_TAB_WARBAND",
 }
+local FRAME_ICONS = {
+  inventory = "inv_misc_bag_08", bank = "inv_box_02", extbank = "inv_box_04",
+  warband = "achievement_guildperk_mobilebanking", guildbank = "inv_misc_coin_02",
+}
 local AUTO_EVENTS = { "bank", "ah", "vendor", "mail", "guildbank", "trade", "craft", "player" }
 local AUTO_KEYS = ns.AUTO_KEYS
 local COLOR_KEYS = {
@@ -79,7 +83,7 @@ local function GeneralPage()
   args.locked = Toggle(10, "EV_OPT_LOCKED", lock, { desc = Text("EV_OPT_LOCKED_DESC") })
   local pass = Global("blizzard")
   args.blizzard = Toggle(11, "EV_OPT_BLIZZARD", pass, { desc = Text("EV_OPT_BLIZZARD_DESC") })
-  return { type = "group", order = 1, name = Text("EV_OPT_GENERAL"), args = args }
+  return { type = "group", order = 1, name = Text("EV_OPT_GENERAL"), icon = "inv_misc_bag_10_black", args = args }
 end
 
 local function AutoPage()
@@ -90,7 +94,7 @@ local function AutoPage()
     local accessors = Global(AUTO_KEYS[event])
     args["auto_" .. event] = Toggle(index, "EV_OPT_AUTO_" .. string.upper(event), accessors)
   end
-  return { type = "group", order = 2, name = Text("EV_OPT_AUTO"), args = args }
+  return { type = "group", order = 2, name = Text("EV_OPT_AUTO"), icon = "inv_misc_key_03", args = args }
 end
 
 local CELL = 1.5
@@ -145,7 +149,7 @@ local function FrameGroup(order, frameId)
   if frameId == "inventory" then
     args.keyring = tick(10, "EV_OPT_KEYRING", "showKeyring")
   end
-  return { type = "group", inline = true, order = order, name = Text(FRAME_NAMES[frameId]), args = args }
+  return { type = "group", inline = true, order = order, name = Text(FRAME_NAMES[frameId]), icon = FRAME_ICONS[frameId], args = args }
 end
 
 local function FramePage()
@@ -172,7 +176,7 @@ local function ColorsPage()
       get = ColorGet(key), set = ColorSet(key),
     }
   end
-  return { type = "group", order = 4, name = Text("EV_OPT_COLORS"), args = args }
+  return { type = "group", order = 4, name = Text("EV_OPT_COLORS"), icon = "inv_misc_gem_variety_01", args = args }
 end
 
 function ns.RegisterOptions()

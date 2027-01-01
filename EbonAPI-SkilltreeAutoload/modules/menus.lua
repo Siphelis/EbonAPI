@@ -6,6 +6,9 @@ local Colorize = NS.Colorize
 local Menus = {}
 NS.Menus = Menus
 
+local MAX_LETTERS = 40
+local NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+
 local function CleanName(raw)
     if type(raw) ~= "string" then return nil end
 
@@ -33,7 +36,7 @@ end
 StaticPopupDialogs["STAL_INPUT_TEXT"] = {
     text = "%s",
     hasEditBox = true,
-    maxLetters = 40,
+    maxLetters = MAX_LETTERS,
     OnShow = function(self)
         local data = self.data
         self.editBox:SetText((data and data.default) or "")
@@ -94,21 +97,33 @@ local function Entry(text, onClick)
     return { text = text, onClick = onClick }
 end
 
-function Menus.NewSave()
-    Menus.PromptText(L.PROMPT_NEW_SAVE, nil, function(raw)
-        local name = CleanName(raw)
-        if not name then
-            RejectName(raw)
-            return
-        end
+local function EditSave(name, icon, onAccept)
+    EbonAPI.IconPicker.Open({
+        name = name,
+        letters = math.max(MAX_LETTERS, #name),
+        current = icon or NO_ICON,
+        title = L.SAVE_EDIT,
+        default = { icon = NO_ICON, text = L.SAVE_NO_ICON },
+        onAccept = function(raw, texture)
+            local newName = CleanName(raw)
+            if not newName then
+                RejectName(raw)
+                return
+            end
+            onAccept(newName, texture ~= NO_ICON and texture or nil)
+        end,
+    })
+end
 
+function Menus.NewSave()
+    EditSave(L.DEFAULT_SAVE_NAME, nil, function(name, icon)
         local nodeRanks, err = NS.Core.CaptureTreeState()
         if not nodeRanks then
             CaptureFailed(err)
             return
         end
 
-        NS.Data.CreateSave(name, nil, nodeRanks)
+        NS.Data.CreateSave(name, nil, nodeRanks, icon)
         NS.UI.RefreshList()
     end)
 end
@@ -137,15 +152,12 @@ function Menus.ShowSaveMenu(saveId, anchor)
     end
 
     local items = {
-        Entry(L.MENU_RENAME, function()
+        Entry(L.SAVE_EDIT, function()
             local save = NS.Data.GetSave(saveId)
-            Menus.PromptText(L.PROMPT_RENAME, save and save.name, function(raw)
-                local newName = CleanName(raw)
-                if not newName then
-                    RejectName(raw)
-                    return
-                end
-                if NS.Data.RenameSave(saveId, newName) then NS.UI.RefreshList() end
+            if not save then return end
+
+            EditSave(save.name, save.icon, function(name, icon)
+                if NS.Data.EditSave(saveId, name, icon) then NS.UI.RefreshList() end
             end)
         end),
 

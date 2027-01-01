@@ -249,14 +249,24 @@ function State.activeBuild()
   if not slot or not builds or type(builds.slots) ~= "table" then return nil, slot end
   return builds.slots[slot], slot
 end
-function State.GetActiveWishlist()
-  local build = State.activeBuild()
+local function wishlistOf(build)
   if type(build) ~= "table" or build.kind ~= "wishlist" then return nil end
   local echoes = {}
   for _, e in ipairs(State.BuildEchoes(build)) do
     echoes[#echoes + 1] = { spellId = e.spellId, stacks = e.stacks, avoid = (e.locked == true) }
   end
   return { slot = build.slot, name = build.name, echoes = echoes }
+end
+function State.GetActiveWishlist()
+  local slots = builds and builds.slots
+  return wishlistOf(type(slots) == "table" and slots[builds.design])
+end
+function State.GetWishlists()
+  local lists = {}
+  for _, build in ipairs(State.sortedBuilds()) do
+    lists[#lists + 1] = wishlistOf(build)
+  end
+  return lists
 end
 local function fillParts(target, text)
   local count = 0
@@ -944,15 +954,12 @@ local CALLBOARD_CATEGORIES = {
   { id = 4, name = "Profession", icon = "Interface\\Icons\\INV_Misc_Gear_01" },
   { id = 6, name = "Other", icon = "Interface\\Icons\\INV_Misc_Note_01" },
   { id = 7, name = "Torment", icon = "Interface\\Icons\\Spell_Shadow_SoulLeech_3" },
-  { id = 8, name = "Frostveil", icon = "Interface\\Icons\\INV_Misc_Gift_01" },
-  { id = 9, name = "Special Event", icon = "Interface\\Icons\\INV_Misc_Gift_02" },
+  { id = 8, name = "Frostveil", icon = "Interface\\Icons\\INV_Holiday_Christmas_Present_01", hideEmpty = true },
+  { id = 9, name = "Special Event", icon = "Interface\\Icons\\Spell_Frost_FrostShock", hideEmpty = true },
 }
 State.CALLBOARD_STATE = { AVAILABLE = 0, ACCEPTED = 1, COMPLETE = 2, EXHAUSTED = 3 }
 State.CALLBOARD_CADENCE = { DAILY = 0, WEEKLY = 1, ONCE = 2 }
-local KNOWN_CATEGORY, KNOWN_STATE, KNOWN_CADENCE = {}, {}, {}
-for _, category in ipairs(CALLBOARD_CATEGORIES) do
-  KNOWN_CATEGORY[category.id] = true
-end
+local KNOWN_STATE, KNOWN_CADENCE = {}, {}
 for _, value in pairs(State.CALLBOARD_STATE) do
   KNOWN_STATE[value] = true
 end
@@ -1010,7 +1017,7 @@ local function readFields(body, first, last, tilde)
   end
   return count, tilde
 end
-local function readContract(fields, count)
+local function readContract(fields, count, categories)
   if count < BOARD_REQUIRED then return nil, count .. (count == 1 and " field, " or " fields, ") .. BOARD_REQUIRED .. " expected" end
   for index = 1, BOARD_REQUIRED do
     local problem = fieldProblem(CONTRACT_FIELD[index], fields[index])
@@ -1019,7 +1026,7 @@ local function readContract(fields, count)
   local questId = tonumber(fields[1])
   if questId == 0 then return nil end
   local category, cadence, state = tonumber(fields[2]), tonumber(fields[3]), tonumber(fields[6])
-  if not KNOWN_CATEGORY[category] or not KNOWN_CADENCE[cadence] or not KNOWN_STATE[state] then return false end
+  if not categories[category] or not KNOWN_CADENCE[cadence] or not KNOWN_STATE[state] then return false end
   local payPct, outleveledAbove = tonumber(fields[21]), tonumber(fields[20])
   return {
     paysNothing = payPct == 0 and outleveledAbove > 0,
@@ -1083,6 +1090,8 @@ function State.parseCallboard(body, now)
     fields = 0,
   }
   local quests, byId, byCategory = board.quests, board.byId, board.byCategory
+  local categories = {}
+  for _, category in ipairs(State.CallboardCategories()) do categories[category.id] = true end
   local tilde = 0
   local rank = 0
   while bar do
@@ -1092,7 +1101,7 @@ function State.parseCallboard(body, now)
     local last = (bar or length + 1) - 1
     local count
     count, tilde = readFields(body, first, last, tilde)
-    local contract, problem = readContract(contractFields, count)
+    local contract, problem = readContract(contractFields, count, categories)
     if problem then return nil, "contract " .. rank .. ": " .. problem end
     board.fields = max(board.fields, count)
     if contract == false then

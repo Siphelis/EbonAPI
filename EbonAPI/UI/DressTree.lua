@@ -1142,6 +1142,7 @@ local GROUND_TILE = 256
 local pageGround = nil
 local ART_TOP = { prestige = 0.125 }
 local pageArt = nil
+local pageName, pageLead, pageSpread = nil, 0, 0
 local echoArt = "echoes"
 
 function DressTree.artPath(name)
@@ -1151,11 +1152,11 @@ function DressTree.artPath(name)
   return nil
 end
 
-local function pinPage(texture, fond)
+local function pinPage(texture, fond, lead)
   local backdrop = fond:GetBackdrop()
   local insets = backdrop and backdrop.insets
   texture:ClearAllPoints()
-  texture:SetPoint("TOPLEFT", fond, "TOPLEFT", insets and insets.left or 0, -(insets and insets.top or 0))
+  texture:SetPoint("TOPLEFT", fond, "TOPLEFT", (insets and insets.left or 0) + (lead or 0), -(insets and insets.top or 0))
   texture:SetPoint("BOTTOMRIGHT", fond, "BOTTOMRIGHT", -(insets and insets.right or 0), insets and insets.bottom or 0)
 end
 
@@ -1180,12 +1181,23 @@ local function groundApply(fond, tab)
   groundSize()
 end
 
+local function artPlace()
+  local fond = fondShown["journal.page"]
+  if not (fond and pageArt) then return end
+  local spread = pageSpread > 0 and pageName == "ashTree"
+  pageLead = spread and max(pageSpread, fond:GetWidth() * Common.get("living.tree").side) or 0
+  pinPage(pageArt, fond, pageLead)
+  pageArt:SetAlpha(spread and 0 or 1)
+  EbonAPI.LivingTree.shift(pageLead)
+end
+
 local function artApply()
   local journal = Frame("CollectionsJournal")
   local fond = fondShown["journal.page"]
   local tab = journal and S("tree.journal.tabs")[journal.selectedTab or 0]
   local name = tab and ART_TABS[tab]
   groundApply(fond, tab)
+  pageName = name
   if name == "echoes" then name = echoArt end
   local path = fond and name and DressTree.artPath(name)
   if not path then
@@ -1193,10 +1205,13 @@ local function artApply()
     EbonAPI.LivingPage.page(nil)
     return
   end
-  if not pageArt then pageArt = fond:CreateTexture(nil, "ARTWORK") end
+  if not pageArt then
+    pageArt = fond:CreateTexture(nil, "ARTWORK")
+    fond:HookScript("OnSizeChanged", function() Dress.guard(OWNER, artPlace) end)
+  end
   local top = ART_TOP[name] or 0
-  pinPage(pageArt, fond)
   pageArt:SetTexture(path)
+  artPlace()
   pageArt:SetTexCoord(0, 1, top, 1 - top)
   pageArt:Show()
   EbonAPI.LivingPage.page(name, fond, pageArt)
@@ -1213,8 +1228,15 @@ end
 function DressTree.artSides()
   if not DressTree.artTop() then return nil end
   local left, right, scale = pageArt:GetLeft(), pageArt:GetRight(), pageArt:GetEffectiveScale()
-  if left and right then return left * scale, right * scale end
+  if left and right then return (left - pageLead) * scale, right * scale, (right - pageLead) * scale end
   return nil
+end
+
+function DressTree.spread(width)
+  if width == pageSpread then return end
+  pageSpread = width
+  Ebonhold.WidenSkillTree(width)
+  if journalOn then Dress.guard(OWNER, artPlace) end
 end
 
 function DressTree.artGrowth()

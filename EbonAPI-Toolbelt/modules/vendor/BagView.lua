@@ -87,7 +87,7 @@ function B.Create(parent, opts)
     local titles = {}
     local tabs = {}
 
-    local scroll = CreateFrame("ScrollFrame", nil, frame)
+    local scroll = EbonAPI.Bricks.viewport(frame)
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     scroll:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
     scroll:EnableMouseWheel(true)

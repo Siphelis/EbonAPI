@@ -16,8 +16,8 @@ local RAIL_GAP = 10
 local PE_WIDTH = 920
 local MARGIN_LEFT = 5
 local JOURNAL_TOP = 40
-local ORB_ROW = 36
-local ORB_PAD = 6
+local ALERT_GAP = 20
+local ALERT_OVERLAP = 4
 local ROW_GAP = 4
 local BLOCK_GAP = 10
 local TRAIT_HEIGHT = 1
@@ -36,7 +36,6 @@ Journal.Metrics = {
     rail = RAIL_WIDTH,
     left = JOURNAL_LEFT,
     margin = MARGIN_LEFT,
-    orbRow = ORB_ROW,
     pad = PANEL_PAD,
     bar = BAR_WIDTH,
     rowGap = ROW_GAP,
@@ -52,6 +51,7 @@ local CATALOG_INSET = "ProjectEbonholdEchoJournalCatalogInset"
 local MYRUN_SCROLL = "ProjectEbonholdEchoJournalMyRunScroll"
 local CATALOG_SCROLL = "ProjectEbonholdEchoJournalScroll"
 local BUBBLE = "EbonholdOrbBubble"
+local ORB_ALERT = "EbonholdOrbAlert"
 
 local LIST_CATALOG = { CATALOG_SCROLL }
 local LIST_PANELS = { MYRUN_SCROLL, CATALOG_SCROLL }
@@ -77,7 +77,7 @@ local anchorsOf
 local hooked = {}
 local hiddenByUs = {}
 local groupOf = {}
-local groupOn = { panels = false, catalog = false, controls = false, slots = false, insets = false, orbs = false }
+local groupOn = { panels = false, catalog = false, controls = false, slots = false, insets = false }
 local playersOn = false
 local playersMoved = {}
 local applying = false
@@ -85,7 +85,8 @@ local docked = false
 local bubbleDocked = false
 local hooksReady = false
 local bubbleHooked = false
-local bubbleOrigin
+local bubbleOrigin, bubbleLift
+local orbHome, orbShade, orbAlert
 local originalWidth
 local barPoints = {}
 local panelOrigin = {}
@@ -321,25 +322,6 @@ local function showSlots()
     restoreList(slotFrames())
 end
 
-local function hideOrbs()
-    groupOn.orbs = true
-    local bubble = frameOf(BUBBLE)
-    if bubble then
-        groupOf[bubble] = "orbs"
-        hookShow(bubble)
-        suppress(bubble)
-    end
-end
-
-local function showOrbs()
-    groupOn.orbs = false
-    local bubble = frameOf(BUBBLE)
-    if bubble and hiddenByUs[bubble] then
-        hiddenByUs[bubble] = nil
-        bubble:Show()
-    end
-end
-
 local function recordPoint(f, point, rel, relPoint, x, y)
     local points = panelOrigin[f]
     if not points then
@@ -359,9 +341,9 @@ end
 
 local function placeBubble()
     local bubble = frameOf(BUBBLE)
-    if bubble and shellFrame then
+    if bubble and orbHome then
         bubble:ClearAllPoints()
-        bubble:SetPoint("LEFT", shellFrame, "TOPLEFT", MARGIN_LEFT + ORB_PAD, -(bottomOf() + ORB_ROW / 2))
+        bubble:SetAllPoints(orbHome.orb)
     end
 end
 
@@ -383,6 +365,65 @@ local function hookBubble()
     if not bubble or bubbleHooked then return end
     bubbleHooked = true
     hooksecurefunc(bubble, "SetPoint", onBubblePoint)
+end
+
+local function turnRight(texture, frame)
+    local ulx, uly, llx, lly, urx, ury, lrx, lry = texture:GetTexCoord()
+    local width, height = texture:GetWidth(), texture:GetHeight()
+    texture:SetTexCoord(urx, ury, ulx, uly, lrx, lry, llx, lly)
+    texture:SetWidth(height)
+    texture:SetHeight(width)
+    texture:ClearAllPoints()
+    texture:SetPoint("LEFT", frame, "LEFT", 0, 0)
+end
+
+local function seatAlert()
+    if orbAlert or not orbHome then return end
+    orbAlert = frameOf(ORB_ALERT)
+    if not orbAlert then return end
+    for _, child in ipairs({ orbAlert:GetChildren() }) do
+        if child:GetObjectType() == "Frame" then
+            for _, texture in ipairs({ child:GetRegions() }) do turnRight(texture, child) end
+            child:ClearAllPoints()
+            child:SetPoint("LEFT", orbAlert, "RIGHT", -ALERT_OVERLAP, 0)
+        end
+    end
+    orbAlert:ClearAllPoints()
+    orbAlert:SetPoint("RIGHT", orbHome.line, "BOTTOMLEFT", -ALERT_GAP, orbHome.y)
+    hooksecurefunc(orbAlert, "Show", orbHome.changed)
+    hooksecurefunc(orbAlert, "Hide", orbHome.changed)
+end
+
+local function dockBubble()
+    hookBubble()
+    seatAlert()
+    bubbleDocked = true
+    local bubble, host = frameOf(BUBBLE), frameOf(HOST)
+    if not bubble or bubble:GetParent() == orbShade then return end
+    if not bubbleOrigin and bubble:GetNumPoints() > 0 then
+        bubbleOrigin = { bubble:GetPoint(1) }
+    end
+    bubbleLift = bubble:GetFrameLevel() - host:GetFrameLevel()
+    bubble:SetParent(orbShade)
+    placeBubble()
+end
+
+local function undockBubble()
+    bubbleDocked = false
+    local bubble, host = frameOf(BUBBLE), frameOf(HOST)
+    if bubble and bubbleOrigin then
+        bubble:SetParent(host)
+        bubble:SetFrameLevel(host:GetFrameLevel() + bubbleLift)
+        bubble:ClearAllPoints()
+        bubble:SetPoint(unpack(bubbleOrigin))
+    end
+    bubbleOrigin = nil
+end
+
+function Journal.SeatOrbs(home)
+    orbHome = home
+    placeBubble()
+    seatAlert()
 end
 
 local function playersAnchors()
@@ -439,9 +480,8 @@ local function onPlacedPoint(self, point, rel, relPoint, x, y)
     if docked then
         applying = true
         hookPlaced()
-        hookBubble()
+        dockBubble()
         shiftPoint(self, point, rel, relPoint, y)
-        placeBubble()
         applying = false
     end
 end
@@ -478,28 +518,6 @@ local function dockPanels()
             end
         end
     end
-end
-
-local function dockBubble()
-    hookBubble()
-    bubbleDocked = true
-    local bubble = frameOf(BUBBLE)
-    if bubble then
-        if not bubbleOrigin and bubble:GetNumPoints() > 0 then
-            bubbleOrigin = { bubble:GetPoint(1) }
-        end
-        placeBubble()
-    end
-end
-
-local function undockBubble()
-    bubbleDocked = false
-    local bubble = frameOf(BUBBLE)
-    if bubble and bubbleOrigin then
-        bubble:ClearAllPoints()
-        bubble:SetPoint(unpack(bubbleOrigin))
-    end
-    bubbleOrigin = nil
 end
 
 local function undockPanels()
@@ -550,6 +568,8 @@ function Journal.Bind(frame, bottom, anchors)
     shellFrame = frame
     bottomOf = bottom
     anchorsOf = anchors
+    orbShade = CreateFrame("Frame", nil, frame)
+    orbShade:Hide()
     buildSeparators()
 end
 
@@ -578,7 +598,7 @@ function Journal.Active()
 end
 
 function Journal.Dirty()
-    return groupOn.panels or groupOn.controls or groupOn.insets or groupOn.slots or groupOn.orbs or originalWidth ~= nil
+    return groupOn.panels or groupOn.controls or groupOn.insets or groupOn.slots or originalWidth ~= nil
 end
 
 function Journal.Apply(key, target, isOwn)
@@ -606,11 +626,8 @@ function Journal.Apply(key, target, isOwn)
         undockPanels()
         separators:Hide()
     end
-    if key == "players" then
-        placePlayers()
-    else
-        dockBars()
-    end
+    if key == "players" then placePlayers() end
+    dockBars()
     applying = false
 end
 
@@ -619,7 +636,12 @@ function Journal.Open()
     hideGroup(LIST_INSETS, "insets")
 end
 
-function Journal.Pieces(key, full)
+local function sinkFrame()
+    local anchors, host = playersAnchors(), frameOf(HOST)
+    if anchors and host then anchors.frame:SetFrameLevel(host:GetFrameLevel() - 1) end
+end
+
+function Journal.Pieces(key)
     if key == "echoes" then
         showGroup(LIST_CATALOG, "catalog")
         showGroup(LIST_PANELS, "panels")
@@ -629,15 +651,11 @@ function Journal.Pieces(key, full)
         hideGroup(LIST_CATALOG, "catalog")
         showSlots()
         placePlayers()
+        sinkFrame()
     else
         showGroup(LIST_CATALOG, "catalog")
         hideGroup(LIST_PANELS, "panels")
         hideSlots()
-    end
-    if full or key == "players" then
-        hideOrbs()
-    else
-        showOrbs()
     end
 end
 
@@ -651,7 +669,6 @@ function Journal.Close(isOwn)
     showGroup(LIST_CONTROLS, "controls")
     showGroup(LIST_INSETS, "insets")
     showSlots()
-    showOrbs()
     local window = frameOf(WINDOW)
     if originalWidth and window and not applying and isOwn(window:GetWidth()) then
         applying = true

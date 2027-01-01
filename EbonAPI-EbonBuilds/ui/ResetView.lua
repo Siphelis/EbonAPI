@@ -5,7 +5,7 @@ local Widgets, Reset, Column = ns.Widgets, ns.Reset, ns.FilterColumn
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local format, gsub, sort = string.format, string.gsub, table.sort
 
-local NO_BUILD = ""
+local NO_BUILD = 0
 local PAD, GAP = 8, 12
 local BUILDS_WIDTH, FORGET_SHARE = 125, 190 / 468
 local TITLE_TOP, NOTE_TOP, GRID_TOP = 10, 32, 62
@@ -13,7 +13,7 @@ local ROW_HEIGHT = 24
 local COLUMNS = 5
 local CELL_PAD = 8
 local ORBS_MAX = 100
-local HEADING_TOP, DIAL_TOP, SURE_TOP, SIDE_GAP = 6, 20, 149, 10
+local SURE_TOP, TOTAL_TOP, DUO_GAP = 149, 279, 20
 local SIGN, SIGN_X, SIGN_Y = 27, 19, 55
 local GREY, DARK = 0.8, 0.4
 
@@ -137,21 +137,10 @@ local function aimedBuild()
     return ns.Target.Get() or NO_BUILD
 end
 
-local function onAimed(ok)
-    if not ok then ns.api:Notify(L.PLAYERS_AIM_FAILED, { error = true }) end
-end
-
-local function aim(id)
-    if id == aimedBuild() then return end
-    if id == NO_BUILD then ns.Target.Clear() else ns.Target.Set(id, onAimed) end
-end
-
 local function paintBuilds(running)
-    local aimed, class, favorites = aimedBuild(), ns.Class(), ns.Favorites.List()
+    local aimed, lists = aimedBuild(), ns.Target.List()
     local rows = { { value = NO_BUILD, text = L.RESET_WISHED_NONE } }
-    for i = 1, #favorites do
-        if favorites[i].class == class then rows[#rows + 1] = { value = favorites[i].id, text = favorites[i].name } end
-    end
+    for i = 1, #lists do rows[i + 1] = { value = lists[i].slot, text = lists[i].name } end
     for i = 1, #rows do
         rows[i].selected = rows[i].value == aimed
         rows[i].disabled = running and not rows[i].selected
@@ -159,20 +148,27 @@ local function paintBuilds(running)
     builds:Set(rows, main:GetHeight() - ns.Shell.HeaderHeight() - NOTE_TOP)
 end
 
+local function keepNote(greys)
+    if greys > 0 then return L.RESET_HINT end
+    if ns.Target.Get() then return "" end
+    return #ns.Target.List() > 0 and L.RESET_WISHED_EMPTY or L.RESET_WISHED_ADD
+end
+
 local function problem()
     if not plan then return format(L.RESET_FAILED, "UNKNOWN") end
     if plan.cost == 0 then return L.RESET_EMPTY end
-    local short = plan.cost * orbs - plan.orbs
+    local short = plan.least * orbs - plan.orbs
     if short > 0 then return format(L.RESET_SHORT, Widgets.OrbText(short)) end
     if ns.Hunt.State().active then return L.RESET_HUNT_FIRST end
 end
 
 local function paintCost()
-    local many, held = plan and plan.cost or 0, plan and plan.orbs or 0
-    local left = held - many * orbs
+    local many = plan and plan.cost or 0
+    local left = plan and plan.orbs - plan.least * orbs or 0
     sure:SetText(orbs < ORBS_MAX and format(L.RESET_CHANCE, orbs) or L.RESET_SURE)
     total:SetText(Widgets.OrbText(many * orbs))
-    rest:SetText(left < 0 and format(L.RESET_SHORT, Widgets.OrbText(-left)) or format(L.RESET_LEFT, left))
+    rest:SetText(left < 0 and format(L.RESET_SHORT, Widgets.OrbText(-left)) or not (plan and plan.looping) and format(L.RESET_LEFT, left)
+        or Reset.Running() and format(L.LOOP_TOUR, Reset.Search().tour) or L.LOOP_FIRST)
     EbonAPI.Bricks.paint(rest, "SetTextColor", left < 0 and "danger" or "muted")
     forget.note:SetText(many == 0 and problem() or format(L.RESET_PER_ECHO, Widgets.OrbText(orbs)))
     for i = 1, #parts do parts[i]:Refresh() end
@@ -190,7 +186,7 @@ local function paint(reset)
     entries, owned, greys = wanted()
     fill(keep, entries, reset)
     keep.count:SetText(greys > 0 and owned .. " / " .. #entries or owned)
-    keep.note:SetText(greys > 0 and L.RESET_HINT or not ns.Target.Get() and L.RESET_WISHED_EMPTY or "")
+    keep.note:SetText(keepNote(greys))
     paintCost()
 end
 
@@ -200,7 +196,7 @@ local function setOrbs(value)
 end
 
 local function tick(_, index)
-    local beyond = plan and plan.cost > 0 and index > floor(plan.orbs / plan.cost)
+    local beyond = plan and plan.cost > 0 and index * plan.least > plan.orbs
     local long = index == 1 or index % 10 == 0
     if index <= orbs then
         if beyond then return 1, 0.42, 0.36, long end
@@ -215,7 +211,8 @@ local function confirmTip(add)
     add(L.RESET_CONFIRM, "title")
     local trouble = problem()
     if trouble then return add(trouble, "error", true) end
-    add(format(L.RESET_CONFIRM_TIP, Widgets.Count("CHOICES_COUNT_SEARCH", plan.cost), Widgets.OrbText(plan.cost * orbs)), "text", true)
+    local price = Widgets.OrbText(plan.cost * orbs)
+    add(plan.looping and format(L.LOOP_CONFIRM, price) or format(L.RESET_CONFIRM_TIP, Widgets.Count("CHOICES_COUNT_SEARCH", plan.cost), price), "text", true)
     add(ns.Settings.AutomationOn() and L.RESET_CONFIRM_AUTO or L.RESET_CONFIRM_HAND, "text", true)
 end
 
@@ -266,14 +263,9 @@ local function newSign(icon, step)
     return sign
 end
 
-local function below(object, above, gap)
-    object:SetPoint("TOP", above, "BOTTOM", 0, -(gap or SIDE_GAP))
-    return object
-end
-
 local function buildSide()
     local title = Widgets.Text(side, "normal", "heading", "CENTER")
-    title:SetPoint("TOP", side, "TOP", 0, -HEADING_TOP)
+    Column.Seat(title, side, 1)
     title:SetText(L.RESET_ORBS)
     dial = Widgets.Kit("dial", side, {
         count = ORBS_MAX, tick = tick, icon = K.ORB_ICON, disabled = Reset.Running,
@@ -281,22 +273,25 @@ local function buildSide()
         onPick = setOrbs,
         onWheel = function(delta) setOrbs(orbs + delta) end,
     })
-    dial:SetPoint("TOP", side, "TOP", 0, -DIAL_TOP)
+    Column.Seat(dial, side, 2, 8)
     sure = Widgets.Text(side, "normal", "text", "CENTER")
     sure:SetPoint("TOP", dial, "TOP", 0, -SURE_TOP)
     local epic = EbonAPI.ClientData.Quality(3)
     sure:SetTextColor(epic.r, epic.g, epic.b)
-    total = below(Widgets.Text(side, "large", "heading", "CENTER"), below(Widgets.Fillet(side, Column.WIDTH), sure))
-    rest = below(Widgets.Text(side, "normal", "muted", "CENTER"), total, 3)
+    total = Widgets.Text(side, "large", "heading", "CENTER")
+    total:SetPoint("TOP", side, "TOP", 0, -TOTAL_TOP)
+    rest = Widgets.Text(side, "normal", "muted", "CENTER")
+    rest:SetPoint("TOP", total, "BOTTOM", 0, -3)
     local duo = ns.EchoesView.Duo(side, {
         icon = function() return K.MEDIA .. (Reset.Running() and "Choices" or "Activate") end,
         onClick = accept,
         disabled = function() return not Reset.Running() and problem() ~= nil end,
     }, confirmTip, {
-        icon = function() return K.MEDIA .. (Reset.Running() and "Back" or "Cross") end,
+        icon = function() return Reset.Running() and K.SIGNS .. "Back" or K.MEDIA .. "Cross" end,
         onClick = ns.EchoesView.Back,
-    }, cancelTip)
-    below(duo, below(Widgets.Fillet(side, Column.WIDTH), rest))
+    }, cancelTip, DUO_GAP)
+    ns.EchoesView.Loop(duo)
+    Column.Seat(duo, side, 4)
     parts = { dial, newSign("Minus", -1), newSign("Plus", 1), duo }
 end
 
@@ -306,7 +301,7 @@ local function build(mainFrame, sideFrame)
     title:SetText(L.RESET_TIP_TITLE)
     title:SetPoint("LEFT", main, "TOPLEFT", PAD, -ns.Shell.HeaderHeight() / 2)
     heading(L.RESET_WISHED_BUILD, PAD)
-    builds = Widgets.Rows(main, BUILDS_WIDTH, ROW_HEIGHT, aim)
+    builds = Widgets.Rows(main, BUILDS_WIDTH, ROW_HEIGHT, function(slot) ns.Target.Activate(slot) end)
     Widgets.Put(builds.scroll, main, PAD, ns.Shell.HeaderHeight() + NOTE_TOP)
     local room = main:GetWidth() - PAD - BUILDS_WIDTH - 2 * GAP - 2 * Widgets.BarRoom()
     local left = PAD + BUILDS_WIDTH + GAP
@@ -316,16 +311,17 @@ local function build(mainFrame, sideFrame)
     main:SetScript("OnSizeChanged", resize)
     resize()
     local dirty = ns.Painter("ResetView", function() return ns.EchoesView.Shown("reset") end, paint)
-    for _, name in ipairs({ "target", "wishes", "builds", "active", "favorites", "reset", "hunt" }) do ns.Watch(name, dirty) end
+    for _, name in ipairs({ "target", "wishes", "builds", "active", "reset", "hunt" }) do ns.Watch(name, dirty) end
     ns.api:On("SERVER_PERKS", dirty)
     ns.api:On("SERVER_ORBS", dirty)
 end
 
 ns.EchoesView.Register("reset", {
-    icon = "Reset",
+    icon = K.SIGNS .. "Reset",
     title = "RESET_TIP_TITLE",
     tip = "RESET_TIP_TEXT",
     active = true,
+    orbs = true,
     build = build,
     open = function() paint(true) end,
     refresh = function() paint() end,

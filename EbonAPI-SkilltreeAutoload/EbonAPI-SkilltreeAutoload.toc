@@ -2,6 +2,9 @@
 ## Title: EbonAPI - SkillTreeAutoLoad
 ## X-Part-Of: EbonAPI
 ## Notes: Save and restore Skill Tree configurations (ProjectEbonhold)
+## Notes-frFR: Sauvegarder et restaurer les configurations de l'arbre de compétences (ProjectEbonhold)
+## Notes-deDE: Konfigurationen des Baums sichern und wiederherstellen (ProjectEbonhold)
+## Notes-esES: Guarde y restaure las configuraciones del árbol de habilidades (ProjectEbonhold)
 ## Dependencies: EbonAPI
 ## OptionalDeps: ProjectEbonhold
 ## Author: Siphelis
@@ -39,6 +42,7 @@ modules\dense_data.lua
 modules\dense_state.lua
 modules\dense_map.lua
 modules\dense_jewels.lua
+modules\dense_faces.lua
 modules\dense_seals.lua
 modules\dense_minimap.lua
 modules\dense_chrome.lua

@@ -241,7 +241,7 @@ local function collect()
 end
 
 local function onPrio(_, key)
-    if key ~= "echo" and key ~= "tab" then stale = true end
+    if key ~= "echo" then stale = true end
 end
 
 local function mark()

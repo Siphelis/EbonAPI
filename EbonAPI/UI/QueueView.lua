@@ -2,7 +2,7 @@ EbonAPI = EbonAPI or {}
 EbonAPI.QueueView = {}
 
 local QueueView = EbonAPI.QueueView
-local Kit = EbonAPI.Kit
+local Cards = EbonAPI.Cards
 local Queue = EbonAPI.Queue
 local Share = EbonAPI.Share
 local Bus = EbonAPI.Bus
@@ -10,28 +10,26 @@ local Handle = EbonAPI.Handle
 local Palette = EbonAPI.Palette
 local Bricks = EbonAPI.Bricks
 local Skins = EbonAPI.Skins
+local Ambience = EbonAPI.QueueAmbience
 local Lib = EbonAPI.Lib
 local L = EbonAPI.L
 local Format = EbonAPI.Format
 
 local format, floor, ceil, min, max, concat = string.format, math.floor, math.ceil, math.min, math.max, table.concat
-local ipairs, pcall, tostring, type = ipairs, pcall, tostring, type
+local ipairs, pairs, pcall, tostring = ipairs, pairs, pcall, tostring
 
-local OWNER, ID, TICK = "EbonAPI", "queue", "EbonAPI:queueview"
-local WIDTH = 1000
+local OWNER, TICK = "EbonAPI", "EbonAPI:queueview"
+local WIDTH, BODY, GAP, PAD, LINE, HEAD = 1000, 270, 7, 8, 24, 22
 local BARS, BIN, PITCH = 100, 3, 3
-local CHART_WIDTH, CHART_HEIGHT = 308, 60
+local CHART_WIDTH, CHART_HEIGHT, CHART_BOX, EDGE, RISE = 308, 60, 106, 2, 28
 local RATE_SCALE = 50
-
 
 local data = {
   snap = nil, rows = {}, lanes = {}, dests = {}, recent = {}, history = nil, fetch = nil, holders = {}, flights = {},
 }
 
-local win, tabs
-local refreshed = {}
-local frozen = false
-local freezeButton
+local root
+local frozen, tab = false, "content"
 
 local function round1(value)
   return floor((value or 0) * 10 + 0.5) / 10
@@ -239,9 +237,9 @@ local function historyRows()
 end
 
 local SERIES = {
-  { id = "len", field = "len", mode = "max", title = "QUEUEVIEW_CHART_LEN" },
-  { id = "ins", field = "ins", mode = "mean", title = "QUEUEVIEW_CHART_IN" },
-  { id = "outs", field = "outs", mode = "mean", title = "QUEUEVIEW_CHART_OUT", follow = true },
+  { field = "len", mode = "max", title = "QUEUEVIEW_CHART_LEN" },
+  { field = "ins", mode = "mean", title = "QUEUEVIEW_CHART_IN" },
+  { field = "outs", mode = "mean", title = "QUEUEVIEW_CHART_OUT", follow = true },
 }
 
 local views = {}
@@ -359,22 +357,9 @@ local function seriesScale(serie)
   return serie.noteText
 end
 
-local function inset()
-  return (Skins.value("border.size") or 1) + 1
-end
-
-local function roomAbove(frame)
-  local top = frame:GetTop()
-  local ceiling = win and (win.head and win.head:GetBottom() or win:GetTop())
-
-  if top and ceiling and ceiling > top then return max(0, ceiling - top - 6) end
-
-  return CHART_HEIGHT * 2
-end
-
 local TIPS, TIP_SPACE = 4, 9
 
-local function drawTips(view, over, edge)
+local function drawTips(view, over)
   table.sort(over, function(x, y)
     return x.value > y.value
   end)
@@ -409,8 +394,8 @@ local function drawTips(view, over, edge)
 
     if spike then
       tip:ClearAllPoints()
-      tip:SetPoint("BOTTOM", view.frame, "BOTTOMLEFT", edge + (spike.index - 1) * PITCH + PITCH / 2,
-        edge + spike.drawn + 1)
+      tip:SetPoint("BOTTOM", view.frame, "BOTTOMLEFT", EDGE + (spike.index - 1) * PITCH + PITCH / 2,
+        EDGE + spike.drawn + 1)
       tip:SetText(Format.number(spike.value))
       tip:Show()
     else
@@ -437,21 +422,18 @@ local function drawSeries(view)
   if not rebuilt and view.scale == top then return end
 
   if view.dirty then
-    view.heights, view.colors, view.edge = {}, {}, nil
+    view.heights, view.colors = {}, {}
   end
 
   view.drawn, view.dirty, view.scale = newest, false, top
 
-  local frame, edge = view.frame, inset()
+  local frame = view.frame
   local ceiling = view.serie.follow and math.huge or top
-  local height = frame:GetHeight() - edge * 2
-  local room = roomAbove(frame)
+  local height = CHART_HEIGHT - EDGE * 2
   local over = {}
   local normal = Skins.value("kit.chart.color") or "accent"
   local heights, colors = view.heights, view.colors
-  local moved = view.edge ~= edge
 
-  view.edge = edge
   view.label:SetText(scaleText(view.serie))
 
   for index = 1, BARS do
@@ -461,8 +443,8 @@ local function drawSeries(view)
       bar = frame:CreateTexture(nil, "ARTWORK")
       bar:SetTexture(Bricks.media("solid"))
       bar:SetWidth(PITCH - 1)
+      bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", EDGE + (index - 1) * PITCH, EDGE)
       view.bars[index] = bar
-      moved = true
     end
 
     local value = list[index]
@@ -473,12 +455,7 @@ local function drawSeries(view)
       colors[index] = color
     end
 
-    if moved then
-      bar:ClearAllPoints()
-      bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", edge + (index - 1) * PITCH, edge)
-    end
-
-    local shown = value > 0 and min(height * value / top, value > ceiling and height + room or height) or 0
+    local shown = value > 0 and min(height * value / top, value > ceiling and height + RISE or height) or 0
     local want = max(1, shown)
 
     if heights[index] ~= want then
@@ -496,7 +473,7 @@ local function drawSeries(view)
     end
   end
 
-  drawTips(view, over, edge)
+  drawTips(view, over)
 end
 
 local function invalidate()
@@ -505,8 +482,8 @@ local function invalidate()
   end
 end
 
-local parts = {}
-local focus, relayout, picked
+local parts, pages = {}, {}
+local focus, picked
 
 local function guard(fn, ...)
   local ok, err = pcall(fn, ...)
@@ -527,10 +504,6 @@ local function collect()
   end
 end
 
-local function selectedTab()
-  return tabs and tabs:Selected() or "content"
-end
-
 local PAINT = {
   content = { { "groups", function(piece) piece:SetRows(data.rows, data.snap) end } },
   recent = { { "activity", function(piece) piece:SetDests(data.dests) end } },
@@ -544,7 +517,7 @@ local PAINT = {
 }
 
 local function refreshTab()
-  for _, source in ipairs(PAINT[selectedTab()] or {}) do
+  for _, source in ipairs(PAINT[tab]) do
     local piece = parts[source[1]]
 
     if piece then
@@ -553,49 +526,21 @@ local function refreshTab()
   end
 end
 
-local function fit(host, height)
-  height = floor((height or 0) + 0.5)
-
-  if host and height > 1 and host:GetHeight() ~= height then
-    host:SetHeight(height)
-    relayout = true
-  end
-end
-
 local function refreshAll()
-  if not win then return end
-
-  for _, element in ipairs(refreshed) do
-    guard(element.Refresh, element)
-  end
-
   if parts.cells then
-    guard(function()
-      parts.cells:SetRows(data.rows, data.snap)
-      fit(parts.rowHost, parts.cells:GetHeight())
-    end)
+    guard(parts.cells.SetRows, parts.cells, data.rows, data.snap)
   end
 
   if parts.band then
-    guard(function()
-      parts.band:Refresh(data.snap)
-
-      if parts.cells and parts.band.height ~= parts.cells:GetHeight() then
-        parts.band:SetHeight(parts.cells:GetHeight())
-      end
-    end)
+    guard(parts.band.Refresh, parts.band, data.snap)
   end
 
   for _, view in ipairs(views) do
     guard(drawSeries, view)
+    view.note:SetText(seriesScale(view.serie))
   end
 
   refreshTab()
-
-  if relayout then
-    relayout = false
-    win:Layout()
-  end
 end
 
 local function dump()
@@ -670,45 +615,17 @@ end
 local function feedAmbience()
   local sent = Queue.sent
 
-  EbonAPI.QueueAmbience.feed(sent.server + sent.channel + sent.whisper, Share and Share.received or 0, data.snap and data.snap.parts and data.snap.parts > 0)
+  Ambience.feed(sent.server + sent.channel + sent.whisper, Share and Share.received or 0, data.snap and data.snap.parts and data.snap.parts > 0)
 end
 
 local function tick()
-  if not win or not win:IsShown() then
-    Bus.untick(TICK)
-
-    return
-  end
-
   if frozen then return end
 
-  local ok, err = pcall(function()
+  guard(function()
     collect()
     feedAmbience()
     refreshAll()
   end)
-
-  if not ok then
-    report(err)
-  end
-end
-
-local BODY_SHARE, BODY_MIN, BODY_MAX, SCREEN_FALLBACK = 0.92, 160, 270, 768
-local CHART_BOX, CHROME, ROW_GAP = 112, 40, 7
-local bodyHeight, fixedHeight = BODY_MAX, 0
-
-local function skinNumber(key, default)
-  local ok, result = pcall(Skins.value, key)
-
-  return ok and type(result) == "number" and result or default
-end
-
-local function screenHeight()
-  local ok, result = pcall(function()
-    return UIParent:GetHeight()
-  end)
-
-  return ok and type(result) == "number" and result > 0 and result or SCREEN_FALLBACK
 end
 
 local function link(fid, who)
@@ -740,11 +657,7 @@ local function pick(who)
 
   setFocus(who)
 
-  if tabs then
-    tabs:Select("content")
-  end
-
-  refreshTab()
+  QueueView.select("content")
 
   if parts.groups then
     guard(parts.groups.Open, parts.groups, who, true)
@@ -763,14 +676,6 @@ local function lightOff()
   end
 end
 
-local function host(container, height)
-  local frame = container:Add("chart", { width = WIDTH, height = height })
-
-  Bricks.unframe(frame)
-
-  return frame
-end
-
 local function place(piece, frame)
   local target = piece.Frame and piece:Frame() or piece
 
@@ -780,7 +685,7 @@ end
 
 local function whoOptions(onLane)
   return {
-    width = WIDTH, height = bodyHeight, onEnter = function(who) link(nil, who) end,
+    width = WIDTH - 2 * PAD, height = BODY, onEnter = function(who) link(nil, who) end,
     onLeave = function() link(nil, nil) end, onLane = onLane,
   }
 end
@@ -795,286 +700,222 @@ local function make(name, builder)
   end
 end
 
-local function build()
-  if win then return win end
+local TABS = {
+  { "content", "QUEUEVIEW_TAB_CONTENT" }, { "recent", "QUEUEVIEW_TAB_RECENT" }, { "people", "QUEUEVIEW_TAB_PEOPLE" },
+  { "lanes", "QUEUEVIEW_TAB_LANES" }, { "fetch", "QUEUEVIEW_TAB_FETCH" }, { "history", "QUEUEVIEW_TAB_HISTORY" },
+}
 
-  win = Kit.window(OWNER, ID, { key = "QUEUEVIEW_TITLE", point = { "CENTER" }, matter = "wood" })
-  win:HookScript("OnShow", function(self) EbonAPI.QueueAmbience.show(self) end)
-  win:HookScript("OnHide", EbonAPI.QueueAmbience.hide)
-  win:HookScript("OnSizeChanged", EbonAPI.QueueAmbience.resize)
+local function chartOf(parent, serie, index, top)
+  local box, wide = Cards.box(parent), (WIDTH - 2 * GAP) / 3
+  local frame = CreateFrame("Frame", nil, box)
+  local title, note = Bricks.text(box, "normal", "heading"), Bricks.text(box, "small", "muted")
+  local label, rule = Bricks.text(frame, "small", "muted"), Cards.picture(frame, "ARTWORK", 1, Bricks.media("solid"))
 
-  local legendHost = host(win, 1)
-
-  make("legend", function()
-    local legend = EbonAPI.QueueCells.legend(legendHost, {})
-
-    legend:SetPoint("TOPLEFT", legendHost, "TOPLEFT", 0, 0)
-    fit(legendHost, legend:GetHeight())
-
-    return legend
-  end)
-
-  parts.rowHost = host(win, 1)
-  make("cells", function()
-    local cells = EbonAPI.QueueCells.build(parts.rowHost, {
-      capacity = 500, onEnter = lightOn, onLeave = lightOff, onPick = pick,
-    })
-
-    cells:SetPoint("TOPLEFT", parts.rowHost, "TOPLEFT", 0, 0)
-    fit(parts.rowHost, cells:GetHeight())
-
-    if cells.zone then
-      cells.zone:HookScript("OnMouseUp", function()
-        if not picked then
-          setFocus(nil)
-        end
-
-        picked = nil
-      end)
-    end
-
-    return cells
-  end)
-
-  make("band", function()
-    local band = EbonAPI.QueueBand.build(parts.rowHost, {})
-    local left = (EbonAPI.QueueCells.WIDTH or 158) + ROW_GAP
-
-    band.frame:SetPoint("TOPLEFT", parts.rowHost, "TOPLEFT", left, 0)
-    band:SetWidth(WIDTH - left)
-
-    if parts.cells then
-      band:SetHeight(parts.cells:GetHeight())
-    end
-
-    return band
-  end)
-
-  local stripHeight, spacing = skinNumber("nav.tab.height", 24), skinNumber("kit.spacing", 6)
-  local above = (parts.legend and parts.legend:GetHeight() or 0) + (parts.cells and parts.cells:GetHeight() or 0)
-
-  fixedHeight = above + CHART_BOX + stripHeight + spacing * 5 + CHROME
-  bodyHeight = min(BODY_MAX, max(BODY_MIN, floor(BODY_SHARE * screenHeight() - fixedHeight)))
-
-  local charts = win:Add("bar", {})
-
-  for _, serie in ipairs(SERIES) do
-    local box = charts:Add("group", { key = serie.title, width = CHART_WIDTH + 20, height = 112 })
-    local frame = box:Add("chart", { width = CHART_WIDTH, height = CHART_HEIGHT })
-    local label = Bricks.text(frame, "small", "muted")
-    local note = box:Add("status", {
-      width = CHART_WIDTH,
-      text = function()
-        return seriesScale(serie)
-      end,
-    })
-
-    label:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(inset() + 2), -(inset() + 1))
-    views[#views + 1] = { serie = serie, frame = frame, label = label, bars = {}, tips = {}, heights = {}, colors = {}, dirty = true }
-    refreshed[#refreshed + 1] = note
-  end
-
-  local line = win:Add("bar", {
-    layout = "NONE", width = WIDTH, height = stripHeight + spacing + bodyHeight,
-  })
-  local buttons = line:Add("bar", {})
-
-  buttons:Add("button", {
-    key = "QUEUEVIEW_COPY",
-    onClick = function()
-      Handle.Copy(nil, dump(), L.QUEUEVIEW_TITLE)
-    end,
-  })
-  buttons:Add("button", {
-    key = "QUEUEVIEW_RESET",
-    onClick = function()
-      Queue.resetStats()
-      invalidate()
-      collect()
-      refreshAll()
-    end,
-  })
-  freezeButton = buttons:Add("button", {
-    text = function()
-      return frozen and L.QUEUEVIEW_UNFREEZE or L.QUEUEVIEW_FREEZE
-    end,
-    onClick = function(element)
-      frozen = not frozen
-      element:Refresh()
-    end,
-  })
-
-  tabs = line:Add("tabs", {
-    width = WIDTH, height = stripHeight + spacing + bodyHeight,
-    onSelect = function()
-      if data.snap then
-        refreshTab()
-      end
-    end,
-  })
-  tabs:ClearAllPoints()
-  tabs:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
-  buttons:ClearAllPoints()
-  buttons:SetPoint("TOPRIGHT", line, "TOPRIGHT", 0, 0)
-  buttons:SetFrameLevel(tabs:GetFrameLevel() + 5)
-
-  for _, child in ipairs(buttons:Children()) do
-    child:SetHeight(stripHeight)
-  end
-
-  local function onLane(lane)
-    if parts.cells then
-      guard(parts.cells.SetLane, parts.cells, lane)
-    end
-  end
-
-  local function tab(id, key)
-    return host(tabs:AddTab(id, { key = key }), bodyHeight)
-  end
-
-  local content = tab("content", "QUEUEVIEW_TAB_CONTENT")
-
-  make("groups", function()
-    local groups = EbonAPI.QueueGroups.build(content, {
-      width = WIDTH, height = bodyHeight, onEnter = function(who, fid) link(fid, who) end,
-      onLeave = function() link(nil, nil) end,
-    })
-
-    place(groups, content)
-
-    return groups
-  end)
-
-  local recent = tab("recent", "QUEUEVIEW_TAB_RECENT")
-
-  make("activity", function()
-    local activity = EbonAPI.QueueStrips.activity(recent, whoOptions(onLane))
-
-    place(activity, recent)
-
-    return activity
-  end)
-
-  local people = tab("people", "QUEUEVIEW_TAB_PEOPLE")
-
-  make("people", function()
-    local registry = EbonAPI.QueueTable.people(people, whoOptions(onLane))
-
-    place(registry, people)
-
-    return registry
-  end)
-
-  local lanes = tab("lanes", "QUEUEVIEW_TAB_LANES")
-
-  make("lanes", function()
-    return EbonAPI.QueueCards.lanes(lanes, { width = WIDTH, height = bodyHeight })
-  end)
-
-  local fetch = tab("fetch", "QUEUEVIEW_TAB_FETCH")
-  local slot = CreateFrame("Frame", nil, fetch)
-
-  make("fetch", function()
-    return EbonAPI.QueueCards.fetch(fetch, { width = WIDTH, height = bodyHeight, holdersSlot = slot })
-  end)
-  make("holders", function()
-    local holders = EbonAPI.QueueTable.holders(slot, whoOptions())
-
-    place(holders, slot)
-
-    return holders
-  end)
-
-  local history = tab("history", "QUEUEVIEW_TAB_HISTORY")
-
-  make("history", function()
-    return EbonAPI.QueueStrips.history(history, { width = WIDTH, height = bodyHeight })
-  end)
-
-  return win
+  box:SetWidth(wide)
+  box:SetHeight(CHART_BOX)
+  box:SetPoint("TOPLEFT", parent, "TOPLEFT", (index - 1) * (wide + GAP), -top)
+  title:SetText(L[serie.title])
+  title:SetPoint("LEFT", box, "TOPLEFT", 10, -20)
+  note:SetJustifyH("RIGHT")
+  note:SetPoint("LEFT", title, "RIGHT", 8, 0)
+  note:SetPoint("RIGHT", box, "TOPRIGHT", -10, -20)
+  frame:SetWidth(CHART_WIDTH)
+  frame:SetHeight(CHART_HEIGHT)
+  frame:SetPoint("BOTTOM", box, "BOTTOM", 0, 8)
+  label:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  rule:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  rule:SetWidth(CHART_WIDTH)
+  Palette.paint(rule, "SetVertexColor", "borderDim")
+  views[index] = {
+    serie = serie, frame = frame, label = label, note = note, bars = {}, tips = {}, heights = {}, colors = {}, dirty = true,
+  }
 end
 
-function QueueView.open()
-  build()
+local function start()
+  Ambience.show(EbonAPI.Window.frame())
   invalidate()
-  win:Open()
   collect()
   feedAmbience()
   refreshAll()
   Bus.tick(TICK, 1, tick)
 end
 
-function QueueView.window()
-  return win
+local function stop()
+  Bus.untick(TICK)
+  Ambience.hide()
 end
 
-function QueueView.piece(name)
-  return parts[name]
+local function signsOf(line)
+  local copy = Cards.sign(line, "Copy", L.QUEUEVIEW_COPY, function() Handle.Copy(nil, dump(), L.QUEUEVIEW_TITLE) end)
+  local reset = Cards.sign(line, "Reset", L.QUEUEVIEW_RESET, function()
+    Queue.resetStats()
+    invalidate()
+    collect()
+    refreshAll()
+  end)
+
+  parts.pause = Cards.sign(line, "Pause", L.QUEUEVIEW_FREEZE, function() QueueView.freeze(not frozen) end)
+
+  for index, sign in ipairs({ parts.pause, reset, copy }) do sign:SetPoint("RIGHT", line, "RIGHT", 40 - 40 * index, 0) end
 end
 
-function QueueView.series(id)
-  for _, serie in ipairs(SERIES) do
-    if serie.id == id then return seriesBars(serie) end
+local function onLane(lane)
+  if parts.cells then
+    guard(parts.cells.SetLane, parts.cells, lane)
   end
 end
 
-function QueueView.heights(id)
-  for _, view in ipairs(views) do
-    if view.serie.id == id then
-      local list = {}
+local function fillPages()
+  local size = { width = WIDTH - 2 * PAD, height = BODY }
+  local slot = CreateFrame("Frame", nil, pages.fetch)
 
-      for index, bar in ipairs(view.bars) do
-        list[index] = bar:GetHeight()
+  make("groups", function()
+    local groups = EbonAPI.QueueGroups.build(pages.content, {
+      width = size.width, height = BODY, onEnter = function(who, fid) link(fid, who) end,
+      onLeave = function() link(nil, nil) end,
+    })
+
+    place(groups, pages.content)
+
+    return groups
+  end)
+  make("activity", function()
+    local activity = EbonAPI.QueueStrips.activity(pages.recent, whoOptions(onLane))
+
+    place(activity, pages.recent)
+
+    return activity
+  end)
+  make("people", function()
+    local registry = EbonAPI.QueueTable.people(pages.people, whoOptions(onLane))
+
+    place(registry, pages.people)
+
+    return registry
+  end)
+  make("lanes", function() return EbonAPI.QueueCards.lanes(pages.lanes, size) end)
+  make("fetch", function()
+    return EbonAPI.QueueCards.fetch(pages.fetch, { width = size.width, height = BODY, holdersSlot = slot })
+  end)
+  make("holders", function()
+    local options = whoOptions()
+
+    options.width, options.height = 0, 0
+
+    local holders = EbonAPI.QueueTable.holders(slot, options)
+
+    place(holders, slot)
+
+    return holders
+  end)
+  make("history", function() return EbonAPI.QueueStrips.history(pages.history, size) end)
+end
+
+function QueueView.build(parent, width)
+  if root then return root end
+
+  root = CreateFrame("Frame", nil, parent)
+
+  local sheet, line = CreateFrame("Frame", nil, root), nil
+  local head, top = EbonAPI.Pages.hold(root, HEAD)
+  local scale, left = min(1, width / WIDTH), EbonAPI.QueueCells.WIDTH + GAP
+
+  make("legend", function()
+    local legend = EbonAPI.QueueCells.legend(head)
+
+    legend:SetPoint("RIGHT", head, "RIGHT", 0, 0)
+
+    return legend
+  end)
+  make("cells", function()
+    local cells = EbonAPI.QueueCells.build(sheet, {
+      capacity = 500, onEnter = lightOn, onLeave = lightOff, onPick = pick,
+    })
+
+    cells:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, 0)
+    cells.zone:HookScript("OnMouseUp", function()
+      if not picked then
+        setFocus(nil)
       end
 
-      return list
-    end
+      picked = nil
+    end)
+
+    return cells
+  end)
+
+  local y = parts.cells:GetHeight()
+
+  make("band", function()
+    local band = EbonAPI.QueueBand.build(sheet, {})
+
+    band.frame:SetPoint("TOPLEFT", sheet, "TOPLEFT", left, 0)
+    band:SetWidth(WIDTH - left)
+    band:SetHeight(y)
+
+    return band
+  end)
+  y = y + GAP
+
+  for index, serie in ipairs(SERIES) do chartOf(sheet, serie, index, y) end
+
+  y = y + CHART_BOX + GAP
+  line = CreateFrame("Frame", nil, sheet)
+  line:SetPoint("TOPLEFT", sheet, "TOPLEFT", 1, -y)
+  line:SetWidth(WIDTH - 1)
+  line:SetHeight(LINE)
+  parts.tabs = Cards.switch(line, TABS, tab, QueueView.select)
+  parts.tabs:SetPoint("LEFT", line, "LEFT", 0, 0)
+  signsOf(line)
+  y = y + LINE + GAP
+
+  local box = Cards.box(sheet)
+
+  box:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -y)
+  box:SetWidth(WIDTH)
+  box:SetHeight(BODY + 2 * PAD)
+  y = y + BODY + 2 * PAD
+
+  for _, each in ipairs(TABS) do
+    local page = CreateFrame("Frame", nil, box)
+
+    page:SetPoint("TOPLEFT", box, "TOPLEFT", PAD, -PAD)
+    page:SetWidth(WIDTH - 2 * PAD)
+    page:SetHeight(BODY)
+    pages[each[1]] = page
   end
-end
 
-function QueueView.tips(id)
-  for _, view in ipairs(views) do
-    if view.serie.id == id then
-      local list = {}
+  fillPages()
+  QueueView.select(tab)
+  sheet:SetScale(scale)
+  sheet:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -top / scale)
+  sheet:SetWidth(WIDTH)
+  sheet:SetHeight(y)
+  root:SetWidth(width)
+  root:SetHeight(y * scale + top)
+  root:SetScript("OnShow", start)
+  root:SetScript("OnHide", stop)
 
-      for _, tip in ipairs(view.tips) do
-        if tip:IsShown() then
-          list[#list + 1] = tip:GetText()
-        end
-      end
+  if root:IsVisible() then start() end
 
-      return list
-    end
-  end
-end
+  EbonAPI.Window.frame():HookScript("OnSizeChanged", Ambience.resize)
 
-function QueueView.geometry()
-  return { body = bodyHeight, fixed = fixedHeight, bandWidth = WIDTH - (EbonAPI.QueueCells.WIDTH or 158) - ROW_GAP,
-    bars = BARS, bin = BIN, pitch = PITCH, width = CHART_WIDTH, height = CHART_HEIGHT, inset = inset(), rate = RATE_SCALE, out = scaleOf(SERIES[3]) }
+  return root
 end
 
 function QueueView.select(id)
-  if tabs and PAINT[id] then
-    tabs:Select(id)
-  end
-end
+  if not root or not PAINT[id] then return end
 
-function QueueView.last()
-  return data.snap
-end
+  tab = id
+  parts.tabs:SetValue(id)
 
-function QueueView.isFrozen()
-  return frozen
+  for name, page in pairs(pages) do Lib.setShown(page, name == id) end
+
+  if data.snap then refreshTab() end
 end
 
 function QueueView.freeze(state)
   frozen = state and true or false
 
-  if freezeButton then
-    freezeButton:Refresh()
-  end
-end
-
-function QueueView.text()
-  return dump()
+  if parts.pause then parts.pause:Set(frozen and "Play" or "Pause", frozen and L.QUEUEVIEW_UNFREEZE or L.QUEUEVIEW_FREEZE) end
 end

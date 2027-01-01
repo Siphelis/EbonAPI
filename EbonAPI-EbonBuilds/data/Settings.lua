@@ -5,6 +5,8 @@ ns.Settings = Settings
 
 local floor, pairs = math.floor, pairs
 
+Settings.AUTOMATION = { automation = true, souvenirs = true, wishPicks = true }
+
 function Settings.Settings(build)
     local target
     if build == nil then
@@ -96,6 +98,14 @@ end
 
 function Settings.SetSouvenirs(value)
     setCharacterFlag("souvenirs", value)
+end
+
+function Settings.WishesOn()
+    return ns.db.char.wishPicks
+end
+
+function Settings.SetWishes(value)
+    setCharacterFlag("wishPicks", value)
 end
 
 function Settings.ToggleScoreSource(build)

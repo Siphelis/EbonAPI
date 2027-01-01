@@ -2,39 +2,50 @@ local NS = SkillTreeAutoLoad
 local Seals = {}
 NS.Dense.Seals = Seals
 
+local L = NS.L
 local EbonAPI = EbonAPI
 local Common = EbonAPI.Common
+local Faces = NS.Dense.Faces
 local floor, ceil, min, max, abs, exp = math.floor, math.ceil, math.min, math.max, math.abs, math.exp
-local ipairs, unpack, table = ipairs, unpack, table
+local ipairs, unpack = ipairs, unpack
 local CreateFrame, GetCursorPosition = CreateFrame, GetCursorPosition
 
-local host, handle, chrome, catch, bead
+local host, handle, lister, chrome, catch, bead
 local pool, dots, entries = {}, {}, {}
 local shown, offset, target = 0, 0, 0
 local opened, eligible = false, false
 
 local function Spec() return Common.get("stal.seals") end
 
+local KEYS = { face = 0, down = 1, glow = 2, left = 4, right = 5, list = 6 }
+
+local function Cut(texture, name)
+    local art = EbonAPI.DressTree.artPath("living")
+    local column, row = KEYS[name] % 4, floor(KEYS[name] / 4)
+    texture:SetTexture(art and art .. "TreeKeys")
+    texture:SetTexCoord(column / 4, (column + 1) / 4, row / 2, (row + 1) / 2)
+end
+
+local function Wear(button, sign)
+    Cut(button.face, button.held and "down" or "face")
+    Cut(button.glow, "glow")
+    Cut(button.mark, sign)
+    button.sign = sign
+end
+
 function Seals.Wide() return eligible end
 
 function Seals.Closed() return eligible and not opened end
+
+function Seals.Spread() return opened or not NS.Data.IsCompact() end
+
+function Seals.Close() opened = false end
 
 function Seals.Near() return Seals.Closed() and host and host.hovered or false end
 
 function Seals.Decide(inside, side)
     eligible = inside and side ~= "LEFT" and NS.Dense.Jewels.On() and EbonAPI.LivingTree.frame() ~= nil and host ~= nil
     NS.Dense.Want()
-end
-
-local function Axis(y, height)
-    local spec = Spec()
-    local path, at = spec.axis, y / height * spec.height
-    at = max(path[1][2], min(path[#path][2], at))
-    for index = 2, #path do
-        local from, to = path[index - 1], path[index]
-        if at <= to[2] then return from[1] + (to[1] - from[1]) * (at - from[2]) / (to[2] - from[2]) end
-    end
-    return path[#path][1]
 end
 
 local function Curve()
@@ -61,7 +72,7 @@ end
 
 local function Place(region, curve, y, dx)
     local own = region.grow or 1
-    region:SetPoint("CENTER", host, "TOPLEFT", (Axis(y, curve.height) * curve.scale + dx) / own, -y / own)
+    region:SetPoint("CENTER", host, "TOPLEFT", (EbonAPI.LivingTree.axis(y / curve.height * Spec().height) * curve.scale + dx) / own, -y / own)
 end
 
 local function Arrange()
@@ -126,22 +137,6 @@ local function Go(to)
     host:SetScript("OnUpdate", Step)
 end
 
-local function Letters(name)
-    local first, parts = nil, {}
-    for word in name:gmatch("%S+") do
-        local letter = word:match("^[%z\1-\127\194-\244][\128-\191]*")
-        if letter and #parts < 2 then parts[#parts + 1] = letter end
-        first = first or word
-    end
-    if #parts > 1 then return table.concat(parts) end
-    local text = ""
-    for letter in (first or ""):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        text = text .. letter
-        if select(2, text:gsub("[%z\1-\127\194-\244]", "")) == 2 then break end
-    end
-    return text
-end
-
 local sealTip = {
     anchor = "ANCHOR_LEFT",
     key = function(seal)
@@ -156,7 +151,7 @@ local sealTip = {
         if item.nodes then
             tip:AddLine(item.nodes.owned .. " / " .. item.nodes.total, 1, 1, 1)
         end
-        if item.text and item.text ~= "" then tip:AddLine(item.text, 1, 1, 1) end
+        if item.text and item.text ~= "" then tip:AddLine(item.text, 1, 1, 1, item.locked) end
     end,
 }
 
@@ -167,30 +162,18 @@ local function NewSeal()
     seal:SetWidth(spec.size)
     seal:SetHeight(spec.size)
     seal:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    seal.disc = seal:CreateTexture(nil, "BACKGROUND")
-    seal.disc:SetTexture(path)
-    seal.disc:SetTexCoord(7 / 8, 1, 2 / 8, 3 / 8)
-    seal.disc:SetPoint("CENTER", seal, "CENTER", 0, 0)
-    seal.disc:SetWidth((spec.ring - 2) * 64 / 58)
-    seal.disc:SetHeight((spec.ring - 2) * 64 / 58)
-    seal.icon = seal:CreateTexture(nil, "BORDER")
-    seal.icon:SetPoint("CENTER", seal, "CENTER", 0, 0)
-    seal.icon:SetWidth(spec.icon)
-    seal.icon:SetHeight(spec.icon)
     seal.ring = views.newRing(seal, spec.ring)
     seal.ring:SetPoint("CENTER", seal, "CENTER", 0, 0)
-    seal.text = seal:CreateFontString(nil, "OVERLAY")
-    EbonAPI.Bricks.font(seal.text, "small")
-    seal.text:SetPoint("CENTER", seal, "CENTER", 0, 0)
-    seal.bolt = views.iconTexture(seal, "bolt", EbonAPI.Skins.value("widgets.saves.later"))
+    seal.face = Faces.New(seal)
+    seal.bolt = views.iconTexture(seal.face, "bolt", EbonAPI.Skins.value("widgets.saves.later"))
     seal.bolt:SetWidth(spec.mark)
     seal.bolt:SetHeight(spec.mark)
     seal.bolt:SetPoint("CENTER", seal, "BOTTOMRIGHT", -2, 3)
-    seal.check = views.iconTexture(seal, "check", "success")
+    seal.check = views.iconTexture(seal.face, "check", "success")
     seal.check:SetWidth(spec.mark)
     seal.check:SetHeight(spec.mark)
     seal.check:SetPoint("CENTER", seal, "TOPRIGHT", -2, -3)
-    seal.chosen = seal:CreateTexture(nil, "OVERLAY")
+    seal.chosen = seal.ring:CreateTexture(nil, "ARTWORK")
     seal.chosen:SetTexture(path)
     seal.chosen:SetTexCoord(7 / 8, 1, 1 / 8, 2 / 8)
     seal.chosen:SetPoint("CENTER", seal, "CENTER", 0, 0)
@@ -198,10 +181,12 @@ local function NewSeal()
     seal.chosen:SetHeight(spec.size * 64 / 50)
     seal:SetScript("OnEnter", function(self)
         host.hovered = true
+        Faces.Hover(self.face, true)
         self.entry.box:Hover(self.entry.item.id, self)
     end)
     seal:SetScript("OnLeave", function(self)
         host.hovered = nil
+        Faces.Hover(self.face, nil)
         self.entry.box:Unhover()
     end)
     EbonAPI.Tip.bind(seal, sealTip)
@@ -211,8 +196,7 @@ local function NewSeal()
             if not item.readonly then box:OpenMenu(item.id, self) end
             return
         end
-        Seals.Toggle(true)
-        NS.UI.OpenSave(box, item.id)
+        box:Use(item.id)
     end)
     return seal
 end
@@ -233,32 +217,16 @@ function Seals.Choose()
 end
 
 local function Fill(seal, entry)
-    local item = entry.item
-    local token = tostring(item.id):match("^preset:classe_(%u+)$")
-    local coords = token and _G.CLASS_BUTTONS and _G.CLASS_BUTTONS[token]
+    local item, tones = entry.item, Spec().tones
     seal.entry = entry
-    local tones = Spec().tones
     seal.ring:Set(item)
     Tone(seal.ring.track, tones.track, 0.9)
-    Tone(seal.ring.owned, item.state == "active" and tones.now or tones.owned)
+    Tone(seal.ring.owned, tones.owned)
     Tone(seal.ring.now, tones.now)
-    Tone(seal.bolt, tones.owned)
-    Tone(seal.check, tones.now)
+    Tone(seal.bolt, tones.bolt)
+    Tone(seal.check, tones.owned)
     Tone(seal.chosen, tones.text)
-    if coords then
-        seal.icon:SetTexture(EbonAPI.Skins.value("tree.dense.hubIcon"))
-        seal.icon:SetTexCoord(unpack(coords))
-        seal.icon:SetVertexColor(tones.icon, tones.icon, tones.icon)
-        seal.icon:Show()
-        seal.text:SetText("")
-    else
-        local red, green, blue = EbonAPI.SavesViews.hexColor(item.dot)
-        seal.icon:Hide()
-        seal.text:SetText(Letters(item.name or ""))
-        local ink, share = tones.text, red and tones.share or 0
-        red, green, blue = red or 0, green or 0, blue or 0
-        seal.text:SetTextColor(ink[1] + (red - ink[1]) * share, ink[2] + (green - ink[2]) * share, ink[3] + (blue - ink[3]) * share)
-    end
+    Faces.Fill(seal.face, item)
     local show = EbonAPI.Lib.setShown
     show(seal.bolt, item.progressive and true or false)
     show(seal.check, item.state == "active")
@@ -289,7 +257,7 @@ function Seals.Paint()
         if not seal then
             seal = NewSeal()
             pool[index] = seal
-            seal:SetFrameLevel(host:GetFrameLevel() + 2)
+            EbonAPI.Kit.relevel(seal, host:GetFrameLevel() + 2)
         end
         Fill(seal, entry)
     end
@@ -308,31 +276,35 @@ function Seals.Layout(strata)
     if not host then return end
     local level = EbonAPI.LivingTree.raised()
     local frame = EbonAPI.LivingTree.frame()
-    EbonAPI.Lib.setShown(chrome.plate, eligible and opened)
+    for _, texture in ipairs(chrome.plate) do EbonAPI.Lib.setShown(texture, eligible and opened) end
     if not (eligible and level and frame) then
         host:Hide()
         handle:Hide()
+        lister:Hide()
         return
     end
-    for _, frame in ipairs({ host, handle }) do
+    for _, frame in ipairs({ host, handle, lister }) do
         if strata and frame:GetFrameStrata() ~= strata then frame:SetFrameStrata(strata) end
     end
     EbonAPI.Kit.relevel(chrome.slot, level + 4)
     EbonAPI.Kit.relevel(handle, level + 30)
+    EbonAPI.Kit.relevel(lister, level + 30)
     host:ClearAllPoints()
     host:SetAllPoints(frame)
     host:SetFrameLevel(level + 5)
     catch:SetFrameLevel(level + 5)
-    for _, seal in ipairs(pool) do seal:SetFrameLevel(level + 7) end
-    bead:SetFrameLevel(level + 8)
-    EbonAPI.Bricks.glyph(handle.mark, opened and "right" or "left")
+    for _, seal in ipairs(pool) do EbonAPI.Kit.relevel(seal, level + 7) end
+    bead:SetFrameLevel(level + 10)
+    Wear(handle, Seals.Spread() and "left" or "right")
+    Wear(lister, "list")
     handle:ClearAllPoints()
     if opened then
         handle:SetPoint("TOPRIGHT", chrome.slot, "TOPLEFT", -2, -4)
     else
-        handle:SetPoint("TOPRIGHT", chrome.slot, "TOPRIGHT", -12, -6)
+        handle:SetPoint("TOPRIGHT", chrome.slot, "TOPRIGHT", -10, -6)
     end
     handle:Show()
+    lister:Show()
     if opened then
         host:Hide()
         return
@@ -352,6 +324,47 @@ function Seals.Toggle(on)
     NS.UI.Relayout()
 end
 
+local modeTip = {
+    anchor = "ANCHOR_LEFT",
+    key = function() return Seals.Spread() and L.MENU_COMPACT or L.MODE_EXPANDED end,
+    fill = function(_, tip) tip:SetText(Seals.Spread() and L.MENU_COMPACT or L.MODE_EXPANDED) end,
+}
+
+local listTip = {
+    anchor = "ANCHOR_LEFT",
+    key = function() return L.TAB_SAVES .. " · " .. L.TAB_PRESETS end,
+    fill = function(_, tip) tip:SetText(L.TAB_SAVES .. " · " .. L.TAB_PRESETS) end,
+}
+
+local function Press(button, held)
+    button.held = held
+    button.mark:SetPoint("CENTER", button, "CENTER", held and 1 or 0, held and -1 or 0)
+    Wear(button, button.sign)
+end
+
+local function NewHandle(root, sign, tip, onClick)
+    local side = Spec().handle
+    local button = CreateFrame("Button", nil, root)
+    button:SetWidth(side)
+    button:SetHeight(side)
+    button.face, button.glow = button:CreateTexture(nil, "ARTWORK"), button:CreateTexture(nil, "HIGHLIGHT")
+    button.mark = button:CreateTexture(nil, "OVERLAY")
+    button.face:SetAllPoints(button)
+    button.glow:SetAllPoints(button)
+    button.glow:SetBlendMode("ADD")
+    button.mark:SetWidth(side)
+    button.mark:SetHeight(side)
+    button.sign = sign
+    Press(button, false)
+    button:SetScript("OnMouseDown", function(self) Press(self, true) end)
+    button:SetScript("OnMouseUp", function(self) Press(self, false) end)
+    button:SetScript("OnHide", function(self) Press(self, false) end)
+    button:SetScript("OnClick", onClick)
+    EbonAPI.Tip.bind(button, tip)
+    button:Hide()
+    return button
+end
+
 function Seals.Create(root, owner)
     local spec = Spec()
     chrome = owner
@@ -361,6 +374,7 @@ function Seals.Create(root, owner)
     host:SetScript("OnSizeChanged", function() if host:IsShown() then Seals.Layout() end end)
     host:SetScript("OnHide", function()
         host.hovered, bead.held = nil, nil
+        Faces.Still()
         host:SetScript("OnUpdate", nil)
         offset = target
     end)
@@ -391,11 +405,19 @@ function Seals.Create(root, owner)
         host:SetScript("OnUpdate", Step)
     end)
     bead:SetScript("OnMouseUp", function(self) self.held = nil end)
-    chrome.plate = chrome.slot:CreateTexture(nil, "BACKGROUND")
-    chrome.plate:SetTexture(EbonAPI.Bricks.media("solid"))
-    chrome.plate:SetAllPoints(chrome.slot)
-    chrome.plate:SetVertexColor(unpack(spec.plate))
-    chrome.plate:Hide()
+    local red, green, blue, alpha = unpack(spec.plate)
+    local plate, shade = chrome.slot:CreateTexture(nil, "BACKGROUND"), chrome.slot:CreateTexture(nil, "BACKGROUND")
+    chrome.plate = { plate, shade }
+    for _, texture in ipairs(chrome.plate) do
+        texture:SetTexture(EbonAPI.Bricks.media("solid"))
+        texture:Hide()
+    end
+    plate:SetAllPoints(chrome.slot)
+    plate:SetVertexColor(red, green, blue, alpha)
+    shade:SetPoint("TOPRIGHT", chrome.slot, "TOPLEFT", 0, 0)
+    shade:SetPoint("BOTTOMRIGHT", chrome.slot, "BOTTOMLEFT", 0, 0)
+    shade:SetWidth(spec.shade)
+    shade:SetGradientAlpha("HORIZONTAL", red, green, blue, 0, red, green, blue, alpha)
     EbonAPI.LivingTree.ready = function()
         host.late = host.late or CreateFrame("Frame", nil, root)
         host.late:SetScript("OnUpdate", function(frame)
@@ -403,11 +425,11 @@ function Seals.Create(root, owner)
             NS.UI.Relayout()
         end)
     end
-    handle = NS.api:Create("button", root, { text = "", width = spec.handle, onClick = function() Seals.Toggle(not opened) end })
-    handle.mark = handle:CreateTexture(nil, "OVERLAY")
-    handle.mark:SetPoint("CENTER", handle, "CENTER", 0, 0)
-    handle.mark:SetWidth(spec.arrow)
-    handle.mark:SetHeight(spec.arrow)
-    EbonAPI.Bricks.paint(handle.mark, "SetVertexColor", "heading")
-    handle:Hide()
+    handle = NewHandle(root, "right", modeTip, function()
+        GameTooltip:Hide()
+        NS.UI.SetCompact(Seals.Spread())
+        NS.api:RefreshOptions()
+    end)
+    lister = NewHandle(root, "list", listTip, function() Seals.Toggle(not opened) end)
+    lister:SetPoint("TOPRIGHT", handle, "BOTTOMRIGHT", 0, -spec.handleGap)
 end

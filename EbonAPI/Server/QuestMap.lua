@@ -13,6 +13,7 @@ local LINK, SPREAD, MARGIN, BOSS_MARGIN, ROUND = 31, 95, 17, 25, 0.6
 local MOVE, FADE, BIRTH, INK = 0.55, 0.4, 0.1, 0.8
 local PARCHMENT, DARK, READABLE = { 214 / 255, 167 / 255, 94 / 255 }, { 20 / 255, 17 / 255, 14 / 255 }, 4.5
 local DOT, DOT_GAP, DOT_STEP, MENU_INSET = 22, 6, 18, 12
+local BOSSES = "bosses"
 local CORNERS = { -1, -1, -1, 1, 1, -1, 1, 1 }
 local NONE = {}
 
@@ -71,6 +72,49 @@ local function goalsOn(file, index)
   return goals, title
 end
 
+local function sceneOf(scenes, sign, rank, color, places)
+  if not tints[sign] then
+    tints[sign], tips[sign] = color, {}
+    scenes[#scenes + 1] = { sign = sign, rank = rank, places = places }
+  end
+end
+
+local function tell(sign, title, line)
+  local tip = tips[sign]
+
+  if tip.title ~= title then
+    tip.title = title
+    tip[#tip + 1] = { title = title }
+  end
+
+  tip[#tip + 1] = { line = line }
+end
+
+local function rankOf(sign)
+  if not ranks[sign] then
+    rankCount = rankCount + 1
+    ranks[sign] = rankCount
+  end
+
+  return ranks[sign]
+end
+
+local function addBosses(scenes, file)
+  local bosses, instance = QuestSpots.Bosses(file)
+
+  for i = 1, #bosses do
+    local boss = bosses[i]
+
+    if not tints[boss.npc] then
+      local rank = rankOf(BOSSES)
+
+      sceneOf(scenes, boss.npc, rank, colorOf(rank), boss.places)
+    end
+
+    tell(boss.npc, Ebonhold.Text(instance), "- " .. Ebonhold.Text(match(boss.name, "^%s*(.-)%s*$")))
+  end
+end
+
 local function survey()
   local file = GetMapInfo()
 
@@ -94,27 +138,15 @@ local function survey()
       local sign = not goal.finished and goal.sign
 
       if sign then
-        if not quest and not ranks[sign] then
-          rankCount = rankCount + 1
-          ranks[sign] = rankCount
-        end
+        local rank = quest and goal.rank or rankOf(sign)
 
-        if not tints[sign] then
-          tints[sign], tips[sign] = colorOf(quest and goal.rank or ranks[sign]), {}
-          scenes[#scenes + 1] = { sign = sign, places = QuestSpots.Alive(file, goal.npcs) }
-        end
-
-        local tip = tips[sign]
-
-        if tip.title ~= title then
-          tip.title = title
-          tip[#tip + 1] = { title = title }
-        end
-
-        tip[#tip + 1] = { line = lineOf(goal.text) }
+        sceneOf(scenes, sign, rank, colorOf(rank), QuestSpots.Alive(file, goal.npcs))
+        tell(sign, title, lineOf(goal.text))
       end
     end
   end
+
+  if not quest then addBosses(scenes, file) end
 
   return scenes, file
 end
@@ -283,12 +315,14 @@ local function draw()
 
     local count, best, most = {}, level, 0
 
-    for _, scene in ipairs(scenes) do
-      for _, place in ipairs(scene.places) do
-        count[place.floor] = (count[place.floor] or 0) + 1
-
-        if count[place.floor] > most then best, most = place.floor, count[place.floor] end
+    for floor = level - GetCurrentMapDungeonLevel() + 1, level - GetCurrentMapDungeonLevel() + GetNumDungeonMapLevels() do
+      for _, scene in ipairs(scenes) do
+        for _, place in ipairs(scene.places) do
+          if QuestSpots.Point(file, place, floor) then count[floor] = (count[floor] or 0) + (place.floor == floor and 2 or 1) end
+        end
       end
+
+      if (count[floor] or 0) > most then best, most = floor, count[floor] end
     end
 
     if most > 0 and not count[level] then
@@ -300,9 +334,8 @@ local function draw()
     local points, held = {}, owners(scene.sign)
 
     for _, place in ipairs(scene.places) do
-      local x, y
+      local x, y = QuestSpots.Point(file, place, level)
 
-      if place.floor == level then x, y = QuestSpots.Point(file, place) end
       if x then points[#points + 1] = { x = x * WIDTH, y = y * height, key = place.key, boss = place.boss } end
     end
 
@@ -423,8 +456,8 @@ local function inked(sign, against)
   return Palette.legible(tints[sign], against, READABLE)
 end
 
-local function dressDetail(detail)
-  for i, goal in ipairs((goalsOn(GetMapInfo(), opened))) do
+local function dressDetail(detail, file)
+  for i, goal in ipairs((goalsOn(file, opened))) do
     if goal.sign and not goal.finished and tints[goal.sign] then
       local color = inked(goal.sign, PARCHMENT)
 
@@ -433,10 +466,10 @@ local function dressDetail(detail)
   end
 end
 
-local function dressRow(row)
+local function dressRow(row, file)
   local text, codes = row.objectives:GetText(), {}
 
-  for _, goal in ipairs((goalsOn(GetMapInfo(), row._index))) do
+  for _, goal in ipairs((goalsOn(file, row._index))) do
     if goal.sign and not goal.finished and tints[goal.sign] then
       local color = inked(goal.sign, DARK)
 
@@ -472,13 +505,16 @@ local function onPanel(scroll)
     openedId = nil
   end
 
-  survey()
+  local _, file = survey()
+
   refresh()
 
-  if not listed then return dressDetail(DragonUIWorldMapQuestDetail) end
+  if not file then return end
+
+  if not listed then return dressDetail(DragonUIWorldMapQuestDetail, file) end
 
   for _, row in ipairs({ scroll:GetScrollChild():GetChildren() }) do
-    if row._questID and row:IsShown() then dressRow(row) end
+    if row._questID and row:IsShown() then dressRow(row, file) end
   end
 end
 
@@ -491,19 +527,21 @@ local function dressFloors(_, entries)
 
   if not menu or not menu:IsShown() or #entries ~= GetNumDungeonMapLevels() or not entries[1] or entries[1].checked == nil then return end
 
-  local scenes = survey()
+  local scenes, file = survey()
   local first, used, width = QuestSpots.Floor() - GetCurrentMapDungeonLevel(), 0, menu:GetWidth()
 
   for level = 1, #entries do
     local button = menu.buttons[level]
-    local left = button.text:GetStringWidth() + DOT_GAP
+    local left, marked = button.text:GetStringWidth() + DOT_GAP, {}
 
     for _, scene in ipairs(scenes) do
       local here = false
 
-      for _, place in ipairs(scene.places) do here = here or place.floor == level + first end
+      for _, place in ipairs(scene.places) do here = here or QuestSpots.Point(file, place, level + first) ~= nil end
 
-      if here then
+      if here and not marked[scene.rank] then
+        marked[scene.rank] = true
+
         local dot, color = dots[used + 1] or menu:CreateTexture(nil, "OVERLAY"), inked(scene.sign, DARK)
 
         used = used + 1

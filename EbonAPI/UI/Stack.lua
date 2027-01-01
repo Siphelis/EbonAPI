@@ -25,8 +25,8 @@ end
 
 function Pin.new(outer, holder, adapter, owner)
   local pin = setmetatable({ outer = outer, adapter = adapter, owner = owner, slots = {}, top = 0 }, Engine)
-  local clip = CreateFrame("ScrollFrame", nil, holder)
-  local band = CreateFrame("ScrollFrame", nil, holder)
+  local clip = Bricks.viewport(holder)
+  local band = Bricks.viewport(holder)
   local child = CreateFrame("Frame", nil, band)
   local sheet = CreateFrame("Frame", nil, clip)
 

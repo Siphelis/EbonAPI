@@ -1,10 +1,18 @@
 local Core = AutoCallboardCore
 
-local DEFAULT = { arrowScale = 1, arrowFont = 10, arrowSkin = "sheet" }
+local DEFAULT = { arrowScale = 1, arrowFont = 10, arrowSkin = "sheet", arrowSide = "Bottom" }
 local LIMIT = { arrowScale = {0.25, 2} }
 local ARROW_FONT_SIZES = { 8, 9, 10, 11, 12, 14, 16, 18, 20 }
 
 Core.ARROW_FONT_SIZES = ARROW_FONT_SIZES
+Core.ARROW_SIDES = { "Top", "Bottom", "Left", "Right" }
+Core.ARROW_TEXT_REACH = 100
+for _, side in ipairs(Core.ARROW_SIDES) do
+  for _, axis in ipairs({ "X", "Y" }) do
+    DEFAULT["arrow" .. side .. axis] = 0
+    LIMIT["arrow" .. side .. axis] = {-Core.ARROW_TEXT_REACH, Core.ARROW_TEXT_REACH}
+  end
+end
 
 function Core.isArrowFontSize(size)
   for _, known in ipairs(ARROW_FONT_SIZES) do
@@ -24,6 +32,8 @@ function Core.copyAppearance(source)
       value = Core.sanitizeArrowSkin(value) or default
     elseif key == 'arrowFont' then
       if not Core.isArrowFontSize(value) then value = default end
+    elseif key == 'arrowSide' then
+      if not DEFAULT["arrow" .. value .. "X"] then value = default end
     end
     if given ~= nil and value ~= given and not (key == 'arrowSkin' and type(given) == 'string') then
       Core.repaired("STATE.REPAIRED", { field = key, setting = key, value = tostring(given) }, given)

@@ -224,11 +224,11 @@ local function before(a, b)
     return a.index < b.index
 end
 
-local function wantedCard()
+local function wantedCard(exact)
     local best
     for i = 1, count do
         local s = scored[i]
-        if s.wish > 0 and (not best or before(s, best)) then best = s end
+        if s.wish > 0 and not (exact and s.wish % 2 == 1) and (not best or before(s, best)) then best = s end
     end
     return best
 end
@@ -436,6 +436,11 @@ local function specCard()
     return best
 end
 
+local function decideWish()
+    local wanted = wantedCard(true)
+    return wanted ~= nil and pick("Select (Target)", wanted)
+end
+
 local function decideOpening()
     local wanted = wantedCard()
     if wanted then return pick("Select (Target)", wanted) end
@@ -462,6 +467,8 @@ function Auto.Decide(skipped)
         else
             pick("Memory declined", nil)
         end
+    elseif draw.wishes then
+        decideWish()
     elseif draw.opening then
         decideOpening()
     else

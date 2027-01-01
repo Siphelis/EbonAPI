@@ -8,6 +8,7 @@ local L = ns.L
 local wipe = wipe
 local UnitLevel = UnitLevel
 local FRAME = ns.K.FRAME
+local NO_BUILD = {}
 
 local EVAL_STEP = "Automation.eval"
 local MISSING = "AUTOMATION.PERK_UI_MISSING"
@@ -25,16 +26,19 @@ local function hasPerkApi()
     return (EbonAPI.Ebonhold.IsPresent() and EbonAPI.EchoCatalog.Database()) and true or false
 end
 
-local function automatedBuild()
-    if ns.Hunt.HoldsDraw() then return nil end
-    if not ns.Settings.AutomationOn() and not (ns.Settings.SouvenirsOn() and EbonAPI.Ebonhold.HasMemoryCard()) then
-        return nil
+local function wishOffered()
+    for i = 1, offer and #offer or 0 do
+        if ns.Owned.TargetWants(offer[i].spellId) == "exact" then return true end
     end
-    return ns.Builds.GetActive()
+    return false
 end
 
-local function shouldAutomate()
-    return hasPerkApi() and automatedBuild() ~= nil
+local function automatedBuild()
+    local Settings = ns.Settings
+    if ns.Hunt.HoldsDraw() then return nil end
+    if EbonAPI.Ebonhold.HasMemoryCard() then return Settings.SouvenirsOn() and ns.Builds.GetActive() or nil end
+    if Settings.AutomationOn() then return ns.Builds.GetActive() end
+    if Settings.WishesOn() and wishOffered() then return ns.Builds.GetActive() or NO_BUILD, true end
 end
 
 local function track(level)
@@ -92,7 +96,8 @@ local function drawsLeft()
     return UnitLevel("player") < ns.K.MAX_LEVEL or ns.Reset.Left() > 0 or (rolls and rolls() or 0) > 1 or (orbs and orbs.pendingOffers or 0) > 1
 end
 
-local function describe(dealt)
+local function describe(dealt, wishes)
+    drawn.wishes = wishes
     drawn.orb = EbonAPI.Ebonhold.IsOfferPending() == true
     drawn.last = not drawsLeft()
     drawn.opening = dealt.specDraw ~= nil and dealt.specDraw.chosen == 0
@@ -100,18 +105,18 @@ local function describe(dealt)
 end
 
 local function decide()
-    local build = automatedBuild()
+    local build, wishes = automatedBuild()
     if not build then return false end
     local dealt = EbonAPI.State.GetOffer()
     local choices = dealt and dealt.choices
     if not choices or #choices == 0 then return false end
     local Auto = ns.Auto
-    if not Auto.Score(build, choices, EbonAPI.State.GetRun(), unconfirmed, frozen, describe(dealt)) then return false end
+    if not Auto.Score(build, choices, EbonAPI.State.GetRun(), unconfirmed, frozen, describe(dealt, wishes)) then return false end
     local skip = 0
     while true do
         local action, index, spellId = Auto.Decide(skip)
         if not action then
-            if drawn.opening and skip == 0 then api:Notify(L.AUTO_CHOOSE_SPEC) end
+            if drawn.opening and skip == 0 and not wishes then api:Notify(L.AUTO_CHOOSE_SPEC) end
             return false
         end
         if action == "Select" then wipe(frozen) end
@@ -139,7 +144,7 @@ local function onEval()
 end
 
 startEval = function()
-    local delay = ns.db.account.settings.evalDelay or 2
+    local delay = ns.Reset.Running() and ns.Reset.Wait() or ns.db.account.settings.evalDelay or 2
     if delay < FRAME then delay = FRAME end
     api:After(EVAL_STEP, delay, onEval)
 end
@@ -153,7 +158,7 @@ function Automation.Scored()
 end
 
 local function mayAct()
-    return shouldAutomate() and (ns.Settings.SouvenirsOn() or not EbonAPI.Ebonhold.HasMemoryCard())
+    return hasPerkApi() and automatedBuild() ~= nil
 end
 
 local function take(choices)
@@ -195,16 +200,13 @@ local function release()
     if held and not picking then reveal() end
 end
 
-local function synchronize()
+local function onSetting(_, key)
+    if not ns.Settings.AUTOMATION[key] then return end
     if mayAct() then engage() else release() end
 end
 
-local function onSetting(_, key)
-    if key == "automation" or key == "souvenirs" then synchronize() end
-end
-
-local function onHunt(_, kind)
-    if kind == "guard" then synchronize() end
+local function onTarget()
+    if ns.Settings.WishesOn() and not ns.Settings.AutomationOn() then engage() end
 end
 
 local function wire()
@@ -235,7 +237,7 @@ end
 ns.Start("Automation", function()
     api:On("SERVER_RUN_DATA", runData)
     ns.Watch("settings", onSetting)
-    ns.Watch("hunt", onHunt)
+    ns.Watch("target", onTarget)
     api:OnEvent("PLAYER_ENTERING_WORLD", entering)
     api:OnEvent("UNIT_LEVEL", unitLevel)
     api:OnEvent("PLAYER_LEVEL_UP", track)

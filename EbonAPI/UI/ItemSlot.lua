@@ -496,7 +496,6 @@ local function newItemSlot(owner, parent, spec)
 
     if texture and not self.ghostTexture then
       self.ghostTexture = overlay(self)
-      self.ghostTexture:SetDrawLayer("OVERLAY", 1)
       self.ghostTexture:SetAlpha(GHOST_ALPHA)
     end
 

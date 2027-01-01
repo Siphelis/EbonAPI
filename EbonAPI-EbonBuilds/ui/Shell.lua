@@ -10,7 +10,6 @@ local M = Journal.Metrics
 local RAIL_WIDTH = M.rail
 local JOURNAL_LEFT = M.left
 local MARGIN_LEFT = M.margin
-local ORB_ROW = M.orbRow
 local PANEL_PAD = M.pad
 local ROW_GAP = M.rowGap
 local MYRUN_WIDTH = M.myRun
@@ -178,7 +177,7 @@ local function layout()
     lane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -MARGIN_RIGHT, MARGIN_BOTTOM)
     if rail then
         rail:ClearAllPoints()
-        rail:SetPoint("TOPLEFT", lane, "TOPLEFT", 0, current == "echoes" and -ORB_ROW or 0)
+        rail:SetPoint("TOPLEFT", lane, "TOPLEFT", 0, 0)
         rail:SetPoint("BOTTOMLEFT", lane, "BOTTOMLEFT", 0, 0)
         if isWide(current) then
             rail:Hide()
@@ -242,7 +241,7 @@ local function select(key)
     if key == "echoes" and seedActive then
         seedActivePreview()
     end
-    Journal.Pieces(key, isWide(key))
+    Journal.Pieces(key)
     if tabs:Selected() ~= key then
         tabs:Select(key)
     end

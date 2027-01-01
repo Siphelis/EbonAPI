@@ -3,34 +3,30 @@ local _, ns = ...
 local Detail = {}
 ns.PlayersDetail = Detail
 
-local L = ns.L
-local Widgets = ns.Widgets
-local Kit = Widgets.Kit
-local Stars = ns.Stars
-local Favorites = ns.Favorites
-local Target = ns.Target
-local PlayerBuilds = ns.PlayerBuilds
-local format = string.format
+local L, K = ns.L, ns.K
+local Widgets, Column, Metrics = ns.Widgets, ns.FilterColumn, ns.Journal.Metrics
+local Stars, Favorites, PlayerBuilds = ns.Stars, ns.Favorites, ns.PlayerBuilds
+local ClientData, Bricks, setShown = EbonAPI.ClientData, EbonAPI.Bricks, EbonAPI.Lib.setShown
+local Kit, ROWS = Widgets.Kit, Column.ROWS
+local floor, format, sort = math.floor, string.format, table.sort
+local wipe, GetSpellInfo = wipe, GetSpellInfo
 
-local MARGIN = 10
-local HEADER_BOTTOM = 56
-local BAR_HEIGHT = 64
-local BAND_HEIGHT = 40
-local BAND_RESERVE = 64
-local EXPORT_WIDTH = 90
-local STAR_SIZE = 16
-local STAR_GAP = 2
+local GAP, BORDER = 5, 2
+local SLOTS_TOP, GRID_TOP = 6, 70
+local STAR_SIZE, STAR_GAP = 16, 2
+local TITLE = 78
+local DIAL, ROLE, ROLE_Y = 146, 34, 51
+local LAMP, FAVORITE, MARK_X = 36, 32, 30
+local CODE_HEIGHT, BUTTON_WIDTH = 40, 100
+local VEIL, FOOT, DARK = 48, 10, 0.69
+local DARK_R, DARK_G, DARK_B = 0.043, 0.031, 0.027
 
 local panel, state, view
-local classIcon, roleIcon, title, star, starIcon, origin, titleStars
-local aimButton
-local barFrame, bodyFrame
-local bandTitle, codeBox, exportButton, message
-local cancelButton, saveButton
-
-local function contentOf(self)
-    return self.content or ""
-end
+local twin, column, barFrame, bodyFrame
+local grade, title, dial, role, star, lamp, number, origin
+local codeBox, message, lastFillet, exportButton, saveButton, cancelButton
+local echoes, byName = {}, {}
+local shownClass
 
 local function current()
     if state.view == "import" then return state.importEntry end
@@ -52,6 +48,9 @@ local function originText(entry)
     if entry.kind == "player" then
         return L.PLAYERS_MY_BUILD
     end
+    if entry.kind == "wish" then
+        return entry.name
+    end
     if entry.kind == "recovered" then
         local date = receivedDate(entry)
         if date then return format(L.PLAYERS_RECEIVED_ON, date) end
@@ -59,116 +58,33 @@ local function originText(entry)
     return nil
 end
 
-local function showMessage(text)
-    message.content = text
-    message:Refresh()
-    message:Show()
-end
-
 local favoriteId = Favorites.IdOf
-
-local function canAimEntry(entry, favorite)
-    if favorite then return Target.CanAim(favorite) end
-    return Target.CanAimBuild(entry)
-end
-
-local function aimLabel()
-    local entry = current()
-    local favorite = entry and state.view ~= "import" and favoriteId(entry) or nil
-    if favorite ~= nil and Target.Get() == favorite then return ns.Text("PLAYERS_UNAIM") end
-    return ns.Text("PLAYERS_AIM")
-end
-
-local function updateAim()
-    local entry = current()
-    if not entry or state.view == "import" then
-        aimButton:Hide()
-        return
-    end
-    local favorite = favoriteId(entry)
-    local aimed = favorite ~= nil and Target.Get() == favorite
-    local canAim = true
-    if not aimed then canAim = canAimEntry(entry, favorite) end
-    aimButton:Refresh()
-    aimButton:SetDisabledState(canAim == false)
-    aimButton:Show()
-end
-
-local function addFavorite(entry)
-    if entry.source == "ebonbuilds" then
-        return Favorites.AddFromBuild(entry.id)
-    elseif entry.kind == "recovered" then
-        return Favorites.AddFromRecovered(entry)
-    end
-    return nil
-end
 
 local function toggleStar()
     local entry = current()
     if not entry then return end
     local favorite = favoriteId(entry)
-    if favorite then
-        Favorites.Remove(favorite)
-    else
-        addFavorite(entry)
-    end
+    if favorite then Favorites.Remove(favorite) else Favorites.AddEntry(entry) end
 end
 
-local function onAimResult(ok, reason)
-    if ok then return end
-    if reason == "CLASS" then
-        showMessage(ns.Text("PLAYERS_AIM_CLASS"))
-    else
-        showMessage(ns.Text("PLAYERS_AIM_FAILED"))
-    end
-end
-
-local function toggleAim()
+local function starTip(add)
     local entry = current()
-    if not entry then return end
-    local favorite = favoriteId(entry)
-    if favorite and Target.Get() == favorite then
-        Target.Clear()
-        return
-    end
-    local canAim, reason = canAimEntry(entry, favorite)
-    if not canAim then
-        onAimResult(false, reason)
-        return
-    end
-    if not favorite then
-        favorite = addFavorite(entry)
-        if not favorite then
-            onAimResult(false, "FAILED")
-            return
-        end
-    end
-    Target.Set(favorite, onAimResult)
-end
-
-local function aimTip(add)
-    local entry = current()
-    local favorite = entry and favoriteId(entry)
-    if not entry or (favorite and Target.Get() == favorite) then return false end
-    local canAim, reason = canAimEntry(entry, favorite)
-    if canAim or reason ~= "CLASS" then return false end
-    add(ns.Text("PLAYERS_AIM_CLASS"))
+    if not entry then return false end
+    add(favoriteId(entry) and L.PLAYERS_FAVORITE_REMOVE or L.PLAYERS_FAVORITE_ADD, "title")
+    add(L.PLAYERS_FAVORITE_TEXT, "text", true)
 end
 
 local function fillCode(entry, focus)
-    message:Hide()
     local code, reason = ns.Codec.ExportEBH1(PlayerBuilds.ExportSource(entry))
-    if type(code) == "string" and code ~= "" then
-        if codeBox:GetText() ~= code then codeBox:SetText(code) end
-        if focus then codeBox:SelectAll() end
+    local exported = type(code) == "string" and code ~= ""
+    setShown(codeBox, exported)
+    setShown(message, not exported)
+    if not exported then
+        message:SetText(reason == "EXPORT_EMPTY" and L.SHARE_EXPORT_EMPTY or L.SHARE_EXPORT_FAILED)
         return
     end
-    codeBox:SetText("")
-    if reason == "EXPORT_EMPTY" then
-        showMessage(L.SHARE_EXPORT_EMPTY)
-    else
-        showMessage(L.SHARE_EXPORT_FAILED)
-    end
+    if codeBox:GetText() ~= code then codeBox:SetText(code) end
+    if focus then codeBox:SelectAll() end
 end
 
 local function export()
@@ -184,142 +100,201 @@ local function save()
     view.Save()
 end
 
+local function byRarity(a, b)
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    return a.name < b.name
+end
+
+local function gather(list)
+    wipe(echoes)
+    wipe(byName)
+    for i = 1, list and #list or 0 do
+        local echo = list[i]
+        local name = not echo.avoid and GetSpellInfo(echo.spellId)
+        if name then
+            local card, quality = byName[name], echo.quality or 0
+            if not card then
+                card = { name = name, quality = -1, stacks = 0 }
+                byName[name] = card
+                echoes[#echoes + 1] = card
+            end
+            if quality > card.quality then card.quality, card.spellId = quality, echo.spellId end
+            card.stacks = card.stacks + (echo.stacks or 1)
+            card.locked = card.locked or echo.locked
+        end
+    end
+    sort(echoes, byRarity)
+end
+
+local function tick(_, index)
+    local echo = echoes[index]
+    local color = ClientData.Quality(echo.quality) or ClientData.Quality(0)
+    return color.r, color.g, color.b, echo.locked
+end
+
+local function echoAt(self)
+    local echo = echoes[self.at]
+    if echo then return echo.spellId, echo.quality, echo.stacks end
+end
+
+local function ofClass(field)
+    return function()
+        return shownClass and shownClass[field]
+    end
+end
+
 local function showEntry(entry)
-    local roleKey = PlayerBuilds.Roles(entry)
-    local class = entry.class
-    local className = ""
-    if class and class ~= "" then
-        className = ns.ClassName(class)
-        Widgets.SetClassIcon(classIcon, class)
-        classIcon:Show()
-    else
-        classIcon:Hide()
+    local importing, roleKey = state.view == "import", PlayerBuilds.Roles(entry)
+    shownClass = ClientData.Class(entry.class)
+    gather(entry.echoes)
+    title:SetText(format(L.PLAYERS_DETAIL_TITLE, shownClass and shownClass.name or "", roleKey and ns.FamilyName(roleKey) or ""))
+    Stars.Set(grade, PlayerBuilds.Stars(entry))
+    dial:Refresh()
+    role:SetTexture(ns.PlayersList.RoleIcon(roleKey))
+    number:SetPoint("TOP", column, "TOP", 0, (importing and ROWS[4] - ROWS[3] or 0) - Column.COUNT_TOP)
+    number:SetText(Widgets.Count("ECH_RA_COUNT", #echoes))
+    origin:SetText(originText(entry) or "")
+    setShown(star, not importing)
+    setShown(lamp, not importing)
+    setShown(lastFillet, not importing)
+    setShown(exportButton, not importing)
+    setShown(saveButton, importing)
+    setShown(cancelButton, importing)
+    if importing then
+        codeBox:Hide()
+        message:Hide()
+        return
     end
-    local texture = ns.PlayersList.RoleIcon(roleKey)
-    if texture then
-        roleIcon:SetTexture(texture)
-        roleIcon:Show()
-    else
-        roleIcon:Hide()
-    end
-    local roleName = roleKey and ns.FamilyName(roleKey) or ""
-    title.content = format(L.PLAYERS_DETAIL_TITLE, className, roleName)
-    title:Refresh()
-    Stars.Set(titleStars, PlayerBuilds.Stars(entry))
-    if state.view ~= "import" then
-        EbonAPI.Bricks.glyph(starIcon, favoriteId(entry) ~= nil and "starOn" or "star")
-        star:Show()
-    else
-        star:Hide()
-    end
-    updateAim()
-    local line = originText(entry)
-    origin.content = line or ""
-    origin:Refresh()
-    if line then origin:Show() else origin:Hide() end
-    if state.view == "import" then
-        codeBox:SetText("")
-    else
-        fillCode(entry, false)
-    end
+    star:Set(favoriteId(entry) ~= nil)
+    lamp:SetEntry(entry)
+    fillCode(entry, false)
 end
 
 function Detail.Anchors()
     if not panel then return nil end
-    return { panel = bodyFrame, bar = barFrame }
+    return { panel = bodyFrame, bar = barFrame, frame = twin }
+end
+
+local function padding()
+    return Bricks.number("widgets.group.padding", 0)
+end
+
+local function fit()
+    local height = floor((panel:GetHeight() or 0) + 0.5)
+    if height > 0 then Widgets.Size(twin, twin.spec.width, height) end
+end
+
+local function twinWidth(pad)
+    return Metrics.myRun + Metrics.pad + Metrics.bar + 2 * pad
+end
+
+function Detail.Width()
+    return twinWidth(padding()) + GAP + Column.WIDTH
+end
+
+local function buildTwin()
+    local pad = padding()
+    twin = Kit("group", panel, { width = twinWidth(pad), height = 1 })
+    twin:SetPoint("TOPRIGHT", column, "TOPLEFT", -GAP, 0)
+    barFrame = CreateFrame("Frame", nil, panel)
+    barFrame:SetPoint("TOPLEFT", twin.box, "TOPLEFT", pad, -SLOTS_TOP)
+    barFrame:SetWidth(Metrics.myRun)
+    barFrame:SetHeight(1)
+    bodyFrame = CreateFrame("Frame", nil, panel)
+    bodyFrame:SetPoint("TOPLEFT", twin.box, "TOPLEFT", pad, -GRID_TOP)
+    bodyFrame:SetPoint("BOTTOMLEFT", twin.box, "BOTTOMLEFT", pad, pad)
+    bodyFrame:SetWidth(Metrics.myRun)
+    panel:SetScript("OnSizeChanged", fit)
+    fit()
+end
+
+local function buildGround()
+    local veil, ground = column:CreateTexture(nil, "BACKGROUND"), column:CreateTexture(nil, "BACKGROUND")
+    veil:SetTexture(K.SOLID)
+    veil:SetPoint("TOPLEFT", column, "TOPLEFT", -GAP, 0)
+    veil:SetPoint("TOPRIGHT", column, "TOPRIGHT", BORDER, 0)
+    veil:SetHeight(VEIL)
+    veil:SetGradientAlpha("VERTICAL", DARK_R, DARK_G, DARK_B, DARK, DARK_R, DARK_G, DARK_B, 0)
+    ground:SetTexture(K.SOLID)
+    ground:SetPoint("TOPLEFT", veil, "BOTTOMLEFT", 0, 0)
+    ground:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", BORDER, -FOOT)
+    ground:SetVertexColor(DARK_R, DARK_G, DARK_B, DARK)
+end
+
+local function newText(size, color, width)
+    local text = Widgets.Text(column, size, color, "CENTER")
+    text:SetWidth(width or Column.WIDTH)
+    return text
+end
+
+local function newButton(text, onClick, row)
+    local button = Kit("button", column, { text = text, width = BUTTON_WIDTH, onClick = onClick })
+    Column.Seat(button, column, row)
+    return button
+end
+
+local function buildPortrait()
+    grade = Stars.Create(column, STAR_SIZE, STAR_GAP, "OVERLAY")
+    Stars.Place(grade, "CENTER", column, "TOP", 0, -ROWS[1])
+    title = newText("normal", "heading")
+    title:SetPoint("CENTER", column, "TOP", 0, -TITLE)
+    dial = Kit("dial", column, {
+        size = DIAL, icon = ofClass("texture"), coords = ofClass("coords"),
+        count = function() return #echoes end, tick = tick,
+    })
+    Column.Seat(dial, column, 2, 5)
+    Widgets.SpellTip(dial, echoAt, "ANCHOR_LEFT")
+    role = dial:CreateTexture(nil, "OVERLAY")
+    role:SetWidth(ROLE)
+    role:SetHeight(ROLE)
+    role:SetPoint("CENTER", dial, "CENTER", 0, -ROLE_Y)
+end
+
+local function buildMarks()
+    lamp = ns.WishLamp.Create(column, LAMP)
+    lamp:SetPoint("CENTER", column, "TOP", -MARK_X, -ROWS[3])
+    star = ns.Marks.Star(column, FAVORITE)
+    star:SetPoint("CENTER", column, "TOP", MARK_X, -ROWS[3])
+    star:SetScript("OnClick", toggleStar)
+    Widgets.Tip(star, starTip)
+end
+
+local function buildLower()
+    local inner = Column.WIDTH - 2 * Column.PAD
+    number = newText("large", "heading")
+    origin = newText("small", "muted")
+    origin:SetPoint("TOP", number, "BOTTOM", 0, -3)
+    codeBox = Kit("codeBox", column, { readOnly = true, width = inner, height = CODE_HEIGHT, copyHint = L.PLAYERS_COPY_HINT })
+    Column.Seat(codeBox, column, 5)
+    message = newText("small", "danger", inner)
+    Column.Seat(message, column, 5)
+    exportButton = newButton(L.PLAYERS_EXPORT, export, 6)
+    saveButton = newButton(L.PLAYERS_SAVE, save, 4)
+    cancelButton = newButton(L.PLAYERS_CANCEL, cancel, 5)
 end
 
 function Detail.Build(parent, owner)
-    view = owner
-    state = view.state
-
+    view, state = owner, owner.state
     panel = CreateFrame("Frame", nil, parent)
     panel:SetAllPoints(parent)
-
-    classIcon = panel:CreateTexture(nil, "ARTWORK")
-    classIcon:SetWidth(24)
-    classIcon:SetHeight(24)
-    classIcon:SetPoint("TOPLEFT", panel, "TOPLEFT", MARGIN, -8)
-    roleIcon = panel:CreateTexture(nil, "ARTWORK")
-    roleIcon:SetWidth(16)
-    roleIcon:SetHeight(16)
-    roleIcon:SetPoint("LEFT", classIcon, "RIGHT", 6, 0)
-
-    title = Kit("text", panel, { size = "medium", color = "heading", width = 236, text = contentOf })
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 62, -10)
-    titleStars = Stars.Create(panel, STAR_SIZE, STAR_GAP, "OVERLAY")
-    star = CreateFrame("Button", nil, panel)
-    star:SetWidth(18)
-    star:SetHeight(18)
-    star:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -MARGIN, -8)
-    star:SetScript("OnClick", toggleStar)
-    starIcon = star:CreateTexture(nil, "OVERLAY")
-    starIcon:SetAllPoints(star)
-    EbonAPI.Bricks.glyph(starIcon, "star")
-    starIcon:SetVertexColor(1, 0.82, 0, 1)
-
-    aimButton = Kit("button", panel, { text = aimLabel, onClick = toggleAim })
-    aimButton:SetPoint("RIGHT", star, "LEFT", -8, 0)
-    Stars.Place(titleStars, "RIGHT", aimButton, "LEFT", -(8 + Stars.Lead(STAR_SIZE, STAR_GAP)), 0)
-    Widgets.Tip(aimButton, aimTip)
-    aimButton:Hide()
-
-    origin = Kit("text", panel, { size = "small", color = "muted", width = 400, text = contentOf })
-    origin:SetPoint("TOPLEFT", panel, "TOPLEFT", MARGIN, -34)
-
-    barFrame = CreateFrame("Frame", nil, panel)
-    barFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", MARGIN, -HEADER_BOTTOM)
-    barFrame:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -MARGIN, -HEADER_BOTTOM)
-    barFrame:SetHeight(BAR_HEIGHT)
-    bodyFrame = CreateFrame("Frame", nil, panel)
-    bodyFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", MARGIN, -(HEADER_BOTTOM + BAR_HEIGHT))
-    bodyFrame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -MARGIN, BAND_RESERVE)
-
-    bandTitle = Kit("text", panel, { size = "small", color = "muted", width = 90, key = "PLAYERS_CODE_TITLE" })
-    bandTitle:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", MARGIN, 14)
-    exportButton = Kit("button", panel, { text = L.PLAYERS_EXPORT, width = EXPORT_WIDTH, onClick = export })
-    exportButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -MARGIN, 8)
-    codeBox = Kit("codeBox", panel, { readOnly = true, height = BAND_HEIGHT, copyHint = L.PLAYERS_COPY_HINT })
-    codeBox:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 104, 6)
-    codeBox:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -(MARGIN + EXPORT_WIDTH + 8), 6)
-    message = Kit("text", panel, { size = "small", color = "danger", text = contentOf })
-    message:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 104, 50)
-    message:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -MARGIN, 50)
-    message:Hide()
-
-    cancelButton = Kit("button", panel, { text = L.PLAYERS_CANCEL, width = 110, onClick = cancel })
-    cancelButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -130, 8)
-    saveButton = Kit("button", panel, { text = L.PLAYERS_SAVE, width = 110, onClick = save })
-    saveButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -MARGIN, 8)
-    cancelButton:Hide()
-    saveButton:Hide()
-
+    column = CreateFrame("Frame", nil, panel)
+    column:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+    column:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+    column:SetWidth(Column.WIDTH)
+    column:Hide()
+    buildTwin()
+    buildGround()
+    for index = 1, #Column.FILLETS do lastFillet = Column.Fillet(column, column, index) end
+    buildPortrait()
+    buildMarks()
+    buildLower()
     return panel
 end
 
-function Detail.Refresh(owner)
+function Detail.Refresh()
     if not panel then return end
-    view = owner
-    state = view.state
-    message:Hide()
-    if state.view == "import" then
-        bandTitle:Hide()
-        codeBox:Hide()
-        exportButton:Hide()
-        cancelButton:Show()
-        saveButton:Show()
-    else
-        cancelButton:Hide()
-        saveButton:Hide()
-        bandTitle:Show()
-        codeBox:Show()
-        exportButton:Show()
-    end
+    fit()
     local entry = current()
-    if not entry then
-        panel:Hide()
-        return
-    end
-    panel:Show()
-    showEntry(entry)
+    setShown(column, entry ~= nil)
+    if entry then showEntry(entry) end
 end

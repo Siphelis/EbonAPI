@@ -16,9 +16,9 @@ local WINDOW_NAME = "AutoCallboardRouteWindow"
 
 local COMPACT_WIDTH = 240
 local ICON_RECORD = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Record]]
-local ICON_PLAY = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Play]]
+local ICON_PLAY = EbonAPI.Bricks.media("signs") .. "Play"
 local ICON_SKIP = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Skip]]
-local ICON_STOP = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Stop]]
+local ICON_STOP = EbonAPI.Bricks.media("signs") .. "Stop"
 local ICON_LOOP = [[Interface\AddOns\EbonAPI-AutoCallboard\Media\Loop]]
 local RECORD_RED = { 0.86, 0.16, 0.16, 1 }
 

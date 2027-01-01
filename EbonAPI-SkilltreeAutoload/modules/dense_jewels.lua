@@ -302,7 +302,34 @@ function Jewels.Top(self)
     return top, (self.buttons[1] or self.content):GetFrameStrata()
 end
 
-function Jewels.Gems(self, ids, place, zoom, matches)
+function Jewels.MarkGems(self)
+    local spec, marks, shown = Spec(), self.marks or {}, self.gemsShown or 0
+    local crowns = self.gemCrowns or {}
+    self.gemCrowns = crowns
+    for index = 1, shown do
+        local entry = self.gemSeen[index]
+        if marks[entry.id] then
+            local crown = crowns[index]
+            if not crown then
+                crown = Atlas(Holder(self, "gems", index), "BACKGROUND")
+                Cell(crown, 7, GEM)
+                crowns[index] = crown
+            end
+            local tone = NS.Overlay.Tone(NS.Dense.Data.ById[entry.id].currency) or spec.white
+            Square(crown, (entry.radius + spec.gemCrown) * 64 / 20)
+            crown:SetVertexColor(tone[1], tone[2], tone[3])
+            crown:SetPoint("CENTER", self.content, "TOPLEFT", entry.x, -entry.y)
+            crown:Show()
+        elseif crowns[index] then
+            crowns[index]:Hide()
+        end
+    end
+    for index, crown in pairs(crowns) do
+        if index > shown then crown:Hide() end
+    end
+end
+
+function Jewels.Gems(self, ids, place, zoom)
     local spec, snap = Spec(), self.snap or {}
     local pool = self.gemPool or {}
     local seen = self.gemSeen or {}
@@ -333,11 +360,15 @@ function Jewels.Gems(self, ids, place, zoom, matches)
     end
     for index = count + 1, self.gemsShown or 0 do pool[index]:Hide() end
     self.gemsShown = count
+    Jewels.MarkGems(self)
 end
 
 function Jewels.NoGems(self)
-    for index = 1, self.gemsShown or 0 do self.gemPool[index]:Hide() end
-    self.gemsShown = 0
+    if (self.gemsShown or 0) > 0 then
+        for index = 1, self.gemsShown do self.gemPool[index]:Hide() end
+        self.gemsShown = 0
+        Jewels.MarkGems(self)
+    end
     if self.proxy then self.proxy:Hide() end
 end
 

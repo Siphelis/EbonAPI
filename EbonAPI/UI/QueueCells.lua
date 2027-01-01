@@ -153,9 +153,7 @@ function QueueCells.build(parent, opts)
     fill:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN_X + cell.x - grow, -(MARGIN_Y + cell.y - grow))
     fill:SetWidth(side)
     fill:SetHeight(side)
-    if fill.SetDrawLayer then
-      fill:SetDrawLayer("ARTWORK", big and 7 or 0)
-    end
+    fill:SetDrawLayer(big and "OVERLAY" or "ARTWORK")
 
     cell.big = big
   end

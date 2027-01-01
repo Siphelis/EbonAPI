@@ -1,0 +1,24 @@
+## Interface: 30300
+## Title: EbonAPI - |cffb048f8ACB-EbonRoad|r
+## Notes: On the ground, AutoCallboard's arrow takes the fastest way to your target: roads, bridges, lifts, or a swim when it saves time. In flight, it keeps the straight line.
+## Notes-frFR: Au sol, la flèche d'AutoCallboard prend le chemin le plus rapide vers votre objectif : routes, ponts, ascenseurs, ou la nage quand elle fait gagner du temps. En vol, elle garde la ligne droite.
+## Notes-deDE: Am Boden zeigt der Pfeil von AutoCallboard den schnellsten Weg zu Ihrem Ziel: über Straßen und Brücken, mit Aufzügen oder schwimmend, wenn das Zeit spart. Im Flug zeigt er weiter geradeaus.
+## Notes-esES: En tierra, la flecha de AutoCallboard toma el camino más rápido hacia su objetivo: caminos, puentes, ascensores, o a nado cuando ahorra tiempo. En vuelo, mantiene la línea recta.
+## Author: Siphelis
+## X-Part-Of: EbonAPI
+## Dependencies: EbonAPI, EbonAPI-AutoCallboard
+## LoadOnDemand: 1
+## X-EbonAPI-Module: 1
+## X-EbonAPI-Name: ACB-EbonRoad
+
+Grid.lua
+Maps\0.lua
+Maps\1.lua
+Maps\530.lua
+Maps\571.lua
+Maps\Colors.lua
+Ground.lua
+Search.lua
+Pace.lua
+Flow.lua
+EbonRoad.lua

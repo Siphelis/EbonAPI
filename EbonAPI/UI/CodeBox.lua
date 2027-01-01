@@ -83,9 +83,9 @@ local function newCodeBox(owner, parent, spec)
   local showCopy = box.readOnly or spec.copyHint and true or false
   local footer = showCopy and FOOTER or 0
 
-  local scroll = CreateFrame("ScrollFrame", nil, box)
+  local scroll = Bricks.viewport(box)
   scroll:SetPoint("TOPLEFT", box, "TOPLEFT", PAD, -PAD)
-  scroll:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -PAD, PAD + footer)
+  scroll:SetPoint("TOPRIGHT", box, "TOPRIGHT", -PAD, -PAD)
   scroll:EnableMouse(true)
 
   local edit = CreateFrame("EditBox", nil, scroll)
@@ -94,8 +94,6 @@ local function newCodeBox(owner, parent, spec)
   Bricks.font(edit, "normal")
   Bricks.paint(edit, "SetTextColor", "text")
   edit:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
-  edit:SetWidth(max(1, scroll:GetWidth()))
-  edit:SetHeight(max(1, scroll:GetHeight()))
   scroll:SetScrollChild(edit)
 
   local measure = box:CreateFontString(nil, "ARTWORK")
@@ -121,9 +119,15 @@ local function newCodeBox(owner, parent, spec)
 
   local function fit()
     local text = box.kitText or ""
-    local width = max(1, scroll:GetWidth())
+    local width, room = max(1, box:GetWidth() - 2 * PAD), box:GetHeight() - 2 * PAD - footer
 
     measure:SetWidth(width)
+    measure:SetText("0")
+
+    local line = max(1, measure:GetStringHeight())
+    local height = max(1, floor(room / line)) * line
+
+    scroll:SetHeight(height)
     measure:SetText(text)
 
     if text == "" then
@@ -133,7 +137,7 @@ local function newCodeBox(owner, parent, spec)
     end
 
     edit:SetWidth(width)
-    edit:SetHeight(max(scroll:GetHeight(), measure:GetStringHeight() + PAD))
+    edit:SetHeight(max(height, measure:GetStringHeight() + PAD))
   end
 
   local function selectAll()
@@ -184,7 +188,7 @@ local function newCodeBox(owner, parent, spec)
   end)
 
   scroll:SetScript("OnMouseUp", selectAll)
-  scroll:SetScript("OnSizeChanged", fit)
+  box:SetScript("OnSizeChanged", fit)
 
   function box:SetText(text)
     self.kitText = text ~= nil and tostring(text) or ""

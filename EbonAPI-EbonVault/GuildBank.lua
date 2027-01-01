@@ -834,65 +834,29 @@ function GuildBank.Window()
   return window
 end
 
-local aimedFrom
-
-local function itemId(link)
-  return link and tonumber(strmatch(link, "item:(%d+)"))
-end
-
-local function roomFor(tab, id, size)
-  local _, _, _, canDeposit = GetGuildBankTabInfo(tab)
-  if not (canDeposit and tabVisible(tab)) then return false, 0 end
-  local holds, room = false, 0
+local function readTab(tab, visit)
   for i = 1, ROWS * COLUMNS do
     local texture, count, locked = GetGuildBankItemInfo(tab, i)
-    if not texture then
-      room = room + size
-    elseif itemId(GetGuildBankItemLink(tab, i)) == id then
-      holds = true
-      if not locked then room = room + max(size - (count or size), 0) end
-    end
+    visit(texture and tonumber(strmatch(GetGuildBankItemLink(tab, i) or "", "item:(%d+)")) or texture, count, locked)
   end
-  return holds, room
 end
 
-local function depositTab(bag, slot)
-  local _, count, locked = GetContainerItemInfo(bag, slot)
-  local id = itemId(GetContainerItemLink(bag, slot))
-  local size = id and select(8, GetItemInfo(id))
-  if locked or not size then return nil end
-  local need = count or 1
+local function aim(fits)
+  if view ~= "bank" then return false end
+  local function takes(tab)
+    local _, _, _, canDeposit = GetGuildBankTabInfo(tab)
+    return canDeposit and tabVisible(tab) and fits(readTab, tab)
+  end
   local current = currentTab()
-  local holds, room = roomFor(current, id, size)
-  if holds and room >= need then return nil end
+  if takes(current) then return true end
   local list = ns.GuildSelection.List(sel)
   for k = 1, #list do
-    local tab = list[k]
-    if tab ~= current then
-      holds, room = roomFor(tab, id, size)
-      if holds and room >= need then return tab end
+    if list[k] ~= current and takes(list[k]) then
+      SetCurrentGuildBankTab(list[k])
+      return true, function() SetCurrentGuildBankTab(current) end
     end
   end
-  return nil
-end
-
-function GuildBank.AimDeposit(button, mouse)
-  aimedFrom = nil
-  if mouse ~= "RightButton" or not (isOpen and view == "bank" and window and window:IsShown()) then return end
-  if ns.GuildSelection.Count(sel) < 2 or IsModifiedClick() or CursorHasItem() then return end
-  if MerchantFrame and MerchantFrame:IsShown() then return end
-  local tab = depositTab(button:GetParent():GetID(), button:GetID())
-  if tab then
-    aimedFrom = currentTab()
-    SetCurrentGuildBankTab(tab)
-  end
-end
-
-function GuildBank.EndDeposit()
-  if aimedFrom then
-    SetCurrentGuildBankTab(aimedFrom)
-    aimedFrom = nil
-  end
+  return false
 end
 
 api:OnEvent("GUILDBANKFRAME_OPENED", function()
@@ -936,6 +900,7 @@ ns.Vault.Register(ID, {
   foot = function() return foot end,
   rise = function() return rise end,
   available = GuildBank.IsOpen,
+  aim = aim,
   remote = function() return ns.OwnsTool("guildBank") end,
   request = function()
     if EbonAPI.Actions and EbonAPI.Actions.OpenToolbeltGuildBank then EbonAPI.Actions.OpenToolbeltGuildBank() end

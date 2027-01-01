@@ -6,7 +6,7 @@ local Lib = EbonAPI.Lib
 local Handle = EbonAPI.Handle
 
 local type, pairs, ipairs, tostring, error, pcall = type, pairs, ipairs, tostring, error, pcall
-local format, lower, find, concat = string.format, string.lower, string.find, table.concat
+local format, lower, find, gmatch, concat = string.format, string.lower, string.find, string.gmatch, table.concat
 local sort = table.sort
 
 local TYPES = {
@@ -21,6 +21,11 @@ local VALUED = { color = true, input = true, range = true, select = true, toggle
 local WIDTHS = { half = true, normal = true, double = true, full = true }
 
 local INHERITED = { handler = true, get = true, set = true, func = true, disabled = true, hidden = true }
+
+local EXTRAS = {
+  icon = "string", place = "string", wide = "boolean", note = "boolean", tuck = "boolean", banner = "boolean",
+  signs = "table", sum = "function", around = "function", room = "number",
+}
 
 local METHODS = { get = true, set = true, func = true, disabled = true, hidden = true, values = true }
 
@@ -114,6 +119,10 @@ local function check(option, path, seen, has)
     end
 
     if kind ~= "group" then return format("%s (%s) columns is only for a group or a page", where, kind) end
+  end
+
+  for field, expected in pairs(EXTRAS) do
+    if option[field] ~= nil and type(option[field]) ~= expected then return mistyped(where, field, option[field], "a " .. expected) end
   end
 
   if option.handler ~= nil and type(option.handler) ~= "table" then return mistyped(where, "handler", option.handler, "a table") end
@@ -447,28 +456,45 @@ function Options.run(node)
   return settle(node, "func", pcall(Options.call, node, "func"))
 end
 
-local function walk(node, needle, found)
+function Options.words(text)
+  local words = {}
+
+  for word in gmatch(lower(text or ""), "%S+") do words[#words + 1] = word end
+
+  return words
+end
+
+function Options.matches(node, words)
+  local text = lower(Options.name(node) .. " " .. (Options.desc(node) or ""))
+
+  for _, word in ipairs(words) do
+    if not find(text, word, 1, true) then return false end
+  end
+
+  return true
+end
+
+local function walk(node, words, found, whole)
   for _, child in ipairs(Options.children(node)) do
     local kind = child.option.type
+    local held = whole or Options.matches(child, words)
 
     if kind == "group" then
-      walk(child, needle, found)
-    elseif kind ~= "header" and kind ~= "description" and kind ~= "frame" then
-      if find(lower(Options.name(child)), needle, 1, true) then
-        found[#found + 1] = child
-      end
+      walk(child, words, found, held)
+    elseif held and kind ~= "header" and kind ~= "description" and kind ~= "frame" then
+      found[#found + 1] = child
     end
   end
 end
 
 function Options.search(text)
   local found = {}
-  local needle = lower(Lib.trim(text or ""))
+  local words = Options.words(text)
 
-  if needle == "" then return found end
+  if #words == 0 then return found end
 
   for _, owner in ipairs(Options.owners()) do
-    local ok, err = pcall(walk, Options.root(owner), needle, found)
+    local ok, err = pcall(walk, Options.root(owner), words, found)
 
     if not ok then
       Lib.report(err)

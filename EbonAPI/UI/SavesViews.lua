@@ -106,34 +106,28 @@ end
 Views.iconTexture = iconTexture
 
 local function newRing(parent, size)
-  local ring = { size = size }
+  local ring = CreateFrame("Frame", nil, parent)
+
+  ring:SetWidth(size)
+  ring:SetHeight(size)
+  ring.track = parent:CreateTexture(nil, "ARTWORK")
+  ring.now = ring:CreateTexture(nil, "BACKGROUND")
+  ring.owned = ring:CreateTexture(nil, "BORDER")
 
   for _, name in ipairs({ "track", "now", "owned" }) do
-    local texture = parent:CreateTexture(nil, "ARTWORK")
-
-    texture:SetTexture(Bricks.media("ring"))
-    texture:SetWidth(size)
-    texture:SetHeight(size)
-    ring[name] = texture
+    ring[name]:SetTexture(Bricks.media("ring"))
+    ring[name]:SetAllPoints(ring)
   end
 
   tint(ring.track, "muted", 0.3)
   ring.track:SetTexCoord(Views.ringCoords(40))
   Bricks.paint(ring.now, "SetVertexColor", lookKey("now"))
-
-  function ring:SetPoint(...)
-    for _, name in ipairs({ "track", "now", "owned" }) do
-      self[name]:ClearAllPoints()
-      self[name]:SetPoint(...)
-    end
-  end
+  Bricks.paint(ring.owned, "SetVertexColor", lookKey("owned"))
 
   function ring:Set(item)
     local owned, now = item.owned or 0, item.now or 0
     local ownedCase = floor(owned * 40 + 0.5)
     local nowCase = min(40, floor((owned + now) * 40 + 0.5))
-
-    Bricks.paint(self.owned, "SetVertexColor", item.state == "active" and lookKey("now") or lookKey("owned"))
 
     if ownedCase > 0 then
       self.owned:SetTexCoord(Views.ringCoords(min(40, ownedCase)))
@@ -161,7 +155,7 @@ local function stateIcon(item)
   if item.state == "active" then
     return "check", "success"
   elseif item.state == "blocked" then
-    return "warn", "caution"
+    return "warn", "muted"
   elseif item.state == "error" then
     return "cross", "danger"
   end
@@ -181,6 +175,15 @@ local function frameKeys(frame, prefix)
 end
 
 Views.frameKeys = frameKeys
+
+local function seatWash(cell)
+  local edge = Bricks.insetOf(cell)
+
+  for _, fill in ipairs({ cell.hoverFill, cell.chosen }) do
+    fill:SetPoint("TOPLEFT", cell, "TOPLEFT", edge, -edge)
+    fill:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -edge, edge)
+  end
+end
 
 local function paintCell(cell)
   show(cell.hoverFill, cell.hovered and not cell.selected)
@@ -324,28 +327,29 @@ local function wireCell(box, cell)
   end)
 end
 
+local function wash(owner, key, alpha)
+  local fill = owner:CreateTexture(nil, "BORDER")
+
+  fill:SetTexture(Bricks.media("solid"))
+  tint(fill, lookKey(key), alpha)
+  fill:Hide()
+
+  return fill
+end
+
 local function newCell(box, gauge)
   local cell = CreateFrame("Button", nil, box.scroll.child)
   local fontRole = lookKey("font")
   local solid = Bricks.media("solid")
 
-  cell.hoverFill = cell:CreateTexture(nil, "BACKGROUND")
-  cell.hoverFill:SetTexture(solid)
-  cell.hoverFill:SetAllPoints(cell)
-  Bricks.paint(cell.hoverFill, "SetVertexColor", lookKey("row.hover"))
-  cell.hoverFill:Hide()
-  cell.chosen = cell:CreateTexture(nil, "BACKGROUND")
-  cell.chosen:SetTexture(solid)
-  cell.chosen:SetAllPoints(cell)
-  tint(cell.chosen, lookKey("row.selected"), 0.38)
-  cell.chosen:Hide()
+  cell.hoverFill, cell.chosen = wash(cell, "row.hover", 1), wash(cell, "row.selected", 0.38)
   cell.gauge = gauge and true or false
 
   if gauge then
-    cell.barOwned = cell:CreateTexture(nil, "BORDER")
+    cell.barOwned = cell:CreateTexture(nil, "ARTWORK")
     cell.barOwned:SetTexture(solid)
-    Bricks.alpha(cell.barOwned, 0.5)
-    cell.barNow = cell:CreateTexture(nil, "BORDER")
+    tint(cell.barOwned, lookKey("owned"), 0.5)
+    cell.barNow = cell:CreateTexture(nil, "ARTWORK")
     cell.barNow:SetTexture(solid)
     tint(cell.barNow, lookKey("now"), 0.5)
     cell.pct = Bricks.text(cell, lookKey("small.font"), "muted")
@@ -370,7 +374,7 @@ local function newCell(box, gauge)
   cell.state = iconTexture(cell, "lock", "muted")
   cell.go = CreateFrame("Button", nil, cell)
   Bricks.under(cell.go)
-  cell.go.icon = iconTexture(cell.go, "play", "success")
+  cell.go.icon = iconTexture(cell.go, "play", lookKey("now"))
   cell.go.icon:SetAllPoints(cell.go)
   cell.go:SetScript("OnClick", function(self)
     if cell.item then box:Activate(cell.item.id) end
@@ -406,8 +410,6 @@ local function newCell(box, gauge)
     local inner = max(0, self:GetWidth() - 2)
     local owned = item.state == "active" and 1 or min(1, max(0, item.owned or 0))
     local now = item.state == "active" and 0 or min(1 - owned, max(0, item.now or 0))
-
-    tint(self.barOwned, item.state == "active" and lookKey("now") or lookKey("owned"), 0.5)
 
     for _, part in ipairs({ { self.barOwned, 0, owned }, { self.barNow, owned, now } }) do
       local bar, from, share = part[1], part[2], part[3]
@@ -605,7 +607,7 @@ local function baseView(box, kind, make)
     card.edges = {}
 
     for index = 1, 4 do
-      card.edges[index] = box.scroll.child:CreateTexture(nil, "BACKGROUND")
+      card.edges[index] = box.scroll.child:CreateTexture(nil, "BORDER")
       card.edges[index]:SetTexture(solid)
     end
 
@@ -736,6 +738,7 @@ local function baseView(box, kind, make)
             frameKeys(cell, "row")
           end
 
+          seatWash(cell)
           cell:SetItem(item, state)
           self.cells[#self.cells + 1] = cell
           y = y + rowHeight + gap
@@ -744,10 +747,10 @@ local function baseView(box, kind, make)
 
           if drawer then
             y = y + drawer.height
-          elseif state.selected == item.id and state.open and box:EffectiveDetail() == "inline" and box.InlineDrawer then
+          elseif state.selected == item.id and state.open and state.detail == "inline" then
             local before = y
 
-            y = y + box:InlineDrawer(item, cell, y, width) + gap
+            y = y + box:InlineDrawer(item, y, width) + gap
             box:Measure("d:" .. tostring(item.id), y - before)
           end
         end
@@ -776,30 +779,19 @@ Views.views.gauge = function(box)
   end)
 end
 
-local STATE_BORDER = { active = "success", blocked = "caution", error = "danger", short = "borderDim" }
+local STATE_KEY = { active = "owned", ready = "now", step = "now" }
 
-local function slotBorder(item)
-  if item.state == "ready" or item.state == "step" then return lookKey("owned") end
+local function stateKey(item, rest)
+  local key = STATE_KEY[item.state]
 
-  return STATE_BORDER[item.state] or "borderDim"
+  return key and lookKey(key) or item.state == "error" and "danger" or rest
 end
-
-Views.slotBorder = slotBorder
 
 local function newSlot(box)
   local slot = CreateFrame("Button", nil, box.scroll.child)
   local solid = Bricks.media("solid")
 
-  slot.hoverFill = slot:CreateTexture(nil, "BACKGROUND")
-  slot.hoverFill:SetTexture(solid)
-  slot.hoverFill:SetAllPoints(slot)
-  Bricks.paint(slot.hoverFill, "SetVertexColor", lookKey("row.hover"))
-  slot.hoverFill:Hide()
-  slot.chosen = slot:CreateTexture(nil, "BACKGROUND")
-  slot.chosen:SetTexture(solid)
-  slot.chosen:SetAllPoints(slot)
-  tint(slot.chosen, lookKey("row.selected"), 0.38)
-  slot.chosen:Hide()
+  slot.hoverFill, slot.chosen = wash(slot, "row.hover", 1), wash(slot, "row.selected", 0.38)
 
   slot.outline = CreateFrame("Frame", nil, slot)
   Bricks.under(slot.outline)
@@ -831,6 +823,7 @@ local function newSlot(box)
   slot.barNow = slot:CreateTexture(nil, "ARTWORK")
   slot.barNow:SetTexture(solid)
   Bricks.paint(slot.barNow, "SetVertexColor", lookKey("now"))
+  Bricks.paint(slot.barOwned, "SetVertexColor", lookKey("owned"))
   wireCell(box, slot)
 
   function slot:SetSelected(selected)
@@ -851,12 +844,13 @@ local function newSlot(box)
 
     self.item = item
     self.saveId = item.id
-    self.border = slotBorder(item)
+    self.border = stateKey(item, "borderDim")
     Bricks.frame(self, lower(lookKey("cell.frame")), (type(fill) == "string" and fill ~= "") and fill or "card", self.border)
+    seatWash(self)
 
     if item.state == "ready" or item.state == "step" then
       Views.setIcon(self.glyph, "play")
-      Bricks.paint(self.glyph, "SetVertexColor", "success")
+      Bricks.paint(self.glyph, "SetVertexColor", lookKey("now"))
     else
       Views.setIcon(self.glyph, icon)
       Bricks.paint(self.glyph, "SetVertexColor", key)
@@ -877,8 +871,6 @@ local function newSlot(box)
     self.name:SetPoint("TOP", self, "TOP", 0, -(metric("pad") + metric("nameTop")))
     self.name:SetWidth(max(1, side - 2 * metric("pad")))
     self.name:SetHeight(metric("nameLines") * lineHeight)
-
-    Bricks.paint(self.barOwned, "SetVertexColor", active and lookKey("now") or lookKey("owned"))
 
     for _, part in ipairs({ { self.barOwned, 0, owned }, { self.barNow, owned, now } }) do
       local bar, from, share = part[1], part[2], part[3]
@@ -938,12 +930,17 @@ Views.views.grid = function(box)
       end
 
       if not block.shut then
-        local column = 0
+        local column, opened = 0, nil
 
         local function endLine()
           if column > 0 then
             y = y + side + gap
             column = 0
+          end
+
+          if opened then
+            y = y + box:InlineDrawer(opened, y, width) + gap
+            opened = nil
           end
         end
 
@@ -962,6 +959,8 @@ Views.views.grid = function(box)
           self.cells[#self.cells + 1] = slot
           column = column + 1
 
+          if state.selected == item.id and state.open and state.detail == "inline" then opened = item end
+
           if column >= columns then endLine() end
         end
 
@@ -977,14 +976,6 @@ Views.views.grid = function(box)
   end
 
   return view
-end
-
-local TINT = { active = "success", ready = "success", short = "muted", blocked = "caution", error = "danger" }
-
-local function stateTint(item)
-  if item.state == "step" then return lookKey("later") end
-
-  return TINT[item.state] or "muted"
 end
 
 local function textOf(key)
@@ -1073,7 +1064,7 @@ function Views.drawer(box)
 
   function drawer:SetItem(item)
     local active = item.state == "active"
-    local tint = stateTint(item)
+    local tint = stateKey(item, "muted")
     local nodes = item.nodes
 
     self.item = item

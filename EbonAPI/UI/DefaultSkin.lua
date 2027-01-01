@@ -318,6 +318,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     ring = "Interface\\AddOns\\EbonAPI\\Media\\Ring",
     rosace = "Interface\\AddOns\\EbonAPI\\Media\\Rosace\\",
     icons = "Interface\\AddOns\\EbonAPI\\Media\\Icons",
+    signs = "Interface\\AddOns\\EbonAPI\\Media\\Signs\\",
     sidebar = "Interface\\AddOns\\EbonAPI\\Media\\Sidebar",
     error = "Interface\\AddOns\\EbonAPI\\Media\\Error",
     warning = "Interface\\AddOns\\EbonAPI\\Media\\Warning",
@@ -449,6 +450,7 @@ EbonAPI:RegisterSkin("Azeroth", {
   },
 
   nav = {
+    place = "TABS",
     width = 175,
     inset = 10,
     padding = 6,
@@ -588,7 +590,7 @@ EbonAPI:RegisterSkin("Azeroth", {
       cell = { size = 50, gap = 5, frame = "FLAT", fill = "card" },
       group = { frame = "FLAT", fill = "card", color = "heading", upper = false },
       drawer = { frame = "SMALL", fill = "well", border = "borderDim" },
-      owned = "heading", now = "success", later = "caution",
+      owned = "success", now = "caution", later = "heading",
       ring = { size = 18, big = 38 },
       dot = { size = 8, border = "borderDim" },
       coin = { size = 6, border = "borderDim", line = false },
@@ -597,6 +599,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     choice = {
       brick = "default", font = "normal",
       segment = { height = 22, gap = 2, frame = "SMALL", fill = "well", border = "borderDim", selected = "selected", reached = { frame = "SMALL", fill = "well", border = "focus", text = "checked" } },
+      switch = { height = 22, gap = 0, fill = "bg", border = "buttonBorder", text = "heading", selected = "heading", ink = "readInk" },
       chips = { height = 20, gap = 4, frame = "SMALL", fill = "card", border = "borderDim", selected = "selected", count = "muted", reached = { frame = "SMALL", fill = "card", border = "focus", text = "checked" } },
     },
     pill = {
@@ -623,7 +626,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     tipcard = { brick = "default", frame = "SMALL", fill = "card", border = "borderDim", title = "heading", text = "text", muted = "muted", width = 220, padding = 8 },
     map = {
       brick = "default", gap = 1, frame = "FLAT", border = "borderDim", label = { font = "small", min = 36 },
-      accent = { fill = "focus" }, gray = { low = "bgSoft", high = "buttonBorder" },
+      accent = { fill = "buttonBorder" }, gray = { low = "card", high = "borderDim" },
     },
     group = {
       brick = "card", padding = 12, title = 18, titleX = 2,
@@ -673,8 +676,8 @@ EbonAPI:RegisterSkin("Azeroth", {
     },
     dense = {
       pad = 4, gap = 4, counterGap = 16, zoomMargin = 8, minimapIdleAlpha = 1, hubKey = "heading",
-      centerIcon = "Interface\\AddOns\\ProjectEbonhold\\modules\\collections\\Interface\\Icons\\INV_7xp_Inscription_TalentTome01", hubRing = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring",
-      hubIcon = "Interface\\TargetingFrame\\UI-Classes-Circles", currencyAsh = "Interface\\Icons\\inv_soulash", currencyShard = "Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost", currencyEssence = "Interface\\Icons\\inv_misc_supersoulash",
+      hubRing = "Interface\\AddOns\\ProjectEbonhold\\assets\\class_ring",
+      currencyAsh = "Interface\\Icons\\inv_soulash", currencyShard = "Interface\\Icons\\inv_10_jewelcrafting3_soulcage_frost", currencyEssence = "Interface\\Icons\\inv_misc_supersoulash",
       currencyArtisan = "Interface\\Icons\\ability_argus_soulbombdebufflarge", nodePx = 2, hubPx = 4, maxDots = 8,
       dotStep = 3, dotMin = 1.5, linkKey = "borderDim", linkLitKey = "success",
       stateActive = "success", stateReady = "heading", stateNopoints = "caution", stateLocked = "borderDim",
@@ -734,7 +737,7 @@ EbonAPI:RegisterSkin("Azeroth", {
     collection = { color = "bgSoft", border = "borderDim", padding = 4 },
     scroll = { width = 320, height = 240 },
     table = {
-      row = 18, sort = 8, column = 20, selected = "selected", hover = "rowHover", indent = 14,
+      row = 18, sort = 8, column = 20, selected = "buttonHoverFill", hover = "buttonHoverFill", indent = 14,
       bar = { height = 6, fill = "checked", back = "bgSoft" },
       group = { fill = "card", chevron = "text" },
     },
@@ -912,9 +915,9 @@ EbonAPI:RegisterSkin("Azeroth", {
           local size = B.value("widgets.toggle.size")
           local texture = B.value("widgets.toggle.markTexture")
           local box = CreateFrame("Frame", nil, owner)
-          local up = box:CreateTexture(nil, "ARTWORK")
+          local up = box:CreateTexture(nil, "BORDER")
           local check = box:CreateTexture(nil, "OVERLAY")
-          local glow = box:CreateTexture(nil, "OVERLAY")
+          local glow = box:CreateTexture(nil, "ARTWORK")
 
           box:SetWidth(size)
           box:SetHeight(size)
@@ -1279,8 +1282,23 @@ EbonAPI:RegisterSkin("Azeroth", {
         local box = B.inputBox(parent, function(field)
           parts = inputFrame(field)
         end)
+        local setLines = box.SetLines
 
-        box.parts = parts
+        function box:SetLines(lines)
+          local many = lines ~= nil and lines > 1
+
+          for _, part in ipairs(parts) do
+            part:SetAlpha(many and 0 or 1)
+          end
+
+          if many then
+            B.frame(self.field, "small", "bgSoft", "borderDim")
+          else
+            B.unframe(self.field)
+          end
+
+          setLines(self, lines)
+        end
 
         return box
       end,

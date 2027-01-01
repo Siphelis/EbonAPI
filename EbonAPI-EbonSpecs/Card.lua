@@ -56,18 +56,18 @@ local SHARE_TIP = {
 }
 
 local function ShareButton(parent, icon, title, tip, onClick)
-  local b = T.IconButton(parent, "Interface\\AddOns\\EbonAPI-EbonSpecs\\Media\\" .. icon, onClick)
+  local b = T.IconButton(parent, icon, onClick)
   b.title, b.tip = title, tip
   return EbonAPI.Tip.bind(b, SHARE_TIP)
 end
 
 function ns.Share(parent, ranks)
   local f = CreateFrame("Frame", nil, parent)
-  local open = ns.api:LinkMethod() == "open" and ShareButton(f, "Open", L.ES_SHARE, L.ES_SHARE_TIP, function()
+  local open = ns.api:LinkMethod() == "open" and ShareButton(f, "Interface\\AddOns\\EbonAPI-EbonSpecs\\Media\\Open", L.ES_SHARE, L.ES_SHARE_TIP, function()
     ns.api:OpenLink(T.Link(ranks()))
   end)
   if open then open:SetPoint("LEFT") end
-  local copy = ShareButton(f, "Copy", L.ES_COPY, L.ES_COPY_TIP, function(self)
+  local copy = ShareButton(f, EbonAPI.Bricks.media("signs") .. "Copy", L.ES_COPY, L.ES_COPY_TIP, function(self)
     self.done = ns.api:Copy(T.Link(ranks()), L.ES_COPY)
     EbonAPI.Tip.refresh(self)
   end)

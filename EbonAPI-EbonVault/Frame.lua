@@ -163,8 +163,10 @@ local function acquire(f, bag)
     if not cell then
         cell = f.owner:Create("itemSlot", f.grid.body, { bag = bag })
         cell:SetBorderAlpha(ns.Get("global", "borderAlpha") or 0.5)
-        cell:SetScript("PreClick", function(self, mouse) ns.GuildBank.AimDeposit(self, mouse) end)
-        cell:SetScript("PostClick", function() ns.GuildBank.EndDeposit() end)
+        if f.id == "inventory" then
+            cell:SetScript("PreClick", ns.Vault.AimDeposit)
+            cell:SetScript("PostClick", ns.Vault.EndDeposit)
+        end
         ns.Marks.Attach(cell)
     end
     return cell
@@ -544,6 +546,21 @@ local function window(id)
     end
 end
 
+local function readBank(bags, visit)
+    for i = 1, #bags do
+        local bag = bags[i]
+        local _, family = GetContainerNumFreeSlots(bag)
+        for slot = 1, GetContainerNumSlots(bag) or 0 do
+            local _, count, locked = GetContainerItemInfo(bag, slot)
+            visit(GetContainerItemID(bag, slot), count, locked, family)
+        end
+    end
+end
+
+local function endYield()
+    EbonAPI.ExtBank.Yield(false)
+end
+
 ns.Vault.Register("inventory", {
     open = function() Frame.Open("inventory") end,
     close = function() Frame.Close("inventory") end,
@@ -563,6 +580,11 @@ ns.Vault.Register("bank", {
     remote = function() return ns.OwnsTool("bank") end,
     request = function()
         if EbonAPI and EbonAPI.Actions and EbonAPI.Actions.OpenToolbeltBank then EbonAPI.Actions.OpenToolbeltBank() end
+    end,
+    aim = function(fits)
+        if not fits(readBank, ns.Bags.For("bank")) then return false end
+        EbonAPI.ExtBank.Yield(true)
+        return true, endYield
     end,
     label = function() return L.EV_TAB_BANK end,
     icon = function() return ICONS.bank end,

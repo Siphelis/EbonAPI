@@ -79,8 +79,8 @@ local function levelShelves()
   end
 end
 
-local function draw(holder, name, layer, sublevel, blend)
-  local texture = holder:CreateTexture(nil, layer, nil, sublevel)
+local function draw(holder, name, layer, blend)
+  local texture = holder:CreateTexture(nil, layer)
 
   texture:SetTexture(media(name))
   texture:SetBlendMode(blend or "BLEND")
@@ -95,7 +95,7 @@ local function pin(sheet, texture, rect)
 end
 
 local function glaze(sheet, holder, spec, layer)
-  local texture = draw(holder, spec.texture, layer or "ARTWORK", spec.sublevel or 0, spec.blend or "ADD")
+  local texture = draw(holder, spec.texture, layer or "ARTWORK", spec.blend or "ADD")
 
   return pin(sheet, texture, spec.rect)
 end
@@ -112,11 +112,11 @@ local function tint(texture, color, alpha, scale)
   texture:SetVertexColor(color[1] * part, color[2] * part, color[3] * part, max(0, min(1, alpha)))
 end
 
-local function sparks(holder, count, layer, sublevel)
+local function sparks(holder, count, layer)
   local pool = {}
 
   for index = 1, count do
-    local texture = draw(holder, "Spark", layer, sublevel, "ADD")
+    local texture = draw(holder, "Spark", layer, "ADD")
 
     texture:Hide()
     pool[index] = { texture = texture, age = 1, life = 0 }
@@ -291,7 +291,7 @@ local function shade(sheet, anchor, spec, front)
   local texture = sheet.shades[anchor]
 
   if not texture then
-    texture = keep(sheet, draw(front or sheet.fond, "Shade", "OVERLAY", 3))
+    texture = keep(sheet, draw(front or sheet.fond, "Shade", "OVERLAY"))
     sheet.shades[anchor] = texture
     anchor:HookScript("OnShow", function()
       if sheets[active] == sheet then texture:Show() end
@@ -322,21 +322,21 @@ local function buildPrestige(sheet)
 
   for index, rect in ipairs(glass.rects) do
     local column, line = (index - 1) % glass.columns, math.floor((index - 1) / glass.columns)
-    local texture = keep(sheet, glaze(sheet, fond, { texture = "Glass", sublevel = 2, rect = rect }))
+    local texture = keep(sheet, glaze(sheet, fond, { texture = "Glass", rect = rect }))
 
     texture:SetTexCoord(column / glass.columns, (column + 1) / glass.columns, line / glass.columns, (line + 1) / glass.columns)
     sheet.glass[index] = texture
   end
 
   for _, spec in ipairs(get("prestigeShades")) do
-    local texture = keep(sheet, glaze(sheet, fond, { texture = "Shade", blend = "BLEND", sublevel = 3, rect = spec.rect }, "OVERLAY"))
+    local texture = keep(sheet, glaze(sheet, fond, { texture = "Shade", blend = "BLEND", rect = spec.rect }, "OVERLAY"))
 
     texture:SetAlpha(spec.alpha)
   end
 
-  sheet.cast = keep(sheet, draw(fond, "Shade", "OVERLAY", 4))
+  sheet.cast = keep(sheet, draw(fond, "Shade", "OVERLAY"))
   sheet.cast:Hide()
-  sheet.back = sparks(fond, get("sparksBack"), "OVERLAY", 5)
+  sheet.back = sparks(fond, get("sparksBack"), "OVERLAY")
 end
 
 local function buildFront(sheet)
@@ -357,7 +357,7 @@ local function buildFront(sheet)
     scene.stones[spec.key] = glaze(sheet, scene.cover, spec, "OVERLAY")
   end
 
-  scene.sparks = sparks(front, get("sparksFront"), "OVERLAY", 3)
+  scene.sparks = sparks(front, get("sparksFront"), "OVERLAY")
   layout(sheet)
 end
 
@@ -734,7 +734,7 @@ local function adopt(list, button)
 
   if type(base) ~= "table" or list.buttons[button] then return end
 
-  local entry = { button = button, base = base, shade = draw(button, "Shade", "BACKGROUND", -8) }
+  local entry = { button = button, base = base, shade = draw(button, "Shade", "BACKGROUND") }
 
   list.buttons[button] = entry
   settle(entry)
@@ -828,11 +828,11 @@ local function dressList(spec)
     frame:EnableMouse(false)
 
     for _, side in ipairs({ "top", "bottom" }) do
-      list[side] = draw(frame, spec[side].texture, "ARTWORK", 0)
+      list[side] = draw(frame, spec[side].texture, "ARTWORK")
       list[side]:SetSize(spec[side].width, spec[side].height)
     end
 
-    list.sparks = sparks(frame, get("dust").pool, "OVERLAY", 0)
+    list.sparks = sparks(frame, get("dust").pool, "OVERLAY")
 
     local function roll() rolled(list) end
 
@@ -958,7 +958,7 @@ local function show(name, fond, art)
   end
 end
 
-local function glowGrid(parent, layer, sublevel, textureName, rect, texRect, cell, keep, copies)
+local function glowGrid(parent, layer, textureName, rect, texRect, cell, keep, copies)
   local grid = { cells = {}, copies = copies or 1, k = 1, originX = 0, originY = 0 }
   local cells, at, lit, fresh, stamp = grid.cells, {}, {}, {}, 0
   local columns = math.ceil((rect[3] - rect[1]) / cell)
@@ -993,7 +993,7 @@ local function glowGrid(parent, layer, sublevel, textureName, rect, texRect, cel
     local width, height = texRect[3] - texRect[1], texRect[4] - texRect[2]
 
     for index = 1, grid.copies do
-      local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+      local texture = parent:CreateTexture(nil, layer)
 
       texture:SetTexture(textureName)
       texture:SetBlendMode("ADD")
@@ -1169,9 +1169,15 @@ local function groundPair(parent, textures, path1, path2, left, top, width, heig
   end
 end
 
+local function cell(index, columns, wide, tall, width, height)
+  local left, top = index % columns * wide / width, math.floor(index / columns) * tall / height
+
+  return left, left + wide / width, top, top + tall / height
+end
+
 LivingPage.kit = {
-  clock = clock, wrapClocks = wrapClocks, groundPair = groundPair,
-  draw = draw, pin = pin, media = media, shelf = shelf, level = levelShelves,
+  clock = clock, wrapClocks = wrapClocks, cell = cell, groundPair = groundPair,
+  draw = draw, pin = pin, layout = layout, media = media, shelf = shelf, level = levelShelves,
   sparks = sparks, quench = quench, smooth = smooth, follow = follow, moving = moving, glowGrid = glowGrid,
   density = EbonAPI.Parameters.animationDensity, animating = EbonAPI.Parameters.animating,
 }

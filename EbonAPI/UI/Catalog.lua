@@ -134,7 +134,7 @@ number("fonts.shadow.alpha", 0, 1)
 
 each("texture", {
   "media.solid", "media.rounded", "media.arrow", "media.shadow", "media.grain", "media.circle", "media.chevron",
-  "media.ring", "media.icons", "media.sidebar", "media.error", "media.warning", "media.icon", "media.addonIcon",
+  "media.ring", "media.icons", "media.signs", "media.sidebar", "media.error", "media.warning", "media.icon", "media.addonIcon",
   "media.pointer", "media.rosace", "media.skin.echoes", "media.skin.affixes", "media.skin.playerBuilds",
   "media.skin.ashTree", "media.skin.prestige", "media.skin.living", "media.skin.settings", "media.skin.queue"
 })
@@ -277,6 +277,7 @@ whole("nav.padding", 0, 60)
 whole("nav.divider.size", 0, 8)
 add("nav.divider.color", "key")
 choice("nav.frame", { NONE = true, LARGE = true, SMALL = true })
+choice("nav.place", { COLUMN = true, TABS = true })
 add("nav.rail.show", "boolean")
 whole("nav.rail.width", 16, 120)
 whole("nav.rail.gap", 0, 40)
@@ -586,6 +587,12 @@ choice("widgets.choice.segment.reached.frame", LOOK_FRAME)
 each("key", {
   "widgets.choice.segment.reached.fill", "widgets.choice.segment.reached.border",
   "widgets.choice.segment.reached.text"
+})
+whole("widgets.choice.switch.height", 16, 48)
+whole("widgets.choice.switch.gap", 0, 10)
+each("key", {
+  "widgets.choice.switch.fill", "widgets.choice.switch.border", "widgets.choice.switch.text",
+  "widgets.choice.switch.selected", "widgets.choice.switch.ink"
 })
 whole("widgets.choice.chips.height", 14, 40)
 whole("widgets.choice.chips.gap", 0, 12)
@@ -1050,8 +1057,8 @@ whole("tree.dense.counterGap", 0, 60)
 whole("tree.dense.zoomMargin", 0, 40)
 add("tree.dense.hubKey", "key")
 each("texture", {
-  "tree.dense.centerIcon", "tree.dense.hubRing",
-  "tree.dense.nodeKeptTex", "tree.dense.nodeHaloTex", "tree.dense.normalHaloTex", "tree.dense.hubIcon", "tree.dense.currencyAsh",
+  "tree.dense.hubRing",
+  "tree.dense.nodeKeptTex", "tree.dense.nodeHaloTex", "tree.dense.normalHaloTex", "tree.dense.currencyAsh",
   "tree.dense.currencyShard", "tree.dense.currencyEssence", "tree.dense.currencyArtisan"
 })
 whole("tree.dense.nodePx", 1, 8)
@@ -1347,21 +1354,21 @@ local DECLARED = {
   ["prestige.bar"] = { 690, 42 },
   ["prestige.bubble"] = { 30, 30 },
   ["living.prestigeLayers"] = {
-    { key = "light1", texture = "Light1", sublevel = -4, rect = { 0.4420, 0.0552, 1.0000, 1.0000 } },
-    { key = "light2", texture = "Light2", sublevel = -4, rect = { 0.4420, 0.0552, 1.0000, 1.0000 } },
-    { key = "medal", texture = "Medal", sublevel = -4, rect = { 0.0414, 0.0000, 0.6215, 0.6446 } },
-    { key = "gauge", texture = "Gauge", sublevel = -4, rect = { 0.0000, 0.7643, 0.9945, 1.0000 } },
-    { key = "filigree", texture = "Filigree", sublevel = -3, rect = { 0.0000, 0.0000, 1.0000, 1.0000 } },
-    { key = "garland", texture = "Garland", sublevel = -3, rect = { 0.0000, 0.7919, 1.0000, 1.0000 } },
-    { key = "phoenix", texture = "Phoenix", sublevel = -3, rect = { 0.6492, 0.2394, 0.9945, 0.7182 } },
-    { key = "pyre", texture = "Pyre", sublevel = -3, rect = { 0.5939, 0.5893, 0.9945, 0.8656 } },
-    { key = "scorch", texture = "Scorch", blend = "BLEND", sublevel = 0, rect = { 0.5110, 0.6446, 1.0000, 1.0000 } },
-    { key = "ember", texture = "Ember", sublevel = 1, rect = { 0.5110, 0.6446, 1.0000, 1.0000 } },
+    { key = "light1", texture = "Light1", rect = { 0.4420, 0.0552, 1.0000, 1.0000 } },
+    { key = "light2", texture = "Light2", rect = { 0.4420, 0.0552, 1.0000, 1.0000 } },
+    { key = "medal", texture = "Medal", rect = { 0.0414, 0.0000, 0.6215, 0.6446 } },
+    { key = "gauge", texture = "Gauge", rect = { 0.0000, 0.7643, 0.9945, 1.0000 } },
+    { key = "filigree", texture = "Filigree", rect = { 0.0000, 0.0000, 1.0000, 1.0000 } },
+    { key = "garland", texture = "Garland", rect = { 0.0000, 0.7919, 1.0000, 1.0000 } },
+    { key = "phoenix", texture = "Phoenix", rect = { 0.6492, 0.2394, 0.9945, 0.7182 } },
+    { key = "pyre", texture = "Pyre", rect = { 0.5939, 0.5893, 0.9945, 0.8656 } },
+    { key = "scorch", texture = "Scorch", blend = "BLEND", rect = { 0.5110, 0.6446, 1.0000, 1.0000 } },
+    { key = "ember", texture = "Ember", rect = { 0.5110, 0.6446, 1.0000, 1.0000 } },
   },
   ["living.prestigeFront"] = {
-    { key = "stones", texture = "Stones", blend = "BLEND", sublevel = 0, rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
-    { key = "light", texture = "StonesLight", sublevel = 1, rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
-    { key = "fire", texture = "StonesFire", sublevel = 1, rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
+    { key = "stones", texture = "Stones", blend = "BLEND", rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
+    { key = "light", texture = "StonesLight", rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
+    { key = "fire", texture = "StonesFire", rect = { 0.6077, 0.6814, 0.9834, 0.8287 } },
   },
   ["living.groundCrop"] = 0.125,
   ["living.ground"] = {
@@ -1451,9 +1458,13 @@ local DECLARED = {
     },
   },
   ["living.tree"] = {
-    rate = 1 / 30, breath = 3, floor = 0.012, width = 1300, from = -0.08, span = 1.75, every = 15, first = 1.5, calm = 0.28, bead = 185 / 255,
+    rate = 1 / 30, breath = 3, floor = 0.012, width = 1300, height = 666, from = -0.08, span = 1.75, every = 15, first = 1.5, calm = 0.28, bead = 185 / 255,
     front = { edge = 0.0009, fall = 0.11 },
     tail = { edge = 0.0004, fall = 0.2 },
+    trunk = { left = 975, from = -104, to = -60 }, side = 0.154, ground = 1385, reach = 900, root = { right = 560, top = 400 },
+    bough = { width = 325, height = 166.5, from = 590, to = 680 },
+    edge = { { 0, 1 }, { 39, 1 }, { 48, 0.84 }, { 56, 0.5 }, { 65, 0.16 }, { 74, 0 } },
+    veil = { { -46, 0 }, { -35, 0.24 }, { -22, 0.52 }, { -10, 0.78 }, { 0, 1 } },
     tones = {
       ember = { 230 / 255, 62 / 255, 12 / 255 }, smoke = { 34 / 255, 88 / 255, 104 / 255 },
       gold = { 1, 0.62, 0.2 }, ash = { 0.72, 0.82, 0.9 },
@@ -1486,22 +1497,24 @@ local DECLARED = {
   ["living.echoShade"] = {
     size = 1, grow = 1.06, near = -4, far = -9, alpha = 0.72, lifted = 0.6, lift = 3, time = 0.12, hold = 3600,
   },
-  ["stal.haloSublevel"] = -8,
   ["stal.viewLevel"] = 1,
   ["stal.miniLevel"] = 6,
   ["stal.miniMargin"] = 8,
   ["stal.zoomReadout"] = 44,
   ["stal.spacingScale"] = 0.8,
+  ["stal.previewZoom"] = 0.9,
   ["stal.defaultWidth"] = 1000,
   ["stal.defaultHeight"] = 640,
   ["stal.veilLevel"] = 3,
   ["stal.seals"] = {
-    width = 1300, height = 666, roof = 0.15, floor = 0.62, pitch = 27, size = 22, icon = 17, ring = 27, mark = 9,
-    side = 15, rail = 36, fade = 1.4, glide = 14, dots = 28, dot = 1.6, bead = 9, left = 1120, right = 1290, handle = 22, arrow = 12,
+    width = 1300, height = 666, roof = 0.15, floor = 0.62, pitch = 27, size = 22, ring = 27, mark = 9,
+    disc = 23.6, class = 21.65, picture = 20.6, emblem = 24.9, lift = 1.4, dull = 0.58,
+    side = 15, rail = 36, fade = 1.4, glide = 14, dots = 28, dot = 1.6, bead = 9, left = 1120, right = 1290, handle = 26, handleGap = 4, shade = 34,
     dotTone = { 0.553, 0.443, 0.259, 1 }, tones = {
-      owned = { 0.647, 0.502, 0.247 }, now = { 0.408, 0.490, 0.337 }, track = { 0.271, 0.227, 0.188 }, text = { 0.827, 0.769, 0.643 }, share = 0.26, icon = 0.82,
+      owned = { 0.373, 0.753, 0.290 }, now = { 0.961, 0.608, 0.180 }, track = { 0.353, 0.325, 0.298 }, bolt = { 0.647, 0.502, 0.247 },
+      text = { 0.827, 0.769, 0.643 }, share = 0.26,
     },
-    beadTone = { 0.753, 0.541, 0.251, 1 }, plate = { 0.07, 0.055, 0.045, 0.94 },
+    beadTone = { 0.753, 0.541, 0.251, 1 }, plate = { 0.161, 0.141, 0.122, 0.91 },
     axis = { { 1178, 125 }, { 1205, 170 }, { 1226, 220 }, { 1235, 275 }, { 1218, 320 }, { 1185, 370 }, { 1168, 400 } },
   },
   ["stal.jewels"] = {
@@ -1514,14 +1527,14 @@ local DECLARED = {
     white = { 1, 1, 1 }, path = { 1, 0.949, 0.761 }, near = { 0.522, 0.463, 0.361 }, shut = { 0.271, 0.235, 0.196 },
     rankGap = 5, markGap = 3,
     linkLeast = 1, linkMost = 3.7, linkStep = 0.42, linkThin = 1.1, linkCore = 0.46, shutWidth = 0.72,
-    gemLeast = 2, gemPart = 0.75, gemRoom = 16.5, gemReach = 9,
+    gemLeast = 2, gemPart = 0.75, gemRoom = 16.5, gemReach = 9, gemCrown = 2.5,
     drops = 10, dropChance = 0.06, dropTime = 0.9, dropSize = 3, burstTime = 0.8, burstGrow = 34,
     miniView = 0.1, miniEdge = 0.65, miniHub = 0.7, hubAlpha = 0.19, hubRadius = 385,
     slideLeast = 0.05, coastHold = 0.09, coastLeast = 60, coastFade = 4.2,
     milestones = "16 26 36 47 58 69 126 203 207 217 238 245 250 256 268 284 296 307 311 314 316 334 398 421 423 432 434 436 441 444 454 457 460 599-601 616-617 704-709 711 713-714 824 861-863 1027-1032 1034 1036 1038-1046 1048 30056-30095",
   },
   ["stal.well"] = {
-    sublevel = -7, rate = 1 / 40, piece = 160, thread = 1, beamGlow = 9, beamCore = 3.5, stub = 190, stubSteps = 8, stubFade = 0.8,
+    rate = 1 / 40, piece = 160, thread = 1, beamGlow = 9, beamCore = 3.5, stub = 190, stubSteps = 8, stubFade = 0.8,
     gold = { 1, 0.77, 0.35, 0.3 }, coreFull = { 1, 0.94, 0.78, 0.9 }, coreDim = { 0.55, 0.59, 0.69, 0.5 },
     threadLit = { 1, 0.93, 0.75, 0.59 }, threadDim = { 0.69, 0.73, 0.82, 0.22 }, stubLit = 0.75, stubDim = 0.41,
     sigil = "Interface\\Spellbook\\UI-GlyphFrame-Glow", sigilRect = { 0.015625, 0.71875, 0.041015625, 0.744140625 },

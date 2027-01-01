@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: |cff8a6fd4EbonAPI|r
 ## Author: Siphelis
-## Version: 3.4.0
+## Version: 3.5.0-0
 ## SavedVariables: EbonAPIDB
 
 Core\Catch.lua
@@ -204,6 +204,8 @@ UI\Counter.lua
 UI\Round.lua
 UI\Medal.lua
 UI\Picture.lua
+UI\Cards.lua
+UI\Pages.lua
 UI\Dial.lua
 UI\Grip.lua
 UI\Zoom.lua

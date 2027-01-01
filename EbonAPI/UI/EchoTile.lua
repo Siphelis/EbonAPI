@@ -312,7 +312,7 @@ function BOX:SetData(data)
   end
 
   if type(self.data.badge) == "string" and not self.badge then
-    self.badge = self:CreateTexture(nil, "OVERLAY", nil, 4)
+    self.badge = self:CreateTexture(nil, "OVERLAY")
   end
 
   self:Layout()
@@ -413,13 +413,13 @@ local function newEchoTile(owner, parent, spec)
 
   box:SetBackdrop({ bgFile = solid, edgeFile = solid, edgeSize = 1 })
 
-  box.disc = box:CreateTexture(nil, "BORDER")
-  box.plain = box:CreateTexture(nil, "ARTWORK")
-  box.portrait = box:CreateTexture(nil, "ARTWORK")
+  box.disc = box:CreateTexture(nil, "BACKGROUND")
+  box.plain = box:CreateTexture(nil, "BORDER")
+  box.portrait = box:CreateTexture(nil, "BORDER")
   box.icon = box.plain
-  box.ring = box:CreateTexture(nil, "OVERLAY", nil, 2)
-  box.lock = box:CreateTexture(nil, "OVERLAY", nil, 4)
-  box.mark = box:CreateTexture(nil, "OVERLAY", nil, 4)
+  box.ring = box:CreateTexture(nil, "ARTWORK")
+  box.lock = box:CreateTexture(nil, "OVERLAY")
+  box.mark = box:CreateTexture(nil, "OVERLAY")
   box.name = Bricks.text(box, "small", "text")
   box.stacks = Bricks.text(box, "small", "text")
   box.name:SetJustifyH("CENTER")

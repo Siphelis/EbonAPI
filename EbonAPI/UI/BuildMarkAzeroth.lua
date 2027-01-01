@@ -59,8 +59,8 @@ local function build(mark)
   local radius = function(r) return BuildMark.radius(size, r) end
   local states = {}
 
-  local function make(layer, path, over, blend)
-    local texture = (over or mark.host):CreateTexture(nil, "OVERLAY", nil, layer)
+  local function make(over, layer, path, blend)
+    local texture = over:CreateTexture(nil, layer)
     texture:SetTexture(path)
     texture:SetBlendMode(blend or "BLEND")
     texture:SetPoint("CENTER", mark.anchor, "CENTER", 0, 0)
@@ -77,15 +77,15 @@ local function build(mark)
     over:SetFrameLevel(mark.button:GetFrameLevel() + 1)
     over:EnableMouse(false)
     rings, trail, ticks = {}, {}, {}
-    for k = 1, #ACTIVE_RADII do rings[k] = make(1, RING, over, "ADD") end
-    for k = 1, TRAIL do trail[k] = make(2, BAR, over, "ADD") end
-    for i = 1, count do ticks[i] = make(3, BAR, over) end
-    flash = make(4, RING, over)
+    for k = 1, #ACTIVE_RADII do rings[k] = make(over, "BACKGROUND", RING, "ADD") end
+    for k = 1, TRAIL do trail[k] = make(over, "BORDER", BAR, "ADD") end
+    for i = 1, count do ticks[i] = make(over, "ARTWORK", BAR) end
+    flash = make(over, "OVERLAY", RING)
 
     for q, fold in ipairs(folds) do
       local left, top = (CORNERS[q][1] + 1) / 4, (1 - CORNERS[q][2]) / 4
 
-      fold.flash = make(4, RING, over)
+      fold.flash = make(over, "OVERLAY", RING)
       fold.flash:SetTexCoord(left, left + 0.5, top, top + 0.5)
     end
   end

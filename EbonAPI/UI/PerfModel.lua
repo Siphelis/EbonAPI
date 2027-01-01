@@ -9,23 +9,18 @@ local abs, max, min = math.abs, math.max, math.min
 local insert = table.insert
 
 local LIMITS = {
-  costlyRate = 1,
-  memoryKB = 5120,
   kbPerMb = 1024,
   percentScale = 100,
   cpuWarn = 100,
   cpuBad = 300,
-  cpuScale = 500,
   memWarnKB = 153600,
   memBadKB = 307200,
   fpsWarn = 30,
   fpsBad = 15,
-  fpsScale = 60,
-  places = { tileRate = 0, rate = 1, percent = 1, mem = 1, kb = 0, growth = 1, fps = 0, latency = 0 },
+  places = { tileRate = 1, rate = 2, percent = 1, mem = 1, kb = 0, growth = 1, fps = 0, latency = 0 },
   separator = " · ",
   none = "\226\128\148",
   tipPieces = 5,
-  fallbackSort = "memKB",
 }
 
 PerfModel.LIMITS = LIMITS
@@ -64,14 +59,6 @@ local function clamp(value)
   if value == nil then return nil end
 
   return max(0, min(1, value))
-end
-
-local function ratio(value, scale)
-  value = num(value)
-
-  if value == nil or not num(scale) or scale <= 0 then return nil end
-
-  return clamp(value / scale)
 end
 
 local function levelHigh(value, warn, bad)
@@ -124,6 +111,11 @@ function PerfModel.tiles(snapshot)
   local uiKB, ownKB = num(totals.uiKB), num(totals.ownKB)
   local fps = type(snapshot) == "table" and num(snapshot.fps) or nil
   local latency = type(snapshot) == "table" and num(snapshot.latency) or nil
+  local made
+
+  for _, row in ipairs(rowsOf(snapshot)) do
+    if num(row.growth) then made = (made or 0) + row.growth end
+  end
 
   return {
     {
@@ -131,8 +123,6 @@ function PerfModel.tiles(snapshot)
       value = rate and unit(decimal(rate, places.tileRate)) or LIMITS.none,
       sub = format(L.PERFPAGE_TILE_CPU_SUB, dec(peak, places.tileRate)),
       level = levelHigh(rate, LIMITS.cpuWarn, LIMITS.cpuBad),
-      gauge = ratio(rate, LIMITS.cpuScale),
-      accent = false,
       tip = L.PERFPAGE_TILE_CPU_TIP,
     },
     {
@@ -140,8 +130,6 @@ function PerfModel.tiles(snapshot)
       value = memory(uiKB),
       sub = format(L.PERFPAGE_TILE_MEM_SUB, memory(ownKB)),
       level = levelHigh(uiKB, LIMITS.memWarnKB, LIMITS.memBadKB),
-      gauge = uiKB and uiKB > 0 and ratio(ownKB, uiKB) or nil,
-      accent = false,
       tip = L.PERFPAGE_TILE_MEM_TIP,
     },
     {
@@ -149,33 +137,15 @@ function PerfModel.tiles(snapshot)
       value = dec(fps, places.fps),
       sub = format(L.PERFPAGE_TILE_FPS_SUB, dec(latency, places.latency)),
       level = levelLow(fps, LIMITS.fpsWarn, LIMITS.fpsBad),
-      gauge = ratio(fps, LIMITS.fpsScale),
-      accent = false,
       tip = L.PERFPAGE_TILE_FPS_TIP,
     },
+    {
+      label = L.PERFPAGE_TILE_ALLOC_LABEL,
+      value = dec(made, places.growth) .. " " .. L.PERFPAGE_COL_KBS,
+      sub = L.PERFPAGE_TILE_ALLOC_SUB,
+      tip = L.PERFPAGE_TILE_ALLOC_TIP,
+    },
   }
-end
-
-local function filterOptions()
-  return { costlyRate = LIMITS.costlyRate, memoryKB = LIMITS.memoryKB }
-end
-
-local function maxima(list)
-  local top = { rate = 0, memKB = 0 }
-
-  for _, row in ipairs(list) do
-    for field in pairs(top) do
-      top[field] = max(top[field], abs(num(row[field]) or 0))
-    end
-  end
-
-  return top
-end
-
-local function levelOf(row, on)
-  if not on then return nil end
-
-  return levelHigh(row.rate, LIMITS.cpuWarn, LIMITS.cpuBad)
 end
 
 local function leaves(list, into)
@@ -269,32 +239,12 @@ function PerfModel.pill(status)
   return { level = "warn", text = L.PERFPAGE_PILL_OFF, tip = L.PERFPAGE_PILL_TIP }
 end
 
-PerfModel.THRESHOLDS = {
-  note = "PROVISOIRE, non mesuré : plafonds et seuils de couleur à régler après mesure",
-  cpu = { ceiling = 300, warn = 100, bad = 300 },
-  peak = { ceiling = 400, warn = 150, bad = 400 },
-  memory = { ceiling = 204800, warn = 51200, bad = 153600 },
-  kbs = { ceiling = 100, warn = 20, bad = 60 },
-}
-
-PerfModel.RANKING = { count = 10, detailSeries = 5, slices = 26, none = LIMITS.none }
+PerfModel.RANKING = { count = 11, modules = 8, detailSeries = 5, slices = 26 }
 
 PerfModel.durations = { 60, 300, 900, 1800 }
 
-PerfModel.format = {
-  decimal = decimal, dec = dec, memory = memory, unit = unit, clamp = clamp, ratio = ratio, levelHigh = levelHigh,
-}
-
 local function text(key)
   return L[key] or key
-end
-
-local function signed(value, places)
-  value = num(value)
-
-  if value == nil then return LIMITS.none end
-
-  return (value > 0 and "+" or "") .. decimal(value, places)
 end
 
 local function historyOf(history)
@@ -311,124 +261,70 @@ local function historyOf(history)
   return nil
 end
 
-local function allocationRate(snapshot)
-  local total
+local function rateText(value)
+  return dec(value, LIMITS.places.rate)
+end
 
-  for _, row in ipairs(rowsOf(snapshot)) do
-    if num(row.growth) then total = (total or 0) + row.growth end
+PerfModel.COLUMNS = {
+  { id = "rate", text = "PERFPAGE_UNIT_MS", width = 74, cpu = true, show = rateText },
+  { id = "peak", text = "PERFPAGE_COL_PEAK", width = 74, cpu = true, show = rateText },
+  { id = "memKB", text = "PERFPAGE_COL_MEM", width = 84, show = memory },
+  { id = "growth", text = "PERFPAGE_COL_KBS", width = 66, show = function(value) return dec(value, LIMITS.places.growth) end },
+}
+
+local function figures(row, on)
+  local out = {
+    id = row.id, title = row.title or row.id, row = row,
+    level = on and levelHigh(row.rate, LIMITS.cpuWarn, LIMITS.cpuBad) or nil,
+  }
+
+  for _, column in ipairs(PerfModel.COLUMNS) do
+    if on or not column.cpu then out[column.id] = num(row[column.id]) end
   end
 
-  return total
+  return out
 end
 
-function PerfModel.dashboardTiles(snapshot, history)
-  local old = PerfModel.tiles(snapshot)
-  local totals = totalsOf(snapshot)
-  local on = profiling(snapshot)
-  local rate, peak = on and num(totals.rate) or nil, on and num(totals.peak) or nil
-  local kbs, cpu = allocationRate(snapshot), old[1]
+function PerfModel.ranking(snapshot, field, descending)
+  local on, out = profiling(snapshot), {}
 
-  cpu.label = text("PERFPAGE_TILE_TIME_LABEL")
+  if not field then field, descending = on and "rate" or "memKB", true end
 
-  return {
-    cpu,
-    {
-      label = text("PERFPAGE_TILE_ALLOC_LABEL"),
-      value = kbs ~= nil and (signed(kbs, LIMITS.places.growth) .. " " .. L.PERFPAGE_COL_KBS) or LIMITS.none,
-      sub = text("PERFPAGE_TILE_ALLOC_SUB"),
-      accent = true,
-      tip = text("PERFPAGE_TILE_ALLOC_TIP"),
-      rate = rate,
-      peak = peak,
-    },
-    old[2],
-    old[3],
-  }
-end
-
-local function rankRow(row, on, top)
-  local places = LIMITS.places
-  local modules = type(row.children) == "table" and #row.children or 1
-
-  return {
-    key = row.id,
-    name = row.title or row.id,
-    cpu = row.rate,
-    peak = row.peak,
-    memory = row.memKB,
-    kbs = row.growth,
-    share = row.share,
-    own = row.own,
-    core = row.core,
-    modules = modules,
-    cpuText = on and dec(row.rate, places.rate) or LIMITS.none,
-    peakText = on and row.peak ~= nil and dec(row.peak, places.rate) or LIMITS.none,
-    memText = memory(row.memKB),
-    kbsText = row.growth ~= nil and signed(row.growth, places.growth) or LIMITS.none,
-    bar = on and top.rate > 0 and clamp(abs(num(row.rate) or 0) / top.rate)
-      or (not on and top.memKB > 0 and clamp(abs(num(row.memKB) or 0) / top.memKB) or 0),
-    level = levelOf(row, on),
-    row = row,
-  }
-end
-
-function PerfModel.ranking(snapshot, state)
-  local data = EbonAPI.PerfData
-  local on = profiling(snapshot)
-  local list = data.filter(rowsOf(snapshot), state and state.filter or "all", state and state.query, filterOptions())
-
-  list = data.sort(list, on and "rate" or LIMITS.fallbackSort, true)
-
-  local count, top, out = state and num(state.count) or PerfModel.RANKING.count, maxima(list), {}
-
-  for index, row in ipairs(list) do
-    if index > count then break end
-
-    insert(out, rankRow(row, on, top))
+  for _, row in ipairs(EbonAPI.PerfData.sort(rowsOf(snapshot), field, descending)) do
+    if row.kind ~= "others" and #out < PerfModel.RANKING.count then insert(out, figures(row, on)) end
   end
 
-  local empty
-
-  if #out == 0 then empty = #rowsOf(snapshot) == 0 and L.PERFPAGE_EMPTY_NODATA or L.PERFPAGE_EMPTY_FILTER end
-
-  return out, empty
+  return out, field, descending
 end
 
-function PerfModel.defaultSelection(list, current)
-  if type(list) ~= "table" then return nil end
+function PerfModel.members(row)
+  return type(row.children) == "table" and #row.children > 0 and row.children or { row }
+end
 
-  for _, item in ipairs(list) do
-    if current ~= nil and item.key == current then return current end
+function PerfModel.modules(snapshot, row, field)
+  local list, top, column = {}, 0, PerfModel.COLUMNS[1]
+
+  for _, each in ipairs(PerfModel.COLUMNS) do
+    if each.id == field then column = each end
   end
 
-  return list[1] and list[1].key or nil
-end
+  for index, child in ipairs(PerfModel.members(row)) do
+    list[index] = figures(child, profiling(snapshot))
+    list[index].weight = abs(list[index][column.id] or 0)
+    top = max(top, list[index].weight)
+  end
 
-local function column(labelKey, value, threshold, shown)
-  local level = levelHigh(value, threshold.warn, threshold.bad)
+  table.sort(list, function(a, b)
+    if a.weight ~= b.weight then return a.weight > b.weight end
 
-  return {
-    labelKey = labelKey,
-    label = text(labelKey),
-    value = value or 0,
-    ceiling = threshold.ceiling,
-    text = shown,
-    level = level,
-    color = level and ("widgets.pill." .. level) or nil,
-  }
-end
+    return a.title < b.title
+  end)
 
-function PerfModel.columnsFor(row)
-  local t = PerfModel.THRESHOLDS
-  local item = type(row) == "table" and row or {}
-  local kbs = num(item.kbs)
+  for index = #list, PerfModel.RANKING.modules + 1, -1 do list[index] = nil end
 
-  return {
-    column("PERFPAGE_COLUMN_CPU", num(item.cpu), t.cpu, item.cpuText or dec(item.cpu, LIMITS.places.rate)),
-    column("PERFPAGE_COL_PEAK", num(item.peak), t.peak, item.peakText or dec(item.peak, LIMITS.places.rate)),
-    column("PERFPAGE_COL_MEM", num(item.memory), t.memory, item.memText or memory(item.memory)),
-    column("PERFPAGE_COL_KBS", kbs and abs(kbs) or nil, t.kbs, item.kbsText or signed(kbs, LIMITS.places.growth)),
-  }
+  for _, each in ipairs(list) do each.share = top > 0 and each.weight / top or 0 end
+
+  return list, column
 end
 
 local function findRow(list, key)
@@ -458,12 +354,8 @@ function PerfModel.detail(key, snapshot, history)
   local step = history and num(history.step) or 5
   local members = {}
 
-  if type(row.children) == "table" and #row.children > 0 then
-    for _, child in ipairs(row.children) do
-      insert(members, { folder = child.id, name = child.title or child.id, rate = num(child.rate) or 0 })
-    end
-  else
-    insert(members, { folder = row.id, name = row.title or row.id, rate = num(row.rate) or 0 })
+  for _, child in ipairs(PerfModel.members(row)) do
+    insert(members, { folder = child.id, name = child.title or child.id, rate = num(child.rate) or 0 })
   end
 
   local function total(member)
@@ -551,24 +443,6 @@ function PerfModel.detail(key, snapshot, history)
     },
     legend = legend,
   }
-end
-
-function PerfModel.remainingText(seconds)
-  if seconds == nil then
-    local perf = EbonAPI.Perf
-
-    if perf and type(perf.remaining) == "function" then
-      local ok, value = pcall(perf.remaining)
-
-      seconds = ok and value or nil
-    end
-  end
-
-  seconds = num(seconds)
-
-  if seconds == nil then return nil end
-
-  return format(text("PERFPAGE_REMAINING"), EbonAPI.PerfData.clock(seconds) or "0:00")
 end
 
 local FREEZE_BANDS = { 150, 250, 500, 1000 }

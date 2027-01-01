@@ -1,11 +1,12 @@
+local Skin = AutoCallboardSkin
 local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 
-local Bricks, Kit = EbonAPI.Bricks, EbonAPI.Kit
+local Bricks, Cards, Kit = EbonAPI.Bricks, EbonAPI.Cards, EbonAPI.Kit
 local P = RT.BoardPanel
 local S = P.state
 
-local ipairs, concat = ipairs, table.concat
+local ipairs, concat, remove = ipairs, table.concat, table.remove
 
 local PLACE = "|cffcbbd9f"
 
@@ -68,16 +69,18 @@ local function emptyRow(parent)
   return row
 end
 
+function P.Visit(where)
+  if where.lfg then P.Enter(where.lfg) elseif where.area then P.GoTo(where.area) end
+end
+
 local function groupRow(parent)
-  local row = rowOf(parent, function(self)
-    if self.item.lfg then P.Enter(self.item.lfg) elseif self.item.area then P.GoTo(self.item.area) end
-  end)
+  local row = rowOf(parent, function(self) P.Visit(self.item) end)
 
   row.face = P.Face(row, 18)
   row.face:SetPoint("LEFT", row, "LEFT", 5, 0)
   row.text, row.zone = P.Text(row, "normal", "heading"), P.Text(row, "small", "muted")
   row.zone:SetPoint("LEFT", row.text, "RIGHT", 8, 0)
-  row.tick = P.Tick(row, function() P.Toggle(row.item.cards) end)
+  row.tick = P.TickAll(row)
   row.tick:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
   function row:Fill(item)
@@ -93,35 +96,36 @@ local function groupRow(parent)
       self.face:Hide()
     end
 
-    if #item.cards > 0 then
-      self.tick:SetState((P.StateOf(item.cards, P.now.inside)))
-      self.tick:Show()
-    else
-      self.tick:Hide()
-    end
+    self.tick:Fill(item.cards)
   end
 
   return row
 end
 
-local function cardRow(parent)
-  local row = rowOf(parent)
+local function cardRow(parent, bare)
+  local row, left = rowOf(parent), bare and 37 or 45
 
-  ground(row, 0.09, 0.07, 0.06, 0.85)
+  ground(row, 0.09, 0.07, 0.06, bare and 0 or 0.85)
   row.face = P.Face(row, 26)
-  row.face:SetPoint("LEFT", row, "LEFT", 8, 0)
+  row.face:SetPoint("LEFT", row, "LEFT", left - 37, 0)
   P.OnCard(row, row.face, sheet)
   row.tick = P.Tick(row, function() P.Toggle({ row.card }) end)
-  row.tick:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+  row.tick:SetPoint(bare and "TOPRIGHT" or "RIGHT", row, bare and "TOPRIGHT" or "RIGHT", bare and -2 or -6, bare and -2 or 0)
   row.loop = loopOf(row)
-  row.loop:SetPoint("RIGHT", row.tick, "LEFT", -5, 0)
+  row.loop:SetPoint(bare and "TOP" or "RIGHT", row.tick, bare and "BOTTOM" or "LEFT", bare and 0 or -5, 0)
   row.name, row.sub = P.Text(row, "normal", "title"), P.Text(row, "small", "muted")
-  row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 45, -5)
-  row.name:SetPoint("RIGHT", row.loop, "LEFT", -4, 0)
-  row.name:SetHeight(14)
-  row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 45, 5)
+  row.name:SetPoint("TOPLEFT", row, "TOPLEFT", left, bare and -2 or -5)
+  row.name:SetPoint("RIGHT", bare and row.tick or row.loop, "LEFT", bare and 0 or -4, 0)
+  row.name:SetHeight(bare and 26 or 14)
+  row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", left, bare and 3 or 5)
   row.sub:SetPoint("RIGHT", row.loop, "LEFT", -4, 0)
   row.sub:SetHeight(12)
+
+  if bare then
+    row.name:SetWordWrap(true)
+    Cards.resize(row.name, 11)
+  end
+
   P.CardTip(row)
   lights(row)
 
@@ -140,6 +144,9 @@ local function cardRow(parent)
     if P.now.filter.near then words[#words + 1] = P.Distance(card) end
 
     words[#words + 1] = "|cffffffff" .. P.Gains(card.quest) .. "|r"
+
+    while bare and #words > 1 and Skin.TextWidth(self.sub, concat(words, "  ")) > item.w - left - 26 do remove(words, 1) end
+
     self.sub:SetText(concat(words, "  "))
     self.tick:SetState(taken and "all" or "none")
 
@@ -186,7 +193,7 @@ local function stepRow(parent)
 
     P.Follow(step.cards[1])
 
-    if step.lfg then P.Enter(step.lfg) else P.GoTo(step.area) end
+    P.Visit(step)
   end)
 
   ground(row, 0.1, 0.08, 0.06, 0.9)
@@ -292,6 +299,10 @@ local function lineRow(parent)
   end
 
   return row
+end
+
+function P.BareRow(parent)
+  return cardRow(parent, true)
 end
 
 P.LIST_ROWS = { title = titleRow, group = groupRow, card = cardRow, empty = emptyRow }

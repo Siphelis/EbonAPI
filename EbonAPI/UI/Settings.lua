@@ -19,42 +19,10 @@ local format, concat = string.format, table.concat
 
 local NAME = EbonAPI.name
 
-
 local function T(key)
   return function()
     return L[key]
   end
-end
-
-function Settings.addons()
-  local names = EbonAPI:AddonNames()
-
-  if #names == 0 then
-    return L.UI_ADDONS_NONE
-  end
-
-  local lines = {}
-
-  for _, name in ipairs(names) do
-    local own = Modules.owns(name)
-    local version = not own and GetAddOnMetadata and GetAddOnMetadata(name, "Version")
-    local latest = not own and Version.available(name)
-    local line = name
-
-    if version and latest then
-      line = format(L.VERSION_UPDATE, name, version, latest)
-    elseif version then
-      line = name .. " " .. version
-    end
-
-    if Options.has(name) then
-      line = line .. "  " .. Palette.code("muted") .. L.UI_ADDONS_IN_WINDOW .. "|r"
-    end
-
-    lines[#lines + 1] = line
-  end
-
-  return concat(lines, "\n")
 end
 
 local function range(order, key, name, desc)
@@ -116,58 +84,6 @@ function Settings.moduleState(name)
   return format(L.UI_MODULE_FAILED, _G["ADDON_" .. reason] or reason)
 end
 
-local function moduleCard(module, order)
-  local name = module.name
-
-  return {
-    type = "group", inline = true, order = order,
-    name = module.key,
-    args = {
-      enabled = {
-        type = "toggle", order = 1, name = T("UI_MODULE_ENABLE"), desc = T("UI_MODULES_DESC"),
-        get = function()
-          return EbonAPI:IsModuleEnabled(name)
-        end,
-        set = function(_, value)
-          EbonAPI:SetModuleEnabled(name, value)
-        end,
-      },
-      about = {
-        type = "description", order = 2, fontSize = "medium",
-        name = function()
-          local state = Palette.code("muted") .. Settings.moduleState(name) .. "|r"
-
-          return module.notes and (module.notes .. "\n" .. state) or state
-        end,
-      },
-    },
-  }
-end
-
-local function modulesPage()
-  local args = {
-    pending = {
-      type = "description", order = 1, fontSize = "medium", name = T("UI_MODULES_PENDING"), hidden = notPending,
-    },
-    reload = { type = "execute", order = 2, name = T("UI_RELOAD"), hidden = notPending, func = function() ReloadUI() end },
-  }
-  local modules = Modules.list()
-
-  if #modules == 0 then
-    args.none = { type = "description", order = 3, fontSize = "medium", name = T("UI_MODULES_NONE") }
-  end
-
-  for index, module in ipairs(modules) do
-    args["module_" .. module.name] = moduleCard(module, 2 + index)
-  end
-
-  return args
-end
-
-local function noAddons()
-  return { type = "description", order = 1, fontSize = "medium", name = T("UI_ADDONS_NONE") }
-end
-
 Settings.tree = {
   type = "group",
   name = T("UI_NAME"),
@@ -176,7 +92,7 @@ Settings.tree = {
       type = "group", order = 1, name = T("UI_GENERAL"),
       args = {
         minimap = {
-          type = "group", inline = true, order = 2, name = T("UI_MINIMAP"),
+          type = "group", inline = true, order = 2, name = T("UI_MINIMAP"), icon = "INV_Misc_Map_01",
           args = {
             always = toggle(1, "UI_MINIMAP_ALWAYS", "UI_MINIMAP_ALWAYS_DESC", Buttons, "alwaysShown", "setAlwaysShown"),
             lock = toggle(2, "UI_MINIMAP_LOCK", nil, Buttons, "isLocked", "setLocked", NAME),
@@ -189,7 +105,7 @@ Settings.tree = {
           },
         },
         journal = {
-          type = "group", inline = true, order = 3, name = T("UI_JOURNAL"),
+          type = "group", inline = true, order = 3, name = T("UI_JOURNAL"), icon = "INV_Misc_Book_09",
           args = {
             prestigeAlert = toggle(1, "UI_PRESTIGE_ALERT", "UI_PRESTIGE_ALERT_DESC", "PrestigeAlert", "isHidden", "setHidden"),
             tormentSlider = toggle(2, "UI_TORMENT_RANGE", "UI_TORMENT_RANGE_DESC", "TormentSlider", "isOn", "setOn"),
@@ -197,7 +113,7 @@ Settings.tree = {
           },
         },
         statusLine = {
-          type = "group", inline = true, order = 4, name = T("UI_STATUS_LINE"),
+          type = "group", inline = true, order = 4, name = T("UI_STATUS_LINE"), icon = "INV_Misc_Spyglass_02",
           args = {
             showSpeed = toggle(1, "UI_SHOW_SPEED", "UI_SHOW_SPEED_DESC", Parameters, "statusShown", "setStatusShown", "showSpeed"),
             showFps = toggle(2, "UI_SHOW_FPS", "UI_SHOW_FPS_DESC", Parameters, "statusShown", "setStatusShown", "showFps"),
@@ -215,7 +131,7 @@ Settings.tree = {
       end,
       args = {
         skin = {
-          type = "group", inline = true, order = 0, name = T("UI_SKIN"),
+          type = "group", inline = true, order = 0, name = T("UI_SKIN"), icon = "INV_Misc_Cape_18",
           args = {
             choice = {
               type = "select", order = 1, name = T("UI_SKIN_ACTIVE"), desc = T("UI_SKIN_DESC"),
@@ -261,7 +177,7 @@ Settings.tree = {
           },
         },
         colors = {
-          type = "group", inline = true, order = 1, name = T("UI_COLORS"),
+          type = "group", inline = true, order = 1, name = T("UI_COLORS"), icon = "INV_Misc_Gem_Variety_01",
           get = function(info)
             return Palette.unpackColor(Parameters.value(nil, info[#info]))
           end,
@@ -274,7 +190,7 @@ Settings.tree = {
           },
         },
         windows = {
-          type = "group", inline = true, order = 2, name = T("UI_WINDOWS"),
+          type = "group", inline = true, order = 2, name = T("UI_WINDOWS"), icon = "INV_Misc_Spyglass_03",
           args = {
             scale = range(1, "UI_SCALE", "scale"),
             opacity = range(2, "UI_OPACITY", "opacity"),
@@ -283,7 +199,7 @@ Settings.tree = {
           },
         },
         layout = {
-          type = "group", inline = true, order = 3, name = T("UI_LAYOUT"),
+          type = "group", inline = true, order = 3, name = T("UI_LAYOUT"), icon = "INV_Misc_Wrench_01",
           args = {
             tabs = {
               type = "select", order = 1, name = T("UI_TABS"),
@@ -291,63 +207,62 @@ Settings.tree = {
                 return { LEFT = L.UI_TABS_LEFT, RIGHT = L.UI_TABS_RIGHT }
               end,
               sorting = { "LEFT", "RIGHT" },
+              get = function()
+                return EbonAPI.Pages.side()
+              end,
             },
             locked = { type = "toggle", order = 2, name = T("UI_LOCK") },
+            windowsReset = {
+              type = "execute", order = 3, name = T("UI_WINDOWS_RESET"), desc = T("UI_WINDOWS_RESET_DESC"),
+              func = function()
+                EbonAPI.Windows.reset()
+              end,
+            },
+            defaults = {
+              type = "execute", order = 4, name = T("UI_DEFAULTS"), desc = T("UI_DEFAULTS_DESC"),
+              func = function()
+                Parameters.resetPlayer()
+              end,
+            },
           },
-        },
-        windowsReset = {
-          type = "execute", order = 4, name = T("UI_WINDOWS_RESET"), desc = T("UI_WINDOWS_RESET_DESC"),
-          func = function()
-            EbonAPI.Windows.reset()
-          end,
-        },
-        defaults = {
-          type = "execute", order = 5, name = T("UI_DEFAULTS"), desc = T("UI_DEFAULTS_DESC"),
-          func = function()
-            Parameters.resetPlayer()
-          end,
         },
       },
     },
     perfpage = {
-      type = "group", order = 4, name = T("UI_PERF"),
+      type = "group", order = 4, name = T("UI_PERF"), place = "tool", icon = "INV_Misc_PocketWatch_01",
       args = {
         page = {
           type = "description", order = 1, fontSize = "medium", view = "kit",
           name = T("UI_PERF"),
-          build = function(parent, width, height)
-            return EbonAPI.PerfPage.build(parent, width, height)
+          build = function(parent, width)
+            return EbonAPI.PerfPage.build(parent, width)
           end,
         },
       },
     },
     sendqueue = {
-      type = "group", order = 5, name = T("UI_SENDQUEUE"), desc = T("UI_SENDQUEUE_DESC"),
-      args = {},
-      opens = function()
-        EbonAPI.QueueView.open()
-      end,
+      type = "group", order = 5, name = T("UI_SENDQUEUE"), place = "tool", icon = "INV_Letter_15",
+      room = 1000,
+      args = {
+        page = {
+          type = "description", order = 1, view = "kit", name = T("UI_SENDQUEUE"),
+          build = function(parent, width)
+            return EbonAPI.QueueView.build(parent, width)
+          end,
+        },
+      },
     },
-    modules = {
-      type = "group", order = 7, name = T("UI_MODULES"),
-      args = modulesPage(),
-    },
-    addons = {
-      type = "group", order = 3, name = T("UI_ADDONS"),
-      args = { none = noAddons() },
-    },
+    addons = { type = "group", order = 3, name = T("UI_NAV_ADDONS"), place = "tab", args = {} },
     problems = {
-      type = "group", order = 6, name = T("CENTER_TITLE"),
-      hidden = function()
-        local Center = EbonAPI.Center
-
-        if Center then
-          Center.ensure()
-        end
-
-        return false
-      end,
-      args = {},
+      type = "group", order = 6, name = T("CENTER_TITLE"), place = "tool", icon = "INV_Misc_Bell_01",
+      args = {
+        page = {
+          type = "description", order = 1, view = "kit", name = T("CENTER_TITLE"),
+          build = function(parent, width)
+            return EbonAPI.Center.build(parent, width)
+          end,
+        },
+      },
     },
   },
 }
@@ -364,9 +279,9 @@ function Settings.addonTitle(name)
   return version and (name .. " " .. version) or name
 end
 
-function Settings.addonAbout(name)
+function Settings.addonAbout(name, module)
   local lines = {}
-  local notes, author = metadata(name, "Notes"), metadata(name, "Author")
+  local notes, author = module and module.notes or metadata(name, "Notes"), metadata(name, "Author")
   local latest = Version.available(name)
   local link = EbonAPI:AddonLink(name)
 
@@ -401,60 +316,39 @@ local function notOnMinimap(name)
   end
 end
 
-local function cardTitle(name)
-  return function()
-    local icon = EbonAPI:AddonIcon(name)
-    local title = Settings.addonTitle(name)
-
-    return icon and format("|T%s:0|t %s", icon, title) or title
-  end
-end
-
-local function minimapControls(args, name, order)
+local function addonCard(name, order, module)
   local hidden, off = noMinimap(name), notOnMinimap(name)
-
-  args.minimap = {
-    type = "select", order = order, name = T("UI_MINIMAP"), desc = T("UI_MINIMAP_DESC"),
-    values = function()
-      return { BUTTON = L.UI_MINIMAP_BUTTON, GROUP = L.UI_MINIMAP_GROUP, HIDDEN = L.UI_MINIMAP_HIDDEN }
+  local card = {
+    type = "group", inline = true, order = order, icon = Window.icon(name),
+    name = function()
+      return Settings.addonTitle(name)
     end,
-    sorting = { "BUTTON", "GROUP", "HIDDEN" },
-    hidden = hidden,
-    get = function()
-      return Buttons.display(name)
-    end,
-    set = function(_, value)
-      Buttons.setDisplay(name, value)
-    end,
-  }
-  args.minimapLock = toggle(order + 1, "UI_MINIMAP_LOCK", nil, Buttons, "isLocked", "setLocked", name)
-  args.minimapLock.hidden, args.minimapLock.disabled = hidden, off
-  args.minimapReset = {
-    type = "execute", order = order + 2, name = T("UI_MINIMAP_RESET"), hidden = hidden, disabled = off,
-    func = function()
-      Buttons.reset(name)
-    end,
-  }
-
-  return args
-end
-
-local function addonCard(name, order)
-  return {
-    type = "group", inline = true, order = order,
-    name = cardTitle(name),
-    args = minimapControls({
+    args = {
       about = {
         type = "description", order = 1, fontSize = "medium",
         name = function()
-          return Settings.addonAbout(name)
+          return Settings.addonAbout(name, module)
         end,
         hidden = function()
-          return Settings.addonAbout(name) == ""
+          return Skins.value("page.addons") == "LIST" or Settings.addonAbout(name, module) == ""
         end,
       },
+      minimap = {
+        type = "select", order = 3, name = T("UI_MINIMAP"), desc = T("UI_MINIMAP_DESC"), hidden = hidden,
+        values = function()
+          return { BUTTON = L.UI_MINIMAP_BUTTON, GROUP = L.UI_MINIMAP_GROUP, HIDDEN = L.UI_MINIMAP_HIDDEN }
+        end,
+        sorting = { "BUTTON", "GROUP", "HIDDEN" },
+        get = function()
+          return Buttons.display(name)
+        end,
+        set = function(_, value)
+          Buttons.setDisplay(name, value)
+        end,
+      },
+      minimapLock = toggle(4, "UI_MINIMAP_LOCK", nil, Buttons, "isLocked", "setLocked", name),
       settings = {
-        type = "execute", order = 2, name = T("UI_ADDON_SETTINGS"),
+        type = "execute", order = 5, name = T("UI_ADDON_SETTINGS"),
         hidden = function()
           return not Options.has(name)
         end,
@@ -463,7 +357,7 @@ local function addonCard(name, order)
         end,
       },
       link = {
-        type = "execute", order = 3,
+        type = "execute", order = 6,
         name = function()
           local latest = Version.available(name)
 
@@ -479,44 +373,56 @@ local function addonCard(name, order)
           EbonAPI:OpenLink(EbonAPI:AddonLink(name))
         end,
       },
-    }, name, 4),
+      minimapReset = {
+        type = "execute", order = 7, name = T("UI_MINIMAP_RESET"), hidden = hidden, disabled = off,
+        func = function()
+          Buttons.reset(name)
+        end,
+      },
+    },
   }
+
+  card.args.minimapLock.hidden, card.args.minimapLock.disabled = hidden, off
+
+  if module then
+    card.args.enabled = toggle(2, "UI_MODULE_ENABLE", "UI_MODULES_DESC", Modules, "isEnabled", "setEnabled", module.name)
+    card.args.state = {
+      type = "description", order = 8, fontSize = "medium", note = true,
+      name = function()
+        return Palette.code("muted") .. Settings.moduleState(module.name) .. "|r"
+      end,
+    }
+  end
+
+  return card
 end
 
 function Settings.rebuildAddons()
-  local args = Settings.tree.args.addons.args
+  local modules = {}
+  local args = {
+    pending = {
+      type = "group", inline = true, banner = true, order = 1, name = T("UI_MODULES_PENDING"), hidden = notPending,
+      args = { reload = { type = "execute", order = 1, name = T("UI_RELOAD"), func = function() ReloadUI() end } },
+    },
+  }
 
-  for key in pairs(args) do
-    args[key] = nil
+  for _, name in ipairs(EbonAPI:AddonNames()) do
+    modules[name] = false
   end
 
-  if Skins.value("page.addons") == "LIST" then
-    args.list = {
-      type = "description", order = 1, fontSize = "medium",
-      name = function()
-        return Settings.addons()
-      end,
-    }
-
-    for index, name in ipairs(EbonAPI:AddonNames()) do
-      args["minimap_" .. name] = {
-        type = "group", inline = true, order = 1 + index, name = cardTitle(name), hidden = noMinimap(name),
-        args = minimapControls({}, name, 1),
-      }
-    end
-
-    return
+  for _, module in ipairs(Modules.list()) do
+    modules[module.key] = module
   end
 
-  local names = EbonAPI:AddonNames()
-
-  if #names == 0 then
-    args.none = noAddons()
+  for index, name in ipairs(EbonAPI.Lib.sortedKeys(modules)) do
+    args["addon_" .. name] = addonCard(name, 1 + index, modules[name])
   end
 
-  for index, name in ipairs(names) do
-    args["addon_" .. name] = addonCard(name, index)
+  if not next(modules) then
+    args.none = { type = "description", order = 2, fontSize = "medium", name = T("UI_ADDONS_NONE") }
   end
+
+  Settings.tree.args.addons.args = args
 end
 
 local function addonsChanged()
@@ -551,7 +457,7 @@ local function markSeen()
 end
 
 openModules = function()
-  Window.open(NAME, "modules")
+  Window.open(NAME, "addons")
   markSeen()
 end
 
@@ -564,7 +470,7 @@ local function hintModules()
 end
 
 local function pageShown(_, owner, key)
-  if owner == NAME and key == "modules" then
+  if owner == NAME and key == "addons" then
     markSeen()
   end
 end

@@ -3,26 +3,11 @@ local _, ns = ...
 local L = ns.L
 local Toolbelt = EbonAPI.Toolbelt
 
-local floor = math.floor
 local next, pairs, tonumber, match = next, pairs, tonumber, string.match
 local GetItemInfo, GetItemQualityColor, IsModifierKeyDown = GetItemInfo, GetItemQualityColor, IsModifierKeyDown
 
-local FAMILY_ICONS = {
-    [2] = "INV_Sword_04",
-    [4] = "INV_Chest_Chain_04",
-    [0] = "INV_Potion_93",
-    [7] = "INV_Fabric_Silk_02",
-    [3] = "INV_Misc_Gem_01",
-    [9] = "INV_Scroll_03",
-    [100] = "INV_Misc_Book_09",
-    [12] = "INV_Misc_Note_01",
-    [15] = "INV_Misc_Rune_01",
-}
 local QUALITIES = { 0, 1, 2, 3, 4, 5, 7 }
 local COMMON, LEGENDARY, ARTIFACT = 1, 5, 6
-local GEMS = "Interface\\AddOns\\ProjectEbonhold\\DragonUI\\Textures\\UI\\RarityGemAtlas"
-local GEM_CELLS = { [0] = 11, [1] = 8, [2] = 4, [3] = 5, [4] = 6, [5] = 7, [7] = 9 }
-local GEM_SOCKET, GEM_SPARK = 0, 3
 local SIZE, GAP, GEM_WIDTH = 22, 3, 19
 local GEM_ROW = #QUALITIES * GEM_WIDTH
 local FADED = 0.4
@@ -88,28 +73,13 @@ local function add(f, group, key, icon, text)
     return cell
 end
 
-local function cut(cell, texture, index)
-    local x, y = index % 4 * 32, floor(index / 4) * 32
-    texture:SetTexture(GEMS)
-    texture:SetTexCoord((x + 4) / 128, (x + 28) / 128, (y + 2) / 128, (y + 30) / 128)
-    texture:ClearAllPoints()
-    texture:SetAllPoints(cell)
-end
-
 local function addGem(f, quality)
-    local r, g, b, ink = GetItemQualityColor(quality)
-    local cell = add(f, f.qualities, quality, GEMS, function()
+    local _, _, _, ink = GetItemQualityColor(quality)
+    local cell = add(f, f.qualities, quality, EbonAPI.Bricks.GEMS, function()
         return ink .. EbonAPI.L["ITEM_QUALITY_" .. quality] .. "|r"
     end)
-    EbonAPI.Bricks.unframe(cell)
     cell:SetWidth(GEM_WIDTH)
-    cut(cell, cell.icon, GEM_CELLS[quality])
-    cut(cell, cell:CreateTexture(nil, "BACKGROUND"), GEM_SOCKET)
-    cell:SetHighlightTexture(GEMS)
-    local spark = cell:GetHighlightTexture()
-    cut(cell, spark, GEM_SPARK)
-    spark:SetBlendMode("ADD")
-    spark:SetVertexColor(r, g, b)
+    EbonAPI.Bricks.gem(cell, quality)
 end
 
 function Filters.Attach(f, win, root)
@@ -123,7 +93,7 @@ local function fill(f)
     local families = Toolbelt.Families()
     for i = 1, #families do
         local family = families[i]
-        add(f, f.families, family, FAMILY_ICONS[family], function() return EbonAPI.L["ITEM_CLASS_" .. family] end)
+        add(f, f.families, family, Toolbelt.FamilyIcon(family), function() return EbonAPI.L["ITEM_CLASS_" .. family] end)
     end
     for i = 1, #QUALITIES do addGem(f, QUALITIES[i]) end
 end

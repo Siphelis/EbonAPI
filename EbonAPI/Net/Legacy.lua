@@ -5,7 +5,7 @@ local Legacy = EbonAPI.Legacy
 local Channel, Version, Share, Whisper = EbonAPI.Channel, EbonAPI.Version, EbonAPI.Share, EbonAPI.Whisper
 local Bus, Lib = EbonAPI.Bus, EbonAPI.Lib
 
-local match, sub, max = string.match, string.sub, math.max
+local match, max = string.match, math.max
 
 local NAME = "EbonAPI"
 local OLD_BEACON, OLD_VERSIONS = "B", "V"
@@ -13,9 +13,8 @@ local OLD_BEACON, OLD_VERSIONS = "B", "V"
 local enabled = false
 
 local RELAY_EVERY = 600
-local RELAY_MARK = "~~~,"
-local SHARED_RELAY_MARK = "~~,"
-local OLD_RELAY_MARK = "~,"
+local MARKS = 4
+local RELAY_MARK = string.rep("~", MARKS) .. ","
 
 local RELAY_DELAY_MAX = 20
 local RELAY_TIMER = "EbonAPI.Legacy.relay"
@@ -78,28 +77,21 @@ local function onOldLine(sender)
 end
 
 local function onOldVersions(sender, body)
-  if sub(body, 1, #RELAY_MARK) == RELAY_MARK then
+  local marks = #match(body, "^~*")
+
+  if marks == MARKS then
     settle(GetTime())
 
     return
   end
 
-  if sub(body, 1, #SHARED_RELAY_MARK) == SHARED_RELAY_MARK then
-    Share.ignore(sender)
+  local news = marks == 0 or marks > MARKS
 
-    return
-  end
+  if news then Version.onBeacon(sender, body, true) end
 
-  if sub(body, 1, #OLD_RELAY_MARK) == OLD_RELAY_MARK then
-    Share.ignore(sender)
-    relay()
-
-    return
-  end
-
-  Version.onBeacon(sender, body, true)
   Share.ignore(sender)
-  relay()
+
+  if news or marks == 1 then relay() end
 end
 
 local function onOld(sender, addon, op, body)
@@ -112,7 +104,7 @@ local function onOld(sender, addon, op, body)
   end
 end
 
-Legacy.BEACON = "A"
+Legacy.BEACONS = { "A", "C" }
 Legacy.onBeacon = onOldBeacon
 Legacy.onLine = onOldLine
 Legacy.onVersions = onOldVersions
@@ -128,8 +120,8 @@ function Legacy.enable()
   EbonAPI:On("CHANNEL_JOINED", onJoined)
 
   Channel.onLegacy(onOld)
-  Channel.on(NAME, Legacy.BEACON, onOldBeacon)
 
+  for i = 1, #Legacy.BEACONS do Channel.on(NAME, Legacy.BEACONS[i], onOldBeacon) end
   for i = 1, #STREAMS do Whisper.onStream(NAME, STREAMS[i], onOldStream) end
 
   return true
@@ -144,8 +136,8 @@ function Legacy.disable()
   settle(nil)
 
   Channel.offLegacy()
-  Channel.off(NAME, Legacy.BEACON, onOldBeacon)
 
+  for i = 1, #Legacy.BEACONS do Channel.off(NAME, Legacy.BEACONS[i], onOldBeacon) end
   for i = 1, #STREAMS do Whisper.offStream(NAME, STREAMS[i], onOldStream) end
 
   return true

@@ -557,6 +557,10 @@ local function SetChosen(portal)
   end
 end
 
+function RT.HasChosenPortal()
+  return chosen ~= nil
+end
+
 function RT.ForgetChosenPortal()
   if chosen then
     SetChosen(nil)

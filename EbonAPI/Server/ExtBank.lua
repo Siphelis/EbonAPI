@@ -21,6 +21,8 @@ local MOVE_WAIT = 3
 local SORT_BUTTON = "ExtBankSortButton"
 local SORT_TICK = "EbonAPI.ExtBank.sort"
 local SORT_POLL = 0.5
+local LAND_TICK, LAND_WAIT = "EbonAPI.ExtBank.land:", 1
+local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local subs = EbonAPI.Listeners.new()
 local hooked = false
@@ -33,8 +35,9 @@ local models = {}
 local lastGold = 0
 local lastWarband = false
 local active = false
+local yielding = false
 local sorting
-local held
+local held, carried, veil
 local moving = {}
 local inputHooked = {}
 
@@ -155,13 +158,14 @@ end
 
 local function follow(key, item, moved)
   if item then moving[key] = { item = item, store = requested, at = GetTime(), moved = moved } end
+  return key, moving[key]
 end
 
 local function followCell(bag, slot)
   local entry = entryAt(requested, bag, slot)
   if not entry then return end
   local item, count = entry.item, entry.count
-  follow(bag .. ":" .. slot, item, function(store)
+  return follow(bag .. ":" .. slot, item, function(store)
     local now = entryAt(store, bag, slot)
     return not now or now.item ~= item or now.count ~= count
   end)
@@ -191,6 +195,10 @@ local function onPacket(hex)
     if gold then lastGold = gold end
     if warband ~= nil then lastWarband = warband end
     playMoved(store)
+    if carried then
+      local entry = entryAt(store, carried.bag, carried.slot)
+      if store ~= requested or not entry or entry.item ~= carried.item then ExtBank.Release() end
+    end
     guard(subs.fire, subs, "changed", store)
   end
 end
@@ -325,8 +333,15 @@ local function modifierDown(name)
   return isFn(fn) and fn() and true or false
 end
 
+local function putInBag(bag, slot)
+  if not (isBag(bag) and isIndex(slot)) or cursorHas() or GetContainerItemID(bag, slot) then return end
+  local from = carried
+  ExtBank.Release()
+  ExtBank.Withdraw(from.bag, from.slot, bag, slot)
+end
+
 local function onBagClick(button, btn, modified)
-  if not active or btn ~= "RightButton" then return end
+  if not active or yielding or btn ~= "RightButton" and (modified or not carried) then return end
   if modifierDown("IsControlKeyDown") then return end
   local shift = modifierDown("IsShiftKeyDown")
   if shift and not modified then return end
@@ -336,6 +351,7 @@ local function onBagClick(button, btn, modified)
   local parent = button:GetParent()
   if type(parent) ~= "table" or type(parent.GetID) ~= "function" then return end
   local bag, slot = parent:GetID(), button:GetID()
+  if btn ~= "RightButton" then return putInBag(bag, slot) end
   if shift then
     if not (isBag(bag) and isIndex(slot) and isBagItem(bag, slot)) then return end
     if repeated("bag", bag, slot) then return end
@@ -421,6 +437,7 @@ function ExtBank.Sort(store)
   local click = button and button:GetScript("OnClick")
   if not isFn(click) or not guard(click, button) then return false end
   sorting = store
+  ExtBank.Release()
   if sortRuns() then
     EbonAPI.Bus.tick(SORT_TICK, SORT_POLL, pollSort, "EbonAPI.ExtBank")
     guard(subs.fire, subs, "sorting", store)
@@ -436,6 +453,7 @@ function ExtBank.Begin(store)
   if active then
     if requested ~= store then
       haltSort()
+      ExtBank.Release()
       requested = store
       shown = nil
       send(240, store, 0, 0)
@@ -454,6 +472,7 @@ end
 
 function ExtBank.End()
   haltSort()
+  ExtBank.Release()
   call("ExtBankSetActive", 0)
   active = false
   shown = nil
@@ -462,6 +481,11 @@ end
 
 function ExtBank.Active()
   return active
+end
+
+function ExtBank.Yield(on)
+  yielding = on
+  if active then call("ExtBankSetActive", on and 0 or 1) end
 end
 
 function ExtBank.Gold()
@@ -478,6 +502,51 @@ function ExtBank.Held()
   return { bag = held.bag, slot = held.slot }
 end
 
+local function showCarried()
+  if GetCursorInfo() then ExtBank.Release() else SetCursor(carried.icon) end
+end
+
+local function raiseVeil()
+  if not veil then
+    veil = CreateFrame("Frame", nil, UIParent)
+    veil:SetFrameStrata("BACKGROUND")
+    veil:SetFrameLevel(0)
+    veil:SetAllPoints(UIParent)
+    veil:EnableMouse(true)
+    veil:SetScript("OnUpdate", showCarried)
+    veil:SetScript("OnMouseDown", function() ExtBank.PutBack() end)
+  end
+  veil:Show()
+end
+
+function ExtBank.Carry(bag, slot)
+  local entry = active and entryAt(requested, bag, slot)
+  if not entry or GetCursorInfo() then return false end
+  local icon = GetItemIcon(entry.item)
+  carried = { bag = bag, slot = slot, item = entry.item, icon = icon and SetCursor(icon) and icon or UNKNOWN_ICON }
+  EbonAPI.ItemSounds.PickUp(entry.item)
+  raiseVeil()
+  notify("carry")
+  return true
+end
+
+function ExtBank.Carried()
+  return carried
+end
+
+function ExtBank.Release()
+  if not carried then return end
+  carried = nil
+  veil:Hide()
+  ResetCursor()
+  notify("carry")
+end
+
+function ExtBank.PutBack()
+  EbonAPI.ItemSounds.PutDown(carried.item)
+  ExtBank.Release()
+end
+
 function ExtBank.Deposit(bag, slot, toBag, toSlot)
   if not (isBag(bag) and isIndex(slot)) then return false end
   if toBag == nil and toSlot == nil then
@@ -487,10 +556,14 @@ function ExtBank.Deposit(bag, slot, toBag, toSlot)
   return send(bag, slot, 20 + toBag, toSlot)
 end
 
-function ExtBank.Withdraw(bag, slot)
+function ExtBank.Withdraw(bag, slot, toBag, toSlot)
   if not (isIndex(bag) and isIndex(slot)) then return false end
-  followCell(bag, slot)
-  return send(20 + bag, slot, 254, 0)
+  local key, move = followCell(bag, slot)
+  if not (isBag(toBag) and isIndex(toSlot)) then return send(20 + bag, slot, AREA_TO_PLAYER, 0) end
+  EbonAPI.Bus.after(LAND_TICK .. bag .. ":" .. slot, LAND_WAIT, function()
+    if active and move and moving[key] == move then send(20 + bag, slot, AREA_TO_PLAYER, 0) end
+  end, "EbonAPI.ExtBank")
+  return send(20 + bag, slot, toBag, toSlot)
 end
 
 function ExtBank.PlaceBag(bag, slot, index)

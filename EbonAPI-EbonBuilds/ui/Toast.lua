@@ -33,6 +33,7 @@ local off = false
 local SECTION = {
     { on = "AutomationOn", set = "SetAutomation" },
     { on = "SouvenirsOn", set = "SetSouvenirs" },
+    { on = "WishesOn", set = "SetWishes", chosen = true },
 }
 local switched = {}
 local frame, showNext
@@ -126,8 +127,10 @@ end
 local function switch()
     local Settings = ns.Settings
     if off then
-        local entries = #switched > 0 and switched or SECTION
-        for _, entry in ipairs(entries) do Settings[entry.set](true) end
+        local known = #switched > 0
+        for _, entry in ipairs(known and switched or SECTION) do
+            if known or not entry.chosen then Settings[entry.set](true) end
+        end
         wipe(switched)
         return
     end
@@ -185,7 +188,7 @@ local function onAuto(_, action, targetIndex)
 end
 
 local function onSetting(_, key)
-    if (key ~= "automation" and key ~= "souvenirs") or not (frame and frame:IsShown()) then return end
+    if not (ns.Settings.AUTOMATION[key] and frame and frame:IsShown()) then return end
     wipe(queue)
     if sectionOn() then showNext() else showOff() end
 end

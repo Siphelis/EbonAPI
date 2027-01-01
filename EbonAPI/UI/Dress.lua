@@ -717,6 +717,39 @@ local function follow(button)
   end
 end
 
+local function lightsOf(frame, lights)
+  for _, region in ipairs({ frame:GetRegions() }) do
+    if region:GetDrawLayer() == "HIGHLIGHT" then
+      region:SetDrawLayer("OVERLAY")
+      lights[#lights + 1] = region
+    end
+  end
+
+  for _, child in ipairs({ frame:GetChildren() }) do
+    lightsOf(child, lights)
+  end
+
+  return lights
+end
+
+local function light(widget)
+  local lights, visual = lightsOf(widget, {}), widget.Visual
+
+  function widget:Visual()
+    visual(self)
+
+    for _, region in ipairs(lights) do
+      Lib.setShown(region, self.hovered and not self.disabledState)
+    end
+  end
+
+  widget:HookScript("OnShow", function(self)
+    self.hovered, self.pressed = false, false
+    attempt(self.Visual, self)
+  end)
+  widget:Visual()
+end
+
 local function overlay(button, slot)
   local widget = overlays[button]
 
@@ -729,6 +762,7 @@ local function overlay(button, slot)
     end
 
     mute(widget)
+    light(widget)
     overlays[button] = widget
     follow(button)
   end

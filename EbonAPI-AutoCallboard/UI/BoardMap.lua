@@ -614,7 +614,7 @@ local function thumbs(map, parent)
 end
 
 function P.BuildMap(parent)
-  local map = CreateFrame("ScrollFrame", nil, parent)
+  local map = Bricks.viewport(parent)
 
   map:SetWidth(WIDE)
   map:SetHeight(HIGH)

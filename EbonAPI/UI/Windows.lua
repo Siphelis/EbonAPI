@@ -7,7 +7,7 @@ local Skins = EbonAPI.Skins
 local DB = EbonAPI.DB
 local Catalog = EbonAPI.Catalog
 
-local type, ipairs, pairs, abs, max, min = type, ipairs, pairs, math.abs, math.max, math.min
+local type, ipairs, pairs, next, sort, abs, max, min = type, ipairs, pairs, next, table.sort, math.abs, math.max, math.min
 
 local S = Skins.value
 
@@ -128,12 +128,13 @@ local function locked()
 end
 
 local SERVER = {
-  "CollectionsJournal", "CustomKnowledgeBaseFrame", "EbonholdCallboardCompactFrame", "EbonholdCallboardFrame",
+  "CollectionsJournal", "CustomKnowledgeBaseFrame", "DragonUI_BagsterFrame1", "DragonUI_BagsterFrame2",
+  "DragonUI_BagsterFrame3", "EbonholdCallboardCompactFrame", "EbonholdCallboardFrame",
   "EbonholdContractsFrame", "EbonholdExtractionFrame", "EbonholdTalentFrame", "ExtBankFrame", "HardmodeFrame",
   "ItemRecoveryFrame", "ProjectEbonholdPeddlerPanel", "ProjectEbonholdScavengersEyePanel", "TradeSkillFrame",
   "VoidStorageFrame", "WardrobeFrame", "WorldMapFrame",
 }
-local LEVEL_ROOF, LEVEL_FLOOR = 95, 25
+local LEVEL_TOP, LEVEL_ROOF, LEVEL_FLOOR = 127, 95, 25
 
 local pile = {}
 local owedSettle = false
@@ -142,39 +143,64 @@ local function protectedNow(frame)
   return locked() and frame.IsProtected and frame:IsProtected()
 end
 
-local function merge(window, high)
-  local base, list, top, apart = window:GetFrameLevel(), {}, 1, nil
+local function squeezed(set, from, gap)
+  local levels, placed, at = {}, {}, from
 
-  local function walk(frame, inside)
+  for level in pairs(set) do levels[#levels + 1] = level end
+
+  sort(levels)
+
+  for index, level in ipairs(levels) do
+    if index > 1 then at = at + min(gap, level - levels[index - 1]) end
+
+    placed[level] = at
+  end
+
+  return placed, at
+end
+
+local function fit(window, high)
+  local strata, own = window:GetFrameStrata(), window:GetFrameLevel()
+  local frames, under, over = {}, { [own] = true }, {}
+
+  local function walk(frame, raised)
     for _, child in ipairs({ frame:GetChildren() }) do
-      local level, own = child:GetFrameLevel(), inside or child:GetFrameStrata() == high
+      local level = child:GetFrameLevel()
+      local set = (raised or high ~= strata and child:GetFrameStrata() == high) and over or under
 
-      list[#list + 1] = { child, level, own }
+      frames[#frames + 1] = { child, level, set }
+      set[level] = true
 
-      if own then
-        apart = min(apart or level, level)
-        if not inside then child:SetFrameStrata(window:GetFrameStrata()) end
-      else
-        top = max(top, level - base + 1)
-      end
+      if set == over and not raised then child:SetFrameStrata(strata) end
 
-      walk(child, own)
+      walk(child, set == over)
     end
   end
 
   walk(window, false)
 
-  if not apart then return end
+  local room = LEVEL_ROOF - LEVEL_FLOOR
+  local gap, placed, top = room, {}, nil
 
-  window:SetFrameLevel(1)
+  repeat
+    placed[under], top = squeezed(under, 1, gap)
 
-  for _, item in ipairs(list) do
-    local child, level, own = item[1], item[2], item[3]
+    if next(over) then placed[over], top = squeezed(over, top + 1, gap) end
 
-    child:SetFrameLevel(min(128, own and level - apart + top + 1 or level - base + 1))
-  end
+    gap = gap - 1
+  until gap == 0 or top <= room
 
-  local picked = nil
+  window:SetFrameLevel(placed[under][own])
+
+  for _, item in ipairs(frames) do item[1]:SetFrameLevel(placed[item[3]][item[2]]) end
+end
+
+local followed, picked = false, nil
+
+local function followPick()
+  if followed then return end
+
+  followed = true
 
   hooksecurefunc("WorldMapFrame_SelectQuestFrame", function(quest)
     local level = WorldMapPOIFrame:GetFrameLevel()
@@ -186,31 +212,19 @@ local function merge(window, high)
   end)
 end
 
-local function highest(frame, top, strata, strays)
+local function extent(frame, low, top, strata, strays)
   for _, child in ipairs({ frame:GetChildren() }) do
-    local own = strays and child:GetFrameStrata()
+    local own, level = strays and child:GetFrameStrata(), child:GetFrameLevel()
 
     if own and own ~= strata and not strays[child] then
       strays[child] = own
       strays[#strays + 1] = child
     end
 
-    top = highest(child, max(top, child:GetFrameLevel()), strata, strays)
+    low, top = extent(child, strays and strays[child] and low or min(low, level), max(top, level), strata, strays)
   end
 
-  return top
-end
-
-local function above(frame, need)
-  local strata, top = frame:GetFrameStrata(), 0
-
-  for _, other in ipairs({ UIParent:GetChildren() }) do
-    if other ~= frame and not other.kitAttach and other:IsShown() and other:GetFrameStrata() == strata then
-      top = highest(other, max(top, other:GetFrameLevel()))
-    end
-  end
-
-  EbonAPI.Kit.relevel(frame, min(top + 1, max(1, LEVEL_ROOF - need)))
+  return low, top
 end
 
 local function container(frame)
@@ -229,6 +243,22 @@ local function managed(frame)
   return frame:GetParent() == UIParent and not frame.kitAttach and not frame.kitStrata
 end
 
+local function above(frame, low, need, roof, stacked)
+  local strata, top = frame:GetFrameStrata(), 0
+
+  for _, other in ipairs({ UIParent:GetChildren() }) do
+    local leaving = stacked and other.frontOnShow and managed(other) and not protectedNow(other)
+
+    if other ~= frame and not other.kitAttach and not leaving and other:IsShown() and other:GetFrameStrata() == strata then
+      local _, reach = extent(other, 0, max(top, other:GetFrameLevel()))
+
+      top = reach
+    end
+  end
+
+  EbonAPI.Kit.relevel(frame, min(top + 1, max(1, roof - need)) + frame:GetFrameLevel() - low)
+end
+
 local function settle()
   local order, high = Catalog.strataOrder, S("window.strata")
   local rank, level, front, deferred = 1, LEVEL_FLOOR, true, false
@@ -244,10 +274,21 @@ local function settle()
       else
         local was = window:GetFrameStrata()
 
-        if window:GetName() == "WorldMapFrame" and was ~= high then merge(window, high) end
+        if window:GetName() == "WorldMapFrame" and was ~= high then
+          fit(window, high)
+          followPick()
+        end
 
         local base, strays = window:GetFrameLevel(), window.strays or {}
-        local need = highest(window, base, was, strays) - base + 1
+        local low, top = extent(window, base, base, was, strays)
+
+        if top - low + 1 >= LEVEL_TOP then
+          fit(window, was)
+          base = window:GetFrameLevel()
+          low, top = extent(window, base, base, was, strays)
+        end
+
+        local need = top - low + 1
 
         if not front and level - need < LEVEL_FLOOR and level < LEVEL_ROOF then
           rank, level = max(1, rank - 1), LEVEL_ROOF
@@ -261,12 +302,12 @@ local function settle()
         end
 
         if front then
-          above(window, need)
+          above(window, low, need, LEVEL_ROOF, true)
 
           for _, child in ipairs(strays) do child:SetFrameStrata(strays[child]) end
         else
-          level = max(LEVEL_FLOOR, level - need)
-          EbonAPI.Kit.relevel(window, level)
+          level = max(1, min(max(LEVEL_FLOOR, level - need), LEVEL_TOP + 1 - need))
+          EbonAPI.Kit.relevel(window, level + base - low)
         end
 
         if window:GetFrameStrata() ~= was or window:GetFrameLevel() ~= base then EbonAPI:Emit("WINDOW_STACKED", window) end
@@ -308,8 +349,9 @@ function Windows.front(target)
     settle()
   elseif not protectedNow(window) then
     local level = window:GetFrameLevel()
+    local low, top = extent(window, level, level)
 
-    above(window, highest(window, level) - level + 1)
+    above(window, low, top - low + 1, LEVEL_TOP + 1, false)
   end
 end
 

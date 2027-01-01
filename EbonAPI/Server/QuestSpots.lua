@@ -7,24 +7,24 @@ local PerfData, Problems, Ebonhold, ClientData = EbonAPI.PerfData, EbonAPI.Probl
 local Data = EbonAPI.QuestTargetData
 
 local type, pairs, tonumber, wipe = type, pairs, tonumber, wipe
-local find, match, gmatch, gsub, sub, len = string.find, string.match, string.gmatch, string.gsub, string.sub, string.len
+local find, match, gmatch, gsub, sub, len, lower = string.find, string.match, string.gmatch, string.gsub, string.sub, string.len, string.lower
 local floor, sqrt, max, random = math.floor, math.sqrt, math.max, math.random
-local band = bit.band
+local remove, band = table.remove, bit.band
 
-local ADDON, OWNER, PREFIX, FORMAT = "EbonAPI", "EbonAPI.QuestSpots", "q_", "1"
+local ADDON, OWNER, PREFIX, FORMAT = "EbonAPI", "EbonAPI.QuestSpots", "p_", "1"
 local KINDS = { m = "monster", o = "object", i = "item" }
 local FRAME, PLACE, ENTRY = 5, 3, 5
-local OUTDOOR_SCALE = 10
-local NEAR, OTHER_FLOOR, REACH = 50, 1000, 600
+local OUTDOOR_SCALE, OVERVIEW = 10, 1
+local NEAR, OTHER_FLOOR, REACH, STEP = 50, 1000, 600, 10
 local ENTRIES_MAX, WITNESS_MAX = 200, 16777215
 local MINE, GROUP = 1, 7
-local ENTER_DELAY, CHANGE_DELAY, PUBLISH_DELAY = 1, 0.3, 900
+local ENTER_DELAY, CHANGE_DELAY, PUBLISH_DELAY, TRAIL_DELAY = 1, 0.3, 900, 1
 local DEATHS = { UNIT_DIED = true, PARTY_KILL = true }
 local RESET = type(INSTANCE_RESET_SUCCESS) == "string" and gsub(gsub(INSTANCE_RESET_SUCCESS, "[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"), "%%%d?%%?%$?s", ".+")
 local NONE = {}
 
-local targets, cards, contacts = {}, {}, {}
-local store, here, pending, started
+local targets, cards, contacts, trail, fallen = {}, {}, {}, {}, {}
+local store, here, pending, started, tracked
 
 local function saved()
   store = store or DB.store(ADDON, {
@@ -99,7 +99,7 @@ local function cardOf(key)
   if card == nil then
     local text = Data.maps[key]
 
-    card = text and { key = key, text = text, floors = {}, base = {}, npcs = {} } or false
+    card = text and { key = key, text = text, overview = Data.overview[key], floors = {}, base = {}, npcs = {} } or false
     cards[key] = card
 
     if card and type(key) == "string" then
@@ -126,11 +126,11 @@ local function gapTo(place, north, west)
   return sqrt((place.north - north) ^ 2 + (place.west - west) ^ 2)
 end
 
-local function newPlace(npc, level, north, west)
-  return { floor = level, north = north, west = west, key = npc .. ":" .. level .. ":" .. floor(north) .. ":" .. floor(west) }
+local function newPlace(card, npc, level, north, west)
+  return { floor = level, other = card.overview and OVERVIEW, north = north, west = west, key = npc .. ":" .. level .. ":" .. floor(north) .. ":" .. floor(west) }
 end
 
-local function bossPlace(card, npc, encounter)
+local function bossPlace(card, npc, encounter, level)
   local journal = Ebonhold.Service("Journal")
 
   for _, instance in pairs(journal and journal.INSTANCES or NONE) do
@@ -140,15 +140,15 @@ local function bossPlace(card, npc, encounter)
         local frame = pin and card.floors[pin[1]]
 
         if frame then
-          local place = newPlace(npc, pin[1], frame[3] + pin[3] * (frame[4] - frame[3]), frame[1] + pin[2] * (frame[2] - frame[1]))
-
-          place.boss = true
-
-          return place
+          return newPlace(card, npc, level or pin[1], frame[3] + pin[3] * (frame[4] - frame[3]), frame[1] + pin[2] * (frame[2] - frame[1]))
         end
       end
     end
   end
+end
+
+local function isBoss(card, npc)
+  return find(Data.bosses[card.key] or "", ":" .. npc .. "!", 1, true) ~= nil
 end
 
 local function basePlaces(card, npc)
@@ -164,10 +164,10 @@ local function basePlaces(card, npc)
 
   if not body then return list end
 
-  local encounter = match(body, "^@(%d+)")
+  local encounter, on = match(body, "^@(%d+)/?(%d*)")
 
   if encounter then
-    list[1] = bossPlace(card, npc, tonumber(encounter))
+    list[1] = bossPlace(card, npc, tonumber(encounter), tonumber(on))
 
     return list
   end
@@ -178,10 +178,14 @@ local function basePlaces(card, npc)
 
   for i = 1, #v, PLACE do
     level, north, west = level + v[i], north + v[i + 1], west + v[i + 2]
-    list[#list + 1] = newPlace(npc, level, north * scale, west * scale)
+    list[#list + 1] = newPlace(card, npc, level, north * scale, west * scale)
   end
 
   return list
+end
+
+local function shownOn(place, level)
+  return level == place.floor or level == place.other
 end
 
 local function closest(list, level, north, west, taken)
@@ -189,7 +193,7 @@ local function closest(list, level, north, west, taken)
 
   for i = 1, #list do
     local place = list[i]
-    local gap = gapTo(place, north, west) + (level and level ~= place.floor and OTHER_FLOOR or 0)
+    local gap = gapTo(place, north, west) + (level and not shownOn(place, level) and OTHER_FLOOR or 0)
 
     if (not least or gap < least) and not (taken and taken[place.key]) then best, least = i, gap end
   end
@@ -198,10 +202,9 @@ local function closest(list, level, north, west, taken)
 end
 
 local function news(card, npc, level, north, west)
-  local list = basePlaces(card, npc)
-  local _, gap = closest(list, level, north, west)
+  local _, gap = closest(basePlaces(card, npc), level, north, west)
 
-  return gap ~= nil and gap > NEAR and not list[1].boss and inside(card, level, north, west) ~= nil
+  return gap ~= nil and gap > NEAR and inside(card, level, north, west) ~= nil
 end
 
 local function read(text, file)
@@ -239,14 +242,16 @@ local function write(entries)
 end
 
 local function correct(card, list, entries, npc, moved)
+  local boss = isBoss(card, npc)
+
   for i = 1, #entries do
     local e = entries[i]
 
-    if e[1] == npc and (e[5] or 0) == 0 and news(card, npc, e[2], e[3], e[4]) then
+    if e[1] == npc and not (boss and next(moved)) and (e[5] or 0) == 0 and news(card, npc, e[2], e[3], e[4]) then
       local _, gap = closest(list, e[2], e[3], e[4])
 
       if gap > NEAR then
-        local place = newPlace(npc, e[2], e[3], e[4])
+        local place = newPlace(card, npc, e[2], e[3], e[4])
 
         moved[place.key] = true
         list[closest(list, e[2], e[3], e[4], moved) or #list + 1] = place
@@ -297,27 +302,38 @@ end
 
 function QuestSpots.Alive(file, npcs)
   local card, _, run = cardOf(file), saved()
-  local dead, all, alive = run.file == file and run.dead or NONE, {}, {}
+  local dead, alive = run.file == file and run.dead or NONE, {}
 
   for i = 1, #npcs do
     local list = placesOf(card, npcs[i])
 
     for j = 1, #list do
-      all[#all + 1] = list[j]
-
       if not dead[list[j].key] then alive[#alive + 1] = list[j] end
     end
   end
 
-  if alive[1] then return alive end
-
-  for i = 1, #all do dead[all[i].key] = nil end
-
-  return all
+  return alive
 end
 
-function QuestSpots.Point(file, place)
-  return inside(cardOf(file), place.floor, place.north, place.west)
+function QuestSpots.Bosses(file)
+  local text, list = tracked and IsInInstance() and Data.bosses[file], {}
+
+  for i = 1, text and #tracked.bosses or 0 do
+    local boss = tracked.bosses[i]
+    local _, stop = find(text, "!" .. lower(match(boss.name, "^%s*(.-)%s*$")) .. ":", 1, true)
+
+    if stop and not boss.dead then
+      local npc = match(text, "^%d+", stop + 1)
+
+      list[#list + 1] = { npc = npc, name = boss.name, places = placesOf(cardOf(file), tonumber(npc)) }
+    end
+  end
+
+  return list, tracked and tracked.name
+end
+
+function QuestSpots.Point(file, place, level)
+  if shownOn(place, level) then return inside(cardOf(file), level, place.north, place.west) end
 end
 
 function QuestSpots.Nearest(id, world, north, west, aimNorth, aimWest)
@@ -398,43 +414,102 @@ local function learn(npc, at)
   publishLater()
 end
 
-local function fall(at)
-  local list, _, run = placesOf(here, at.npc), saved()
-  local _, gap = closest(list, at.floor, at.north, at.west)
+local function unlearn(npc)
+  local list = (saved()).maps[here.key]
 
-  if gap > NEAR and at.mine and at.floor and news(here, at.npc, at.floor, at.north, at.west) then
-    learn(at.npc, at)
-    list = placesOf(here, at.npc)
+  for i = list and #list or 0, 1, -1 do
+    if list[i][1] == npc then remove(list, i) end
   end
 
-  local best = closest(list, at.floor, at.north, at.west, run.dead)
-
-  if best then run.dead[list[best].key] = true end
-
-  changed()
+  here.npcs[npc] = nil
 end
 
-local function touch(guid, flags)
-  if contacts[guid] ~= nil then return end
-
-  local npc = ClientData.CreatureOf(guid)
-
-  contacts[guid] = false
-
-  if not npc or not placesOf(here, npc)[1] then return end
-
+local function spot(at)
   local north, west = Ebonhold.PlayerSpot()
 
-  if not north then return end
+  if not north then return nil end
 
-  local at = { npc = npc, north = north, west = west, mine = band(flags, MINE) ~= 0 }
+  at.north, at.west, at.floor = north, west, nil
 
   if not WorldMapFrame:IsShown() then
     SetMapToCurrentZone()
     at.floor = QuestSpots.Floor()
   end
 
-  contacts[guid] = at
+  return at
+end
+
+local function follow()
+  local north, west = Ebonhold.PlayerSpot()
+  local last = trail[#trail]
+
+  if north and not (last and gapTo(last, north, west) < STEP) then trail[#trail + 1] = { north = north, west = west } end
+end
+
+local function reached(place)
+  for i = 1, #trail do
+    if gapTo(place, trail[i].north, trail[i].west) <= NEAR then return true end
+  end
+
+  return false
+end
+
+local function fall(at, guid)
+  if at.boss then at.mine = at.mine and not UnitIsDeadOrGhost("player") and spot(at) end
+
+  local list, free, _, run = placesOf(here, at.npc), {}, saved()
+  local _, gap = closest(list, at.floor, at.north, at.west)
+
+  if gap > NEAR and at.mine and at.floor then
+    if at.boss then unlearn(at.npc) end
+    if news(here, at.npc, at.floor, at.north, at.west) then learn(at.npc, at) end
+
+    list = placesOf(here, at.npc)
+  end
+
+  for i = 1, #list do
+    if not run.dead[list[i].key] and (at.boss or reached(list[i])) then free[#free + 1] = list[i] end
+  end
+
+  local best = closest(free, at.floor, at.north, at.west)
+
+  if best then run.dead[free[best].key] = guid end
+
+  fallen[guid] = true
+
+  changed()
+end
+
+local function forget()
+  local _, run = saved()
+
+  wipe(run.dead)
+  run.bosses = 0
+  changed()
+end
+
+local function diedBefore(guid)
+  local _, run = saved()
+
+  for _, dead in pairs(run.dead) do
+    if dead == guid then return not fallen[guid] end
+  end
+
+  return false
+end
+
+local function touch(guid, flags)
+  local at, mine = contacts[guid], band(flags, MINE) ~= 0
+
+  if at and at.boss then at.mine = at.mine or mine end
+  if at ~= nil then return end
+  if diedBefore(guid) then forget() end
+
+  follow()
+
+  local npc = ClientData.CreatureOf(guid)
+
+  contacts[guid] = npc and placesOf(here, npc)[1] and spot({ npc = npc, boss = isBoss(here, npc), mine = mine }) or false
 end
 
 local function onCombat(_, event, source, _, flags, guid, _, other)
@@ -448,23 +523,22 @@ local function onCombat(_, event, source, _, flags, guid, _, other)
 
   if at then
     contacts[guid] = false
-    fall(at)
+    fall(at, guid)
   end
 end
 
-local function forget()
-  local _, run = saved()
-
-  wipe(run.dead)
-  run.bosses = 0
-  changed()
+local function rest()
+  Bus.untick("EbonAPI:questspots-trail")
+  wipe(contacts)
+  wipe(trail)
 end
 
 local function enter()
   local file
 
   here = nil
-  wipe(contacts)
+  rest()
+  wipe(fallen)
 
   if IsInInstance() then
     if WorldMapFrame:IsShown() then return Bus.after("EbonAPI:questspots-enter", ENTER_DELAY, enter) end
@@ -488,7 +562,10 @@ local function enter()
 end
 
 local function onTracker(tracker)
-  if tracker.hidden then return end
+  tracked = not tracker.hidden and tracker or nil
+  changed()
+
+  if not tracked then return end
 
   local _, run = saved()
   local dead = 0
@@ -520,7 +597,10 @@ function QuestSpots.Start()
 
   started = true
   Bus.on("PLAYER_ENTERING_WORLD", function() Bus.after("EbonAPI:questspots-enter", ENTER_DELAY, enter) end, OWNER)
-  Bus.on("PLAYER_REGEN_ENABLED", function() wipe(contacts) end, OWNER)
+  Bus.on("PLAYER_REGEN_DISABLED", function()
+    if here then Bus.tick("EbonAPI:questspots-trail", TRAIL_DELAY, follow, OWNER) end
+  end, OWNER)
+  Bus.on("PLAYER_REGEN_ENABLED", rest, OWNER)
   Bus.on("CHAT_MSG_SYSTEM", function(text)
     if RESET and find(text, RESET) then forget() end
   end, OWNER)

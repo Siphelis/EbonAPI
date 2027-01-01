@@ -279,7 +279,8 @@ end
 local function BareWindow(name, opts)
   local frame = CreateFrame("Frame", name, UIParent)
 
-  frame:SetFrameStrata(opts.strata or "HIGH")
+  frame.kitStrata = opts.strata or "HIGH"
+  frame:SetFrameStrata(frame.kitStrata)
   frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
@@ -303,6 +304,8 @@ local function BareWindow(name, opts)
       if point then RT.RestorePoint(self, point) end
     end)
   end
+
+  Bricks.join(frame)
 
   return frame
 end

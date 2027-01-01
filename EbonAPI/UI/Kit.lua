@@ -3234,27 +3234,13 @@ KINDS.table = function(owner, parent, spec)
       header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
       header.label:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
       header.label:SetJustifyH(column.align or "LEFT")
-      header.sort = { Show = function() end, Hide = function() end }
+      header.SetSort = function() end
 
       function header:SetLabel(text)
         self.label:SetText(text)
       end
     else
-      header = Bricks.flatButton(frame.head)
-      header.label:ClearAllPoints()
-      header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
-      header.label:SetPoint("RIGHT", header, "RIGHT", -(arrow + inset * 2), 0)
-      header.label:SetJustifyH(column.align or "LEFT")
-      header.sort = header:CreateTexture(nil, "OVERLAY")
-      header.sort:SetTexture(Bricks.media("chevron"))
-      header.sort:SetWidth(arrow)
-      header.sort:SetHeight(arrow)
-      header.sort:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
-      paint(header.sort, "SetVertexColor", "muted")
-      header.sort:Hide()
-      header.onClick = function()
-        frame:SortBy(column.id)
-      end
+      header = Bricks.header(frame.head, column.align or "LEFT", function() frame:SortBy(column.id) end)
     end
 
     frame.headers[index] = header
@@ -3582,14 +3568,7 @@ KINDS.table = function(owner, parent, spec)
       header:ClearAllPoints()
       header:SetPoint("TOPLEFT", self.head, "TOPLEFT", x, 0)
       header:SetLabel(column.key and localized(owner, column.key) or tostring(column.text or column.id or ""))
-
-      if self.sortId == column.id then
-        Bricks.turn(header.sort, self.sortDesc and "DOWN" or "UP")
-        header.sort:Show()
-      else
-        header.sort:Hide()
-      end
-
+      header:SetSort(self.sortId == column.id and (self.sortDesc and "DOWN" or "UP"))
       x = x + sizes[index]
     end
 
@@ -3645,6 +3624,12 @@ KINDS.table = function(owner, parent, spec)
         label:SetJustifyH(spec2.align or "LEFT")
         label:SetText(cell(data, spec2.id))
         label.kitTint = nil
+
+        if type(spec2.format) == "function" then
+          local ok, shown = pcall(spec2.format, data[spec2.id], data)
+
+          if ok then label:SetText(shown) else report(shown, owner, "table", "format") end
+        end
 
         if type(spec2.color) == "function" then
           local ok, tint = pcall(spec2.color, data)
@@ -4253,6 +4238,8 @@ KINDS.chart = function(owner, parent, spec)
       top = max(top, tonumber(value) or 0)
     end
 
+    gap = self.spec.gap or gap
+
     local barWidth = count > 0 and max(1, (width - gap * (count - 1)) / count) or 0
 
     for index, value in ipairs(values) do
@@ -4683,7 +4670,7 @@ KINDS.card = function(owner, parent, spec)
   card:SetWidth(spec.width or S("page.unit") * 2)
   card:SetHeight(spec.height or S("board.row.height"))
   card:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  card.icon = card:CreateTexture(nil, "BORDER")
+  card.icon = card:CreateTexture(nil, "ARTWORK")
   card.title = card:CreateFontString(nil, "OVERLAY")
   card.sub = card:CreateFontString(nil, "OVERLAY")
 
@@ -6503,6 +6490,7 @@ function Kit.openMenu(owner, items, anchor)
       key = index,
       text = item.key and localized(owner, item.key) or tostring(item.text or ""),
       title = item.title,
+      tip = item.tip,
       disabled = item.disabled,
       separator = item.separator,
       checked = item.checked and true or false,
@@ -6746,28 +6734,24 @@ local function shiftDialog(height)
 
   dialog.contentHeight = height
 
-  for _, region in ipairs({ dialog.choices, dialog.input, dialog.copyField, dialog.hint, dialog.error, dialog.accept, dialog.cancel,
-    dialog.extra }) do
+  for _, region in ipairs({ dialog.choices, dialog.input, dialog.copyField, dialog.hint }) do
     if region:IsShown() then
-      local points = {}
+      local point, relative, corner, x, y = region:GetPoint(1)
 
-      for index = 1, region:GetNumPoints() do
-        points[index] = { region:GetPoint(index) }
-      end
-
-      region:ClearAllPoints()
-
-      for _, point in ipairs(points) do
-        if point[2] == dialog.accept or point[2] == dialog.cancel then
-          region:SetPoint(point[1], point[2], point[3], point[4], point[5])
-        else
-          region:SetPoint(point[1], point[2], point[3], point[4], (point[5] or 0) - delta)
-        end
-      end
+      region:SetPoint(point, relative, corner, x, y - delta)
     end
   end
 
   dialog:Resize(dialog:GetWidth(), dialog:GetHeight() + delta)
+end
+
+local function dialogProblem(problem)
+  dialog.error:SetText(problem)
+
+  local room = problem ~= "" and dialog.error:GetStringHeight() + dialog.kitSpacing or 0
+
+  dialog:Resize(dialog:GetWidth(), dialog:GetHeight() + room - dialog.kitProblem)
+  dialog.kitProblem = room
 end
 
 local function buildDialog()
@@ -6943,13 +6927,8 @@ function Kit.openDialog(options)
   end
 
   local rich = options.content ~= nil
-  local pad, spacing = S("kit.padding"), S("kit.spacing")
-  local width = S("kit.dialog.width")
-
-  if rich then
-    pad, spacing, width = S("kit.dialog.rich.padding"), S("kit.dialog.rich.spacing"), S("kit.dialog.wide")
-  end
-
+  local pad, spacing = S("kit.dialog.rich.padding"), S("kit.dialog.rich.spacing")
+  local width = S(rich and "kit.dialog.wide" or "kit.dialog.width")
   local inner = width - pad * 2
   local buttonHeight = S("widgets.button.height")
   local y = pad
@@ -7008,7 +6987,7 @@ function Kit.openDialog(options)
   dialog.text:ClearAllPoints()
   dialog.text:SetPoint(anchor, dialog, anchor, anchorX, -y)
 
-  if rich and (options.text or "") == "" then
+  if (options.text or "") == "" then
     dialog.text:Hide()
   else
     dialog.text:Show()
@@ -7095,7 +7074,7 @@ function Kit.openDialog(options)
 
   if options.input ~= nil then
     dialog.input:SetWidth(inner)
-    dialog.input:SetTitle("")
+    dialog.input:SetTitle(nil)
     dialog.input:SetLines(options.lines)
     dialog.input.edit:SetMaxLetters(options.maxLetters or 0)
     dialog.input:SetValue(options.input)
@@ -7149,18 +7128,10 @@ function Kit.openDialog(options)
     dialog.hint:Hide()
   end
 
-  if options.onSubmit then
-    dialog.error:SetWidth(inner)
-    dialog.error:SetText("M\nM")
-    dialog.error:SetHeight(dialog.error:GetStringHeight() or 0)
-    dialog.error:SetText("")
-    dialog.error:ClearAllPoints()
-    dialog.error:SetPoint("TOPLEFT", dialog, "TOPLEFT", pad, -y)
-    dialog.error:Show()
-    y = y + dialog.error:GetHeight() + spacing
-  else
-    dialog.error:Hide()
-  end
+  dialog.kitProblem = 0
+  dialog.error:SetWidth(inner)
+  dialog.error:SetText("")
+  dialog.error:SetPoint("BOTTOMLEFT", dialog, "BOTTOMLEFT", pad, pad + buttonHeight + spacing)
 
   for _, button in ipairs({ dialog.accept, dialog.cancel }) do
     button:SetHeight(buttonHeight)
@@ -7183,38 +7154,31 @@ function Kit.openDialog(options)
   if options.cancel then
     dialog.cancel:SetLabel(options.cancel)
     dialog.cancel:Fit(max(S("kit.dialog.button"), dialog.cancel:TextWidth()))
-    if rich then
-      dialog.accept:SetPoint("TOPRIGHT", dialog, "TOPRIGHT", -pad, -y)
-      dialog.cancel:SetPoint("TOPRIGHT", dialog.accept, "TOPLEFT", -spacing, 0)
-    else
-      dialog.accept:SetPoint("TOPRIGHT", dialog, "TOP", -floor(spacing / 2), -y)
-      dialog.cancel:SetPoint("TOPLEFT", dialog, "TOP", floor(spacing / 2), -y)
-    end
-
     dialog.cancel:Show()
   else
-    if rich then
-      dialog.accept:SetPoint("TOPRIGHT", dialog, "TOPRIGHT", -pad, -y)
-    else
-      dialog.accept:SetPoint("TOP", dialog, "TOP", 0, -y)
-    end
-
     dialog.cancel:Hide()
+  end
 
-    if options.copyButton and not rich then
-      dialog.accept:ClearAllPoints()
-      dialog.accept:SetPoint("TOPLEFT", dialog, "TOP", floor(spacing / 2), -y)
+  local first, half = dialog.accept, floor(spacing / 2)
+
+  if rich then
+    dialog.accept:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -pad, pad)
+
+    if options.cancel then
+      first = dialog.cancel
+      dialog.cancel:SetPoint("RIGHT", dialog.accept, "LEFT", -spacing, 0)
     end
+  elseif options.cancel then
+    dialog.accept:SetPoint("BOTTOMRIGHT", dialog, "BOTTOM", -half, pad)
+    dialog.cancel:SetPoint("LEFT", dialog.accept, "RIGHT", spacing, 0)
+  elseif options.copyButton then
+    dialog.accept:SetPoint("BOTTOMLEFT", dialog, "BOTTOM", half, pad)
+  else
+    dialog.accept:SetPoint("BOTTOM", dialog, "BOTTOM", 0, pad)
   end
 
   if options.copyButton then
-    if rich or options.cancel then
-      local left = options.cancel and dialog.cancel or dialog.accept
-
-      dialog.extra:SetPoint("TOPRIGHT", left, "TOPLEFT", -spacing, 0)
-    else
-      dialog.extra:SetPoint("TOPRIGHT", dialog, "TOP", -floor(spacing / 2), -y)
-    end
+    dialog.extra:SetPoint("RIGHT", first, "LEFT", -spacing, 0)
   end
 
   y = y + buttonHeight + pad
@@ -7260,7 +7224,7 @@ function Kit.closeDialog(accepted)
     if not ok then
       report(problem, options.owner, "dialog", "onSubmit")
     elseif type(problem) == "string" then
-      dialog.error:SetText(problem)
+      dialogProblem(problem)
 
       return false
     end
@@ -7604,7 +7568,6 @@ function Handle:Dialog(spec)
     value = spec.value,
     onAccept = spec.onAccept,
     onCancel = spec.onCancel,
-    owner = owner,
   })
 end
 

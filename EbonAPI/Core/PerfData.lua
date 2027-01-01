@@ -2,10 +2,8 @@ EbonAPI = EbonAPI or {}
 EbonAPI.PerfData = {}
 local PerfData = EbonAPI.PerfData
 local type, tostring, tonumber, pairs = type, tostring, tonumber, pairs
-local lower, find, format, floor = string.lower, string.find, string.format, math.floor
+local lower, format, floor = string.lower, string.format, math.floor
 local tsort = table.sort
-local DEFAULT_COSTLY_RATE = 1
-local DEFAULT_MEMORY_KB = 5120
 local SUMMED = { "ms", "rate", "share", "memKB", "growth", "peak" }
 local function num(v)
   if type(v) == "number" and v == v then return v end
@@ -317,54 +315,6 @@ function PerfData.sort(rows, field, descending)
         end
         copy.children = list
         out[i] = copy
-      end
-    end
-  end
-  return out
-end
-local function passes(row, mode, costlyRate, memoryKB)
-  if mode == "own" then return row.own and true or false end
-  if mode == "costly" then
-    return (num(row.rate) or 0) >= costlyRate
-  end
-  if mode == "memory" then return (num(row.memKB) or 0) >= memoryKB end
-  return true
-end
-local function matches(row, query)
-  if query == "" then return true end
-  return find(key(row.title), query, 1, true) ~= nil or find(key(row.id), query, 1, true) ~= nil
-end
-function PerfData.filter(rows, mode, query, opts)
-  local out = {}
-  if type(rows) ~= "table" then return out end
-  opts = opts or {}
-  local costlyRate = num(opts.costlyRate) or DEFAULT_COSTLY_RATE
-  local memoryKB = num(opts.memoryKB) or DEFAULT_MEMORY_KB
-  local text = key(query)
-  for i = 1, #rows do
-    local row = rows[i]
-    if row.kind ~= "others" then
-      local children = row.children
-      if type(children) == "table" and #children > 0 then
-        local whole = matches(row, text)
-        local kept = {}
-        for j = 1, #children do
-          local child = children[j]
-          if passes(child, mode, costlyRate, memoryKB) and (whole or matches(child, text)) then
-            kept[#kept + 1] = child
-          end
-        end
-        if #kept > 0 then
-          if #kept == #children then
-            out[#out + 1] = row
-          else
-            local copy = copyRow(row)
-            copy.children = kept
-            out[#out + 1] = copy
-          end
-        end
-      elseif passes(row, mode, costlyRate, memoryKB) and matches(row, text) then
-        out[#out + 1] = row
       end
     end
   end

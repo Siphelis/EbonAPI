@@ -11,7 +11,7 @@ local concat = table.concat
 local WIDTH = 1150
 local BOTTOM_MARGIN = 6
 local COLUMN = { x = 20, w = 170 }
-local GAP = 15
+local GAP, DETAIL_GAP = 15, 5
 local LIST_X = COLUMN.x + COLUMN.w + GAP
 
 local state = {
@@ -26,7 +26,7 @@ local state = {
 View.state = state
 
 local pendingId
-local lists = { mine = nil, favorites = nil, received = nil }
+local lists = {}
 local counts
 local filtered = {}
 local builtFrame
@@ -55,7 +55,7 @@ end
 
 local function detailZone(parent, list)
     local frame = CreateFrame("Frame", nil, parent)
-    frame:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP, 0)
+    frame:SetPoint("TOPLEFT", list, "TOPRIGHT", DETAIL_GAP, 0)
     frame:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, BOTTOM_MARGIN)
     frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
     return frame
@@ -94,6 +94,8 @@ local function computeFiltered()
         filtered = PlayerBuilds.Filter(lists.received, selection.class, selection.role)
     elseif kind == "favorites" then
         filtered = lists.favorites
+    elseif kind == "wishes" then
+        filtered = lists.wishes
     else
         filtered = lists.mine
     end
@@ -132,13 +134,6 @@ local function pushPreview()
     pilot.SetPreviewBuild(state.pushedBuild)
 end
 
-function View.SetListWidth(width)
-    local host = View.listHost
-    if host and width and width > 0 and host:GetWidth() ~= width then
-        host:SetWidth(width)
-    end
-end
-
 function View.contentWidth()
     return WIDTH
 end
@@ -152,12 +147,12 @@ end
 
 function View.Refresh()
     if not View.columnFrame then return end
-    lists.mine, lists.favorites, lists.received = PlayerBuilds.Lists()
+    lists.mine, lists.favorites, lists.received, lists.wishes = PlayerBuilds.Lists()
     counts = PlayerBuilds.ClassCounts(lists.received)
     computeFiltered()
     ns.PlayersColumn.Refresh(lists, counts, View)
     ns.PlayersList.Refresh(filtered, View)
-    ns.PlayersDetail.Refresh(View)
+    ns.PlayersDetail.Refresh()
     pushPreview()
     if Recovered.IsScanning() then
         scanningNote:Show()
@@ -174,8 +169,7 @@ function View.Build(parent)
     frame:SetScript("OnShow", View.Refresh)
 
     View.columnFrame = ns.PlayersColumn.Build(zone(frame, COLUMN.x, COLUMN.w), View)
-    local listHost = zone(frame, LIST_X, ns.PlayersList.Width())
-    View.listHost = listHost
+    local listHost = zone(frame, LIST_X, WIDTH - LIST_X - DETAIL_GAP - ns.PlayersDetail.Width())
     scanningNote = listHost:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     scanningNote:SetPoint("TOP", listHost, "TOP", 0, -24)
     scanningNote:SetText(L.PLAYERS_SCANNING)
@@ -192,7 +186,7 @@ end
 
 function View.SelectEntry(entry)
     state.selection.entry = entry
-    ns.PlayersDetail.Refresh(View)
+    ns.PlayersDetail.Refresh()
     pushPreview()
 end
 

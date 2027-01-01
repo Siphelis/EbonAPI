@@ -80,6 +80,7 @@ local DEFAULTS = {
   },
   targetColors = { 0xa01208, 0x0d4fb8, 0x157a24, 0x7d1cae },
   layouts = { [4] = "mosaic", out = "mosaic" },
+  listed = {},
   minimap = {
     stowed = false,
     angle = 225,
@@ -96,10 +97,11 @@ Core.CATEGORY = {
   TORMENT = 7,
 }
 
-Core.CATEGORY_ORDER = {}
+Core.CATEGORY_ORDER, Core.EVENTS = {}, {}
 
 for _, category in ipairs(EbonAPI.State.CallboardCategories()) do
   Core.CATEGORY_ORDER[#(Core.CATEGORY_ORDER) + 1] = category.id
+  Core.EVENTS[category.id] = category.hideEmpty and category.icon
 end
 
 Core.STATE = EbonAPI.State.CALLBOARD_STATE
@@ -343,8 +345,10 @@ function Core.mergeState(saved, adopt)
     mergeNested(saved.targetColors, state.targetColors, { "number", "number", "number", "number" })
   end
 
-  if type(saved.layouts) == "table" then
-    state.layouts = Lib.copyDeep(saved.layouts)
+  for _, name in ipairs({ "layouts", "listed" }) do
+    if type(saved[name]) == "table" then
+      state[name] = Lib.copyDeep(saved[name])
+    end
   end
 
   if type(state.accountProfile) ~= "table" or type(state.accountProfile.savedSelections) ~= "table"

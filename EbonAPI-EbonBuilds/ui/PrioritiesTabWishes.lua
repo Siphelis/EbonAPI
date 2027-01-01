@@ -3,16 +3,13 @@ local _, ns = ...
 local Tab = {}
 ns.PrioritiesTabWishes = Tab
 
-local EbonAPI = EbonAPI
 local floor, max = math.floor, math.max
 local format, tostring, tonumber, type = string.format, tostring, tonumber, type
 
 local State = ns.PrioritiesState
-local tx = State.Text
+local L = ns.L
 
-local ui
 local items, itemsGen = {}, -1
-local watching
 
 local function cost()
     local value = ns.Hunt.Cost()
@@ -27,10 +24,6 @@ local function nextFloor(row)
         if qualities[i] == row.floor then following = qualities[i + 1] or qualities[1] end
     end
     return following
-end
-
-local function summary()
-    return format(tx("prio.wish.summary"), #ns.Wishes.Armed(), 0, ns.Hunt.DrawsPlanned())
 end
 
 local function cycleFloor(key, quality)
@@ -55,29 +48,17 @@ local function wishItems()
             actions = {
                 {
                     text = ns.Hunt.QualityName(row.floor),
-                    tip = tx("prio.echo.minrarity"),
+                    tip = L.PRIO_ECHO_MINRARITY,
                     onClick = function() cycleFloor(row.key, nextFloor(row)) end,
                 },
                 {
-                    text = tx("prio.remove"),
+                    text = L.PRIO_REMOVE,
                     onClick = function() removeWish(row.sample) end,
                 },
             },
         }
     end
     return items
-end
-
-local function summaryText()
-    return summary()
-end
-
-local function budgetText()
-    return tx("prio.wish.budget")
-end
-
-local function getBudget()
-    return tostring(floor(ns.Hunt.Remaining() / cost()))
 end
 
 local function setBudget(_, text)
@@ -87,64 +68,29 @@ local function setBudget(_, text)
     State.Changed()
 end
 
-local function addText()
-    return tx("prio.wish.add")
-end
-
-local function huntText()
-    return tx("prio.wish.hunt")
-end
-
 local function addDisabled()
     local echoId = State.State().echoId
     return echoId == nil or ns.Wishes.Has(echoId)
 end
 
 local function addWish()
-    local echoId = State.State().echoId
-    if not echoId or ns.Wishes.Has(echoId) then return end
-    ns.Wishes.Toggle(echoId)
+    ns.Wishes.Toggle(State.State().echoId)
     State.Changed()
 end
 
-local function openHunt()
-    ns.HuntWindow.Open()
-end
-
-local function refresh()
-    ui:Refresh()
-end
-
-local function shown()
-    return ui ~= nil and ui:IsShown()
-end
-
-local dirty = ns.Painter("PrioritiesTabWishes", shown, refresh)
-
-function Tab.Build(page, width, height)
-    local pad = EbonAPI.Skins.value("kit.padding") or 0
-    local inner = max(1, width - pad * 2)
-    local root = page:Add("bar", { layout = "VERTICAL", width = inner })
-    ui = root
-
-    root:Add("text", { text = summaryText, width = inner })
-    root:Add("input", { text = budgetText, width = inner, get = getBudget, onChange = setBudget })
-
-    local actions = root:Add("bar", { layout = "VERTICAL", width = inner })
-    actions:Add("button", { text = addText, width = inner, disabled = addDisabled, onClick = addWish })
-    actions:Add("button", { text = huntText, width = inner, onClick = openHunt })
-
-    local scroll = ns.Widgets.Scroll(root, { width = inner, height = 1, layout = "VERTICAL" })
-    local list = scroll._content:Add("list", { items = wishItems, width = inner, height = 1, frame = "FLAT" })
-
-    local room = max(1, height - (root:GetHeight() - 1))
-    ns.Widgets.ScrollSize(scroll, inner, room)
-    list:SetHeight(room)
-    EbonAPI.Kit.relayout(root, true)
-
-    if not watching then
-        watching = true
-        ns.Watch("hunt", dirty)
-    end
-    return root, refresh
+function Tab.Options(order)
+    return State.Section(order, "PRIO_TAB_WISHES", {
+        summary = {
+            type = "description", order = 1,
+            name = function() return format(L.PRIO_WISH_SUMMARY, #ns.Wishes.Armed(), 0, ns.Hunt.DrawsPlanned()) end,
+        },
+        budget = {
+            type = "input", order = 2, name = State.Name("PRIO_WISH_BUDGET"), width = "full",
+            get = function() return tostring(floor(ns.Hunt.Remaining() / cost())) end,
+            set = setBudget,
+        },
+        add = { type = "execute", order = 3, name = State.Name("PRIO_WISH_ADD"), width = "full", disabled = addDisabled, func = addWish },
+        hunt = { type = "execute", order = 4, name = State.Name("PRIO_WISH_HUNT"), width = "full", func = function() ns.HuntWindow.Open() end },
+        list = State.List(5, wishItems),
+    }, "inv_valentinescard01", function() return tostring(#ns.Wishes.Armed()) end)
 end

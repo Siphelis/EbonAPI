@@ -363,16 +363,19 @@ local function placeLight(index, route, u, alpha)
   glowDirty = true
 end
 
+local function paintGroup(entry)
+  for index = 1, entry.count do
+    local texture = entry.textures[index]
+
+    if entry.shown and not texture.off then texture:Show() else texture:Hide() end
+  end
+end
+
 local function showGroup(entry, on)
   if entry.shown == on then return end
 
   entry.shown = on
-
-  for index = 1, entry.count do
-    local texture = entry.textures[index]
-
-    if on and not texture.off then texture:Show() else texture:Hide() end
-  end
+  paintGroup(entry)
 end
 
 local function rest()
@@ -700,7 +703,9 @@ local function layoutLights()
 
     texture:SetTexture(state.dir .. light.f)
 
-    if x1 > x0 and y1 > y0 then
+    texture.off = x1 <= x0 or y1 <= y0
+
+    if not texture.off then
       local l, r, t, b = light.l, light.r, light.t, light.b
 
       texture:SetTexCoord(
@@ -710,14 +715,10 @@ local function layoutLights()
       texture:ClearAllPoints()
       texture:SetPoint("TOPLEFT", state.win, "TOPLEFT", left + (x0 - ox) * k, -(top + (y0 - oy) * k))
       texture:SetSize((x1 - x0) * k, (y1 - y0) * k)
-      texture.off = false
-    else
-      texture.off = true
-      texture:Hide()
     end
   end
 
-  for index = 1, orderCount do order[index].shown = false end
+  for index = 1, orderCount do paintGroup(order[index]) end
 end
 
 local function layout()

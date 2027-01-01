@@ -250,7 +250,7 @@ function AffixBag.Create(column)
     state.column = column
     local inner = AffixBag.WIDTH - 2 * PAD
 
-    local scroll = CreateFrame("ScrollFrame", nil, column.Frame)
+    local scroll = EbonAPI.Bricks.viewport(column.Frame)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetWidth(AffixBag.WIDTH)
     scroll:SetScrollChild(content)

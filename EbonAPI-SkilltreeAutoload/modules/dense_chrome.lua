@@ -14,6 +14,7 @@ local CURRENCY_LABEL = "DENSE_CURRENCY_"
 local NO_TEXT = ""
 
 local Format = NS.Text
+local Faces = NS.Dense.Faces
 
 local function HubName(hub)
     if not hub then return "" end
@@ -31,12 +32,6 @@ local function TokenOf(currency)
         if token == currency then return token end
     end
     return Common.get("stal.defaultCurrency")
-end
-
-local function ClassCoords(hub)
-    local token = hub and hub.token
-    if not token then return nil end
-    return (_G.CLASS_BUTTONS and _G.CLASS_BUTTONS[token]) or (_G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[token])
 end
 
 local STATE_LABEL = {
@@ -155,7 +150,6 @@ function Chrome.Create(parent, bottom)
         piece[method] = function(self)
             base(self)
             if always or Chrome.Bare() then EbonAPI.Bricks.unframe(self) end
-            if self == chrome.center then self:Layout() end
         end
         if not always then stripped[piece] = method end
         piece[method](piece)
@@ -167,10 +161,6 @@ function Chrome.Create(parent, bottom)
     chrome.bar = bar
     Strip(bar, "kitRefresh")
 
-    local function Coords(button)
-        local coords = ClassCoords(button.hub)
-        if coords and button.icon then button.icon:SetTexCoord(unpack(coords)) end
-    end
     local function PaintHalo(button)
         local on = (chrome.activeClass ~= nil and button.classId == chrome.activeClass)
         if not (on or button.hovered) then NS.Overlay.HideClassHalo(button) return end
@@ -179,27 +169,26 @@ function Chrome.Create(parent, bottom)
     local function PaintClass(button)
         local on = (chrome.activeClass ~= nil and button.classId == chrome.activeClass)
         button:SetActive(on)
-        Coords(button)
         PaintHalo(button)
     end
 
     local hubs = (NS.Dense.Data and NS.Dense.Data.Hubs) or {}
     local centerRank = math.floor(#hubs / 2) + 1
-    local function PlaceRound(button, rank)
+    local function Sign(rank, token, label, onClick)
+        local button = Make("round", bar, { label = label, onClick = onClick })
+        Strip(button, "Paint", true)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", bar, "TOPLEFT", PAD, -(PAD + (rank - 1) * (roundSize + GAP)))
         button:SetSize(roundSize, roundSize)
+        button.face = Faces.Sign(button, token)
+        button:HookScript("OnEnter", function() Faces.Hover(button.face, true) end)
+        button:HookScript("OnLeave", function() Faces.Hover(button.face, nil) end)
+        return button
     end
     for index, hub in ipairs(hubs) do
-        local button = Make("round", bar, {
-            icon = Dense("hubIcon"),
-            label = Format("DENSE_GOTO_CLASS", { name = HubName(hub) }),
-            onClick = function() Emit("class", hub.classId) end,
-        })
+        local button = Sign(index < centerRank and index or index + 1, hub.token,
+            Format("DENSE_GOTO_CLASS", { name = HubName(hub) }), function() Emit("class", hub.classId) end)
         button.classId, button.hub = hub.classId, hub
-        Strip(button, "Paint", true)
-        PlaceRound(button, index < centerRank and index or index + 1)
-        Coords(button)
         button:HookScript("OnEnter", function()
             button.hovered = true
             NS.Nav.ClassTip(button, button.hub, chrome.activeClass ~= nil and button.classId == chrome.activeClass)
@@ -213,18 +202,9 @@ function Chrome.Create(parent, bottom)
         end)
         chrome.classButtons[index] = button
     end
-    local center = Make("round", bar, {
-        icon = Dense("centerIcon"),
-        portrait = true,
-        label = L.NAV_CENTER,
-        onClick = function() Emit("center") end,
-    })
-    PlaceRound(center, centerRank)
-    chrome.center = center
-    Strip(center, "Paint")
+    local center = Sign(centerRank, nil, L.NAV_CENTER, function() Emit("center") end)
     center:HookScript("OnEnter", function() NS.Nav.CenterTip(center) end)
     center:HookScript("OnLeave", function() NS.Overlay.HideClassHalo(center) end)
-
 
     local slot = Make("bare", frame, { width = Dense("slotWidth") })
     chrome.slot = slot

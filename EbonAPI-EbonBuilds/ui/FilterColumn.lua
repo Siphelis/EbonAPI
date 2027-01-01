@@ -10,11 +10,15 @@ local SOLID = K.SOLID
 FilterColumn.WIDTH = 180
 FilterColumn.PAD = 5
 FilterColumn.GAP = 10
+FilterColumn.ROWS = { 27, 158, 294, 362, 434, 502 }
+FilterColumn.FILLETS = { 54, 262, 326, 398, 470 }
+FilterColumn.COUNT_TOP = 343
 
 local WIDTH, PAD = FilterColumn.WIDTH, FilterColumn.PAD
 local INNER = WIDTH - 2 * PAD
 local HEIGHT = 480
 local START_Y = 6
+local ROWS, FILLETS = FilterColumn.ROWS, FilterColumn.FILLETS
 local SEARCH_DELAY = 0.25
 local SEARCH_INPUT = 10
 local SEARCH_STEP = 41
@@ -36,6 +40,16 @@ local floor, ceil, min = math.floor, math.ceil, math.min
 local pairs = pairs
 
 local searches = 0
+
+function FilterColumn.Seat(object, parent, row, up)
+    object:SetPoint("CENTER", parent, "TOP", 0, (up or 0) - ROWS[row])
+end
+
+function FilterColumn.Fillet(owner, view, index)
+    local fillet = ns.Widgets.Fillet(owner, WIDTH)
+    ns.Widgets.Put(fillet, view, 0, FILLETS[index])
+    return fillet
+end
 
 local function kit(kind, parent, spec)
     return ns.Widgets.Kit(kind, parent, spec)
@@ -268,7 +282,7 @@ function FilterColumn.Create(parent, groups, onChange, side)
         notify(column)
     end
 
-    local y = START_Y
+    local y = groups.top or START_Y
     for i = 1, #groups do
         local build = BUILDERS[groups[i].kind]
         if not build then

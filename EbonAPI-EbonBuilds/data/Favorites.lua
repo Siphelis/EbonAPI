@@ -145,26 +145,14 @@ function Favorites.Add(data)
     return id
 end
 
-function Favorites.AddFromRecovered(rec)
-    if not rec then return nil, "RECOVERED_NOT_FOUND" end
+function Favorites.AddEntry(entry)
+    local received = entry.kind == "recovered"
     return Favorites.Add({
-        name   = rec.name,
-        class  = rec.class,
-        echoes = rec.echoes,
-        source = "recovered",
-        owner  = rec.name,
-    })
-end
-
-function Favorites.AddFromBuild(buildId)
-    local build = ns.Builds.Get(buildId)
-    if not build then return nil, "BUILD_NOT_FOUND" end
-    return Favorites.Add({
-        name   = build.title,
-        class  = build.class,
-        echoes = ns.Builds.Echoes(build),
-        source = "player",
-        owner  = UnitName("player"),
+        name   = entry.name,
+        class  = entry.class,
+        echoes = entry.echoes,
+        source = received and "recovered" or "player",
+        owner  = received and entry.name or UnitName("player"),
     })
 end
 

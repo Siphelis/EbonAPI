@@ -7,17 +7,11 @@ local api = ns.api
 local Codec = EbonAPI.Profile
 local Digits, ReadDigits = Codec.Digits, Codec.ReadDigits
 
-local match, sub, format, concat = string.match, string.sub, string.format, table.concat
-local floor = math.floor
-local type, tonumber = type, tonumber
-local time = time
-local UnitLevel = UnitLevel
+local floor, concat = math.floor, table.concat
+local tonumber = tonumber
 
 local GESTURES = { pick = 0, freeze = 1, banish = 2, reroll = 3, orbReroll = 4, memory = 5 }
 local GESTURE_NAMES = {}
-local GESTURE_MAX = 5
-local FORMAT = "1"
-local PREFIX = "d_"
 local ECHO_BASE = Codec.ECHO_BASE
 local ID_LETTERS = 4
 local HEAD_LETTERS = 2
@@ -30,9 +24,6 @@ local LEVEL_STEP = SPECS * COUNTS
 local LEVEL_MAX = floor(64 ^ HEAD_LETTERS / LEVEL_STEP) - 1
 local QUALITY_MAX = 4
 local FLAGS = 4
-local UNKNOWN_SPEC = 0
-local OPENING_LEVEL = 10
-local LOT_AGE = 7 * 86400
 
 local takers = {}
 local after = { Show = {}, Hide = {}, UpdateSinglePerk = {}, ResetSelection = {} }
@@ -110,17 +101,13 @@ function Draw.After(name, fn)
     if list then list[#list + 1] = fn end
 end
 
-local record, lot = {}, {}
+local record = {}
 
 local function cardFlag(card)
     if card.memory then return 3 end
     if card.carried then return 2 end
     if card.frozen then return 1 end
     return 0
-end
-
-local function specOf(head)
-    return floor(head / COUNTS) % SPECS
 end
 
 for name, code in pairs(GESTURES) do GESTURE_NAMES[code] = name end
@@ -156,136 +143,7 @@ function Draw.Decode(text, at)
     end
     local code = floor(gesture / 2)
     return {
-        level = floor(head / LEVEL_STEP), spec = specOf(head), cards = cards,
+        level = floor(head / LEVEL_STEP), spec = floor(head / COUNTS) % SPECS, cards = cards,
         gesture = GESTURE_NAMES[floor(code / COUNTS)], index = code % COUNTS, orb = gesture % 2 == 1,
     }, at
 end
-
-local function settle(list, spec)
-    for i = #list, 1, -1 do
-        local head = ReadDigits(list[i], 1, HEAD_LETTERS)
-        if specOf(head) ~= UNKNOWN_SPEC then return end
-        list[i] = Digits(head + spec * COUNTS, HEAD_LETTERS) .. sub(list[i], HEAD_LETTERS + 1)
-    end
-end
-
-local function lotText(list, last)
-    local head = ns.Sync.Head(FORMAT)
-    if not head then return nil end
-    local previous
-    for i = 1, last do
-        local entry = list[i]
-        local cards = sub(entry, RECORD_HEAD + 1)
-        if cards == previous then
-            local head = ReadDigits(entry, 1, HEAD_LETTERS)
-            lot[i] = Digits(head - head % COUNTS, HEAD_LETTERS) .. sub(entry, RECORD_HEAD, RECORD_HEAD)
-        else
-            lot[i] = entry
-            previous = cards
-        end
-    end
-    return head .. concat(lot, "", 1, last)
-end
-
-local function lotKey(id)
-    return ns.Sync.KeyFor(ns.Sync.OwnName(), PREFIX) .. "_" .. format("%08x", id)
-end
-
-local function close(char, ended)
-    local list = char.draws
-    local size, ready, sent = #list, 0, 0
-    while ready < size and specOf(ReadDigits(list[ready + 1], 1, HEAD_LETTERS)) ~= UNKNOWN_SPEC do
-        ready = ready + 1
-    end
-    if ready > 0 then
-        local text, id = lotText(list, ready), api:NextShareState(char.drawLot)
-        if text and api:Guard("Draws.publish", api.Share, api, lotKey(id), id, text) then
-            char.drawLot = id
-            sent = ready
-        end
-    end
-    local kept = ended and ready or size
-    for i = 1, size do list[i] = i + sent <= kept and list[i + sent] or nil end
-    char.drawsSince = list[1] and time() or nil
-end
-
-local function add(char, entry)
-    local list = char.draws
-    if not list then
-        list = {}
-        char.draws = list
-    end
-    if not list[1] then char.drawsSince = time() end
-    list[#list + 1] = entry
-    local text, id = lotText(list, #list), api:NextShareState(char.drawLot)
-    if text and not api:ShareFits(lotKey(id), id, text) then
-        list[#list] = nil
-        close(char)
-        list[#list + 1] = entry
-    end
-end
-
-local function specFor(char, level)
-    local spec = tonumber(char.drawSpec or level >= OPENING_LEVEL and ns.Weights.PlayedSpec())
-    if not spec or spec < 0 or spec >= SPECS or spec ~= floor(spec) then return UNKNOWN_SPEC end
-    return spec
-end
-
-local function ended()
-    local char = ns.db.char
-    char.drawSpec = nil
-    if char.draws then close(char, true) end
-end
-
-local function heard(_, gesture)
-    if type(gesture) ~= "table" or not GESTURES[gesture.gesture] then return end
-    local char = ns.db.char
-    local level = UnitLevel("player") or 0
-    if gesture.gesture == "pick" and gesture.specDraw == 0 then
-        char.drawSpec = ns.Weights.EchoSpec(gesture.spellId) or char.drawSpec
-    end
-    local spec = specFor(char, level)
-    if spec ~= UNKNOWN_SPEC and char.draws then settle(char.draws, spec) end
-    if gesture.by ~= "player" or ns.Hunt.HoldsDraw() then return end
-    local cards = gesture.cards
-    if type(cards) ~= "table" or #cards == 0 then return end
-    local entry = Draw.Encode(level, spec, gesture, cards)
-    if entry then add(char, entry) end
-end
-
-function Draw.Receive(key)
-    if sub(key, 1, #PREFIX) ~= PREFIX then return false end
-    local text = api:GetShared(key)
-    local fault = text and text ~= "" and Draw.LotFault(key, text)
-    if fault then api:Reject("SYNC.DRAWS_REJECTED", { reason = fault, sample = sub(text, 1, 60) }) end
-    return true
-end
-
-function Draw.LotFault(key, text)
-    local version, name, _, body = ns.Sync.ReadHead(text)
-    if version ~= FORMAT then return "format" end
-    if match(key, "^(.+)_%x%x%x%x%x%x%x%x$") ~= ns.Sync.KeyFor(name, PREFIX) then return "key" end
-    local at, size, shown = 1, #body, nil
-    if size == 0 then return "draw" end
-    while at <= size do
-        local head, gesture = ReadDigits(body, at, HEAD_LETTERS), ReadDigits(body, at + HEAD_LETTERS, 1)
-        if not head or not gesture or specOf(head) == UNKNOWN_SPEC then return "draw" end
-        local count = head % COUNTS
-        local cards = count > 0 and count or shown
-        if not cards or floor(gesture / (2 * COUNTS)) > GESTURE_MAX or floor(gesture / 2) % COUNTS > cards then return "draw" end
-        at = at + RECORD_HEAD
-        for _ = 1, count do
-            local mark = ReadDigits(body, at + ID_LETTERS, 1)
-            if not ReadDigits(body, at, ID_LETTERS) or not mark or mark >= (QUALITY_MAX + 1) * FLAGS then return "draw" end
-            at = at + CARD_LETTERS
-        end
-        shown = cards
-    end
-end
-
-ns.Start("Draws", function()
-    api:On("CLIENT_ECHO_GESTURE", heard)
-    ns.Watch("run", ended)
-    local char = ns.db.char
-    if char.draws and char.draws[1] and time() - (char.drawsSince or 0) >= LOT_AGE then close(char) end
-end)

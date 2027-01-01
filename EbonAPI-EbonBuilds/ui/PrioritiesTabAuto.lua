@@ -4,44 +4,34 @@ local Tab = {}
 ns.PrioritiesTabAuto = Tab
 
 local GetSpellInfo = GetSpellInfo
-local floor = math.floor
 local format, sort = string.format, table.sort
-local pairs, type, tostring = pairs, type, tostring
+local ipairs, pairs, type, tostring = ipairs, pairs, type, tostring
 
 local WEIGHT_THRESHOLDS = {
-    { key = "autoBanishPct", label = "prio.auto.banBelow", min = 0, max = 100, step = 1 },
-    { key = "autoRerollPct", label = "prio.auto.rerollBelow", min = 0, max = 300, step = 1 },
-    { key = "rerollGuardPct", label = "prio.auto.rerollGuard", min = 0, max = 100, step = 1 },
-    { key = "autoFreezePct", label = "prio.auto.freezeAbove", min = 0, max = 100, step = 1 },
+    { key = "autoBanishPct", label = "PRIO_AUTO_BANBELOW", min = 0, max = 100, step = 1 },
+    { key = "autoRerollPct", label = "PRIO_AUTO_REROLLBELOW", min = 0, max = 300, step = 1 },
+    { key = "rerollGuardPct", label = "PRIO_AUTO_REROLLGUARD", min = 0, max = 100, step = 1 },
+    { key = "autoFreezePct", label = "PRIO_AUTO_FREEZEABOVE", min = 0, max = 100, step = 1 },
 }
 local MATRIX_THRESHOLDS = {
-    { key = "matrixBanishBelow", label = "prio.auto.banBelow", absolute = true, stars = 2, min = -5, max = 8, step = 0.1 },
-    { key = "matrixRerollBelow", label = "prio.auto.rerollBelow", absolute = true, stars = 3, min = -5, max = 8, step = 0.1 },
-    { key = "matrixRerollGuard", label = "prio.auto.rerollGuard", absolute = true, stars = 3, min = -5, max = 8, step = 0.1 },
-    { key = "matrixFreezeAbove", label = "prio.auto.freezeAbove", absolute = true, stars = 4, min = -5, max = 8, step = 0.1 },
-    { key = "matrixWeightFactor", label = "prio.auto.weightFactor", absolute = true, min = 0, max = 3, step = 0.1 },
+    { key = "matrixBanishBelow", label = "PRIO_AUTO_BANBELOW", absolute = true, stars = 2, min = -5, max = 8, step = 0.1 },
+    { key = "matrixRerollBelow", label = "PRIO_AUTO_REROLLBELOW", absolute = true, stars = 3, min = -5, max = 8, step = 0.1 },
+    { key = "matrixRerollGuard", label = "PRIO_AUTO_REROLLGUARD", absolute = true, stars = 3, min = -5, max = 8, step = 0.1 },
+    { key = "matrixFreezeAbove", label = "PRIO_AUTO_FREEZEABOVE", absolute = true, stars = 4, min = -5, max = 8, step = 0.1 },
+    { key = "matrixWeightFactor", label = "PRIO_AUTO_WEIGHTFACTOR", absolute = true, min = 0, max = 3, step = 0.1 },
 }
 local FAMILIES = { "Tank", "Healer", "Melee", "Ranged", "Caster", "Survivability" }
-local SOURCES = {
-    { value = "matrix", label = "prio.auto.source.matrix" },
-    { value = "weights", label = "prio.auto.source.weights" },
-}
 
 local State = ns.PrioritiesState
-local tx = State.Text
+local L = ns.L
 
 local EMPTY = {}
-local sources
-local root, thresholds, shownKind, innerWidth
 local items, itemsBuild, itemsGen = EMPTY, nil, -1
 
 local function settings()
     local build = State.Build()
     return build and ns.Settings.Settings(build) or EMPTY
 end
-
-local function noBuild() return State.Build() == nil end
-local function hasBuild() return State.Build() ~= nil end
 
 local function source()
     return settings().scoreSource == "weights" and "weights" or "matrix"
@@ -57,8 +47,7 @@ local function banLess(a, b)
 end
 
 local function removeBan(action)
-    local build = State.Build()
-    if build then ns.Settings.RemoveBan(action.spellId, build) end
+    ns.Settings.RemoveBan(action.spellId, State.Build())
     State.Changed()
 end
 
@@ -67,175 +56,90 @@ local function banItems()
     if build == itemsBuild and itemsGen == ns.gen.builds then return items end
     itemsBuild, itemsGen = build, ns.gen.builds
     items = {}
-    local list = settings().echoBanList or EMPTY
-    for spellId, name in pairs(list) do
+    for spellId, name in pairs(settings().echoBanList or EMPTY) do
         items[#items + 1] = {
             spellId = spellId,
+            value = spellId,
             text = type(name) == "string" and name or (GetSpellInfo(spellId) or tostring(spellId)),
+            actions = { { text = L.PRIO_REMOVE, spellId = spellId, onClick = removeBan } },
         }
     end
     sort(items, banLess)
-    for i = 1, #items do
-        local item = items[i]
-        item.value = item.spellId
-        item.actions = { { text = tx("prio.remove"), spellId = item.spellId, onClick = removeBan } }
-    end
     return items
-end
-
-local function sourceValues()
-    if not sources then
-        sources = {}
-        for i = 1, #SOURCES do
-            sources[i] = { value = SOURCES[i].value, text = tx(SOURCES[i].label) }
-        end
-    end
-    return sources
-end
-
-local function thresholdGet(element)
-    local entry = element.spec.entry
-    local build = State.Build()
-    if not build or not ns.Settings.Settings(build) then return entry.min end
-    return ns.Settings.ThresholdValue(entry, build) or ns.Rating.Floor(build.class or ns.Class(), entry.stars) or entry.min
-end
-
-local function thresholdSet(element, value)
-    local build = State.Build()
-    if not build then return end
-    ns.Settings.SetThreshold(element.spec.entry, value, build)
-    root:Refresh()
-end
-
-local function advisedText() return tx("prio.auto.advised") end
-
-local function advisedOff()
-    local build = State.Build()
-    return not build or not ns.Settings.ThresholdsSet(MATRIX_THRESHOLDS, build)
-end
-
-local function useAdvised()
-    local build = State.Build()
-    if not build then return end
-    ns.Settings.ClearThresholds(MATRIX_THRESHOLDS, build)
-    root:Refresh()
-end
-
-local function refresh()
-    local kind = source()
-    if shownKind ~= kind then
-        shownKind = kind
-        thresholds:Clear()
-        local list = kind == "weights" and WEIGHT_THRESHOLDS or MATRIX_THRESHOLDS
-        for i = 1, #list do
-            local entry = list[i]
-            thresholds:Add("range", {
-                text = tx(entry.label),
-                width = innerWidth,
-                min = entry.min,
-                max = entry.max,
-                step = entry.step,
-                entry = entry,
-                get = thresholdGet,
-                onChange = thresholdSet,
-            })
-        end
-        if kind == "matrix" then
-            thresholds:Add("button", { text = advisedText, width = innerWidth, disabled = advisedOff, onClick = useAdvised })
-        end
-    end
-    root:Refresh()
-end
-
-local function textNoBuild() return tx("prio.panel.nobuild") end
-local function textSource() return tx("prio.auto.source") end
-local function textMode() return format(tx("prio.pair"), tx("prio.auto.mode"), tx("prio.auto.mode.best")) end
-local function textFamilies() return tx("prio.auto.families") end
-local function textThresholds() return tx("prio.auto.thresholds") end
-local function textBanned() return tx("prio.auto.banned") end
-local function textBan() return tx("prio.auto.ban") end
-local function textFamily(element) return ns.FamilyName(element.spec.family) end
-
-local function setSource(_, key)
-    local build = State.Build()
-    if build and key ~= source() then ns.Settings.ToggleScoreSource(build) end
-    refresh()
-end
-
-local function setMode(_, value)
-    local build = State.Build()
-    if build and bestMode() ~= (value and true or false) then ns.Settings.ToggleBanAllMode(build) end
-    refresh()
-end
-
-local function familyGet(element)
-    local list = settings().banishFamilyWhitelist
-    return list and list[element.spec.family] and true or false
-end
-
-local function familySet(element, value)
-    local build = State.Build()
-    if build then ns.Settings.SetFamilyProtected(element.spec.family, value and true or false, build) end
-end
-
-local function banDisabled()
-    return State.State().echoId == nil or State.Build() == nil
 end
 
 local function addBan()
     local echoId = State.State().echoId
-    local build = State.Build()
-    if echoId == nil or not build then return end
-    ns.Settings.AddBan(echoId, GetSpellInfo(echoId) or tostring(echoId), build)
+    ns.Settings.AddBan(echoId, GetSpellInfo(echoId) or tostring(echoId), State.Build())
     State.Changed()
 end
 
-function Tab.Build(parent, width, height)
-    root = parent:Add("bar", { layout = "VERTICAL", width = width })
-    shownKind = nil
-    items, itemsBuild, itemsGen = EMPTY, nil, -1
+local function advised()
+    return not ns.Settings.ThresholdsSet(MATRIX_THRESHOLDS, State.Build())
+end
 
-    root:Add("text", { text = textNoBuild, width = width, hidden = hasBuild })
+local function thresholds()
+    local args = {
+        advised = {
+            type = "execute", order = 20, name = State.Name("PRIO_AUTO_ADVISED"), width = "full", disabled = advised,
+            hidden = function() return source() == "weights" end,
+            func = function() ns.Settings.ClearThresholds(MATRIX_THRESHOLDS, State.Build()) end,
+        },
+    }
+    for kind, list in pairs({ weights = WEIGHT_THRESHOLDS, matrix = MATRIX_THRESHOLDS }) do
+        for i, entry in ipairs(list) do
+            args[entry.key] = {
+                type = "range", order = i, name = State.Name(entry.label), width = "full",
+                min = entry.min, max = entry.max, step = entry.step,
+                hidden = function() return source() ~= kind end,
+                get = function()
+                    local build = State.Build()
+                    return ns.Settings.ThresholdValue(entry, build) or ns.Rating.Floor(build.class or ns.Class(), entry.stars) or entry.min
+                end,
+                set = function(_, value) ns.Settings.SetThreshold(entry, value, State.Build()) end,
+            }
+        end
+    end
+    return args
+end
 
-    local body = root:Add("bar", { layout = "VERTICAL", width = width, hidden = noBuild })
-    local scroll = ns.Widgets.Scroll(body, { layout = "VERTICAL", width = width, height = height })
-    ns.Widgets.ScrollSize(scroll, width, height)
-    innerWidth = scroll.kitScroll.child:GetWidth()
-    if not innerWidth or innerWidth <= 0 then innerWidth = width end
-    local content = scroll._content
-
-    content:Add("select", {
-        text = textSource,
-        width = innerWidth,
-        values = sourceValues,
-        get = source,
-        onChange = setSource,
-    })
-    content:Add("toggle", { text = textMode, width = innerWidth, get = bestMode, onChange = setMode })
-
-    content:Add("heading", { text = textFamilies, width = innerWidth })
-    for i = 1, #FAMILIES do
-        content:Add("toggle", {
-            text = textFamily,
-            family = FAMILIES[i],
-            width = innerWidth,
-            get = familyGet,
-            onChange = familySet,
-        })
+function Tab.Options(order)
+    local families = {}
+    for i, family in ipairs(FAMILIES) do
+        families[family] = {
+            type = "toggle", order = i, name = function() return ns.FamilyName(family) end,
+            get = function()
+                local list = settings().banishFamilyWhitelist
+                return list and list[family] and true or false
+            end,
+            set = function(_, value) ns.Settings.SetFamilyProtected(family, value and true or false, State.Build()) end,
+        }
     end
 
-    content:Add("heading", { text = textThresholds, width = innerWidth })
-    thresholds = content:Add("bar", { layout = "VERTICAL", width = innerWidth })
-
-    content:Add("heading", { text = textBanned, width = innerWidth })
-    content:Add("button", { text = textBan, width = innerWidth, disabled = banDisabled, onClick = addBan })
-    content:Add("list", {
-        frame = "FLAT",
-        width = innerWidth,
-        height = floor(height / 3),
-        items = banItems,
-    })
-
-    refresh()
-    return root, refresh
+    return State.Section(order, "PRIO_TAB_AUTOMATION", State.Scored({
+        source = State.Box(1, "PRIO_AUTO_SOURCE", {
+            source = {
+                type = "select", order = 1, name = State.Name("PRIO_AUTO_SOURCE"), width = "full", get = source,
+                values = function() return { matrix = L.PRIO_AUTO_SOURCE_MATRIX, weights = L.PRIO_AUTO_SOURCE_WEIGHTS } end,
+                sorting = { "matrix", "weights" },
+                set = function(_, key) if key ~= source() then ns.Settings.ToggleScoreSource(State.Build()) end end,
+            },
+            mode = {
+                type = "toggle", order = 2, width = "full", get = bestMode,
+                name = function() return format(L.PRIO_PAIR, L.PRIO_AUTO_MODE, L.PRIO_AUTO_MODE_BEST) end,
+                set = function() ns.Settings.ToggleBanAllMode(State.Build()) end,
+            },
+        }, "inv_misc_note_05"),
+        families = State.Box(2, "PRIO_AUTO_FAMILIES", families, "spell_holy_devotionaura"),
+        thresholds = State.Box(3, "PRIO_AUTO_THRESHOLDS", thresholds(), "inv_misc_enggizmos_19", function()
+            return source() == "weights" and "" or advised() and L.PRIO_AUTO_THRESHOLDS_ADVISED or L.PRIO_BAR_SHOW_MODIFIED
+        end),
+        banned = State.Box(4, "PRIO_AUTO_BANNED", {
+            ban = {
+                type = "execute", order = 1, name = State.Name("PRIO_AUTO_BAN"), width = "full", func = addBan,
+                disabled = function() return State.State().echoId == nil end,
+            },
+            list = State.List(2, banItems),
+        }, "spell_shadow_sacrificialshield", function() return tostring(#banItems()) end),
+    }))
 end

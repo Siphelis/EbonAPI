@@ -26,10 +26,6 @@ local function Localized(widget, key)
   return RT.api:Localized(widget, key)
 end
 
-local function GetQuestCategoryName(category)
-  return L.CATEGORY_NAMES[tonumber(category) or 0] or L.CATEGORY_NAMES[Core.CATEGORY.OTHER]
-end
-
 local function GetAddonVersion()
   return EbonAPI.version or "unknown"
 end
@@ -325,7 +321,6 @@ RT.NewEventRelay = NewEventRelay
 RT.Print = Print
 RT.Error = Error
 RT.Localized = Localized
-RT.GetQuestCategoryName = GetQuestCategoryName
 RT.GetAddonVersion = GetAddonVersion
 RT.FormatNumber = FormatNumber
 RT.SecondsRemaining = SecondsRemaining

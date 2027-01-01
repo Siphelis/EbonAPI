@@ -16,7 +16,7 @@ local MAX_SCALE = 0.9
 local MIN_SCALE = 0.5
 local ROW_GAP = 2
 local PLUS_SHARE = 0.5
-local ROWS_TOP = 4
+local ROWS_TOP = 16
 local MARK_SIZE = 10
 local GOLD_R, GOLD_G, GOLD_B = 1, 0.82, 0
 

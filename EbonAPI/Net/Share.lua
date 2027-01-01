@@ -34,11 +34,14 @@ local MUTE_BASE = 300
 local SLOW_TTL = 900
 local SLOW_MAX = EbonAPI.Pace and EbonAPI.Pace.LIMIT_MAX or 180
 local MUTE_MAX = 1800
-local LEVEL = 4
-local OPS = { beacon = "C", line = "M", reply = "m", packets = "T", fine = "t", refs = "r", names = "a", list = "L" }
+local LEVEL = 5
+local OPS = { beacon = "F", line = "M", reply = "m", packets = "T", fine = "t", refs = "r", names = "a", list = "L" }
 local SUFFIX = ";" .. LEVEL
 local PACKETS = Keys.PACKETS
-local WORTH = { EbonBuilds = EbonAPI.Profile.isWorthSharing }
+local WORTH = {
+  EbonBuilds = EbonAPI.Profile.isWorthSharing,
+  EbonAPI = function(name) return sub(name, 1, 2) ~= "q_" end,
+}
 Share.PREFIX = PREFIX
 Share.TEXT_MAX = TEXT_MAX
 Share.JOIN_DELAY = 2
@@ -1171,7 +1174,7 @@ end
 end
 
 local function wanted(addon, name, theirs, mine)
-  if mine == theirs or Keys.isApart(addon) and not bare[addon] then
+  if mine == theirs or Keys.isApart(addon) and not bare[addon] or WORTH[addon] and not WORTH[addon](name) then
     return false
   end
   local rule = rules[addon]
@@ -1924,17 +1927,20 @@ local EVENT_HOOKS = {
   { "CHANNEL_JOINED", Hooks.onJoined },
 }
 
-local function dropWorthless()
-  for addon, isWorth in pairs(WORTH) do
-    local names = Keys.names(addon)
-    for i = 1, #names do
-      if not isWorth(names[i], (Share.get(addon, names[i]))) then
-        Share.remove(addon, names[i])
+local function dropWorthless(byText)
+  return function()
+    for addon, isWorth in pairs(WORTH) do
+      local names = Keys.names(addon)
+      for i = 1, #names do
+        local name = names[i]
+        if not isWorth(name) or byText and not isWorth(name, (Share.get(addon, name)) or "") then
+          Share.remove(addon, name)
+        end
       end
     end
+    freeNow()
+    return true
   end
-  freeNow()
-  return true
 end
 
 function Share.enable()
@@ -1943,7 +1949,8 @@ function Share.enable()
   end
   enabled = true
   texts()
-  store:MigrateOnce("shares-worth-keeping-" .. EbonAPI.Profile.ERA, nil, dropWorthless)
+  store:MigrateOnce("shares-worth-keeping-" .. EbonAPI.Profile.ERA, nil, dropWorthless(true))
+  store:MigrateOnce("shares-names-" .. LEVEL .. "-places", nil, dropWorthless(false))
   lastMine = Keys.globalDigest()
   for addon in pairs(EbonAPI._addons) do
     Share.unpack(addon)

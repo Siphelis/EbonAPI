@@ -19,8 +19,10 @@ local PAD, GAP = 7, 7
 local PER_ROW, CARD_HEIGHT = 5, 103
 local SCROLL_BAR = 14
 local SHAPES = { square = true, bevel = true, round = true, pill = true, flat = true }
-local SORTS = { "waiting", "az", "max" }
-local SORT_WORD = { waiting = "QUEUEVIEW_LANES_SORT_WAITING", az = "QUEUEVIEW_LANES_SORT_AZ", max = "QUEUEVIEW_LANES_SORT_MAX" }
+local MODES = { { "cards", "QUEUEVIEW_LANES_CARDS" }, { "list", "QUEUEVIEW_LANES_LIST" } }
+local SORTS = {
+  { "waiting", "QUEUEVIEW_LANES_SORT_WAITING" }, { "az", "QUEUEVIEW_LANES_SORT_AZ" }, { "max", "QUEUEVIEW_LANES_SORT_MAX" },
+}
 
 local word, value, num, hide_or_show = QueueParts.word, QueueParts.value, QueueParts.num, QueueParts.hideOrShow
 local hue, tint = EbonAPI.QueueStrips.hue, EbonAPI.QueueStrips.tint
@@ -39,39 +41,6 @@ local GAME_CARD = {
   tileSize = 16,
   insets = { left = 5, right = 5, top = 5, bottom = 5 },
 }
-
-local GAME_BUTTON_UP = "Interface\\Buttons\\UI-Panel-Button-Up"
-local GAME_BUTTON_DOWN = "Interface\\Buttons\\UI-Panel-Button-Down"
-
-local function gameButtonFace(button)
-  if not Bricks.gameArt("art.game") then
-    return
-  end
-
-  button.gameFace = button:CreateTexture(nil, "ARTWORK")
-  button.gameFace:SetAllPoints(button)
-  button.gameFace:SetTexture(GAME_BUTTON_UP)
-  button.gameFace:SetTexCoord(0, 0.625, 0, 0.6875)
-
-  local setFill, setEdge = button.SetBackdropColor, button.SetBackdropBorderColor
-  button.SetBackdropColor = function(self, r, g, b)
-    setFill(self, r, g, b, 0)
-  end
-  button.SetBackdropBorderColor = function(self, r, g, b)
-    setEdge(self, r, g, b, 0)
-  end
-  setFill(button, 0, 0, 0, 0)
-  setEdge(button, 0, 0, 0, 0)
-end
-
-local function chooseButton(button, on)
-  button:SetSelected(on)
-
-  if button.gameFace then
-    button.gameFace:SetTexture(on and GAME_BUTTON_DOWN or GAME_BUTTON_UP)
-    button.gameFace:SetTexCoord(0, 0.625, 0, 0.6875)
-  end
-end
 
 local function shapeOf()
   if Bricks.gameArt("art.game") then
@@ -373,65 +342,26 @@ EbonAPI.QueueCards.sorted = sorted
 function QueueCards.lanes(parent, opts)
   opts = opts or {}
 
-  local view = { parent = parent, cards = {}, mem = {}, mode = "cards", sort = "waiting", buttons = {}, lanes = {}, ordered = {} }
+  local view = { parent = parent, cards = {}, mem = {}, mode = "cards", sort = "waiting", lanes = {}, ordered = {} }
 
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
   bar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
   view.bar = bar
 
-  local last
-  local function segment(group, key, textKey, onClick)
-    local button = Bricks.create("button", bar)
-    gameButtonFace(button)
-    button:SetLabel(word(textKey))
-    button:SetPadding(10)
-    button:Fit()
-    button.textKey2 = textKey
-    button.onClick = function()
-      onClick(key)
-    end
-    if last and last.group == group then
-      button:SetPoint("LEFT", last, "RIGHT", 0, 0)
-    elseif last then
-      button:SetPoint("LEFT", last, "RIGHT", 6, 0)
-    else
-      button:SetPoint("LEFT", bar, "LEFT", 0, 0)
-    end
-
-    button.group = group
-    last = button
-    view.buttons[key] = button
-
-    return button
-  end
-
-  local function setMode(key)
-    view:SetMode(key)
-  end
-
-  segment("mode", "cards", "QUEUEVIEW_LANES_CARDS", setMode)
-  segment("mode", "list", "QUEUEVIEW_LANES_LIST", setMode)
-
+  view.modes = EbonAPI.Cards.switch(bar, MODES, view.mode, function(key) view:SetMode(key) end)
+  view.modes:SetPoint("LEFT", bar, "LEFT", 1, 0)
   view.sortLabel = Bricks.text(bar, "small", "muted")
   view.sortLabel:SetText(word("QUEUEVIEW_LANES_SORT"))
-  view.sortLabel:SetPoint("LEFT", last, "RIGHT", 14, 0)
-  last = nil
-  for i, key in ipairs(SORTS) do
-    local button = segment("sort", key, SORT_WORD[key], function(chosen)
-      view:SetSort(chosen)
-    end)
-    if i == 1 then
-      button:ClearAllPoints()
-      button:SetPoint("LEFT", view.sortLabel, "RIGHT", 8, 0)
-    end
-  end
+  view.sortLabel:SetPoint("LEFT", view.modes, "RIGHT", 14, 0)
+  view.sorts = EbonAPI.Cards.switch(bar, SORTS, view.sort, function(key) view:SetSort(key) end)
+  view.sorts:SetPoint("LEFT", view.sortLabel, "RIGHT", 8, 0)
 
   view.count = Bricks.text(bar, "small", "muted")
   view.count:SetPoint("RIGHT", bar, "RIGHT", -PAD, 0)
   view.count:SetJustifyH("RIGHT")
 
-  local barHeight = max(1, floor(view.buttons.cards:GetHeight() or 0))
+  local barHeight = view.modes:GetHeight() + 2
   bar:SetHeight(barHeight)
   local topOffset = barHeight + 6
 
@@ -461,14 +391,6 @@ function QueueCards.lanes(parent, opts)
     end
 
     return max(1, floor(width)), max(1, floor(height) - topOffset)
-  end
-
-  local function refreshButtons()
-    chooseButton(view.buttons.cards, view.mode == "cards")
-    chooseButton(view.buttons.list, view.mode == "list")
-    for _, key in ipairs(SORTS) do
-      chooseButton(view.buttons[key], view.sort == key)
-    end
   end
 
   local function paintCards(list, width, height)
@@ -550,23 +472,13 @@ function QueueCards.lanes(parent, opts)
   end
 
   function view:SetMode(mode)
-    if mode ~= "cards" and mode ~= "list" then
-      return
-    end
-
     self.mode = mode
-    refreshButtons()
     self:Apply()
   end
 
   function view:SetSort(key)
-    if not SORT_WORD[key] then
-      return
-    end
-
     self.sort = key
     self.ordered = sorted(self.lanes, key)
-    refreshButtons()
     self:Apply()
   end
 
@@ -575,8 +487,6 @@ function QueueCards.lanes(parent, opts)
     self.ordered = sorted(self.lanes, self.sort)
     self:Apply()
   end
-
-  refreshButtons()
 
   return view
 end

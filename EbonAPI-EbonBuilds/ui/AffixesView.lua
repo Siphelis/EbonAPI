@@ -15,10 +15,8 @@ local band, lshift = bit.band, bit.lshift
 local wipe = wipe
 local GameTooltip = GameTooltip
 
-local CATEGORY_KEYS = Affix.CATEGORY_KEYS
-local CATEGORY_TEXT = Affix.CATEGORY_TEXT
-local CATEGORY_ICONS = Affix.CATEGORY_ICONS
-local CATEGORY_COLORS = Affix.CATEGORY_COLORS
+local CATEGORIES = EbonAPI.Affixes.Categories()
+local categoryName = EbonAPI.Affixes.CategoryName
 local SLOTS = Affix.SLOTS
 local SLOT_INDEX = Affix.SLOT_INDEX
 
@@ -268,7 +266,8 @@ local function fillAffixTip(tip, familyId, rank, header)
     local family = familyId and families and families[familyId]
     if not family then return false end
 
-    local color = CATEGORY_COLORS[family.category] or WHITE
+    local kind = CATEGORIES[family.category]
+    local color = kind and kind.color or WHITE
     local name = Affix.Title(familyName(family), rank)
 
     if header then
@@ -288,7 +287,7 @@ local function fillAffixTip(tip, familyId, rank, header)
         if text then tip:AddLine(text, 1, 0.5, 0, true) end
     end
 
-    local category = L[CATEGORY_TEXT[family.category] or "AFF_FILTER_CATEGORY"]
+    local category = categoryName(family.category) or L.AFF_FILTER_CATEGORY
     local detail = family.spec
     if not detail or detail == "" then
         detail = family.classMask and family.classMask ~= 0 and classesText(family.classMask) or nil
@@ -466,7 +465,7 @@ local paintVisible = ns.Lowered(function()
                         or tile.sBagged ~= isBagged or tile.sIcon ~= icon then
                         tile.sId, tile.sRank, tile.sEquipped, tile.sBagged, tile.sIcon = familyId, rank, isEquipped, isBagged, icon
                         local spec = tile.spec
-                        spec.category = CATEGORY_KEYS[family.category]
+                        spec.category = CATEGORIES[family.category] and CATEGORIES[family.category].key
                         spec.icon = icon
                         spec.state = nil
                         spec.equipped = isEquipped
@@ -1056,7 +1055,7 @@ local function buildGrid(frame)
     view.status = label(frame, "", 100, "GameFontDisableSmall")
     view.status:SetHeight(12)
 
-    local scroll = CreateFrame("ScrollFrame", nil, frame)
+    local scroll = EbonAPI.Bricks.viewport(frame)
     local child = CreateFrame("Frame", nil, scroll)
     scroll:SetScrollChild(child)
     scroll:EnableMouseWheel(true)
@@ -1108,12 +1107,12 @@ local function filterGroups()
     end
 
     local categoryItems = {}
-    for category = 1, 5 do
+    for category = 1, #CATEGORIES do
         categoryItems[category] = {
             key = category,
-            icon = CATEGORY_ICONS[category],
-            border = CATEGORY_COLORS[category],
-            name = L[CATEGORY_TEXT[category]],
+            icon = CATEGORIES[category].icon,
+            border = CATEGORIES[category].color,
+            name = categoryName(category),
             read = function() return filters.categories[category] == true end,
             write = function(checked) filters.categories[category] = checked and true or nil end,
         }

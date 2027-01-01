@@ -364,9 +364,8 @@ local function WellPoint(well, x, y)
     return well.halfW + (x - well.lx) * well.k, well.halfH - (y - well.ly) * well.k
 end
 
-local function WellTrace(self, spec)
-    local tex = self.content:CreateTexture(nil, "BACKGROUND")
-    tex:SetDrawLayer("BACKGROUND", spec.sublevel)
+local function WellTrace(self, layer)
+    local tex = self.content:CreateTexture(nil, layer)
     tex:Hide()
     return tex
 end
@@ -393,10 +392,10 @@ local function AnimateWell(self)
     end
 end
 
-local function Stretch(self, spec, count, step, span)
+local function Stretch(self, layer, count, step, span)
     local list = {}
     for i = 1, count do
-        list[i] = { from = min(1, step * (i - 1) / span), to = min(1, step * i / span), tex = WellTrace(self, spec) }
+        list[i] = { from = min(1, step * (i - 1) / span), to = min(1, step * i / span), tex = WellTrace(self, layer) }
     end
     return list
 end
@@ -412,7 +411,7 @@ local function BuildWell(self)
         local len = node and sqrt((node.x - x) ^ 2 + (node.y - y) ^ 2) or 0
         if len > radius then
             well.beams[#well.beams + 1] = { x1 = x + (node.x - x) / len * radius, y1 = y + (node.y - y) / len * radius,
-                x2 = node.x, y2 = node.y, glow = WellTrace(self, spec), core = WellTrace(self, spec) }
+                x2 = node.x, y2 = node.y, glow = WellTrace(self, "BORDER"), core = WellTrace(self, "ARTWORK") }
         end
     end
     for _, hub in ipairs(Data.Hubs or {}) do
@@ -423,8 +422,8 @@ local function BuildWell(self)
                 x2 = hub.x, y2 = hub.y, tone = { r or 1, g or 1, b or 1 }, phase = hub.classId * spec.phase % 1,
                 light = WellGlow(self, spec.light) }
             local count = max(1, math.ceil(span * unit / spec.piece))
-            t.pieces = Stretch(self, spec, count, span / count, span)
-            t.stub = Stretch(self, spec, spec.stubSteps, spec.stub / spec.stubSteps, span)
+            t.pieces = Stretch(self, "BORDER", count, span / count, span)
+            t.stub = Stretch(self, "ARTWORK", spec.stubSteps, spec.stub / spec.stubSteps, span)
             well.threads[#well.threads + 1] = t
         end
     end
@@ -912,6 +911,7 @@ function Methods:SetHighlight(marks)
             end
         end
     end
+    NS.Dense.Jewels.MarkGems(self)
 end
 
 local SAFETY_MIN_ZOOM = 0.1
@@ -963,23 +963,20 @@ function Methods:Surface()
 
     function surface.settle() NS.Dense.Jewels.Settle(map) end
 
-    function surface.plan(missing, affordable, originZoom)
-        local x0, y0, x1, y1 = NodesBox(missing)
+    local function Frame(nodes)
+        local x0, y0, x1, y1 = NodesBox(nodes)
         if not x0 then return nil end
         local vw, vh = ViewSize(map)
         local spacing = Common.get("stal.spacingScale")
-        local margin = Dense("viewMargin")
-        local fit = NS.View.FitBox(max(x1 - x0, 1) * spacing, max(y1 - y0, 1) * spacing, vw, vh, margin)
-        if fit < SAFETY_MIN_ZOOM then
-            local f0, g0, f1, g1
-            if affordable and next(affordable) then f0, g0, f1, g1 = NodesBox(affordable) end
-            if not f0 then f0, g0, f1, g1 = NodesBox(NS.Plan.LargestGroup(missing)) end
-            if f0 then
-                x0, y0, x1, y1 = f0, g0, f1, g1
-                fit = NS.View.FitBox(max(x1 - x0, 1) * spacing, max(y1 - y0, 1) * spacing, vw, vh, margin)
-            end
-        end
-        return max(SAFETY_MIN_ZOOM, min(originZoom, fit)), (x0 + x1) / 2, (y0 + y1) / 2
+        return NS.View.FitBox(max(x1 - x0, 1) * spacing, max(y1 - y0, 1) * spacing, vw, vh, Dense("viewMargin")),
+            (x0 + x1) / 2, (y0 + y1) / 2
+    end
+
+    function surface.plan(nodes, originZoom)
+        local fit, cx, cy = Frame(nodes)
+        if not fit then return nil end
+        if fit < SAFETY_MIN_ZOOM then fit, cx, cy = Frame(NS.Plan.LargestGroup(nodes)) end
+        return max(SAFETY_MIN_ZOOM, min(fit, max(originZoom, Common.get("stal.previewZoom")))), cx, cy
     end
 
     return surface
@@ -1085,7 +1082,7 @@ local LAYERS = { "linkShelves", "hubs", "gems", "nodes", "effects" }
 
 function Map.Create(parent)
     local self = setmetatable({}, Meta)
-    local view = CreateFrame("ScrollFrame", nil, parent)
+    local view = EbonAPI.Bricks.viewport(parent)
     local content = CreateFrame("Frame", nil, view)
     view:SetScrollChild(content)
     view:EnableMouse(true)

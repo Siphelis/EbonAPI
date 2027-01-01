@@ -2,9 +2,9 @@ EbonAPI = EbonAPI or {}
 EbonAPI.QueueGroups = EbonAPI.QueueGroups or {}
 
 local QueueGroups = EbonAPI.QueueGroups
-local Palette = EbonAPI.Palette
 local Parameters = EbonAPI.Parameters
 local Bricks = EbonAPI.Bricks
+local Cards = EbonAPI.Cards
 
 local format, floor, ceil, max, min, lower, byte = string.format, math.floor, math.ceil, math.max, math.min, string.lower, string.byte
 local pcall, tostring, tonumber, ipairs, pairs, sort, concat = pcall, tostring, tonumber, ipairs, pairs, table.sort, table.concat
@@ -12,8 +12,9 @@ local pcall, tostring, tonumber, ipairs, pairs, sort, concat = pcall, tostring, 
 local TOOL_H = 26
 local FORGET = 60
 local OVERSCAN = 1
-local SORTS = { "depart", "az", "wait" }
-local SORT_KEY = { depart = "QUEUEVIEW_GROUPS_SORT_DEPART", az = "QUEUEVIEW_GROUPS_SORT_AZ", wait = "QUEUEVIEW_GROUPS_SORT_WAIT" }
+local SORTS = {
+  { "depart", "QUEUEVIEW_GROUPS_SORT_DEPART" }, { "az", "QUEUEVIEW_GROUPS_SORT_AZ" }, { "wait", "QUEUEVIEW_GROUPS_SORT_WAIT" },
+}
 
 local S, word, num, hue, tint = EbonAPI.QueueParts.value, EbonAPI.QueueParts.word, EbonAPI.QueueParts.num, EbonAPI.QueueParts.hue, EbonAPI.QueueParts.tint
 
@@ -141,7 +142,7 @@ local function readSkin()
   st.edgeAlpha = tonumber(S("widgets.queue.group.edgeAlpha", shape == "square" and 0.35 or 1)) or 1
   st.guide = S("widgets.queue.group.guide", shape == "square") and true or false
   st.id = concat({ shape, st.radius, st.headH, st.rowH, st.headBg, st.headEdge, st.bodyBg, st.edgeAlpha, tostring(st.guide),
-    hue(st.headBg), hue(st.headEdge), hue(st.bodyBg), hue("rowHover"), hue("borderDim") }, "|")
+    hue(st.headBg), hue(st.headEdge), hue(st.bodyBg), hue(S("kit.table.hover")), hue("borderDim") }, "|")
 
   return st
 end
@@ -256,36 +257,26 @@ function QueueGroups.build(parent, opts)
   local label = text(root, "muted")
   label:SetPoint("LEFT", root, "TOPLEFT", 8, -TOOL_H / 2)
   label:SetText(word("QUEUEVIEW_GROUPS_SORT"))
-  local sortButtons, x = {}, 8 + (label:GetStringWidth() or 0) + 8
-  for index, mode in ipairs(SORTS) do
-    local button = Bricks.create("button", root)
-    button:SetLabel(word(SORT_KEY[mode]))
-    button:Fit(max(button:TextWidth(), 0) + 8)
-    button:SetPoint("LEFT", root, "TOPLEFT", x, -TOOL_H / 2)
-    button.onClick = function()
-      g:SetSort(mode)
-    end
-    x = x + (button:GetWidth() or 40) + 4
-    sortButtons[index] = button
-  end
+  g.sorts = Cards.switch(root, SORTS, g.sortMode, function(mode) g:SetSort(mode) end)
+  g.sorts:SetPoint("LEFT", label, "RIGHT", 8, 0)
 
-  local closeAll, openAll = Bricks.create("button", root), Bricks.create("button", root)
-  closeAll:SetLabel(word("QUEUEVIEW_GROUPS_COLLAPSE"))
-  closeAll:Fit(max(closeAll:TextWidth(), 0) + 8)
-  closeAll:SetPoint("RIGHT", root, "TOPRIGHT", -8, -TOOL_H / 2)
-  closeAll.onClick = function()
-    g:SetAll(false)
-  end
-  openAll:SetLabel(word("QUEUEVIEW_GROUPS_EXPAND"))
-  openAll:Fit(max(openAll:TextWidth(), 0) + 8)
-  openAll:SetPoint("RIGHT", closeAll, "LEFT", -4, 0)
-  openAll.onClick = function()
-    g:SetAll(true)
-  end
   local count = text(root, "muted", "RIGHT")
-  count:SetPoint("RIGHT", openAll, "LEFT", -10, 0)
+  count:SetPoint("RIGHT", root, "TOPRIGHT", -58, -TOOL_H / 2)
   count:SetWidth(220)
-  g.sortButtons, g.count, g.openAll, g.closeAll = sortButtons, count, openAll, closeAll
+  g.count = count
+
+  for index, key in ipairs({ "QUEUEVIEW_GROUPS_COLLAPSE", "QUEUEVIEW_GROUPS_EXPAND" }) do
+    local button = CreateFrame("Button", nil, root)
+    local art = Cards.picture(button, "ARTWORK", 16)
+
+    button:SetWidth(22)
+    button:SetHeight(22)
+    button:SetPoint("RIGHT", root, "TOPRIGHT", 22 - 26 * index, -TOOL_H / 2)
+    art:SetPoint("CENTER", button, "CENTER", 0, 0)
+    Cards.fold(art, index == 1)
+    EbonAPI.Tip.bind(button, Bricks.tipOf(function() return word(key) end))
+    button:SetScript("OnClick", function() g:SetAll(index == 2) end)
+  end
 
   local scroll = Bricks.create("scroll", root)
   scroll:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -TOOL_H)
@@ -387,11 +378,7 @@ function QueueGroups.build(parent, opts)
 
   local function makeHead(line)
     local h = {}
-    h.chevron = line:CreateTexture(nil, "OVERLAY")
-    h.chevron:SetTexture(Bricks.media("chevron"))
-    h.chevron:SetWidth(12)
-    h.chevron:SetHeight(12)
-    Palette.paint(h.chevron, "SetVertexColor", "text")
+    h.chevron = Cards.picture(line, "OVERLAY", 13)
     h.rank = text(line, "muted", "RIGHT")
     h.dots = { QP.dot(line), QP.dot(line), QP.dot(line) }
     h.name = text(line, "text")
@@ -456,7 +443,7 @@ function QueueGroups.build(parent, opts)
       line.guide[st.guide and "Show" or "Hide"](line.guide)
     end
 
-    tint(line.hover, "SetVertexColor", "rowHover", 0.5)
+    tint(line.hover, "SetVertexColor", S("kit.table.hover"), 0.5)
   end
 
   local function paintHead(self, line, item, st, width)
@@ -494,7 +481,7 @@ function QueueGroups.build(parent, opts)
     local nameW = clamp(floor(width * 0.17), 110, 200)
     local nameX = 54 + nd * 11 + 2
     put(h.chevron, "LEFT", line, 6, 0)
-    Bricks.turn(h.chevron, open)
+    Cards.fold(h.chevron, open)
     put(h.rank, "LEFT", line, 22, 0, 26)
     h.rank:SetText(tostring(item.rank))
     for index, dot in ipairs(h.dots) do
@@ -728,9 +715,6 @@ function QueueGroups.build(parent, opts)
     end
 
     self.order = order
-    for index, button in ipairs(self.sortButtons) do
-      button:SetSelected(SORTS[index] == mode)
-    end
   end
 
   function g:SetSort(mode)

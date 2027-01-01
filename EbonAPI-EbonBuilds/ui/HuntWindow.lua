@@ -28,6 +28,8 @@ local BUILD_COLUMNS = 5
 local BUILD_ROWS = 5
 local COLUMN_GAP = 16
 local SCROLL_ROOM = 40
+local ASK = "HuntWindow.ask"
+local ASK_DELAY = 0.05
 local BALANCE_WIDTH = 140
 local BALANCE_HEIGHT = 22
 local WANTED_TITLE_WIDTH = 72
@@ -43,6 +45,7 @@ local wantedList = {}
 local drawList = {}
 local buildList, buildPool, buildCount = {}, {}, 0
 local lockedSet, seenSet = {}, {}
+local asking = false
 
 local function modeOf(st)
     if st.active then return "running" end
@@ -600,9 +603,32 @@ local function tipLarge(lines)
     lines:Add(L.HUNT_VIEW_LARGE)
 end
 
+local function keep()
+    asking = false
+end
+
+local function forget()
+    asking = false
+    Wishes.Clear()
+end
+
+local function ask()
+    local rows = Wishes.Armed()
+    local count, first = #rows, rows[1]
+    if count == 0 or isShown() then return end
+    ns.api:Dialog({
+        text = count == 1 and format(L.HUNT_FORGET_ONE, Hunt.ColoredName(first.sample, first.floor)) or format(L.HUNT_FORGET_MANY, count),
+        acceptKey = "HUNT_FORGET",
+        cancelKey = "HUNT_KEEP",
+        onAccept = forget,
+        onCancel = keep,
+    })
+    asking = true
+end
+
 local function onHide()
     if Hunt.State().active then Hunt.ToggleHunt() end
-    Hunt.Disarm()
+    ns.api:After(ASK, ASK_DELAY, ask)
 end
 
 local function build()
@@ -626,12 +652,9 @@ end
 HuntWindow.Layout = layout
 HuntWindow.Refresh = dirty
 
-function HuntWindow.Close()
-    if frame then frame:Hide() end
-end
-
 function HuntWindow.Open()
     if not frame then build() end
+    if asking then EbonAPI.Kit.closeDialog(false) end
     frame:Show()
     layout()
     paint()
@@ -640,8 +663,6 @@ end
 local function onHunt(_, nature)
     if nature == "open" then
         if isShown() then dirty() else HuntWindow.Open() end
-    elseif nature == "close" then
-        HuntWindow.Close()
     else
         dirty()
     end

@@ -338,7 +338,7 @@ function listen.build(sheet)
   width, height = size * (cols - 1), size * (rows - 1)
   count, glintCount = 0, 0
   columns = {}
-  base = kit.draw(sheet.fond, "EchoGlow", "ARTWORK", 0, "ADD")
+  base = kit.draw(sheet.fond, "EchoGlow", "ARTWORK", "ADD")
   kit.pin(sheet, base, { 0, 0, 1, 1 })
   sheet.own[#sheet.own + 1] = base
   baseR = nil
@@ -353,7 +353,7 @@ function listen.build(sheet)
       if cell and cell ~= 48 then
         local x, y = size * i, size * j
         local class = 1 + i % 2 + 2 * (j % 2)
-        local piece = kit.draw(sheet.fond, "EchoGlow" .. class, "ARTWORK", 0, "ADD")
+        local piece = kit.draw(sheet.fond, "EchoGlow" .. class, "ARTWORK", "ADD")
         local x0, y0, x1, y1 = max(0, x - size) / width, max(0, y - size) / height, min(width, x + size) / width, min(height, y + size) / height
 
         count = count + 1

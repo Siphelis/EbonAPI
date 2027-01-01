@@ -24,7 +24,14 @@ end
 
 local function Status(text, kind)
     local list = ActiveList()
-    if list then list:SetStatus(text, kind) end
+    if list and list:IsVisible() then
+        list:SetStatus(text, kind)
+        return true
+    end
+end
+
+local function Refuse(text)
+    if not Status(text, "bad") then EbonAPI.Lib.errorLine(text) end
 end
 
 local function GetAnySave(saveId)
@@ -66,6 +73,7 @@ local function GetSavePlan(saveId, save, snapshot)
     plan.totalCost, plan.pendingNodes, plan.needs = NS.Core.ComputeActivationPlan(save.nodeRanks, snapshot)
     plan.ownedCost, plan.saveCost, plan.ownedNodes, plan.totalNodes =
         NS.Plan.ComputeProgress(save.nodeRanks, snapshot)
+    plan.infinite = NS.Plan.InfiniteTargets(save.nodeRanks, snapshot)
 
     plan.stamp = plan.totalCost and stamp or nil
     plan.progStamp = nil
@@ -73,8 +81,8 @@ local function GetSavePlan(saveId, save, snapshot)
     return plan
 end
 
-local function GetProgressivePlan(plan, save, snapshot, budgets)
-    local budgetKey = BudgetKey(budgets)
+local function GetProgressivePlan(plan, save, snapshot, budgets, lock)
+    local budgetKey = BudgetKey(budgets) .. (lock or "")
     if plan.stamp and plan.progStamp == plan.stamp and plan.progBudget == budgetKey then
         return plan.chosen, plan.spent, plan.count, plan.blocked
     end
@@ -169,11 +177,11 @@ local function ActivateSave(saveId, auto)
     if save.progressive or auto then
         local budgets = NS.Core.GetBudgets()
         if Unreadable(totalCost, budgets) then
-            if not auto then Status(L.ROW_READ_FAILED, "bad") end
+            if not auto then Refuse(L.ROW_READ_FAILED) end
             return false
         end
         autoAttemptRan = true
-        local chosen, _, count, blocked =
+        local chosen, _, count, blocked, locked =
             NS.Plan.ComputeProgressive(save.nodeRanks, snapshot, budgets)
 
         if not chosen then
@@ -183,6 +191,10 @@ local function ActivateSave(saveId, auto)
         end
         if count == 0 then
             if auto then return false end
+            if locked and not blocked then
+                Refuse(locked)
+                return false
+            end
             NS.api:Report(NS.api:Problem("PROGRESSIVE.NOTHING_AFFORDABLE",
                 { save = save.name, balance = FormatCost(budgets), cost = blocked and FormatCost(blocked) or "?" }))
             local missing = blocked and NS.Cost.Shortfall(blocked, budgets)
@@ -193,9 +205,10 @@ local function ActivateSave(saveId, auto)
         targets, touched, partial = chosen, count, count < pendingNodes
     else
         local budgets = NS.Core.GetBudgets()
-        local refusal = not Unreadable(totalCost, budgets) and NS.Cost.Refusal(totalCost, budgets)
+        local refusal = NS.Plan.Lock(NS.Plan.InfiniteTargets(save.nodeRanks, snapshot), snapshot)
+            or not Unreadable(totalCost, budgets) and NS.Cost.Refusal(totalCost, budgets)
         if refusal then
-            Status(refusal, "bad")
+            Refuse(refusal)
             return false
         end
     end
@@ -277,35 +290,6 @@ local function MarkedSaves()
     return marked
 end
 
-local function RowTip(save, plan, affordable, budgets, classes)
-    local lines = {}
-    local totalCost, pendingNodes = plan.totalCost, plan.pendingNodes
-    if not totalCost then
-        lines[1] = L.TOOLTIP_READ_FAILED
-    elseif pendingNodes == 0 then
-        lines[1] = L.ROW_ACTIVE
-    else
-        if plan.ownedCost then
-            lines[#lines + 1] = string.format(L.TOOLTIP_PROGRESS, plan.ownedNodes, plan.totalNodes,
-                FormatCost(plan.ownedCost), FormatCost(plan.saveCost))
-        end
-        lines[#lines + 1] = string.format(L.TOOLTIP_COST, FormatCost(totalCost))
-        local missing = budgets and NS.Cost.Shortfall(totalCost, budgets)
-        if missing then
-            lines[#lines + 1] = StackedCost(L.TOOLTIP_MISSING, missing)
-        end
-        if classes then
-            lines[#lines + 1] = string.format(L.TOOLTIP_CLASS_LEVEL, classes)
-        end
-        if affordable then
-            lines[#lines + 1] = L.TOOLTIP_LEGEND_NOW
-            lines[#lines + 1] = L.TOOLTIP_LEGEND_LATER
-        end
-    end
-    lines[#lines + 1] = save.progressive and L.TOOLTIP_MODE_PROGRESSIVE or L.TOOLTIP_MODE_STRICT
-    return table.concat(lines, "\n")
-end
-
 local function Clamp(value)
     if type(value) ~= "number" or value ~= value then return 0 end
     if value < 0 then return 0 end
@@ -340,7 +324,7 @@ local function FillSaveItem(saveId, snapshot, budgets, marked)
     local plan = snapshot and GetSavePlan(saveId, save, snapshot)
     local totalCost, pendingNodes = plan and plan.totalCost, plan and plan.pendingNodes
     local item = {
-        id = saveId, name = save.name, progressive = progressive, owned = 0, now = 0,
+        id = saveId, name = save.name, icon = save.icon, progressive = progressive, owned = 0, now = 0,
         marked = marked[save.name], canActivate = false,
     }
     if save.readonly then
@@ -350,6 +334,7 @@ local function FillSaveItem(saveId, snapshot, budgets, marked)
     end
     local affordable
     local classes
+    local lock = plan and NS.Plan.Lock(plan.infinite, snapshot)
 
     if not totalCost then
         item.state, item.text, item.need = "error", L.ROW_READ_FAILED, INFINITE_NEED
@@ -371,7 +356,7 @@ local function FillSaveItem(saveId, snapshot, budgets, marked)
             item.text = StackedCost(L.ROW_COST, pendingNodes, totalCost)
 
             if progressive then
-                local chosen, spent, count, blocked = GetProgressivePlan(plan, save, snapshot, budgets)
+                local chosen, spent, count, blocked = GetProgressivePlan(plan, save, snapshot, budgets, lock)
                 if chosen and count > 0 then
                     affordable, item.canActivate, item.state = chosen, true, "step"
                     item.count, item.need = count, Total(spent)
@@ -384,24 +369,31 @@ local function FillSaveItem(saveId, snapshot, budgets, marked)
                     local short = blocked and NS.Cost.Shortfall(blocked, budgets or NO_NODES)
                     if short then
                         item.text = StackedCost(L.ROW_BLOCKED, short)
+                    elseif lock then
+                        item.text, item.locked, item.need = lock, true, INFINITE_NEED
+                    elseif not blocked then
+                        item.text = classes and string.format(L.TOOLTIP_CLASS_LEVEL, classes) or L.ROW_PATH
+                        item.locked, item.need = true, INFINITE_NEED
                     end
                     item.why = item.text
                 end
-            elseif not classes and NS.Cost.Fits(totalCost, budgets) and not Unreadable(totalCost, budgets) then
+            elseif not classes and not lock and NS.Cost.Fits(totalCost, budgets) and not Unreadable(totalCost, budgets) then
                 item.state, item.canActivate, item.need = "ready", true, Total(totalCost)
                 item.now = total and Clamp(pendingNodes / total) or 0
             else
                 item.state, item.need = "short", Total(totalCost)
                 local missing = not Unreadable(totalCost, budgets) and NS.Cost.Shortfall(totalCost, budgets)
-                item.why = missing and StackedCost(L.TOOLTIP_MISSING, missing)
+                item.why = lock or missing and StackedCost(L.TOOLTIP_MISSING, missing)
                     or classes and string.format(L.TOOLTIP_CLASS_LEVEL, classes)
                     or L.TOOLTIP_READ_FAILED
+                if lock then
+                    item.text, item.locked, item.need = item.text .. "\n" .. lock, true, INFINITE_NEED
+                end
             end
         end
     end
 
     affordables[saveId] = affordable
-    item.tip = plan and RowTip(save, plan, affordable, budgets, classes) or L.TOOLTIP_READ_FAILED
     return item
 end
 
@@ -418,9 +410,13 @@ local function IsTiling()
     return EbonAPI.Skins.value("widgets.saves.tiled") == true and EbonAPI.Windows ~= nil
 end
 
+local function Spread()
+    return NS.Dense.Seals.Spread() and NS.Data.GetPanelSide() ~= "LEFT" and NS.Dense.Jewels.On()
+end
+
 local function InsideChrome()
     local chrome = DenseChrome()
-    if chrome and NS.Data.IsCompact() and not IsTiling() then return chrome end
+    if chrome and not IsTiling() and (NS.Data.IsCompact() or Spread()) then return chrome end
     return nil
 end
 
@@ -622,6 +618,7 @@ ApplyLayout = function(noSync)
     NS.Dense.Seals.Decide(chrome ~= nil, side)
     if chromeAny then
         if chrome then chromeAny.slotWidth = PanelWidth() end
+        EbonAPI.DressTree.spread(chrome and Spread() and PanelWidth() or 0)
         chromeAny:Layout(side, chrome ~= nil)
     end
     local dressTree = EbonAPI.DressTree
@@ -667,14 +664,9 @@ function UI.Relayout()
     if not NS.Dense.Seals.Closed() then UI.RefreshList() end
 end
 
-function UI.OpenSave(box, saveId)
-    if tabs then tabs:Select(box == presets and "presets" or "saves") end
-    if box:OpenId() ~= saveId then box:Pick(saveId) end
-    box:Reveal(saveId)
-end
-
 function UI.SetCompact(enabled)
     NS.Data.SetCompact(enabled)
+    NS.Dense.Seals.Close()
     ApplyLayout()
     UI.RefreshList()
 end
@@ -716,15 +708,13 @@ local function BuildPanel()
     local function ShowOf(saveId, show)
         local save = GetAnySave(saveId)
         if not save then return end
-        local nodes, affordable
-        if save.preset then
-            nodes = save.nodeRanks
-        else
+        local nodes = affordables[saveId]
+        if not (nodes and next(nodes)) then
             local snapshot = NS.Core.GetTreeSnapshot()
             nodes = snapshot and NS.Plan.ComputeMissing(save.nodeRanks, snapshot) or save.nodeRanks
-            affordable = affordables[saveId]
+            if save.preset and not next(nodes) then nodes = save.nodeRanks end
         end
-        show(saveId, nodes, affordable)
+        show(saveId, nodes)
     end
 
     local function HoverOf(saveId) ShowOf(saveId, NS.View.Preview) end
@@ -987,64 +977,77 @@ local function OnClassProgress(value)
 end
 
 function UI.RegisterOptions()
+    local function Box(order, key, icon, args)
+        return {
+            type = "group", inline = true, order = order, icon = icon,
+            name = function() return L[key] end, args = args,
+        }
+    end
+
     NS.api:Options({
         type = "group",
         name = "SkillTreeAutoLoad",
         args = {
-            newGroup = {
-                type = "execute", order = 1,
-                name = function() return L.MENU_NEW_GROUP end,
-                func = function() NS.Menus.NewGroup() end,
-            },
-            compact = {
-                type = "toggle", order = 2,
-                name = function() return L.MENU_COMPACT end,
-                get = function() return NS.Data.IsCompact() end,
-                set = function(_, value) NS.UI.SetCompact(value) end,
-            },
-            previewCamera = {
-                type = "toggle", order = 3,
-                name = function() return L.MENU_PREVIEW_CAMERA end,
-                get = function() return NS.Data.IsPreviewCamera() end,
-                set = function(_, value) NS.Data.SetPreviewCamera(value) end,
-            },
-            detailDock = {
-                type = "toggle", order = 4,
-                name = function() return L.MENU_DETAIL_DOCK end,
-                get = function() return UI.GetDetail() == "dock" end,
-                set = function(_, value) UI.SetDetail(value and "dock" or "inline") end,
-            },
-            panelWidth = {
-                type = "range", order = 5, min = 200, max = 280, step = 40,
-                name = function() return L.MENU_PANEL_WIDTH end,
-                get = function() return UI.GetPanelWidth() end,
-                set = function(_, value) UI.SetPanelWidth(value) end,
-            },
-            side = {
-                type = "select", order = 6,
-                name = function() return L.OPT_SIDE end,
-                values = function() return { LEFT = L.OPT_SIDE_LEFT, RIGHT = L.OPT_SIDE_RIGHT } end,
-                get = function() return NS.Data.GetPanelSide() end,
-                set = function(_, value)
-                    NS.Data.SetPanelSide(value)
-                    if panel then ApplyLayout() end
-                end,
-            },
-            autoAdd = {
-                type = "toggle", order = 7,
-                name = function() return L.OPT_AUTO_ADD end,
-                desc = function() return L.OPT_AUTO_ADD_DESC end,
-                get = function() return NS.Data.IsAutoAdd() end,
-                set = function(_, value)
-                    NS.Data.SetAutoAdd(value)
-                    AutoAdd()
-                end,
-            },
-            import = {
-                type = "execute", order = 8,
-                name = function() return L.MENU_IMPORT end,
-                func = function() NS.Share.ShowImport() end,
-            },
+            panel = Box(1, "OPT_BOX_PANEL", "inv_misc_note_02", {
+                side = {
+                    type = "select", order = 1,
+                    name = function() return L.OPT_SIDE end,
+                    values = function() return { LEFT = L.OPT_SIDE_LEFT, RIGHT = L.OPT_SIDE_RIGHT } end,
+                    get = function() return NS.Data.GetPanelSide() end,
+                    set = function(_, value)
+                        NS.Data.SetPanelSide(value)
+                        if panel then ApplyLayout() end
+                    end,
+                },
+                panelWidth = {
+                    type = "range", order = 2, min = 200, max = 280, step = 40,
+                    name = function() return L.MENU_PANEL_WIDTH end,
+                    get = function() return UI.GetPanelWidth() end,
+                    set = function(_, value) UI.SetPanelWidth(value) end,
+                },
+                compact = {
+                    type = "toggle", order = 3,
+                    name = function() return L.MENU_COMPACT end,
+                    get = function() return NS.Data.IsCompact() end,
+                    set = function(_, value) NS.UI.SetCompact(value) end,
+                },
+                detailDock = {
+                    type = "toggle", order = 4,
+                    name = function() return L.MENU_DETAIL_DOCK end,
+                    get = function() return UI.GetDetail() == "dock" end,
+                    set = function(_, value) UI.SetDetail(value and "dock" or "inline") end,
+                },
+            }),
+            tree = Box(2, "OPT_BOX_TREE", "ability_druid_improvedtreeform", {
+                previewCamera = {
+                    type = "toggle", order = 1,
+                    name = function() return L.MENU_PREVIEW_CAMERA end,
+                    get = function() return NS.Data.IsPreviewCamera() end,
+                    set = function(_, value) NS.Data.SetPreviewCamera(value) end,
+                },
+                autoAdd = {
+                    type = "toggle", order = 2,
+                    name = function() return L.OPT_AUTO_ADD end,
+                    desc = function() return L.OPT_AUTO_ADD_DESC end,
+                    get = function() return NS.Data.IsAutoAdd() end,
+                    set = function(_, value)
+                        NS.Data.SetAutoAdd(value)
+                        AutoAdd()
+                    end,
+                },
+            }),
+            saves = Box(3, "OPT_BOX_SAVES", "inv_misc_book_11", {
+                newGroup = {
+                    type = "execute", order = 1,
+                    name = function() return L.MENU_NEW_GROUP end,
+                    func = function() NS.Menus.NewGroup() end,
+                },
+                import = {
+                    type = "execute", order = 2,
+                    name = function() return L.MENU_IMPORT end,
+                    func = function() NS.Share.ShowImport() end,
+                },
+            }),
         },
     })
 end

@@ -598,7 +598,7 @@ EbonAPI:On("SERVER_PORTALS", function()
   if portalsShown then Ebonhold.ShowOpenPortals(true) end
 end)
 
-function Ebonhold.ConfirmSpend(spellId, orbs)
+function Ebonhold.ConfirmSpend(spellId, orbs, stay)
   if type(spellId) ~= "number" or spellId <= 0 or type(orbs) ~= "number" or orbs < 1 or orbs % 1 ~= 0 then
     return refuse("PE.SPEND_INVALID", { spell = tostring(spellId), orbs = tostring(orbs) })
   end
@@ -609,7 +609,16 @@ function Ebonhold.ConfirmSpend(spellId, orbs)
     return false, problem
   end
 
-  return call("ConfirmSpend", fn, spellId, orbs)
+  if not stay then
+    return call("ConfirmSpend", fn, spellId, orbs)
+  end
+
+  local close = orbService.CloseJournal
+  orbService.CloseJournal = function() end
+  local ok, failure = call("ConfirmSpend", fn, spellId, orbs)
+  orbService.CloseJournal = close
+
+  return ok, failure
 end
 
 local spendBlocker
@@ -899,6 +908,25 @@ function Ebonhold.SkillTreeMaximized()
   return type(db) == "table" and db.skillTreeMaximized and true or false
 end
 
+local widened = 0
+
+function Ebonhold.WidenSkillTree(extra)
+  local tree, journal = frame("skillTreeFrame"), frame("CollectionsJournal")
+
+  if not (tree and journal and tree.normalW) then return false end
+
+  tree.normalW, widened = tree.normalW + extra - widened, extra
+
+  if tree:IsShown() and not Ebonhold.SkillTreeMaximized() then
+    local gained = tree.normalW - tree:GetWidth()
+
+    tree:SetWidth(tree.normalW)
+    journal:SetWidth(journal:GetWidth() + gained)
+  end
+
+  return true
+end
+
 function Ebonhold.SoulAshWell()
   local shape = wellShape()
 
@@ -917,6 +945,27 @@ function Ebonhold.ClassMaxed(classId)
   local tiers = wellTiers()
 
   return tiers and type(tiers.ClassMaxed) == "function" and tiers.ClassMaxed(classId) and true or false
+end
+
+function Ebonhold.InfiniteNodeLock(nodeId, rank, rankOf)
+  local tiers = wellTiers()
+  local reason = tiers and type(tiers.BlockReason) == "function" and tiers.BlockReason(nodeId, rank, rankOf)
+
+  if not reason then return nil end
+
+  local text = type(tiers.BlockText) == "function" and tiers.BlockText(reason, nodeId, rankOf) or nil
+
+  if text and reason == "milestones" and type(tiers.ProgressText) == "function" then
+    text = text .. "\n" .. tiers.ProgressText()
+  end
+
+  return reason, text
+end
+
+function Ebonhold.InfiniteNodeCost(nodeId, base, growth, rank)
+  local tiers = wellTiers()
+
+  return tiers and type(tiers.Cost) == "function" and tiers.Cost(nodeId, base, growth, rank) or nil
 end
 
 function Ebonhold.LendSoulAshWell(parent, x, y, scale, base, press, release)
@@ -1087,18 +1136,37 @@ local function refuse(marker, path, key, reason)
   return false, stores["PE.HOOK_FAILED"][marker]
 end
 
-local function install(entry)
-  local target = resolve(entry.path)
+local function judge()
+  local wanted = {}
 
-  relink(entry)
-
-  entry.fn = function(...)
-    return entry.call(...)
+  for marker, entry in pairs(hooked) do
+    if entry.lost then
+      wanted[marker] = { path = entry.shown, key = entry.key, hook = marker }
+    end
   end
 
-  if type(target) == "table" then
-    target[entry.name] = entry.fn
+  sync("PE.HOOK_REPLACED", wanted)
+end
+
+local function witness(entry, target)
+  local inner = target[entry.name]
+
+  local function seen(before, ...)
+    local lost = entry.calls == before
+
+    if lost ~= entry.lost then
+      entry.lost = lost
+      judge()
+    end
+
+    return ...
   end
+
+  entry.top = function(...)
+    return seen(entry.calls, inner(...))
+  end
+
+  target[entry.name] = entry.top
 end
 
 function Ebonhold.Hook(path, key, wrapper, owner)
@@ -1125,16 +1193,22 @@ function Ebonhold.Hook(path, key, wrapper, owner)
 
     stacked.wrappers[count] = wrapper
     stacked.owners[count] = owner
-    install(stacked)
+    relink(stacked)
 
     return true
   end
 
   local original = target[key]
   local entry = { path = path, shown = tostring(shown), key = tostring(key), name = key,
-    original = original, wrappers = { wrapper }, owners = { owner or false } }
+    original = original, wrappers = { wrapper }, owners = { owner or false }, calls = 0, lost = false }
 
-  entry.fn = layer(entry, wrapper, original, owner or false)
+  relink(entry)
+
+  entry.fn = function(...)
+    entry.calls = entry.calls + 1
+
+    return entry.call(...)
+  end
 
   target[key] = entry.fn
   hooked[marker] = entry
@@ -1161,30 +1235,32 @@ function Ebonhold.Unhook(owner)
     end
 
     if changed then
-      install(entry)
+      relink(entry)
     end
   end
 end
 
 function Ebonhold.VerifyHooks()
-  local wanted = {}
+  local pieces = EbonAPI.PerfPieces
 
-  for marker, entry in pairs(hooked) do
+  for _, entry in pairs(hooked) do
     local target = resolve(entry.path)
-
-    local pieces = EbonAPI.PerfPieces
     local current = type(target) == "table" and target[entry.name]
 
     if current and pieces then
       current = pieces.original(target, entry.name, current)
     end
 
-    if type(target) == "table" and current ~= entry.fn then
-      wanted[marker] = { path = entry.shown, key = entry.key, hook = marker }
+    if type(target) == "table" and current ~= entry.fn and current ~= entry.top then
+      if type(current) == "function" then
+        witness(entry, target)
+      else
+        entry.lost = true
+      end
     end
   end
 
-  sync("PE.HOOK_REPLACED", wanted)
+  judge()
 end
 
 function Ebonhold.IsHooked(path, key)

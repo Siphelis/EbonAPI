@@ -9,35 +9,77 @@ local CreateFrame, floor = CreateFrame, math.floor
 local min, max, exp, sin, cos, random = math.min, math.max, math.exp, math.sin, math.cos, math.random
 
 local kit = EbonAPI.LivingPage.kit
+local KINDS = { "sap", "bead", "ember", "smoke" }
+local GROUND, TREE, TRUNK, BOUGH = "TreeGround", "ashTree", "TreeTrunk", "TreeBough"
 local sheet, spec, raised, strata
-local cut = 0
+local cut, lead, shift = 0, 0, 0
+local trunked, solid = false, false
 local waves = {}
 local clock, nextWave, nextLeaf, wait, stirred = 0, 0, 0, 0, 0
 
 local function moving() return EbonAPI.Parameters.animating() end
 
-local function pieces(name)
-  local data = EbonAPI.LivingTreeData
-  local list = {}
-  local knots = data.knots[name]
+local function along(list, at, key, value)
+  local from = list[1]
 
-  for ax, ay, w, h, x, y, k in data.pieces[name]:gmatch("(%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+)") do
-    local left, top = tonumber(x), tonumber(y)
-    local texture = kit.draw(kit.shelf(sheet.front), "TreeSap", "ARTWORK", 0, "ADD")
+  for index = 2, #list do
+    local to = list[index]
 
-    texture:SetTexCoord(ax / data.width, (ax + w) / data.width, ay / data.height, (ay + h) / data.height)
-    texture:Hide()
-    kit.pin(sheet, texture, {
-      left / data.sheetWidth, top / data.sheetHeight, (left + w) / data.sheetWidth, (top + h) / data.sheetHeight,
-    })
-    list[#list + 1] = { texture = texture, at = tonumber(k) / knots }
+    if at <= to[key] then
+      return from[value] + (to[value] - from[value]) * max(0, at - from[key]) / (to[key] - from[key])
+    end
+
+    from = to
   end
 
-  return list
+  return from[value]
+end
+
+function LivingTree.axis(y)
+  return along(EbonAPI.Common.get("stal.seals").axis, y, 2, 1)
+end
+
+local function trunk(x, y)
+  return kit.smooth(spec.trunk.from, spec.trunk.to, x - LivingTree.axis(y))
+end
+
+local function cover(x, y)
+  if raised and shift > 0 then return along(spec.veil, x + shift - spec.width, 1, 2) end
+
+  return solid and trunk(x, y) or 0
+end
+
+local function pieces(name, front)
+  local data = EbonAPI.LivingTreeData
+  local list = sheet[name] or {}
+  local knots = data.knots[name]
+
+  sheet[name] = list
+
+  for ax, ay, w, h, x, y, k in data.pieces[name]:gmatch("(%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+)") do
+    local rect = {
+      x / data.sheetWidth, y / data.sheetHeight, (x + w) / data.sheetWidth, (y + h) / data.sheetHeight,
+    }
+    local left, right, middle = rect[1] * spec.width, rect[3] * spec.width, (rect[2] + rect[4]) / 2 * spec.height
+
+    if not front or right > spec.reach or trunk(right, middle) > 0 then
+      local texture = kit.draw(kit.shelf(front and sheet.front or sheet.back), "TreeSap", "OVERLAY", "ADD")
+
+      texture:SetTexCoord(ax / data.width, (ax + w) / data.width, ay / data.height, (ay + h) / data.height)
+      texture:Hide()
+      kit.pin(sheet, texture, rect)
+      list[#list + 1] = {
+        texture = texture, at = tonumber(k) / knots, front = front, rect = rect, left = left, right = right, middle = middle,
+        rooted = name == "smoke" or middle > spec.root.top and right < spec.root.right, from = 0, to = 0,
+      }
+    end
+  end
 end
 
 local function paint(piece, red, green, blue)
-  if red + green + blue < spec.floor then
+  local from, to = piece.from, piece.to
+
+  if (red + green + blue) * max(from, to) < spec.floor then
     if piece.lit then
       piece.lit = nil
       piece.texture:Hide()
@@ -46,12 +88,46 @@ local function paint(piece, red, green, blue)
     return
   end
 
-  piece.texture:SetVertexColor(min(1, red), min(1, green), min(1, blue), 1)
+  red, green, blue = min(1, red), min(1, green), min(1, blue)
+  piece.texture:SetGradient("HORIZONTAL", red * from, green * from, blue * from, red * to, green * to, blue * to)
 
   if not piece.lit then
     piece.lit = true
     piece.texture:Show()
   end
+end
+
+local function weigh()
+  for _, name in ipairs(KINDS) do
+    for _, piece in ipairs(sheet[name]) do
+      local from, to = cover(piece.left, piece.middle), cover(piece.right, piece.middle)
+
+      if not piece.front then
+        from = from < 1 and 1 or 0
+        to = from
+      end
+
+      piece.from, piece.to = from, to
+
+      if from + to == 0 then paint(piece, 0, 0, 0) end
+    end
+  end
+end
+
+local function settle()
+  if shift == (sheet.settled or 0) then return end
+
+  sheet.settled = shift
+
+  for _, name in ipairs(KINDS) do
+    for _, piece in ipairs(sheet[name]) do
+      if piece.rooted then
+        piece.rect[1], piece.rect[3] = (piece.left - shift) / spec.width, (piece.right - shift) / spec.width
+      end
+    end
+  end
+
+  kit.layout(sheet)
 end
 
 local function shape(distance, edge, fall)
@@ -63,7 +139,7 @@ local function flow(list, curve, gain)
     local red, green, blue = 0, 0, 0
 
     for _, wave in ipairs(waves) do
-      if wave.head then
+      if wave.head and piece.from + piece.to > 0 then
         local at = wave.back and 1 - piece.at or piece.at
         local force = shape(wave.head - at, curve.edge, curve.fall) * wave.force * gain
 
@@ -152,16 +228,20 @@ local function moveLeaves(scale)
     if age >= 0 and y < zone.ground then
       local x = leaf.x - age * zone.drift + sin(age * 1.5 + leaf.phase) * zone.sway
       local size = leaf.size * scale
+      local force = min(1, age * 1.2, (zone.ground - y) / zone.fade) * zone.alpha
 
-      rotate(leaf.texture, leaf.turn + sin(age * 1.2 + leaf.phase) * 0.9)
-      leaf.texture:SetWidth(max(1, size * (0.55 + 0.45 * cos(age * 1.9 + leaf.phase))))
-      leaf.texture:SetHeight(size)
-      leaf.texture:SetPoint("CENTER", sheet.frame, "TOPLEFT", x * scale, -y * scale)
-      leaf.texture:SetAlpha(min(1, age * 1.2, (zone.ground - y) / zone.fade) * zone.alpha)
-      leaf.texture:Show()
+      for index, texture in ipairs(leaf.textures) do
+        rotate(texture, leaf.turn + sin(age * 1.2 + leaf.phase) * 0.9)
+        texture:SetWidth(max(1, size * (0.55 + 0.45 * cos(age * 1.9 + leaf.phase))))
+        texture:SetHeight(size)
+        texture:SetPoint("CENTER", sheet.frame, "TOPLEFT", x * scale, -y * scale)
+        texture:SetAlpha(index == 1 and force or force * cover(x, y))
+        texture:Show()
+      end
     elseif age >= 0 then
       leaf.start = nil
-      leaf.texture:Hide()
+
+      for _, texture in ipairs(leaf.textures) do texture:Hide() end
     end
   end
 end
@@ -172,22 +252,29 @@ local function moveAsh(scale)
   for _, flake in ipairs(sheet.ash) do
     local part = (flake.part + clock * flake.speed) % 1
     local tone = part < zone.cooling and zone.hot or zone.cold
+    local x, y = flake.x + sin(clock * 0.5 + flake.phase + part * 5) * zone.sway, zone.y - part * zone.rise
+    local force = zone.alpha * sin(part * 3.1416)
 
-    flake.texture:SetVertexColor(tone[1], tone[2], tone[3], zone.alpha * sin(part * 3.1416))
-    flake.texture:SetPoint("CENTER", sheet.frame, "TOPLEFT",
-      (flake.x + sin(clock * 0.5 + flake.phase + part * 5) * zone.sway) * scale, -(zone.y - part * zone.rise) * scale)
+    for index, texture in ipairs(flake.textures) do
+      texture:SetVertexColor(tone[1], tone[2], tone[3], index == 1 and force or force * cover(x, y))
+      texture:SetPoint("CENTER", sheet.frame, "TOPLEFT", x * scale, -y * scale)
+    end
   end
 end
 
-local function pool(count, texture, layer)
+local function pool(count, path)
   local list = {}
 
-  for index = 1, count do
-    local piece = kit.shelf(sheet.front):CreateTexture(nil, layer)
+  for index = 1, count do list[index] = { textures = {} } end
 
-    piece:SetTexture(texture)
-    piece:Hide()
-    list[index] = { texture = piece }
+  for _, holder in ipairs({ sheet.back, sheet.front }) do
+    for _, item in ipairs(list) do
+      local texture = kit.shelf(holder):CreateTexture(nil, "OVERLAY")
+
+      texture:SetTexture(path)
+      texture:Hide()
+      item.textures[#item.textures + 1] = texture
+    end
   end
 
   return list
@@ -200,10 +287,13 @@ local function rest()
 
   for _, leaf in ipairs(sheet.leaves) do
     leaf.start = nil
-    leaf.texture:Hide()
+
+    for _, texture in ipairs(leaf.textures) do texture:Hide() end
   end
 
-  for _, flake in ipairs(sheet.ash) do flake.texture:Hide() end
+  for _, flake in ipairs(sheet.ash) do
+    for _, texture in ipairs(flake.textures) do texture:Hide() end
+  end
 end
 
 local function still()
@@ -211,6 +301,87 @@ local function still()
   flow(sheet.bead, spec.tail, 0)
   glow(sheet.ember, spec.tones.ember, emberForce)
   glow(sheet.smoke, spec.tones.smoke, smokeForce)
+end
+
+local function stretch(holder, name, from, to, first, last, upper, lower)
+  local list = holder.strips
+  local width, height = sheet.frame:GetWidth(), max(1, sheet.frame:GetHeight())
+  local origin, span, tall = shift, spec.width, height
+  local bottom = (lower or spec.height) / spec.height * height
+  local top = min(bottom, max(holder == sheet.veil and cut or 0, (upper or 0) / spec.height * height))
+
+  if name == GROUND then
+    origin, span = 0, spec.ground
+  elseif name == TRUNK then
+    origin, span = spec.trunk.left, spec.width - spec.trunk.left
+  elseif name == BOUGH then
+    span, tall = spec.bough.width, spec.bough.height / spec.height * height
+  end
+
+  list.used = list.used + 1
+
+  local texture = list[list.used] or holder:CreateTexture()
+  local scale = width / spec.width
+
+  list[list.used] = texture
+  texture:SetTexture(name == TREE and EbonAPI.DressTree.artPath(TREE) or kit.media(name))
+  texture:SetDrawLayer(name == GROUND and "BORDER" or "ARTWORK")
+  texture:SetTexCoord((from - origin) / span, (to - origin) / span, top / tall, bottom / tall)
+  texture:SetGradientAlpha("HORIZONTAL", 1, 1, 1, first, 1, 1, 1, last)
+  texture:ClearAllPoints()
+  texture:SetPoint("TOPLEFT", sheet.frame, "TOPLEFT", (from - shift) * scale, -top)
+  texture:SetPoint("BOTTOMRIGHT", sheet.frame, "TOPLEFT", (to - shift) * scale, -bottom)
+  texture:Show()
+end
+
+local function behind()
+  local back, bough = sheet.back, spec.bough
+  local start, low = shift + bough.width, bough.height
+  local from, full = shift + bough.from, shift + bough.to
+
+  stretch(back, GROUND, 0, spec.ground, 1, 1)
+  stretch(back, BOUGH, shift, start, 1, 1, 0, low)
+  stretch(back, TREE, start, full, 1, 1, 0, low)
+  stretch(back, TREE, from, full, 0, 1, low)
+  stretch(back, TREE, full, shift + spec.width, 1, 1)
+end
+
+local function before()
+  local edge, veil, rim = spec.edge, spec.veil, spec.width
+
+  for index = 2, #edge do
+    stretch(sheet.veil, shift > 0 and GROUND or TREE, edge[index - 1][1], edge[index][1], edge[index - 1][2], edge[index][2])
+  end
+
+  if solid then stretch(sheet.veil, TRUNK, spec.trunk.left, rim, 1, 1) end
+  if shift == 0 then return end
+
+  for index = 2, #veil do
+    stretch(sheet.veil, TREE, rim + veil[index - 1][1], rim + veil[index][1], veil[index - 1][2], veil[index][2])
+  end
+
+  stretch(sheet.veil, TREE, rim, rim + shift, 1, 1)
+end
+
+local function place()
+  local width = sheet.frame:GetWidth() or 0
+
+  if width < 1 then return end
+
+  shift = lead * spec.width / width
+  solid = raised and trunked and shift == 0 or false
+
+  for _, holder in ipairs({ sheet.back, sheet.veil }) do holder.strips.used = 0 end
+
+  if shift > 0 then behind() end
+  if raised then before() end
+
+  for _, holder in ipairs({ sheet.back, sheet.veil }) do
+    for index = holder.strips.used + 1, #holder.strips do holder.strips[index]:Hide() end
+  end
+
+  settle()
+  weigh()
 end
 
 local function level()
@@ -223,23 +394,23 @@ local function level()
     if frame:GetFrameStrata() ~= layer then frame:SetFrameStrata(layer) end
   end
 
-  local height = max(1, sheet.frame:GetHeight() or 1)
-
-  sheet.paint:ClearAllPoints()
-  sheet.paint:SetPoint("TOPLEFT", sheet.veil, "TOPLEFT", 0, -cut)
-  sheet.paint:SetPoint("BOTTOMRIGHT", sheet.veil, "BOTTOMRIGHT", 0, 0)
-  sheet.paint:SetTexCoord(0, 1, min(1, cut / height), 1)
-
+  sheet.back:SetFrameStrata(sheet.fond:GetFrameStrata())
+  sheet.back:SetFrameLevel(base)
   sheet.veil:SetFrameLevel(raised or base)
   sheet.front:SetFrameLevel(raised and raised + 1 or base)
   kit.level()
-
-  if raised then sheet.veil:Show() else sheet.veil:Hide() end
+  place()
 end
 
-function LivingTree.raise(value, layer, trim)
-  raised, strata, cut = value, layer, trim or 0
+function LivingTree.raise(value, layer, trim, bearing)
+  raised, strata, cut, trunked = value, layer, trim or 0, bearing
   level()
+end
+
+function LivingTree.shift(value)
+  lead = value
+
+  if sheet then place() end
 end
 
 function LivingTree.layer()
@@ -263,10 +434,16 @@ function LivingTree.covers(x, y)
 
   local column = floor((x / scale - left) / width * data.columns)
   local row = floor((top - y / scale) / height * data.rows)
+  local page = floor((x / scale - left + lead) / width * data.columns)
 
-  if column < 0 or row < 0 or column >= data.columns or row >= data.rows then return false end
+  if page < 0 or row < 0 or row >= data.rows then return false end
+  if page < data.edge then return true end
 
-  local at = row * data.columns / 4 + floor(column / 4) + 1
+  column = column - data.trunk
+
+  if not solid or column < 0 or column >= data.columns - data.trunk then return false end
+
+  local at = row * (data.columns - data.trunk) / 4 + floor(column / 4) + 1
   local cell = tonumber(data.mask:sub(at, at), 16)
 
   return floor(cell / 2 ^ (3 - column % 4)) % 2 == 1
@@ -274,22 +451,26 @@ end
 
 local function build(made)
   sheet, spec = made, EbonAPI.Common.get("living.tree")
+  sheet.back = CreateFrame("Frame", "EbonAPILivingTreeBack", sheet.frame)
   sheet.veil = CreateFrame("Frame", "EbonAPILivingTreeVeil", sheet.frame)
   sheet.front = CreateFrame("Frame", "EbonAPILivingTreeFront", sheet.frame)
+  sheet.back.strips, sheet.veil.strips = {}, {}
 
-  for _, name in ipairs({ "veil", "front" }) do
+  for _, name in ipairs({ "back", "veil", "front" }) do
     sheet[name]:SetAllPoints(sheet.frame)
     sheet[name]:EnableMouse(false)
   end
 
-  sheet.paint = kit.draw(sheet.veil, "TreeFront", "ARTWORK")
+  for _, front in ipairs({ false, true }) do
+    for _, name in ipairs(KINDS) do pieces(name, front) end
+  end
 
-  for _, name in ipairs({ "sap", "bead", "ember", "smoke" }) do sheet[name] = pieces(name) end
+  sheet.frame:HookScript("OnSizeChanged", place)
 
   if LivingTree.ready then LivingTree.ready() end
 
-  sheet.leaves = pool(spec.leaf.count, kit.media("TreeLeaf"), "OVERLAY")
-  sheet.ash = pool(spec.ash.count, EbonAPI.Bricks.media("solid"), "OVERLAY")
+  sheet.leaves = pool(spec.leaf.count, kit.media("TreeLeaf"))
+  sheet.ash = pool(spec.ash.count, EbonAPI.Bricks.media("solid"))
 
   for _, flake in ipairs(sheet.ash) do
     local size = spec.ash.size * (0.7 + random() * 0.9)
@@ -297,8 +478,11 @@ local function build(made)
     flake.x = spec.ash.x + random() * spec.ash.width
     flake.part, flake.phase = random(), random() * 6
     flake.speed = spec.ash.speed + random() * spec.ash.gust
-    flake.texture:SetWidth(size)
-    flake.texture:SetHeight(size)
+
+    for _, texture in ipairs(flake.textures) do
+      texture:SetWidth(size)
+      texture:SetHeight(size)
+    end
   end
 end
 
@@ -331,7 +515,9 @@ local function update(_, elapsed)
   if sheet.resting ~= false then
     sheet.resting = false
 
-    for _, flake in ipairs(sheet.ash) do flake.texture:Show() end
+    for _, flake in ipairs(sheet.ash) do
+      for _, texture in ipairs(flake.textures) do texture:Show() end
+    end
   end
 
   clock = clock + step
@@ -373,7 +559,7 @@ local function close()
   rest()
   sheet.flowing = nil
 
-  for _, name in ipairs({ "sap", "bead", "ember", "smoke" }) do
+  for _, name in ipairs(KINDS) do
     for _, piece in ipairs(sheet[name]) do paint(piece, 0, 0, 0) end
   end
 end

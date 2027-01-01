@@ -97,6 +97,8 @@ local function apply(node, ...)
   Window.refresh()
 end
 
+Window.apply = apply
+
 local function widthOf(option, available)
   local width = option.width
   local unit = S("page.unit")
@@ -230,6 +232,24 @@ end
 
 local viewOfPools = setmetatable({}, { __mode = "k" })
 
+function Window.pools(view)
+  local pools = {}
+
+  for kind, slot in pairs(POOLS) do
+    pools[kind] = Bricks.slotPool(slot)
+  end
+
+  viewOfPools[pools] = view
+
+  return pools
+end
+
+function Window.release(pools)
+  for _, pool in pairs(pools) do
+    pool:releaseAll()
+  end
+end
+
 local function dropFrame(frames, path)
   local old = frames and frames[path]
 
@@ -359,12 +379,11 @@ function builders.description(node, parent, available, pools)
       view.hostsUsed[path] = true
 
       if not host then
-        host = node.option.build(parent, available, view.visibleHeight)
+        host = node.option.build(parent, available)
         view.hosts[path] = host
       end
 
       if host then
-        host:ClearAllPoints()
         host:SetParent(parent)
         host:SetWidth(available)
         host:Show()
@@ -407,6 +426,17 @@ function builders.frame(node, parent, available, pools)
   return frame, available, height, true
 end
 
+function Window.build(child, parent, width, pools)
+  local ok, widget, used, height, full = pcall(builders[child.option.type], child, parent, width, pools)
+
+  if not ok then
+    report(widget, child, "build")
+    return nil
+  end
+
+  return widget, used, height, full
+end
+
 local layoutList
 
 local function placeGroup(title, list, parent, left, top, width, pools, columns)
@@ -423,6 +453,8 @@ local function placeGroup(title, list, parent, left, top, width, pools, columns)
 
   return group:GetHeight()
 end
+
+Window.placeGroup = placeGroup
 
 local function inlineDesc(child)
   local ok, desc = pcall(Options.desc, child)
@@ -537,14 +569,7 @@ layoutList = function(list, parent, left, top, width, skipNavGroups, pools, colu
   end
 
   local function buildChild(child)
-    local ok, widget, used, height, full = pcall(builders[child.option.type], child, parent, width - indentOf(child), pools)
-
-    if not ok then
-      report(widget, child, "build")
-      return nil
-    end
-
-    return widget, used, height, full
+    return Window.build(child, parent, width - indentOf(child), pools)
   end
 
   local function placeRow(members)
@@ -564,22 +589,22 @@ layoutList = function(list, parent, left, top, width, skipNavGroups, pools, colu
     local index = 1
 
     while index <= #built do
-      local line, total = {}, 0
+      local line, total, sliders = {}, 0, 0
 
       while built[index] and (#line == 0 or total + gapX + built[index].used <= width) do
         total = total + (#line > 0 and gapX or 0) + built[index].used
         line[#line + 1] = built[index]
+        sliders = sliders + (built[index].kind == "range" and 1 or 0)
         index = index + 1
       end
 
-      local spare = width - total
+      local spare = floor((width - total) / max(sliders, 1))
 
       if spare > 0 then
         for _, entry in ipairs(line) do
           if entry.kind == "range" then
             entry.used = entry.used + spare
             entry.widget:SetWidth(entry.used - entry.indent)
-            break
           end
         end
       end
@@ -798,6 +823,12 @@ local function currentNode()
   return nodeOf(owner, key)
 end
 
+function Window.shown()
+  currentNode()
+
+  return shown.owner, shown.key
+end
+
 local function resultTitle(node)
   local parts = { Options.name(Options.root(node.owner)) }
   local chain = {}
@@ -1002,9 +1033,9 @@ local function drawStrip(strip, entries)
 end
 
 local function newView(id, parent, closable, card)
-  local view = { id = id, pools = {}, hosts = {}, frames = {} }
+  local view = { id = id, hosts = {}, frames = {}, around = {} }
 
-  viewOfPools[view.pools] = view
+  view.pools = Window.pools(view)
   local width, height = S("page.width"), S("page.height")
   local insetX, insetY = S("page.inset.x"), S("page.inset.y")
   local stripHeight = S("page.strip.show") and S("page.strip.height") or 0
@@ -1080,12 +1111,8 @@ local function newView(id, parent, closable, card)
   local visibleHeight = height - pageTop - insetY - edge
 
   view.visibleHeight = visibleHeight
-  view.scrollLeft, view.pageTop, view.pageEdge, view.baseHeight = left, pageTop, edge, visibleHeight
+  view.scrollLeft, view.pageTop = left, pageTop
   scroll:SetView(view.childWidth, visibleHeight)
-
-  for kind, slot in pairs(POOLS) do
-    view.pools[kind] = Bricks.slotPool(slot)
-  end
 
   view.frame, view.title, view.desc, view.scroll = frame, title, desc, scroll
   views[id] = view
@@ -1094,9 +1121,9 @@ local function newView(id, parent, closable, card)
 end
 
 local function releaseView(view)
-  for _, pool in pairs(view.pools) do
-    pool:releaseAll()
-  end
+  Window.release(view.pools)
+
+  if view.lined then Window.release(view.lined) end
 
   for path, frame in pairs(view.frames) do
     frame:Hide()
@@ -1107,22 +1134,23 @@ local function releaseView(view)
   view.hostsUsed = {}
 end
 
-local function bleedsTop(list)
-  for _, child in ipairs(list) do
-    if child.option.bleedTop then return true end
+function Window.surround(view, node)
+  local build = node and Options.root(node.owner).option.around
+  local side = build and view.around[node.owner]
+
+  if build and not side then
+    side = {}
+    side.frame, side.left, side.top = build(view.frame, view.childWidth, view.visibleHeight)
+    side.frame:SetPoint("TOPLEFT", view.frame, "TOPLEFT", view.scrollLeft, -view.pageTop)
+    view.around[node.owner] = side
   end
 
-  return false
-end
+  for _, other in pairs(view.around) do Lib.setShown(other.frame, other == side) end
 
-local function applyBleed(view, bleed)
-  local shift = bleed and view.pageTop - view.pageEdge or 0
+  local left, top = side and side.left or 0, side and side.top or 0
 
-  view.scroll:SetPoint("TOPLEFT", view.frame, "TOPLEFT", view.scrollLeft, -(view.pageTop - shift))
-  view.visibleHeight = view.baseHeight + shift
-  view.scroll:SetView(view.childWidth, view.visibleHeight)
-
-  return shift
+  view.scroll:SetPoint("TOPLEFT", view.frame, "TOPLEFT", view.scrollLeft + left, -view.pageTop - top)
+  view.scroll:SetView(view.childWidth - left, view.visibleHeight - top)
 end
 
 local function finishView(view)
@@ -1217,12 +1245,13 @@ local function renderView(view)
   local offset = view.scroll:Offset()
   local height = 0
   local crumbs = ""
-  local shift = 0
 
   releaseView(view)
 
-  if view.search or (view == mainView and query ~= "") then
-    applyBleed(view, false)
+  if view == mainView and not nav then
+    height = EbonAPI.Pages.paint(query)
+  elseif view.search or (view == mainView and query ~= "") then
+    Window.surround(view)
     height = renderSearch(view)
     crumbs = view.title:GetText()
   else
@@ -1242,12 +1271,10 @@ local function renderView(view)
       view.title:SetText(Options.name(node))
       view.desc:SetText(okDesc and desc or "")
       crumbs = crumbsOf(node)
-      local children = Options.children(node)
-
-      shift = applyBleed(view, bleedsTop(children))
-      height = shift + layoutList(children, view.scroll.child, 0, shift, view.childWidth, node.parent == nil, view.pools, node.option.columns, view.visibleHeight)
+      Window.surround(view, node)
+      height = layoutList(Options.children(node), view.scroll.child, 0, 0, view.scroll.viewWidth, node.parent == nil, view.pools, node.option.columns, view.scroll.viewHeight)
     else
-      applyBleed(view, false)
+      Window.surround(view)
       view.title:SetText("")
       view.desc:SetText("")
     end
@@ -1314,7 +1341,7 @@ local function navEntries()
 
           for _, child in ipairs(groups) do
             entries[#entries + 1] = {
-              owner = owner, key = child.key, text = Options.name(child), indent = 0, action = child.option.opens,
+              owner = owner, key = child.key, text = Options.name(child), indent = 0,
             }
           end
 
@@ -1334,7 +1361,6 @@ local function navEntries()
           for _, child in ipairs(groups) do
             entries[#entries + 1] = {
               owner = owner, key = child.key, text = Options.name(child), indent = indent, leaf = true,
-              action = child.option.opens,
             }
           end
         end
@@ -1348,8 +1374,6 @@ local function navEntries()
 end
 
 local function isSelected(entry)
-  if entry.action then return false end
-
   if pageDetached(entry.owner, entry.key) then
     local host = pageWindows[pageId(entry.owner, entry.key)]
 
@@ -1419,8 +1443,10 @@ local function railIcon(owner)
   return owner == "EbonAPI" and Bricks.media("icon") or Bricks.media("addonIcon")
 end
 
+Window.icon = railIcon
+
 local function isNavHere()
-  return not Window.detached("nav")
+  return nav ~= nil and not Window.detached("nav")
 end
 
 local function isPageHere()
@@ -1549,12 +1575,6 @@ function Window.buildNav()
       decorateTab(button, entry)
       button.entry = entry
       button.onClick = function()
-        if entry.action then
-          entry.action()
-
-          return
-        end
-
         if entry.branch and S("nav.tree.collapsible") then
           if shown.owner == entry.owner or isCollapsed(entry.owner) then
             collapsed[entry.owner] = not isCollapsed(entry.owner)
@@ -1654,8 +1674,8 @@ local function layoutNav(right)
 end
 
 local function rollUp()
-  for _, block in ipairs({ nav, page, footer }) do
-    if block and block:GetParent() == main then block:Hide() end
+  for _, block in pairs({ nav = nav, page = page, footer = footer }) do
+    if block:GetParent() == main then block:Hide() end
   end
 
   main:Resize(main:GetWidth(), S("header.height"))
@@ -1663,7 +1683,7 @@ end
 
 local groundParts = nil
 
-local function arrangeGround(width, wanted)
+local function arrangeGround(width, wanted, high)
   local base = wanted and EbonAPI.DressTree.artPath("settings")
 
   if not base then
@@ -1689,9 +1709,24 @@ local function arrangeGround(width, wanted)
   local insets = backdrop and backdrop.insets or {}
   local left, right, top = insets.left or 0, insets.right or 0, insets.top or 0
   local inner = width - left - right
+  local tall, natural = high and high - top - (insets.bottom or 0), inner * 576 / 1024
+  local crop = nil
 
-  EbonAPI.LivingPage.kit.groundPair(main, groundParts, base .. "1", base .. "2", left, top, inner)
-  EbonAPI.SettingsAmbience.show(main, base, left, top, inner)
+  if tall and tall > natural then
+    local share = natural / tall / 2
+
+    crop = { 0.5 - share, 0.5 + share, 0, 1 }
+  elseif tall then
+    crop = { 0, 1, 0, tall / natural }
+  end
+
+  EbonAPI.LivingPage.kit.groundPair(main, groundParts, base .. "1", base .. "2", left, top, inner, tall, crop)
+
+  if tall and tall > natural then
+    EbonAPI.SettingsAmbience.hide()
+  else
+    EbonAPI.SettingsAmbience.show(main, base, left, top, inner, tall, crop)
+  end
 end
 
 local function arrange()
@@ -1704,7 +1739,7 @@ local function arrange()
   local columns = navShown or pageHere
   local top = headerHere and (headerHeight + spacing) or pad
   local right = navOnRight()
-  local width, height = pad * 2 + spacing + S("nav.width") + pageWidth, 0
+  local width, height, bare = pad * 2 + spacing + S("nav.width") + pageWidth, 0, false
 
   if navShown and pageHere then
     width = pad * 2 + spacing + navWidth + pageWidth
@@ -1721,6 +1756,8 @@ local function arrange()
   end
 
   if footer and (columns or headerHere) then height = height + S("footer.height") end
+
+  if not nav then width, height, bare = EbonAPI.Pages.size() end
 
   main:Resize(width, height)
   main.used = headerHere or columns
@@ -1745,20 +1782,23 @@ local function arrange()
     footer:Show()
   end
 
-  layoutNav(right)
-  hold(nav, "nav", navHere, right and "TOPRIGHT" or "TOPLEFT", right and -pad or pad, -top, navWidth, pageHeight)
-  nav:Show()
+  if nav then
+    layoutNav(right)
+    hold(nav, "nav", navHere, right and "TOPRIGHT" or "TOPLEFT", right and -pad or pad, -top, navWidth, pageHeight)
+    nav:Show()
 
-  if page then
-    local left = right or not navShown
+    if nav.panel.divider then Lib.setShown(nav.panel.divider, navHere and pageHere and not navHidden) end
 
-    hold(page, "page", pageHere, left and "TOPLEFT" or "TOPRIGHT", left and pad or -pad, -top, pageWidth, pageHeight)
-    page:Show()
+    if page then
+      local left = right or not navShown
+
+      hold(page, "page", pageHere, left and "TOPLEFT" or "TOPRIGHT", left and pad or -pad, -top, pageWidth, pageHeight)
+    end
   end
 
-  if nav.panel.divider then Lib.setShown(nav.panel.divider, navHere and pageHere and not navHidden) end
+  if page then page:Show() end
 
-  arrangeGround(width, columns and not shaded)
+  arrangeGround(width, columns and not shaded and not bare, not nav and height)
 
   if shaded then rollUp() end
 end
@@ -1902,22 +1942,7 @@ local function openSearchWindow()
   return searchWindow
 end
 
-local function runOpens(owner, key)
-  local node = key and nodeOf(owner or "EbonAPI", key)
-  local action = node and node.option.opens
-
-  if type(action) == "function" then
-    action()
-
-    return true
-  end
-
-  return false
-end
-
 local function showPage(owner, key)
-  if runOpens(owner, key) then return end
-
   owner, key = normalized(owner or "EbonAPI", key)
   selected.owner, selected.key = owner, key
   railOwner = owner
@@ -2399,12 +2424,14 @@ local function create()
 
   if S("footer.show") then footer = buildFooter() end
 
-  nav = buildNav()
+  if not EbonAPI.Pages.on() then nav = buildNav() end
 
   if not Window.detached("pages") then
     mainView = newView("main", UIParent, false, true)
     page = mainView.frame
   end
+
+  if not nav then EbonAPI.Pages.attach(main, mainView, searchBox) end
 
   main.closeButton = closeButton
   main.header, main.nav, main.page, main.footer = header, nav, page, footer
@@ -2459,8 +2486,6 @@ local function clearQuery()
 end
 
 function Window.select(owner, key)
-  if runOpens(owner, key) then return end
-
   clearQuery()
   showPage(owner, key)
   Window.buildNav()
@@ -2612,10 +2637,6 @@ function Window.toggle()
   Window.open()
 
   return true
-end
-
-function Window.isShown()
-  return main ~= nil and Windows.anyShown()
 end
 
 function Window.frame()

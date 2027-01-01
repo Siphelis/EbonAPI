@@ -5,32 +5,19 @@ ns.PrioritiesState = State
 
 ns.Domain("prio")
 
-local Changed = ns.Changed
-local tostring, upper, gsub = tostring, string.upper, string.gsub
+local Changed, L = ns.Changed, ns.L
+local pairs, tostring = pairs, tostring
 
-local TABS = { weights = true, automation = true, wishes = true, delays = true }
 local FILTERS = { all = true, modified = true, wanted = true, banned = true }
 local SORTS = { name = true, weight = true }
 
 local data = {
     buildId = nil,
     echoId = nil,
-    tab = "weights",
     filter = "all",
     sort = "name",
     search = "",
 }
-
-local keys = {}
-
-function State.Text(key)
-    local converted = keys[key]
-    if not converted then
-        converted = upper((gsub(key, "[^%w]", "_")))
-        keys[key] = converted
-    end
-    return ns.Text(converted)
-end
 
 function State.State()
     return data
@@ -57,12 +44,6 @@ function State.SelectEcho(spellId)
     Changed("prio", "echo")
 end
 
-function State.SetTab(name)
-    if not TABS[name] or data.tab == name then return end
-    data.tab = name
-    Changed("prio", "tab")
-end
-
 function State.SetFilter(name)
     if not FILTERS[name] or data.filter == name then return end
     data.filter = name
@@ -84,4 +65,47 @@ end
 
 function State.Changed()
     Changed("prio", "data")
+end
+
+function State.Name(key)
+    return function() return L[key] end
+end
+
+function State.Section(order, key, args, icon, sum)
+    return { type = "group", place = "section", order = order, name = State.Name(key), args = args, icon = icon, sum = sum }
+end
+
+function State.Box(...)
+    local box = State.Section(...)
+    box.place, box.inline = nil, true
+    return box
+end
+
+function State.Scored(args)
+    for _, box in pairs(args) do
+        box.hidden = function() return State.Build() == nil end
+    end
+    args.unscored = {
+        type = "description", order = 0,
+        name = function() return L.PRIO_PANEL_NOBUILD .. "\n" .. L.PRIO_PANEL_NOBUILD_GRID end,
+        hidden = function() return State.Build() ~= nil end,
+    }
+    return args
+end
+
+function State.List(order, items)
+    local most, list = 6, nil
+
+    return {
+        type = "frame", order = order,
+        height = function()
+            local value = EbonAPI.Skins.value
+            return math.min(most, math.max(1, #items())) * value("kit.row") + 2 * value("kit.collection.padding")
+        end,
+        build = function(parent, width)
+            list = list or ns.api:Create("list", parent, { frame = "FLAT", width = width, items = items })
+            list:Refresh()
+            return list
+        end,
+    }
 end

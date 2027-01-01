@@ -190,8 +190,6 @@ local function newItemCell(owner, parent, spec)
 
   cell.countText = Bricks.text(cell.well, "small", "text")
   cell.stockText = Bricks.text(cell.well, "small", "text")
-  cell.countText:SetDrawLayer("OVERLAY", 2)
-  cell.stockText:SetDrawLayer("OVERLAY", 2)
   cell.countText:Hide()
   cell.stockText:Hide()
 

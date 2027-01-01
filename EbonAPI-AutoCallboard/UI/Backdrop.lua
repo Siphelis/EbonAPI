@@ -52,11 +52,11 @@ local function build(frame, kit)
     return texture
   end
 
-  local function slice(name, sublevel, x0, y0, x1, y1, vertical, count, twin)
+  local function slice(name, x0, y0, x1, y1, vertical, count, twin)
     local group = {}
 
     for index = 1, count do
-      local texture = kit.draw(holder, name, "OVERLAY", sublevel, "ADD")
+      local texture = kit.draw(holder, name, "OVERLAY", "ADD")
       local a, b, c, d
 
       if vertical then
@@ -70,7 +70,7 @@ local function build(frame, kit)
       local second
 
       if twin then
-        second = kit.draw(holder, name, "OVERLAY", sublevel, "ADD")
+        second = kit.draw(holder, name, "OVERLAY", "ADD")
         rect(second, a, b, c, d)
         second:SetGradientAlpha(vertical and "VERTICAL" or "HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0)
       end
@@ -81,7 +81,7 @@ local function build(frame, kit)
     return group
   end
 
-  local wall = kit.draw(holder, "AcbWall", "BACKGROUND", nil, "BLEND")
+  local wall = kit.draw(holder, "AcbWall", "BACKGROUND", "BLEND")
   wall:SetAllPoints(holder)
 
   local veil = holder:CreateTexture(nil, "BORDER")
@@ -91,12 +91,12 @@ local function build(frame, kit)
   veil:SetGradientAlpha("VERTICAL", 0, 0, 0, 0.35, 0, 0, 0, 0.10)
 
   for _, x in ipairs({ 0, 432 }) do
-    rect(kit.draw(holder, "AcbOrnaments", "ARTWORK", nil, "BLEND"), x, 34, x + 80, 122)
+    rect(kit.draw(holder, "AcbOrnaments", "ARTWORK", "BLEND"), x, 34, x + 80, 122)
   end
 
   local parch = {}
   for index, x in ipairs({ 0, 432 }) do
-    local texture = kit.draw(holder, "AcbParch", "OVERLAY", 0, "ADD")
+    local texture = kit.draw(holder, "AcbParch", "OVERLAY", "ADD")
     parch[index] = rect(texture, x, 34, x + 80, 122)
     texture:SetAlpha(0)
   end
@@ -121,7 +121,7 @@ local function build(frame, kit)
         x0, x1 = p[1] - 4, p[1] + 4
       end
 
-      local group = slice("AcbIron", 1, x0, y0, x1, y1, vertical, SLICES, true)
+      local group = slice("AcbIron", x0, y0, x1, y1, vertical, SLICES, true)
 
       path.segments[step] = { group = group, start = path.length, length = len, reverse = vertical and dy < 0 or (not vertical and dx < 0) }
       path.length = path.length + len
@@ -132,8 +132,8 @@ local function build(frame, kit)
 
   local nails = {}
   for index, point in ipairs(NAILS) do
-    local texture = kit.draw(holder, "AcbIron", "OVERLAY", 1, "ADD")
-    local second = kit.draw(holder, "AcbIron", "OVERLAY", 1, "ADD")
+    local texture = kit.draw(holder, "AcbIron", "OVERLAY", "ADD")
+    local second = kit.draw(holder, "AcbIron", "OVERLAY", "ADD")
     nails[index] = { texture = texture, second = second, alpha = -1 }
     rect(texture, point[1] - 5, point[2] - 5, point[1] + 5, point[2] + 5)
     rect(second, point[1] - 5, point[2] - 5, point[1] + 5, point[2] + 5)
@@ -143,7 +143,7 @@ local function build(frame, kit)
 
   local runes = {}
   for index, box in ipairs(RUNE_BOXES) do
-    runes[index] = slice("AcbRunes", 2, box[1], box[2], box[3], box[4], true, RUNE_SLICES)
+    runes[index] = slice("AcbRunes", box[1], box[2], box[3], box[4], true, RUNE_SLICES)
   end
 
   local function layout(width, height)

@@ -10,18 +10,18 @@ local WIDE, NARROW, HEIGHT = 460, 384, 400
 local BAR_W, BODY_X, BODY_Y = 94, 12, -44
 local BODY = {
     width = 72, height = 356, right = 72, bottom = 356,
-    { -8, "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 4, 56, 346, true },
-    { -5, "UI-Frame", 128, 128, 1, 81, 14, 14, 2, 343, 14, 14 },
-    { -5, "UI-Frame", 128, 128, 17, 115, 11, 11, 57, 346, 11, 11 },
-    { -5, "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 348, 41, 9, true },
-    { -5, "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 13, 16, 330, true },
-    { -5, "!UI-Frame", 64, 256, 11, 0, 10, 256, 58, 10, 10, 336, true },
-    { -2, "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 8, 50, 340, true },
-    { -1, "UI-Frame", 128, 128, 89, 70, 6, 6, 12, 343, 6, 6 },
-    { -1, "UI-Frame", 128, 128, 97, 70, 6, 6, 56, 343, 6, 6 },
-    { -1, "_UI-Frame", 256, 128, 0, 1, 256, 3, 18, 346, 38, 3, true },
-    { -1, "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 14, 3, 329, true },
-    { -1, "!UI-Frame", 64, 256, 1, 0, 3, 256, 59, 14, 3, 329, true },
+    { "BACKGROUND", "UI-Background-Rock", 256, 256, 0, 0, 256, 256, 10, 4, 56, 346, true },
+    { "ARTWORK", "UI-Frame", 128, 128, 1, 81, 14, 14, 2, 343, 14, 14 },
+    { "ARTWORK", "UI-Frame", 128, 128, 17, 115, 11, 11, 57, 346, 11, 11 },
+    { "ARTWORK", "_UI-Frame", 256, 128, 0, 26, 256, 9, 16, 348, 41, 9, true },
+    { "ARTWORK", "!UI-Frame", 64, 256, 23, 0, 16, 256, 2, 13, 16, 330, true },
+    { "ARTWORK", "!UI-Frame", 64, 256, 11, 0, 10, 256, 58, 10, 10, 336, true },
+    { "BORDER", "UI-Background-Marble", 256, 256, 0, 0, 256, 256, 12, 8, 50, 340, true },
+    { "OVERLAY", "UI-Frame", 128, 128, 89, 70, 6, 6, 12, 343, 6, 6 },
+    { "OVERLAY", "UI-Frame", 128, 128, 97, 70, 6, 6, 56, 343, 6, 6 },
+    { "OVERLAY", "_UI-Frame", 256, 128, 0, 1, 256, 3, 18, 346, 38, 3, true },
+    { "OVERLAY", "!UI-Frame", 64, 256, 6, 0, 3, 256, 12, 14, 3, 329, true },
+    { "OVERLAY", "!UI-Frame", 64, 256, 1, 0, 3, 256, 59, 14, 3, 329, true },
 }
 local shells = {}
 
@@ -48,7 +48,7 @@ local function Column(self, parent, y)
 end
 
 local function Portrait(self, frame, size, x, y)
-    local portrait = frame:CreateTexture(nil, "BORDER")
+    local portrait = frame:CreateTexture(nil, "ARTWORK")
     portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
     portrait:SetSize(size, size)
     SetPortraitToTexture(portrait, self.icon)
@@ -84,7 +84,7 @@ local function Window(self)
         tip:SetPoint("TOPLEFT", f, "TOPLEFT", 60, -44)
     end)
 
-    local cross = f:CreateTexture(nil, "BACKGROUND", nil, 0)
+    local cross = f:CreateTexture(nil, "OVERLAY")
     cross:SetTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
     cross:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -3)
     cross:SetSize(32, 32)
@@ -136,7 +136,7 @@ local function Bar(self)
         return bar:GetCenter() > UIParent:GetWidth() / 2 and "ANCHOR_LEFT" or "ANCHOR_RIGHT"
     end, nil, 5)
     Portrait(self, medal, 73.5, 8.6, -4.6)
-    local ring = medal:CreateTexture(nil, "ARTWORK")
+    local ring = medal:CreateTexture(nil, "OVERLAY")
     ring:SetTexture("Interface\\AddOns\\EbonAPI-Toolbelt\\media\\medaillon")
     ring:SetTexCoord(0, 0.609375, 0, 0.609375)
     ring:SetPoint("TOPLEFT", medal, "TOPLEFT", -1, -1)

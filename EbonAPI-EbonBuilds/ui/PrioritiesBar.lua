@@ -50,7 +50,7 @@ function Bar.Refresh()
 end
 
 local function onPrio(_, key)
-    if key ~= "echo" and key ~= "tab" then version = version + 1 end
+    if key ~= "echo" then version = version + 1 end
 end
 
 local function bump()

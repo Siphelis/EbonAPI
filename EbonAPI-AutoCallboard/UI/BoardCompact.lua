@@ -2,7 +2,7 @@ local Core = AutoCallboardCore
 local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 
-local Ebonhold, State = EbonAPI.Ebonhold, EbonAPI.State
+local Cards, Ebonhold, State = EbonAPI.Cards, EbonAPI.Ebonhold, EbonAPI.State
 local P = RT.BoardPanel
 local S = P.state
 local STATE, CADENCE, CATEGORY = Core.STATE, Core.CADENCE, Core.CATEGORY
@@ -11,20 +11,14 @@ local ipairs, next, tonumber, ceil, floor, max, min, concat, format, sort = ipai
 
 local OUT, CRAFT = P.OUT, CATEGORY.PROFESSION
 local WINDOW = "EbonholdCallboardCompactFrame"
-local ASSETS = [[Interface\AddOns\ProjectEbonhold\assets\]]
-local STOCK, RIM = ASSETS .. "cache_card_stock", ASSETS .. "cache_card_rim"
 local BAND = [[Interface\AchievementFrame\UI-Achievement-Category-Background]]
 local CHECK = [[Interface\AchievementFrame\UI-Achievement-Criteria-Check]]
 local GOSSIP = [[Interface\GossipFrame\]]
 local MAP = [[Interface\Icons\INV_Misc_Map_01]]
 local UNKNOWN = [[Interface\Icons\INV_Misc_QuestionMark]]
-local MORPHEUS = [[Fonts\MORPHEUS.ttf]]
 local GOLD, EDGE, INK = { 0.86, 0.68, 0.36 }, { 0.84, 0.67, 0.35, 0.7 }, { 0, 0, 0 }
-local TURN, DEAL, WAIT, SHINE = 0.22, 0.24, 0.045, 0.52
-local TILE, HEAD, BIG = 178, 44, 67
+local HEAD, BIG, SHUT, GAP, FOLD = 44, 67, 47, 6, 0.24
 local ORDER = { 1, 4, 6, 5, 3, 0, 2 }
-local LAYOUTS = { "list", "mosaic", "deck", "flip" }
-local LABELS = { list = "BOARD_VIEW_LIST", mosaic = "LAYOUT_MOSAIC", deck = "LAYOUT_DECK", flip = "LAYOUT_FLIP" }
 local ACTS = { [STATE.COMPLETE] = [[Interface\RaidFrame\ReadyCheck-Ready]], [STATE.ACCEPTED] = [[Interface\Buttons\UI-GroupLoot-Pass-Up]] }
 local TRADES = { "alchemy", "blacksmithing", "cooking", "enchanting", "engineering", "inscription", "jewelcrafting", "leatherworking", "tailoring" }
 local SECTIONS = { [0] = "Today", "This Week", "Once Per Account" }
@@ -39,7 +33,7 @@ local EXPLORED = {
 }
 
 local C = { folds = {}, at = {} }
-local window, page, inside
+local window, inside
 
 local function emblem(group)
   if group.lfg then return P.DoorIcon(group.lfg) end
@@ -112,12 +106,17 @@ local function isRanged(tab)
   return tab == OUT or tab == CRAFT
 end
 
-local function groupsOf(tab, cards)
+local function groupsOf(tab, cards, order, flat)
   local groups = P.Groups(cards)
 
-  for _, group in ipairs(groups) do sort(group.cards, function(a, b) return a.hay < b.hay end) end
+  for _, group in ipairs(groups) do
+    sort(group.cards, order or function(a, b) return a.hay < b.hay end)
+    group.icon, group.note = emblem(group), P.Count("BOARD_CONTRACTS", #group.cards)
+  end
 
   sort(groups, function(a, b)
+    if flat then return order(a.cards[1], b.cards[1]) end
+
     if not isRanged(tab) and a.low ~= b.low then return a.low < b.low end
 
     return a.name < b.name
@@ -163,135 +162,35 @@ local function isOpen(group)
   return open
 end
 
-local function fold(self)
-  PlaySound(self.open and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
-  C.folds[self.key] = not self.open
-  P.Refresh()
+local function clack(open)
+  PlaySound(open and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
 end
 
-local function sign(texture, open)
-  texture:SetTexture(open and [[Interface\Buttons\UI-MinusButton-Up]] or [[Interface\Buttons\UI-PlusButton-Up]])
+local function fold(self)
+  clack(self.open)
+  C.folds[self.key] = not self.open
+  P.Refresh()
 end
 
 local function mark(card)
   return GOSSIP .. (card.cadence == CADENCE.DAILY and "DailyQuestIcon" or "AvailableQuestIcon")
 end
 
-local function hue(pieces, r, g, b)
-  for _, piece in ipairs(pieces) do piece:SetVertexColor(r, g, b) end
-end
+local function crown(card, right, top, room)
+  local frame = CreateFrame("Frame", nil, card)
 
-local function nine(parent, layer, file, wide, high, left, top, right, bottom, cut, size)
-  local xs, ys, pieces = { left, left + cut, right - cut, right }, { top, top + cut, bottom - cut, bottom }, {}
+  card.crown, frame.head, frame.tick = frame, CreateFrame("Button", nil, frame), P.TickAll(frame)
+  frame:SetAllPoints(card)
+  frame.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  frame.head:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -room, -HEAD)
+  frame.head:SetScript("OnClick", function() P.Guarded(P.Visit, card.group) end)
+  frame.tick:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -right, -top)
+  Cards.warm(frame.head, card.name)
 
-  for line = 0, 2 do
-    for column = 0, 2 do
-      local piece = parent:CreateTexture(nil, layer)
-
-      piece:SetTexture(file)
-      piece:SetTexCoord(xs[column + 1] / wide, xs[column + 2] / wide, ys[line + 1] / high, ys[line + 2] / high)
-      piece:SetPoint("TOPLEFT", parent, (line < 2 and "TOP" or "BOTTOM") .. (column < 2 and "LEFT" or "RIGHT"),
-        column < 2 and column * size or -size, line < 2 and -line * size or size)
-      piece:SetPoint("BOTTOMRIGHT", parent, (line < 1 and "TOP" or "BOTTOM") .. (column < 1 and "LEFT" or "RIGHT"),
-        column < 1 and size or (column - 2) * size, line < 1 and -size or (2 - line) * size)
-      pieces[#pieces + 1] = piece
-    end
+  function frame:Fill(group)
+    self.tick:Fill(group.cards)
+    P.Shown(self.head, group.area)
   end
-
-  return pieces
-end
-
-local function write(parent, font, size)
-  local text = parent:CreateFontString(nil, "OVERLAY", font)
-
-  text:SetJustifyH("LEFT")
-
-  if size then P.Resize(text, size) end
-
-  return text
-end
-
-local function picture(parent, layer, size, file)
-  local texture = parent:CreateTexture(nil, layer)
-
-  texture:SetWidth(size)
-  texture:SetHeight(size)
-  texture:SetTexture(file)
-
-  return texture
-end
-
-local function slab(parent, lift)
-  local card = CreateFrame("Button", nil, parent)
-
-  card:SetFrameLevel(parent:GetFrameLevel() + (lift or 1))
-  card.stock = nine(card, "BACKGROUND", STOCK, 256, 512, 0, 0, 256, 512, 44, 20)
-  card.rim = nine(card, "BORDER", RIM, 256, 512, 0, 0, 256, 512, 44, 20)
-
-  function card:Tone(light, gray)
-    local r, g, b = GOLD[1] * light, GOLD[2] * light, GOLD[3] * light
-
-    if gray then r, b = g, g end
-
-    hue(self.rim, r, g, b)
-
-    if self.face then
-      self.ring:SetVertexColor(r, g, b)
-      self.face.icon:SetDesaturated(gray)
-      self.face.icon:SetVertexColor(light, light, light)
-    end
-  end
-
-  card:Tone(1)
-
-  return card
-end
-
-local function stone(parent, size, lift)
-  local card = slab(parent, lift)
-
-  card.face = P.Face(card, size)
-  card.face:SetGameRing(false)
-  card.ring = card.face:CreateTexture(nil, "OVERLAY")
-  card.ring:SetTexture(ASSETS .. "cache_card_ring")
-  card.ring:SetPoint("TOPLEFT", card.face, "TOPLEFT", -3, 3)
-  card.ring:SetPoint("BOTTOMRIGHT", card.face, "BOTTOMRIGHT", 3, -3)
-  card.name, card.note = write(card, "GameFontNormal"), write(card, "GameFontHighlightSmall")
-  card.note:SetTextColor(0.72, 0.66, 0.55)
-  card:Tone(1)
-
-  function card:Name(text, wide, large, small)
-    local name = self.name
-
-    name:SetWidth(0)
-    P.Resize(name, large, MORPHEUS)
-    name:SetText(text)
-
-    if name:GetStringWidth() > wide then
-      large = small
-      P.Resize(name, large)
-    end
-
-    local high = (name:GetStringWidth() > wide and 2 or 1) * (large + 1)
-
-    name:SetWidth(wide)
-    name:SetHeight(high)
-
-    return high
-  end
-
-  function card:Head(icon, text, note, wide, large, small)
-    self.face:SetArt(icon)
-    self.note:SetText(note)
-    self.name:SetPoint("TOPLEFT", self.face, "TOPRIGHT", 9, (self:Name(text, wide, large, small) + 11 - self.face:GetHeight()) / 2)
-    self.note:SetPoint("TOPLEFT", self.name, "BOTTOMLEFT", 0, 0)
-  end
-
-  function card:Group(group, wide, large, small)
-    self:Head(emblem(group), group.text, P.Count("BOARD_CONTRACTS", #group.cards), wide, large, small)
-  end
-
-  return card
 end
 
 local function square(parent, onClick)
@@ -300,7 +199,7 @@ local function square(parent, onClick)
   button:SetWidth(22)
   button:SetHeight(22)
   button:Paint(EDGE, INK, "title")
-  button.icon = picture(button, "ARTWORK", 18)
+  button.icon = Cards.picture(button, "ARTWORK", 18)
   button.icon:SetPoint("CENTER", button, "CENTER", 0, 0)
 
   return button
@@ -367,7 +266,7 @@ end
 local function lineOf(parent)
   local line = CreateFrame("Button", nil, parent)
 
-  line.name, line.gains = write(line, "GameFontHighlight"), write(line, "GameFontHighlightSmall")
+  line.name, line.gains = Cards.write(line, "GameFontHighlight"), Cards.write(line, "GameFontHighlightSmall")
   line.rule = P.Fill(line, "BORDER", GOLD[1], GOLD[2], GOLD[3], 0.15)
   line.rule:SetHeight(1)
   line.rule:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 0)
@@ -381,8 +280,8 @@ local function lineOf(parent)
     local room = self:Take(card, 0, item.gains and not big and -3 or nil)
 
     P.Shown(self.rule, item.rule)
-    P.Resize(self.name, big or 11)
-    P.Resize(self.gains, big and 11 or 10)
+    Cards.resize(self.name, big or 11)
+    Cards.resize(self.gains, big and 11 or 10)
     self.name:SetWidth(item.w - room)
     self.name:SetHeight(high)
     self.name:SetJustifyV(item.gains and "TOP" or "MIDDLE")
@@ -398,7 +297,7 @@ end
 
 local function titleOf(parent)
   local title = CreateFrame("Button", nil, parent)
-  local toggle, text, line = picture(title, "OVERLAY", 14), write(title, "GameFontNormal"), P.Fill(title, "ARTWORK", 1, 1, 1)
+  local toggle, text, line = Cards.picture(title, "OVERLAY", 14), Cards.write(title, "GameFontNormal"), P.Fill(title, "ARTWORK", 1, 1, 1)
 
   toggle:SetPoint("BOTTOMLEFT", title, "BOTTOMLEFT", 2, 2)
   text:SetPoint("LEFT", toggle, "RIGHT", 3, 0)
@@ -407,12 +306,11 @@ local function titleOf(parent)
   line:SetPoint("RIGHT", title, "RIGHT", -4, 0)
   line:SetGradientAlpha("HORIZONTAL", 1, 0.82, 0, 0.45, 1, 0.82, 0, 0)
   title:SetScript("OnClick", fold)
-  title:SetScript("OnEnter", function() text:SetTextColor(1, 1, 1) end)
-  title:SetScript("OnLeave", function() text:SetTextColor(1, 0.82, 0) end)
+  Cards.warm(title, text)
 
   function title:Fill(item)
     self.key, self.open = item.key, item.open
-    sign(toggle, item.open)
+    Cards.fold(toggle, item.open)
     text:SetText(item.text)
   end
 
@@ -422,7 +320,7 @@ end
 local function rowOf(parent)
   local row, cells = CreateFrame("Button", nil, parent), {}
 
-  hue(nine(row, "BACKGROUND", BAND, 256, 32, 2, 1, 165, 27, 9, 9), 0.8, 0.8, 0.8)
+  Cards.hue(Cards.nine(row, "BACKGROUND", BAND, 256, 32, 2, 1, 165, 27, 9, 9), 0.8, 0.8, 0.8)
   row:SetHighlightTexture([[Interface\QuestFrame\UI-QuestLogTitleHighlight]], "ADD")
 
   local glow = row:GetHighlightTexture()
@@ -434,13 +332,13 @@ local function rowOf(parent)
   glow:SetAlpha(0.5)
   row.face = P.Face(row, 24)
   row.face:SetPoint("LEFT", row, "LEFT", 9, 0)
-  row.name = write(row, "GameFontHighlight")
+  row.name = Cards.write(row, "GameFontHighlight")
   row.name:SetPoint("LEFT", row, "LEFT", 40, 0)
   row.name:SetWidth(150)
   row.name:SetHeight(30)
 
   for i = 1, 4 do
-    cells[i] = write(row, "GameFontHighlightSmall")
+    cells[i] = Cards.write(row, "GameFontHighlightSmall")
     cells[i]:SetPoint("LEFT", row, "TOPLEFT", i % 2 == 1 and 194 or 246, i < 3 and -12.5 or -28.5)
   end
 
@@ -462,49 +360,58 @@ local function rowOf(parent)
   return row
 end
 
-local function tileOf(parent)
-  local tile = stone(parent, 32)
-  local toggle, lines = picture(tile, "OVERLAY", 14), P.Reel(lineOf, tile)
-  local each, gains, rule = write(tile, "GameFontHighlightSmall"), write(tile, "GameFontHighlightSmall"), P.Fill(tile, "ARTWORK", GOLD[1], GOLD[2], GOLD[3], 0.33)
+local function tileOf(parent, view)
+  local broad = view.broad
+  local tile = Cards.stone(view.spec.owner, parent, 32)
+  local toggle, lines, foot = Cards.picture(tile, "OVERLAY", 14), P.Reel(broad and P.BareRow or lineOf, tile), CreateFrame("Frame", nil, tile)
+  local each, gains, rule = Cards.write(foot, "GameFontHighlightSmall"), Cards.write(foot, "GameFontHighlightSmall"), P.Fill(foot, "ARTWORK", GOLD[1], GOLD[2], GOLD[3], 0.33)
 
   tile.face:SetPoint("TOPLEFT", tile, "TOPLEFT", 8, -7)
-  toggle:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -7, -8)
-  each:SetPoint("LEFT", tile, "BOTTOMLEFT", 8, 15)
+  toggle:SetPoint("TOPRIGHT", tile, "TOPRIGHT", broad and -34 or -7, broad and -16 or -8)
+  foot:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", 8, 26)
+  foot:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -8, 4)
+  each:SetPoint("LEFT", foot, "LEFT", 0, 0)
   each:SetTextColor(0.72, 0.66, 0.55)
   each:SetText(L.BOARD_EACH)
-  gains:SetPoint("RIGHT", tile, "BOTTOMRIGHT", -8, 15)
+  gains:SetPoint("RIGHT", foot, "RIGHT", 0, 0)
   rule:SetHeight(1)
-  rule:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", 8, 26)
-  rule:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -8, 26)
-  tile:SetScript("OnClick", fold)
-  tile:SetScript("OnEnter", function(self) self.name:SetTextColor(1, 1, 1) end)
-  tile:SetScript("OnLeave", function(self) self.name:SetTextColor(1, 0.82, 0) end)
+  rule:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, 0)
+  rule:SetPoint("TOPRIGHT", foot, "TOPRIGHT", 0, 0)
+  tile:SetScript("OnClick", function(self)
+    clack(self.open)
+    view.was, view.touched, view.open = view.menu or "", self.group.key, self.open and "" or self.group.key
+    P.Refresh()
+  end)
+
+  if broad then crown(tile, 5, 10, 50) else Cards.warm(tile, tile.name) end
 
   function tile:Fill(item)
-    local group, y = item.group, HEAD
-    local first = group.cards[1]
+    local first, base = item.group.cards[1], item.h - HEAD - (item.same and 26 or 4)
 
-    self.key, self.open = group.key, item.open
+    self.open = item.open
     self:EnableMouse(item.region)
-    self:Group(group, item.region and 109 or 121, 15, 13)
-    sign(toggle, item.open)
+    self:Group(item.group, item.w - (item.region and 69 or 57) - (broad and 30 or 0), 15, 13)
+    Cards.fold(toggle, item.open)
     P.Shown(toggle, item.region)
-    P.Shown(each, item.same)
-    P.Shown(gains, item.same)
-    P.Shown(rule, item.same)
+    P.Shown(foot, item.same)
+    foot:SetAlpha(item.share)
 
-    if item.same then fit(gains, first.quest, first.trade and first.icon, 12, " ", TILE - 22 - each:GetStringWidth()) end
+    if item.same then fit(gains, first.quest, first.trade and first.icon, 12, " ", item.w - 22 - each:GetStringWidth()) end
 
     lines:Start()
 
-    for i, card in ipairs(item.open and group.cards or {}) do
-      local line = lines:Take()
+    for _, own in ipairs(item.lines) do
+      local seen = item.share == 1 and 1 or min(1, (base - own.y - own.h) / 16)
 
-      line:SetPoint("TOPLEFT", self, "TOPLEFT", 8, -y)
-      line:SetWidth(TILE - 16)
-      line:SetHeight(item.each)
-      line:Fill({ card = card, w = TILE - 16, h = item.each, gains = not item.same, rule = i > 1 })
-      y = y + item.each + 1
+      if seen > 0 then
+        local line = lines:Take()
+
+        line:SetPoint("TOPLEFT", self, "TOPLEFT", 8, -HEAD - own.y)
+        line:SetWidth(own.w)
+        line:SetHeight(own.h)
+        line:SetAlpha(seen)
+        line:Fill(own)
+      end
     end
 
     lines:Finish()
@@ -513,142 +420,59 @@ local function tileOf(parent)
   return tile
 end
 
-local function miniOf(view)
-  return function(parent)
-    local mini = stone(parent, 28)
-    local gains, glow = write(mini, "GameFontHighlightSmall"), nine(mini, "HIGHLIGHT", STOCK, 256, 512, 0, 0, 256, 512, 44, 20)
+local function sum(mini, item)
+  fit(mini.sum, P.Total(item.group.cards), nil, 11, "  ", item.w - 10, 3)
 
-    for _, piece in ipairs(glow) do
-      piece:SetBlendMode("ADD")
-      piece:SetAlpha(0.8)
-    end
-
-    mini.name:SetJustifyH("CENTER")
-    mini:SetScript("OnClick", function(self)
-      local x, y = self:GetCenter()
-      local left, top = view:GetLeft(), view:GetTop()
-
-      view.open, view.from = self.key, { x - left, top - y }
-      P.Refresh()
-    end)
-
-    function mini:Fill(item)
-      local group = item.group
-      local empty, small = #group.cards == 0, item.face == 28
-      local high = self:Name(group.text, item.w - 8, small and 13 or 15, 12)
-      local under = empty and self.note or gains
-
-      self.key = group.key
-      self.face:SetSize(item.face)
-      self.face:SetArt(emblem(group))
-      self.face:SetPoint("TOP", self, "TOP", 0, (item.face + high + 20 - item.h) / 2)
-      self.name:SetPoint("TOP", self.face, "BOTTOM", 0, -3)
-      under:SetPoint("TOP", self.name, "BOTTOM", 0, -2)
-      self.note:SetText(empty and L.BOARD_NOTHING or "")
-      fit(gains, P.Total(group.cards), nil, 11, "  ", item.w - 10, 3)
-      self:Tone(empty and 0.5 or 1, empty)
-
-      if empty then
-        self.name:SetTextColor(0.49, 0.46, 0.42)
-        self:Disable()
-      else
-        self.name:SetTextColor(1, 0.82, 0)
-        self:Enable()
-      end
-    end
-
-    return mini
-  end
+  if mini.tick then mini.tick:Fill(item.group.cards) end
 end
 
-local function bigOf(view)
-  local big = stone(view, 40, 6)
+local function miniOf(parent, view)
+  local mini = Cards.mini(parent, view)
 
-  big.face:SetPoint("TOPLEFT", big, "TOPLEFT", 13, -10)
-  big.sheet = P.Sheet(big, { line = lineOf })
-  big.sheet:SetPoint("TOPLEFT", big, "TOPLEFT", 13, 10 - BIG)
-  big.sheet:SetScript("OnMouseWheel", function(self, delta)
+  if view.broad then
+    mini.tick = P.TickAll(mini)
+    mini.tick:SetPoint("TOPRIGHT", mini, "TOPRIGHT", -4, -4)
+  end
+
+  return mini
+end
+
+local function build(big, view)
+  local sheet = P.Sheet(big, { line = lineOf, card = P.BareRow })
+
+  sheet:SetPoint("TOPLEFT", big, "TOPLEFT", 13, 10 - BIG)
+  sheet:SetScript("OnMouseWheel", function(self, delta)
     if select(2, self.bar:GetMinMaxValues()) > 0 then self:Wheel(delta) else view:Step(-delta) end
   end)
-  big.close = CreateFrame("Button", nil, big, "UIPanelCloseButton")
-  big.close:SetPoint("TOPRIGHT", big, "TOPRIGHT", -5, -5)
-  big.close:SetScript("OnClick", function()
-    view.open = nil
-    P.Refresh()
-  end)
-  P.Hint(big.close, function() return L.BOARD_TURN end)
 
-  function big:Seat(x, y, scale)
-    self:SetScale(scale)
-    self:SetPoint("CENTER", view, "TOPLEFT", (192 + x) / scale, (y - self.middle) / scale)
+  if view.broad then
+    crown(big, 12, 17, 72)
+    big.close:ClearAllPoints()
+    big.close:SetPoint("RIGHT", big.crown.tick, "LEFT", 3, 0)
   end
 
-  function big:Bare(on)
-    for _, part in ipairs({ self.face, self.name, self.note, self.sheet }) do P.Shown(part, not on) end
+  return sheet
+end
 
-    P.Shown(self.close, not on and self.closes)
-  end
+local function fill(big, group, wide, high)
+  local sheet = big.sheet
 
-  function big:Fill(group, wide, high, top)
-    local rows
+  sheet:Place(wide - 18, high - BIG)
 
-    self.middle, self.high = top + high / 2, high
-    self:SetWidth(wide)
-    self:SetHeight(high)
-    self:Group(group, wide - 75 - (self.closes and 30 or 0), 20, 17)
-    self.sheet:Place(wide - 18, high - BIG)
-    rows = P.List(self.sheet.viewWidth)
+  local rows = P.List(sheet.viewWidth)
 
+  if big.crown then
+    rows:Pairs("card", 44, group.cards, nil, floor(wide / 210))
+  else
     for i, card in ipairs(group.cards) do
       rows:Add("line", max(32, min(50, floor((high - BIG) / #group.cards))), { card = card, big = wide > 310 and 12 or 11, gains = true, rule = i > 1 })
     end
-
-    if self.key ~= group.key then self.sheet:SetOffset(0) end
-
-    self.key = group.key
-    self.sheet:Fill(rows, rows.height)
-    self:Bare(false)
-    self:Seat(0, 0, 1)
   end
 
-  function big:Slide(from)
-    P.Ease("boardCard", TURN, function(ease) self:Seat(from * (1 - ease), 0, 0.88 + 0.12 * ease) end)
-  end
+  if sheet.key ~= group.key then sheet:SetOffset(0) end
 
-  function big:Turn(from)
-    local wide, high, x, y = self:GetWidth(), self.high, from[1] - 192, self.middle - from[2]
-
-    P.Ease("boardCard", TURN, function(ease, part)
-      self:SetWidth(40 + (wide - 40) * ease)
-      self:SetHeight(high * (0.35 + 0.65 * ease))
-      self:Seat(x * (1 - ease), y * (1 - ease), 1)
-      self:Bare(part < 1)
-    end)
-  end
-
-  return big
-end
-
-local function sideOf(view, side)
-  local card = stone(view, 36)
-
-  card.face:SetPoint(side, card, side, side == "LEFT" and -1 or 1, 0)
-  hue(card.stock, 0.6, 0.6, 0.6)
-  card:SetWidth(230)
-  card:SetScript("OnClick", function(self) view:Turn(self.key) end)
-  card:HookScript("OnEnter", function(self) self:Tone(1) end)
-  card:HookScript("OnLeave", function(self) self:Tone(0.6) end)
-  P.Hint(card, function(self) return self.label, self.count end)
-
-  function card:Fill(group, high, top)
-    self.key, self.label, self.count = group.key, group.text, P.Count("BOARD_CONTRACTS", #group.cards)
-    self.face:SetArt(emblem(group))
-    self:Tone(0.6)
-    self:SetHeight(high - 26)
-    self:SetPoint("TOP" .. side, view, "TOPLEFT", side == "LEFT" and 3 or 381, -top - 13)
-  end
-
-  return card
+  sheet.key = group.key
+  sheet:Fill(rows, rows.height)
 end
 
 local LAY = {}
@@ -668,51 +492,98 @@ function LAY.list(_, rows, groups, tab, cards)
   end
 end
 
-function LAY.mosaic(_, rows, groups)
-  local ends = { 0, 0 }
+local function menuOf(view, groups)
+  local first
 
   for _, group in ipairs(groups) do
-    local column, region = ends[2] < ends[1] and 2 or 1, isRegion(group)
-    local item = { kind = "tile", group = group, region = region, open = isOpen(group), x = (column - 1) * (TILE + 6), y = ends[column], w = TILE }
+    if isRegion(group) then
+      if group.key == view.open then return group.key end
 
-    item.same = item.open and alike(group.cards)
-    item.each = item.same and 29 or 42
-    item.h = item.open and HEAD + #group.cards * (item.each + 1) + 11 + (item.same and 19 or 0) or 47
-    rows[#rows + 1], ends[column] = item, ends[column] + item.h + 6
-  end
-
-  rows.height = max(ends[1], ends[2]) - 6
-end
-
-function LAY.deck(view, _, groups, tab, _, high, top)
-  local count = #groups
-
-  view.index = 1
-
-  for i, group in ipairs(groups) do
-    if group.key == (C.at[tab] or C.here) then view.index = i end
-  end
-
-  for i, side in ipairs({ "LEFT", "RIGHT" }) do
-    view.sides[i] = view.sides[i] or sideOf(view, side)
-
-    if count > 2 or i == 2 and count > 1 then
-      view.sides[i]:Fill(groups[(view.index + 2 * i - 4) % count + 1], high, top)
-      view.sides[i]:Show()
+      first = first or group.key
     end
   end
 
-  return groups[view.index], 310
+  return view.open == "" and "" or view.broad and P.now.filtered and first or C.here
+end
+
+local function stack(rows, part)
+  for _, item in ipairs(rows) do
+    item.share = item.live and (item.open and part or 1 - part) or 1
+    item.h = SHUT + (item.full - SHUT) * item.share
+  end
+
+  rows.height = Cards.stack(rows, GAP)
+end
+
+local function unroll(view, rows)
+  local sheet, touched = view.sheet, nil
+
+  for _, item in ipairs(rows) do
+    if item.group.key == view.touched then touched = item end
+  end
+
+  P.Ease("cardFold", FOLD, function(ease, part)
+    if view.rows ~= rows then return end
+
+    stack(rows, ease)
+    sheet:Move(rows.height)
+
+    local top = sheet:Offset()
+    local over = max(0, touched.y + touched.h - top - sheet.viewHeight)
+
+    sheet:SetOffset(top + min(over, touched.y - top))
+
+    if part == 1 then
+      for _, item in ipairs(rows) do item.live = nil end
+    end
+  end)
+end
+
+function LAY.mosaic(view, rows, groups)
+  local broad, was, count = view.broad, view.was, view.broad and 3 or 2
+  local wide = (rows.width + GAP) / count - GAP
+
+  view.menu = menuOf(view, groups)
+
+  for i, group in ipairs(groups) do
+    local region = #groups > 1 and isRegion(group)
+    local open = not region or group.key == view.menu
+    local live = was and region and (open or group.key == was)
+    local item = { kind = "tile", group = group, region = region, open = open, live = live, w = wide, full = SHUT, lines = P.List(wide - 16) }
+
+    if open or live then
+      item.same = not broad and alike(group.cards)
+
+      for at, card in ipairs(group.cards) do
+        item.lines:Add("line", broad and 44 or item.same and 29 or 42, { card = card, gains = not item.same, rule = at > 1 })
+        item.lines.height = item.lines.height + 1
+      end
+
+      item.full = HEAD + item.lines.height + 11 + (item.same and 19 or 0)
+    end
+
+    item.weight = region and SHUT or item.full
+    rows[i] = item
+  end
+
+  Cards.columns(rows, count, wide + GAP, GAP)
+  stack(rows, was and 0 or 1)
+end
+
+function LAY.deck(view, _, _, tab, _, high, top)
+  return view:Around(C.at[tab] or C.here, high, top), view.broad and 456 or 310
 end
 
 function LAY.flip(view, rows, groups, tab, _, high)
-  local cells, chosen = groups, S.filter.crafts
+  local cells, chosen, broad = groups, S.filter.crafts, view.broad
 
-  if tab == CRAFT then
+  if tab == CRAFT and not broad then
     cells = {}
 
     for _, craft in ipairs(RT.Crafts()) do
-      local cell = { key = craft.trade, trade = craft.trade, text = craft.name, cards = {} }
+      local cell = { key = craft.trade, trade = craft.trade, text = craft.name, cards = {}, none = L.BOARD_NOTHING }
+
+      cell.icon = emblem(cell)
 
       for _, group in ipairs(groups) do
         if group.key == craft.trade then cell = group end
@@ -723,57 +594,80 @@ function LAY.flip(view, rows, groups, tab, _, high)
   end
 
   local count = #cells
-  local columns, long = count > 4 and 3 or 2, count > 9
+  local columns, long = broad and 5 or count > 4 and 3 or 2, broad or count > 9
   local lines = ceil(count / columns)
-  local wide = ((long and 362 or 378) - (columns - 1) * 6) / columns
-  local each = long and 88 or (high - (lines - 1) * 6) / lines
+  local wide = ((long and rows.width or view.wide - 6) - (columns - 1) * 6) / columns
+  local each = broad and 102 or long and 88 or (high - (lines - 1) * 6) / lines
 
   for i, group in ipairs(cells) do
-    if count == 1 or group.key == view.open then return group, 378, count > 1 end
+    if count == 1 or group.key == view.open then return group, view.wide - 6, count > 1 end
 
     local line = floor((i - 1) / columns)
 
-    rows[i] = { kind = "mini", group = group, face = lines == 1 and 64 or lines == 2 and 46 or 28,
+    rows[i] = { kind = "mini", group = group, face = broad and 37 or lines == 1 and 64 or lines == 2 and 46 or 28,
+      large = (broad or lines < 3) and 15 or 13,
       x = (i - 1 - line * columns) * (wide + 6), y = line * (each + 6), w = wide, h = each }
   end
 
   rows.height = lines * (each + 6) - 6
 end
 
-local function viewOf(parent, lift)
-  local view = CreateFrame("Frame", nil, parent)
+local function viewOf(parent, broad)
+  local view = Cards.view(parent, {
+    owner = RT.api.addonName, ease = P.Ease, refresh = P.Refresh, build = build, fill = fill, sum = sum,
+    turn = function(self, key) C.at[self.tab] = key end,
+    wide = broad and P.WIDE - 6 or 384, high = broad and P.HIGH or 266,
+    face = 40, left = 13, top = 10, room = broad and 105 or 75,
+    side = { face = broad and 48 or 36, wide = broad and 275 or 230, named = broad and 110, at = 61, edge = 3, inset = 13 },
+  })
 
-  view:SetWidth(384)
-  view:SetHeight(266)
-  view:SetFrameLevel(parent:GetFrameLevel() + (lift or 1))
-  view:EnableMouseWheel(true)
-  view:SetScript("OnMouseWheel", function(self, delta) self:Step(-delta) end)
-  view.sides = {}
+  view.broad = broad
   view.strip = P.Strip(view, 7)
   view.strip:SetPoint("TOPLEFT", view, "TOPLEFT", 3, 0)
-  view.sheet = P.Sheet(view, { title = titleOf, row = rowOf, tile = tileOf, mini = miniOf(view), empty = P.LIST_ROWS.empty })
+  view.sheet = P.Sheet(view, {
+    title = titleOf, row = rowOf, empty = P.LIST_ROWS.empty,
+    mini = function(child) return miniOf(child, view) end,
+    tile = function(child) return tileOf(child, view) end,
+  })
 
-  function view:Turn(key)
-    for i, group in ipairs(self.groups) do
-      if group.key == key and i ~= self.index then
-        C.at[self.tab] = key
-        self.slide = (i - self.index) % #self.groups <= #self.groups / 2 and 70 or -70
-        P.Refresh()
-      end
+  function view:Lay(tab, layout, cards, groups, seen, top, high)
+    local rows = P.List(layout == "list" and 354 or self.wide - 22)
+    local group, wide, closes
+
+    if self.seen ~= seen then
+      self.seen, self.open = seen, self.from and self.open or nil
+      self.sheet:SetOffset(0)
     end
-  end
 
-  function view:Step(way)
-    local count = self.layout == "deck" and #self.groups or 0
+    self.tab, self.layout, self.groups, self.rows = tab, layout, groups, rows
 
-    if count > 1 then self:Turn(self.groups[(self.index - 1 + way) % count + 1].key) end
+    for _, side in ipairs(self.sides) do side:Hide() end
+
+    if #cards > 0 then
+      group, wide, closes = LAY[layout](self, rows, groups, tab, cards, high, top)
+    else
+      rows:Add("empty", 60, { text = L.BOARD_NOTHING })
+    end
+
+    P.Shown(self.sheet, not group)
+    self:Front(group, wide, high, top, closes)
+
+    if not group then
+      self.sheet:SetPoint("TOPLEFT", self, "TOPLEFT", 3, -top)
+      self.sheet:Place(self.wide - 6, high + 4)
+      self.sheet:Fill(rows, rows.height)
+
+      if self.was then unroll(self, rows) end
+    end
+
+    self.was = nil
+
+    return group, rows
   end
 
   function view:Paint(tab, layout, cards)
     local ranged, crafts, counts, kept = isRanged(tab), S.filter.crafts, {}, cards
-    local top, high = ranged and 30 or 1, ranged and 229 or 258
     local seen = concat({ tab, layout, S.kind }, "|")
-    local rows = P.List(layout == "list" and 354 or 362)
 
     if tab == CRAFT then
       kept = {}
@@ -787,22 +681,7 @@ local function viewOf(parent, lift)
       for _, craft in ipairs(RT.Crafts()) do seen = seen .. (crafts[craft.trade] and craft.trade or "") end
     end
 
-    if self.seen ~= seen then
-      self.seen, self.open = seen, self.from and self.open or nil
-      self.sheet:SetOffset(0)
-    end
-
-    self.tab, self.layout, self.groups = tab, layout, groupsOf(tab, kept)
-
-    for _, side in ipairs(self.sides) do side:Hide() end
-
-    local group, wide, closes
-
-    if #kept > 0 then
-      group, wide, closes = LAY[layout](self, rows, self.groups, tab, kept, high, top)
-    else
-      rows:Add("empty", 60, { text = L.BOARD_NOTHING })
-    end
+    local group = self:Lay(tab, layout, kept, groupsOf(tab, kept), seen, ranged and 30 or 1, ranged and 229 or 258)
 
     P.Shown(self.strip, ranged)
 
@@ -813,34 +692,54 @@ local function viewOf(parent, lift)
     elseif ranged then
       self.strip:Fill(P.CraftItems(counts))
     end
-
-    P.Shown(self.sheet, not group)
-
-    if group then
-      self.big = self.big or bigOf(self)
-      self.big.closes = closes
-      self.big:Fill(group, wide, high, top)
-      self.big:Show()
-
-      if self.slide then self.big:Slide(self.slide) elseif self.from then self.big:Turn(self.from) end
-    else
-      if self.big then self.big:Hide() end
-
-      self.sheet:SetPoint("TOPLEFT", self, "TOPLEFT", 3, -top)
-      self.sheet:Place(378, high + 4)
-      self.sheet:Fill(rows, rows.height)
-    end
-
-    self.slide, self.from = nil, nil
   end
 
   return view
 end
 
-local function layoutOf(tab)
-  local layout = RT.state.layouts[tab]
+function P.BuildCards(parent)
+  local view = viewOf(parent, true)
+  local all = P.LIST_ROWS.group(view)
 
-  return LABELS[layout] and layout or "list"
+  function view:Deal(layout, cards, order, whole, seen, top)
+    local groups, lost = groupsOf(S.tab, cards, order, P.now.flat), nil
+
+    C.here = RT.PlayerPlace() or C.here
+    whole = whole and #groups > 1
+    P.Shown(all, whole)
+
+    if whole then
+      all:SetPoint("TOPLEFT", self, "TOPLEFT", 3, -top)
+      all:SetWidth(self.wide - 22)
+      all:SetHeight(27)
+      all:Fill({ text = P.Count("BOARD_CONTRACTS", #cards), cards = cards })
+      top = top + 30
+    end
+
+    if S.toLost then
+      for _, group in ipairs(groups) do lost = lost or not group.area and group.key or nil end
+
+      self.seen, self.open, C.at[S.tab], S.toLost = seen, lost, lost, nil
+    end
+
+    local _, rows = self:Lay(S.tab, layout, cards, groups, seen, top, P.HIGH - top - 8)
+
+    for _, row in ipairs(lost and rows or {}) do
+      if row.group.key == lost then self.sheet:SetOffset(row.y) end
+    end
+  end
+
+  return view
+end
+
+function P.LayoutOf(tab)
+  return RT.state.layouts[tab] or "list"
+end
+
+function P.SetLayout(layout)
+  RT.state.layouts[S.tab] = layout
+  RT.TouchState()
+  P.Refresh()
 end
 
 local function dress(frame)
@@ -850,6 +749,8 @@ local function dress(frame)
   window.view:SetPoint("TOPLEFT", frame, "TOPLEFT", 15, -123)
   window.medals = P.Medals(frame, 32, 20)
   window.medals:SetPoint("TOPLEFT", frame, "TOPRIGHT", 5, -58)
+  window.looks = Cards.icons(frame, 20, 16, 12, P.SetLayout)
+  window.looks:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -62, -12)
 
   for i, each in ipairs(State.CallboardCategories()) do window.ids[i] = each.id end
 
@@ -868,7 +769,7 @@ local function dress(frame)
   tab.edge = P.Fill(tab, "BACKGROUND", 1, 0.82, 0)
   tab.edge:SetPoint("TOPLEFT", tab, "TOPLEFT", -1, 1)
   tab.edge:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 1, -1)
-  tab.icon = picture(tab, "ARTWORK", 26, [[Interface\Icons\INV_Scroll_03]])
+  tab.icon = Cards.picture(tab, "ARTWORK", 26, [[Interface\Icons\INV_Scroll_03]])
   tab.icon:SetPoint("CENTER", tab, "CENTER", 0, 0)
   tab.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   tab:SetScript("OnClick", function()
@@ -925,7 +826,7 @@ local function paintWindow(frame)
   end
 
   local tab = chosen()
-  local layout, cards = layoutOf(tab), cardsOf(tab)
+  local layout, cards = P.LayoutOf(tab), cardsOf(tab)
   local own = tab == OUT or #cards > 0 and (tab == CRAFT or layout ~= "list")
 
   P.Shown(frame.scroll, not own)
@@ -933,142 +834,9 @@ local function paintWindow(frame)
 
   if own then window.view:Paint(tab, layout, cards) end
 
+  window.looks:Fill(Cards.LAYOUTS, layout)
   window.medals:Fill()
   P.PaintSheet()
-end
-
-local function lit(card, on)
-  card:Tone(on and 1 or 0.5)
-
-  for _, text in ipairs({ card.name, card.note }) do text:SetAlpha(on and 1 or 0.6) end
-end
-
-local function paintPage()
-  local tabs, cards = page.tabs, cardsOf(page.tab)
-
-  for i, plaque in ipairs(tabs) do
-    plaque:Head(plaque.icon, plaque.label, L[LABELS[layoutOf(plaque.tab)]], 98, 14, 13)
-    lit(plaque, plaque.tab == page.tab)
-  end
-
-  for i, offer in ipairs(page.offers) do
-    offer.view:Paint(page.tab, LAYOUTS[i], cards)
-    offer:Lit()
-  end
-end
-
-local function deal()
-  local count = #page.offers
-  local whole = DEAL + (count - 1) * WAIT
-
-  P.Ease("boardOffers", whole, function(_, part)
-    for i, offer in ipairs(page.offers) do
-      local own = max(0, min(1, (part * whole - (i - 1) * WAIT) / DEAL))
-
-      offer:SetWidth(max(40, offer.wide * (1 - (1 - own) ^ 3)))
-      P.Shown(offer.name, own == 1)
-      P.Shown(offer.view, own == 1)
-      P.Shown(offer, own > 0)
-    end
-  end)
-end
-
-local function plaqueOf(tab, icon, label)
-  local plaque = stone(page, 38)
-
-  plaque.tab, plaque.icon, plaque.label = tab, icon, label
-  plaque.face:SetPoint("LEFT", plaque, "LEFT", 11, 0)
-  plaque.note:SetTextColor(1, 1, 1)
-  plaque:SetWidth(158)
-  plaque:SetHeight(58)
-  plaque:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -63 * #page.tabs)
-  plaque:SetScript("OnEnter", function(self) lit(self, true) end)
-  plaque:SetScript("OnLeave", function(self) lit(self, self.tab == page.tab) end)
-  plaque:SetScript("OnClick", function(self)
-    if self.tab == page.tab then return end
-
-    PlaySound("igCharacterInfoTab")
-    page.tab = self.tab
-    P.Refresh()
-    P.Guarded(deal)
-  end)
-  page.tabs[#page.tabs + 1] = plaque
-end
-
-local function offerOf(i, wide)
-  local offer, layout = slab(page), LAYOUTS[i]
-  local cover, shade, shine
-
-  offer.wide = wide
-  offer:SetWidth(wide)
-  offer:SetHeight(214)
-  offer:SetPoint("CENTER", page, "TOPLEFT", 168 + wide / 2 + (i - 1) % 2 * (wide + 8), -107 - floor((i - 1) / 2) * 222)
-  offer.name = write(offer, "GameFontNormal")
-  P.Resize(offer.name, 17, MORPHEUS)
-  offer.name:SetPoint("TOP", offer, "TOP", 0, -9)
-  offer.name:SetText(L[LABELS[layout]])
-  offer.view = viewOf(offer)
-  offer.view:SetScale(0.669)
-  offer.view:SetPoint("TOP", offer, "TOP", 0, -49)
-  cover = CreateFrame("Button", nil, offer)
-  cover:SetAllPoints(offer)
-  cover:SetFrameLevel(offer:GetFrameLevel() + 15)
-  cover:EnableMouseWheel(true)
-  cover:SetScript("OnMouseWheel", function() end)
-  shade, shine = P.Fill(cover, "ARTWORK", 0, 0, 0), cover:CreateTexture(nil, "OVERLAY")
-  shade:SetPoint("TOPLEFT", cover, "TOPLEFT", 2, -2)
-  shade:SetPoint("BOTTOMRIGHT", cover, "BOTTOMRIGHT", -2, 2)
-  shine:SetAllPoints(shade)
-  shine:SetTexture(ASSETS .. "echo_card_shine")
-  shine:SetBlendMode("ADD")
-  shine:Hide()
-
-  function offer:Lit(over)
-    local on = layoutOf(page.tab) == layout
-
-    self:Tone((on or over) and 1 or 0.5)
-    shade:SetAlpha(on and 0 or over and 0.1 or 0.4)
-  end
-
-  cover:SetScript("OnEnter", function() offer:Lit(true) end)
-  cover:SetScript("OnLeave", function() offer:Lit() end)
-  cover:SetScript("OnClick", function()
-    if layoutOf(page.tab) == layout then return end
-
-    PlaySound("igMainMenuOptionCheckBoxOn")
-    RT.state.layouts[page.tab] = layout
-    RT.TouchState()
-    P.Refresh()
-    P.Ease("boardShine", SHINE, function(_, part)
-      shine:SetTexCoord(part * 0.6, part * 0.6 + 0.4, 0, 1)
-      P.Shown(shine, part < 1)
-    end)
-  end)
-  page.offers[i] = offer
-end
-
-function RT.LayoutsHeight()
-  return 436
-end
-
-function RT.BuildLayouts(parent, width)
-  if page then return page end
-
-  page = CreateFrame("Frame", nil, parent)
-  page.tab, page.tabs, page.offers = CRAFT, {}, {}
-
-  for _, each in ipairs(State.CallboardCategories()) do
-    if not each.hideEmpty then plaqueOf(each.id, each.icon, each.name) end
-  end
-
-  plaqueOf(OUT, [[Interface\Icons\INV_Scroll_03]], L.BOARD_OUT)
-
-  for i in ipairs(LAYOUTS) do offerOf(i, floor((width - 176) / 2)) end
-
-  page:SetScript("OnShow", P.Refresh)
-  P.Refresh()
-
-  return page
 end
 
 function P.CompactWindow()
@@ -1077,24 +845,19 @@ end
 
 function P.PaintCompact()
   local frame = P.CompactWindow()
-  local open, options = RT.FrameIsVisibleOrShown(frame), page and page:IsVisible()
 
-  if not open and not options then return end
+  if not RT.FrameIsVisibleOrShown(frame) then return end
 
   inside, C.here = RT.InContent(), RT.PlayerPlace() or C.here
-
-  if open then paintWindow(frame) end
-
-  if options then paintPage() end
+  paintWindow(frame)
 end
 
 function P.LeaveCompact()
   if not window then return end
 
   window.frame.scroll:Show()
-  window.view:Hide()
-  window.tab:Hide()
-  window.medals:Hide()
+
+  for _, part in ipairs({ window.view, window.tab, window.medals, window.looks }) do part:Hide() end
 end
 
 RT.api:On("CALLBOARD_COMPACT_REFRESHED", function()

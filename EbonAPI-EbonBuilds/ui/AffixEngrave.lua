@@ -62,7 +62,8 @@ end
 
 local function setTile(tile, family, rank, equipped, learned)
     local spec = tile.spec
-    spec.category = family and Affix.CATEGORY_KEYS[family.category] or nil
+    local category = family and EbonAPI.Affixes.Categories()[family.category]
+    spec.category = category and category.key
     spec.icon = family and family.icon or nil
     spec.state = nil
     spec.equipped = equipped == true

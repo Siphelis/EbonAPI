@@ -5,11 +5,11 @@ ns.EchoesView = EchoesView
 
 local PAD = 3
 local GLYPH_SHARE = 0.8
-local FOOT_GAP, DUO_GAP = 8, 27
+local DUO_GAP = 27
 local SOLID = ns.K.SOLID
-local WIDTH = ns.FilterColumn.WIDTH
+local L, Reset, Column = ns.L, ns.Reset, ns.FilterColumn
 
-local view, foot
+local view, orbs
 local header
 local title
 local activator
@@ -50,7 +50,7 @@ local function activate()
 end
 
 local function activateTip(add)
-    add(ns.L.RAIL_ACTIVATE, "text")
+    add(L.RAIL_ACTIVATE, "text")
 end
 
 local update
@@ -70,7 +70,7 @@ local function newButton(icon, onClick, tip)
     button:EnableMouse(false)
     button:SetWidth(side)
     button:SetHeight(side)
-    ns.Widgets.Picture(button, { icon = ns.K.MEDIA .. icon, size = side * GLYPH_SHARE, onClick = onClick }, tip)
+    ns.Widgets.Picture(button, { icon = icon, size = side * GLYPH_SHARE, onClick = onClick }, tip)
         :SetPoint("CENTER", button, "CENTER", 0, 0)
     return button
 end
@@ -92,7 +92,7 @@ local function buildHeader(parent)
     title = ns.api:Create("text", header, { width = 80, size = "medium", color = "heading" })
     title:SetPoint("LEFT", header, "LEFT", PAD, 0)
 
-    activator = newButton("Activate", activate, activateTip)
+    activator = newButton(ns.K.MEDIA .. "Activate", activate, activateTip)
     for i = 1, #order do order[i].button = newPanelButton(order[i]) end
 
     EchoesView.Line(header, header, "BOTTOM", 0)
@@ -107,14 +107,41 @@ local function build(parent)
     if view then return view end
     view = CreateFrame("Frame", nil, parent)
     view:SetAllPoints(parent)
+    ns.AutomationSwitch.Foot(view)
+    orbs = ns.OrbLine.Create(view)
+    for i = 1, #Column.FILLETS do Column.Fillet((i == 3 or i == 4) and orbs or view, view, i) end
     ns.EchoesFilters.Create(view)
-    foot = ns.AutomationSwitch.Foot(view)
     buildHeader(view)
     return view
 end
 
 function EchoesView.Back()
     EchoesView.Open(nil)
+end
+
+local function toggleLoop()
+    if Reset.Looping() then return Reset.SetLoop(false) end
+    ns.api:Dialog({
+        titleKey = "LOOP_TITLE",
+        text = L.LOOP_TEXT .. "\n\n" .. ns.K.RED .. string.format(L.LOOP_RISK, ns.Widgets.OrbText(ns.Hunt.Reserve())) .. "|r",
+        acceptKey = "RAIL_ACTIVATE",
+        cancelKey = "CANCEL",
+        danger = true,
+        onAccept = function() Reset.SetLoop(true) end,
+    })
+end
+
+local function loopTip(add)
+    add(L.LOOP, "title")
+    add(Reset.Looping() and L.AUTO_ON or L.AUTO_OFF, "muted")
+    add(Reset.Missing() and L.LOOP_TIP or ns.Target.Get() and L.LOOP_NOTHING or L.LOOP_PICK, "text", true)
+end
+
+function EchoesView.Loop(duo, hidden)
+    ns.Widgets.Picture(duo, {
+        icon = ns.K.MEDIA .. "Loop", size = ns.Shell.HeaderButton() * GLYPH_SHARE, lit = Reset.Looping, hidden = hidden, onClick = toggleLoop,
+        disabled = function() return not Reset.Missing() or Reset.Running() and Reset.Search().stopping end,
+    }, loopTip)
 end
 
 function EchoesView.Duo(side, first, firstTip, second, secondTip, gap, anchor)
@@ -128,9 +155,7 @@ local buildPanel = ns.Lowered(function(panel)
     local main = CreateFrame("Frame", nil, view)
     ns.Shell.PlacePanel(main)
     local side = CreateFrame("Frame", nil, view)
-    side:SetWidth(WIDTH)
-    side:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
-    side:SetPoint("BOTTOM", foot, "TOP", 0, FOOT_GAP)
+    side:SetAllPoints(view)
     EchoesView.Line(main, main, "TOP", -ns.Shell.HeaderHeight())
     panel.main, panel.side = main, side
     panel.build(main, side)
@@ -160,6 +185,7 @@ local function display()
             end
         end
     end
+    if opened and not opened.orbs then orbs:Hide() else orbs:Show() end
     ns.EchoesFilters.SetShown(opened == nil)
     ns.Journal.Catalog(opened == nil)
 end

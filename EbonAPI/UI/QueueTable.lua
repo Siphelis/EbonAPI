@@ -62,14 +62,10 @@ local function paintHighlight(row, hovered)
   return false
 end
 
-local function paintHead(frame, headers, label)
+local function paintHead(frame, text)
   if azeroth() then
-    for _, header in ipairs(headers) do
-      local text = header.label or header
-      Palette.unpaint(text, "SetTextColor")
-      text:SetTextColor(1, 0.82, 0, 1)
-    end
-
+    Palette.unpaint(text, "SetTextColor")
+    text:SetTextColor(1, 0.82, 0, 1)
     Palette.unpaint(frame.rule, "SetVertexColor")
     frame.rule:SetVertexColor(0.5, 0.5, 0.5, 1)
   end
@@ -221,7 +217,7 @@ end
 local function skinSig(last)
   local style, gap, radius = styleOf()
 
-  return style .. gap .. radius .. hue("text") .. hue("muted") .. hue("danger") .. hue("borderDim") .. hue("card") .. hue("rowHover") .. hue(last)
+  return style .. gap .. radius .. hue("text") .. hue("muted") .. hue("danger") .. hue("borderDim") .. hue("card") .. hue(S("kit.table.hover")) .. hue(last)
 end
 
 local function hoverPaint(_, row)
@@ -230,7 +226,7 @@ local function hoverPaint(_, row)
   end
 
   if row.hovered then
-    tint(row.fill, "SetVertexColor", "rowHover", 1)
+    tint(row.fill, "SetVertexColor", S("kit.table.hover"), 1)
     row.fill:Show()
   elseif row.look.zebra then
     tint(row.fill, "SetVertexColor", "borderDim", 0.15)
@@ -378,24 +374,9 @@ function QueueTable.people(parent, opts)
   spine(frame)
 
   for index, column in ipairs(COLUMNS) do
-    local header = Bricks.flatButton(frame.head)
-    header.hoverBand = true
-    header.label:ClearAllPoints()
-    header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
-    header.label:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
-    header.label:SetJustifyH(column.right and "RIGHT" or "LEFT")
-    header.sort = header:CreateTexture(nil, "OVERLAY")
-    header.sort:SetTexture(Bricks.media("chevron"))
-    header.sort:SetWidth(arrow)
-    header.sort:SetHeight(arrow)
-    Palette.paint(header.sort, "SetVertexColor", "muted")
-    header.sort:Hide()
-    header.onClick = function()
-      if not column.nosort then
-        frame:SortBy(column.id)
-      end
-    end
-    frame.headers[index] = header
+    frame.headers[index] = Bricks.header(frame.head, column.right and "RIGHT" or "LEFT", not column.nosort and function()
+      frame:SortBy(column.id)
+    end)
   end
 
   function frame:Relayout()
@@ -406,11 +387,8 @@ function QueueTable.people(parent, opts)
 
     for index, column in ipairs(COLUMNS) do
       local header = self.headers[index]
-      header:SetLabel(word(column.key))
-      paintHead(self, { header })
-      local label = ceil(header.label:GetStringWidth() or 0)
-      column.label = label
-      need[index] = label + arrow + 3 + inset * 2
+      need[index] = header:SetLabel(word(column.key)) + arrow + 3 + inset * 2
+      paintHead(self, header.label)
       sizes[index] = max(column.min, need[index])
       sum = sum + sizes[index]
     end
@@ -450,13 +428,6 @@ function QueueTable.people(parent, opts)
       header:SetHeight(headH)
       header:ClearAllPoints()
       header:SetPoint("TOPLEFT", self.head, "TOPLEFT", x, 0)
-      header.sort:ClearAllPoints()
-      if column.right then
-        header.sort:SetPoint("RIGHT", header, "RIGHT", -(inset + column.label + 3), 0)
-      else
-        header.sort:SetPoint("LEFT", header, "LEFT", inset + column.label + 3, 0)
-      end
-
       x = x + sizes[index]
     end
 
@@ -640,13 +611,7 @@ function QueueTable.people(parent, opts)
     end
 
     for index, header in ipairs(self.headers) do
-      local column = COLUMNS[index]
-      if self.sortId == column.id then
-        Bricks.turn(header.sort, self.sortDesc and "DOWN" or "UP")
-        header.sort:Show()
-      else
-        header.sort:Hide()
-      end
+      header:SetSort(self.sortId == COLUMNS[index].id and (self.sortDesc and "DOWN" or "UP"))
     end
 
     self.visible = poolSize
@@ -812,7 +777,7 @@ function QueueTable.addons(parent, opts)
       local header = self.headers[index]
       self.sizes[index], self.xs[index] = size, x
       header:SetText(word(column.key))
-      paintHead(self, { header })
+      paintHead(self, header)
       header:ClearAllPoints()
       header:SetPoint("TOPLEFT", self.head, "TOPLEFT", x + inset, 0)
       header:SetWidth(max(1, size - inset * 2))

@@ -103,8 +103,8 @@ local function addSwirl(tile, texture, duration, degrees)
   tile.animations[#tile.animations + 1] = group
 end
 
-local function layer(tile, level, sub, path, size)
-  local texture = tile:CreateTexture(nil, level, nil, sub)
+local function layer(tile, level, path, size)
+  local texture = tile:CreateTexture(nil, level)
 
   texture:SetTexture(path)
   texture:SetWidth(size * tile.scale)
@@ -117,9 +117,9 @@ end
 local function buildAnimated(tile)
   tile.animations = {}
 
-  tile.back = layer(tile, "BACKGROUND", 0, ASSETS .. "perm_background_texture", SIZE * 1.6)
+  tile.back = layer(tile, "BACKGROUND", ASSETS .. "perm_background_texture", SIZE * 1.6)
 
-  tile.swirl = layer(tile, "BACKGROUND", 1, SWIRL, SIZE * 2)
+  tile.swirl = layer(tile, "BACKGROUND", SWIRL, SIZE * 2)
   tile.swirl:SetBlendMode("ADD")
   addSwirl(tile, tile.swirl, 4, 360)
 

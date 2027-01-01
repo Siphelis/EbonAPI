@@ -4,19 +4,14 @@ local Switch = {}
 ns.AutomationSwitch = Switch
 
 local L = ns.L
-local format = string.format
+local format, ceil = string.format, math.ceil
 local GAP = 26
-local COMPASS, ICON, MARGIN = 86, 34, 5
-local ORANGE = "|cffff8000%s|r"
+local ICON, SPACING = 30, 8
+local TITLE_PAD = 2
 
 local sections = {}
 local docked
 local items
-
-local function echoesText()
-    if ns.Hunt.HoldsDraw() then return format(ORANGE, L.SHELL_TAB_ECHOES) end
-    return L.SHELL_TAB_ECHOES
-end
 
 local function describe(add, on, name)
     add(L["AUTO_" .. name .. "_TIP"], "title")
@@ -41,93 +36,81 @@ local function souvenirsTip(add)
     add(L.AUTO_TIP_CHARACTER, "faint")
 end
 
+local function wishesTip(add)
+    describe(add, ns.Settings.WishesOn(), "WISHES")
+    local wished = ns.Target.Name(ns.Target.Get())
+    add(wished and format(L.AUTO_WISHES_ACTIVE, wished) or L.AUTO_WISHES_NONE, wished and "muted" or "warning")
+    add(L.AUTO_WISHES_TIP_ALONE, "muted", true)
+    add(L.AUTO_TIP_CHARACTER, "faint")
+end
+
 local function list()
     if not items then
         items = {
             {
-                icon = "inv_10_inscription_darkmooncards2_darkmoondecktoy_color1",
-                text = echoesText,
+                icon = "Cards", play = ns.Marks.Cards,
                 read = ns.Settings.AutomationOn,
                 write = ns.Settings.SetAutomation,
                 tip = echoesTip,
             },
             {
-                icon = "ability_evoker_rewind2",
-                text = L.AUTO_SOUVENIRS,
+                icon = "Hourglass", play = ns.Marks.Hourglass,
                 read = ns.Settings.SouvenirsOn,
                 write = ns.Settings.SetSouvenirs,
                 tip = souvenirsTip,
+            },
+            {
+                icon = "Lamp", play = ns.Marks.Steam,
+                read = ns.Settings.WishesOn,
+                write = ns.Settings.SetWishes,
+                tip = wishesTip,
             },
         }
     end
     return items
 end
 
-function Switch.Create(parent, vertical)
-    local section = ns.api:Create("bar", parent, { layout = vertical and "VERTICAL" or "HORIZONTAL" })
-    section:Add("text", { text = L.PRIO_BAR_AUTO, color = "heading" })
-    local line = vertical and section:Add("bar") or section
+local function signs(bar)
     for _, item in ipairs(list()) do
-        local box = line:Add("toggle", {
-            text = item.text,
-            get = item.read,
-            onChange = function(_, value) item.write(value and true or false) end,
-        })
-        ns.Widgets.Tip(box, item.tip, "ANCHOR_TOP")
-    end
-    sections[#sections + 1] = section
-    return section
-end
-
-local function compassTip(add)
-    add(ns.Hunt.IsHunting() and L.HUNT_EMBLEM_ON or L.HUNT_EMBLEM_OFF, "text")
-end
-
-local function newCompass(foot)
-    local hunt = ns.Hunt
-    if not EbonAPI.Emblem.available("hunt") then
-        return ns.Widgets.Kit("toggle", foot, {
-            text = L.TOGGLE, get = hunt.GetArmed, onChange = function(_, value) hunt.SetArmed(value and true or false) end,
-        })
-    end
-    return ns.Widgets.Kit("emblem", foot, {
-        name = "hunt", size = COMPASS, get = hunt.IsHunting, onClick = function() hunt.SetArmed(not hunt.GetArmed()) end,
-    })
-end
-
-function Switch.Foot(parent)
-    local foot = CreateFrame("Frame", nil, parent)
-    foot:SetWidth(ns.FilterColumn.WIDTH)
-    foot:SetHeight(COMPASS)
-    foot:SetPoint("BOTTOM", parent, "BOTTOM", 0, MARGIN)
-    local compass = newCompass(foot)
-    compass:SetPoint("CENTER", foot, "CENTER", 0, 0)
-    ns.Widgets.Tip(compass, compassTip)
-    local parts = { compass }
-    for i, item in ipairs(list()) do
-        local side = i == 1 and "LEFT" or "RIGHT"
-        parts[i + 1] = ns.Widgets.Picture(foot, {
-            icon = item.icon, round = true, size = ICON, lit = item.read, onClick = function() item.write(not item.read()) end,
+        local sign = ns.Widgets.Picture(bar, {
+            icon = ns.K.MEDIA .. item.icon, size = ICON, onClick = function() item.write(not item.read()) end,
         }, function(add)
             item.tip(add)
             add(item.read() and L.AUTO_CLICK_OFF or L.AUTO_CLICK_ON, "muted")
         end)
-        parts[i + 1]:SetPoint(side, foot, side, 0, 0)
+        local function play() sign:Set(item.read()) end
+        item.play(sign, ICON)
+        hooksecurefunc(sign, "kitRefresh", play)
+        play()
     end
-    function foot:Refresh()
-        for i = 1, #parts do parts[i]:Refresh() end
+    sections[#sections + 1] = bar
+end
+
+function Switch.Create(parent, vertical)
+    local section = ns.api:Create("bar", parent, { layout = vertical and "VERTICAL" or "HORIZONTAL" })
+    local title = section:Add("text", { text = L.PRIO_BAR_AUTO, color = "heading" })
+    if not vertical then
+        title.spec.width, title.spec.height = ceil(title.text:GetStringWidth()) + TITLE_PAD, ICON
+        title.text:ClearAllPoints()
+        title.text:SetPoint("LEFT", title, "LEFT", 0, 0)
+        title:Refresh()
     end
-    sections[#sections + 1] = foot
-    return foot
+    signs(section:Add("bar", { spacing = SPACING }))
+    return section
+end
+
+function Switch.Foot(parent)
+    local foot = ns.api:Create("bar", parent, { spacing = SPACING })
+    ns.FilterColumn.Seat(foot, parent, 6)
+    signs(foot)
+end
+
+local function refresh()
+    for i = 1, #sections do sections[i]:Refresh() end
 end
 
 local function onSetting(_, key)
-    if key ~= "automation" and key ~= "souvenirs" then return end
-    for i = 1, #sections do sections[i]:Refresh() end
-end
-
-local function onHunt()
-    for i = 1, #sections do sections[i]:Refresh() end
+    if ns.Settings.AUTOMATION[key] then refresh() end
 end
 
 local function dock()
@@ -144,6 +127,6 @@ end
 
 ns.Start("AutomationSwitch", function()
     ns.Watch("settings", onSetting)
-    ns.Watch("hunt", onHunt)
+    ns.Watch("hunt", refresh)
     ns.Draw.After("Show", dock)
 end)

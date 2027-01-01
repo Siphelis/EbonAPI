@@ -29,7 +29,6 @@ local Hunt = {}
 ns.Hunt = Hunt
 
 local state = {
-    armed = false,
     active = false,
     budget = 0,
     spent = 0,
@@ -56,7 +55,6 @@ local lastJudged, deadFor
 local cycleInFlight = false
 local probing = false
 local settleUntil = 0
-local lastHunting = false
 local refreshing = false
 
 local refresh, huntStop
@@ -189,13 +187,6 @@ end
 
 local function refuse(code, a, b)
     if not FLOW[code] then api:Report(blocked(code, a, b)) end
-end
-
-local function notifyHunt()
-    local now = (state.armed or state.active) and true or false
-    if now == lastHunting then return end
-    lastHunting = now
-    ns.Changed("hunt", "hunting")
 end
 
 local function canSacrifice(spellId)
@@ -342,7 +333,7 @@ local function trySpend(spellId)
         api:Report(api:Problem("REROLL.SPEND_SHORT_ORBS", { echo = plainName(spellId), cost = cost, charges = charges() }))
         return nil, "HUNT_NO_ORBS", number(cost)
     end
-    if not EbonAPI.Ebonhold.ConfirmSpend(spellId, cost) then
+    if not EbonAPI.Ebonhold.ConfirmSpend(spellId, cost, true) then
         return nil, "HUNT_SPEND_FAILED"
     end
     return cost
@@ -399,7 +390,6 @@ function huntStop(key, arg, foundId)
     state.lastSpent = state.spent
     state.active = false
     if foundId then state.pickId = nil end
-    notifyHunt()
     state.budget = 0
     cycleInFlight = false
     state.directInFlight = false
@@ -421,7 +411,6 @@ end
 
 local function huntBegin()
     state.active = true
-    notifyHunt()
     state.budget = min(budgetWanted(), charges())
     state.spent = 0
     state.nextAt = 0
@@ -574,38 +563,11 @@ local function evaluate()
 end
 
 function refresh()
-    notifyHunt()
     if refreshing then return end
     refreshing = true
     api:Guard("REROLL.REFRESH", evaluate)
     refreshing = false
     ns.Changed("hunt", "refresh")
-end
-
-local function disarm()
-    if not state.armed then return end
-    state.armed = false
-    ns.Wishes.SetShown(false)
-    notifyHunt()
-    refresh()
-end
-
-local function toggleGuard()
-    if state.armed then
-        disarm()
-        ns.Changed("hunt", "close")
-        ns.Changed("hunt", "guard")
-        return
-    end
-    state.armed = true
-    ns.Wishes.SetShown(true)
-    if not state.active then
-        state.endReason, state.endArg = nil, nil
-        if wantedCount() > 0 then ns.Changed("hunt", "open") end
-    end
-    notifyHunt()
-    refresh()
-    ns.Changed("hunt", "guard")
 end
 
 local function onDrawShow()
@@ -637,12 +599,7 @@ local function onWishes()
     local count = wantedCount()
     local more = count > (state.wantedSeen or 0)
     state.wantedSeen = count
-    if more then
-        ns.Wishes.SetShown(true)
-        ns.Changed("hunt", "open")
-    else
-        ns.Changed("hunt", "state")
-    end
+    ns.Changed("hunt", more and "open" or "state")
     refresh()
 end
 
@@ -650,13 +607,8 @@ function Hunt.State()
     return state
 end
 
-function Hunt.IsHunting()
-    return (state.armed or state.active) and true or false
-end
-
 function Hunt.HoldsDraw()
-    if state.active or (state.armed and wantedCount() > 0) then return true end
-    return state.foundOffer ~= nil and state.foundOffer == choices()
+    return state.active or state.foundOffer ~= nil and state.foundOffer == choices()
 end
 
 function Hunt.Kept(spellId)
@@ -666,7 +618,7 @@ end
 
 function Hunt.RoleOf(spellId)
     if not spellId then return nil end
-    if ns.Wishes.Shown(spellId) then return "want" end
+    if ns.Wishes.Has(spellId) then return "want" end
     if state.sacrificeId == spellId or state.pickId == spellId then return "drop" end
     return nil
 end
@@ -680,7 +632,6 @@ Hunt.Reroll = reroll
 Hunt.CanReroll = canReroll
 Hunt.CanHunt = canHunt
 Hunt.Why = why
-Hunt.Disarm = disarm
 Hunt.Cost = multiplier
 Hunt.Reserve = charges
 Hunt.ChargesKnown = chargesKnown
@@ -750,16 +701,6 @@ function Hunt.Blocked()
     local ok, code, a, b = canHunt()
     if ok then return nil end
     return why(code, a, b)
-end
-
-function Hunt.GetArmed()
-    return state.armed and true or false
-end
-
-function Hunt.SetArmed(on)
-    if (on and true or false) ~= (state.armed and true or false) then
-        toggleGuard()
-    end
 end
 
 local function start()

@@ -534,6 +534,7 @@ function Core.ApplyInfiniteNodes(wanted)
     for nodeId in pairs(wanted or {}) do ids[#ids + 1] = nodeId end
     table.sort(ids)
 
+    local moved = false
     for _, nodeId in ipairs(ids) do
         local node = defs[nodeId]
         local want = wanted[nodeId]
@@ -555,10 +556,12 @@ function Core.ApplyInfiniteNodes(wanted)
 
                 local read = ReadNodeRank(node)
                 if read <= current then break end
-                current = read
+                current, moved = read, true
             end
         end
     end
+
+    if moved then return Core.ApplyInfiniteNodes(wanted) end
 
     Core.InvalidateSnapshot()
     return true

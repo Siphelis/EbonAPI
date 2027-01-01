@@ -78,10 +78,6 @@ function BOX:ViewObject()
   return self.viewObject
 end
 
-function BOX:EffectiveDetail()
-  return self.state.view == "grid" and "dock" or self.state.detail
-end
-
 function BOX:Drawer()
   if not self.drawer then
     self.drawer = Views.drawer(self)
@@ -91,7 +87,7 @@ function BOX:Drawer()
   return self.drawer
 end
 
-function BOX:InlineDrawer(item, cell, y, width)
+function BOX:InlineDrawer(item, y, width)
   local drawer = self:Drawer()
 
   drawer:SetParent(self.scroll.child)
@@ -111,7 +107,7 @@ function BOX:DockDrawer(width)
   local state = self.state
   local item = state.open and state.selected and self.byId[state.selected]
 
-  if not item or self:EffectiveDetail() ~= "dock" then
+  if not item or state.detail ~= "dock" then
     return 0
   end
 
@@ -539,7 +535,7 @@ function BOX:Pick(id)
     self:CallBack("onSelect", id)
   end
 
-  if self:EffectiveDetail() ~= "inline" then
+  if state.detail ~= "inline" then
     return self:Relayout()
   end
 
@@ -555,12 +551,10 @@ function BOX:Activate(id)
   return self
 end
 
-function BOX:DoubleClick(id)
+function BOX:Use(id)
   local item = self.byId[id]
 
   if not item then return self end
-
-  self:Focus()
 
   if item.canActivate then
     return self:Activate(id)
@@ -569,11 +563,19 @@ function BOX:DoubleClick(id)
   local why = item.why
 
   if why and why ~= "" then
-    self:SetStatus(why, "bad")
+    if self:IsVisible() then self:SetStatus(why, "bad") end
     Lib.errorLine(why)
   end
 
   return self
+end
+
+function BOX:DoubleClick(id)
+  if not self.byId[id] then return self end
+
+  self:Focus()
+
+  return self:Use(id)
 end
 
 function BOX:ToggleMode(id)

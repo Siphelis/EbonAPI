@@ -5,33 +5,36 @@ ns.EchoesFilters = Filters
 
 local L, K = ns.L, ns.K
 local Widgets, EchoFilter, Discovery = ns.Widgets, ns.EchoFilter, ns.Discovery
+local Seat = ns.FilterColumn.Seat
 local concat = table.concat
 local cos, sin, rad = math.cos, math.sin, math.rad
 local next, wipe = next, wipe
 
 local WIDTH = ns.FilterColumn.WIDTH
-local SKY_TOP, SKY, PALETTE, CENTER = 18, 134, 166, 64
+local SEARCH_TOP, TITLE_TOP, SKY = 1, 71, 136
 local HEART, HEART_INSET, ALL, TICKS = 86, 9, 70, 48
-local CLASS, CLASS_RADIUS = 32, 63
-local FAMILY, STATE = 24, 30
-local LOWER, FILLET, STATES = 80, 40, 49
-local GAP, TAB_PAD, CLEAR = 9, 12, 27
+local CLASS, CLASS_RADIUS = 28, 54
+local FAMILY, FAMILIES, STATE, STATES = 24, 221, 30, 279
+local COUNT_TOP, COUNT_BOTTOM, CLEAR = ns.FilterColumn.COUNT_TOP, 383, 24
+local TOME, TOME_GAP, TOME_TOP = 30, 8, 364
 
 local CORNERS = { "TOPRIGHT", "BOTTOMRIGHT", "BOTTOMLEFT", "TOPLEFT" }
-local HEIGHTS = { SKY - CENTER, CENTER, CENTER, SKY - CENTER }
 local STATES_OF = {
-    { key = "marks", item = "wished", icon = "Star", text = "RB_TAB_HUNT" },
-    { key = "marks", item = "banned", icon = "Banned", text = "RB_AUTO_BANNED" },
-    { key = "tome", item = "all", icon = "Book", text = "ECH_RA_TOMES" },
-    { key = "discovery", item = "found", icon = "Eye", text = "ECH_RA_DISC_FOUND" },
-    { key = "discovery", item = "notFound", icon = "EyeShut", text = "ECH_RA_DISC_NOT" },
+    { key = "marks", item = "wished", icon = K.MEDIA .. "Star", text = "RB_TAB_HUNT" },
+    { key = "marks", item = "banned", icon = K.MEDIA .. "Banned", text = "RB_AUTO_BANNED" },
+    { key = "tome", item = "all", icon = K.MEDIA .. "Book", text = "ECH_RA_TOMES" },
+    { key = "discovery", item = "found", icon = K.SIGNS .. "Eye", text = "ECH_RA_DISC_FOUND" },
+    { key = "discovery", item = "notFound", icon = K.SIGNS .. "EyeShut", text = "ECH_RA_DISC_NOT" },
 }
-local TOMES = { { "all", "ECH_RA_DISC_ALL" }, { "enabled", "ECH_RA_TOMES_ENABLED" }, { "disabled", "ECH_RA_TOMES_DISABLED" } }
-local TOME_WORDS = { all = "ECH_RA_TOMES", enabled = "ECH_RA_TOMES_ON", disabled = "ECH_RA_TOMES_OFF" }
+local TOMES = {
+    { item = "all", icon = "Tomes", text = "ECH_RA_TOMES_ALL" },
+    { item = "enabled", icon = "TomesOn", text = "ECH_RA_TOMES_ON" },
+    { item = "disabled", icon = "TomesOff", text = "ECH_RA_TOMES_OFF" },
+}
 
 local column, frame, dirty
-local title, sky, heart, tabs, foot, number, words, clear
-local quarters, zones, classes, pictures, families = {}, {}, {}, {}, {}
+local title, sky, heart, number, words, clear
+local quarters, zones, classes, pictures, families, tomes = {}, {}, {}, {}, {}, {}
 local asked = {}
 local choosing, publishDue = false, false
 
@@ -79,7 +82,7 @@ end
 local function describe(add, text, change, click)
     add(text, "title")
     add(countText(change))
-    add(click, "muted", true)
+    if click then add(click, "muted", true) end
 end
 
 local function itemTip(add, key, item, text)
@@ -97,8 +100,8 @@ local function newZone(q)
         end
     end
     zone:SetWidth(WIDTH / 2)
-    zone:SetHeight(HEIGHTS[q])
-    zone:SetPoint(CORNERS[q], sky, "TOP", 0, -CENTER)
+    zone:SetHeight(SKY / 2)
+    zone:SetPoint(CORNERS[q], sky, "CENTER", 0, 0)
     zone:SetScript("OnEnter", hover(true))
     zone:SetScript("OnLeave", hover(false))
     zone:SetScript("OnClick", function()
@@ -154,14 +157,16 @@ end
 
 local function buildSky()
     title = Widgets.Text(frame, "normal", "heading", "CENTER")
-    title:SetPoint("TOP", frame, "TOP", 0, -column.Bottom)
+    title:SetPoint("TOP", frame, "TOP", 0, -TITLE_TOP)
     sky = CreateFrame("Frame", nil, frame)
     sky:SetWidth(WIDTH)
-    sky:SetPoint("TOP", frame, "TOP", 0, -column.Bottom - SKY_TOP)
+    sky:SetHeight(SKY)
+    Seat(sky, frame, 2, 5)
     for q = 1, #CORNERS do newZone(q) end
     heart = Widgets.Picture(sky, {
         icon = heartClass("texture"), coords = heartClass("coords"), size = HEART, onClick = onHeart,
     }, heartTip, "ANCHOR_LEFT")
+    heart:SetPoint("CENTER", sky, "CENTER", 0, 0)
     heart:SetHitRectInsets(HEART_INSET, HEART_INSET, HEART_INSET, HEART_INSET)
     heart.ground = heart:CreateTexture(nil, "BACKGROUND")
     heart.ground:SetTexture(EbonAPI.Bricks.media("circle"))
@@ -177,24 +182,24 @@ local function buildSky()
     for index = 1, #cards do newClass(index, cards[index].token) end
 end
 
-local function newPicture(parent, x, y, size, icon, isLit, onClick, tip)
-    local button = Widgets.Picture(parent, { icon = icon, size = size, lit = isLit, onClick = onClick }, tip, "ANCHOR_LEFT")
-    Widgets.Put(button, parent, x, y)
+local function newPicture(index, total, y, size, icon, isLit, onClick, tip)
+    local button = Widgets.Picture(frame, { icon = icon, size = size, lit = isLit, onClick = onClick }, tip, "ANCHOR_LEFT")
+    Widgets.Put(button, frame, (index - 1) * (WIDTH - size) / (total - 1), y)
     pictures[#pictures + 1] = button
 end
 
-local function newFamily(lower, index, card, total)
+local function newFamily(index, card, total)
     local key = card.key
     families[index] = key
-    newPicture(lower, (index - 1) * (WIDTH - FAMILY) / (total - 1), 0, FAMILY,
+    newPicture(index, total, FAMILIES, FAMILY,
         card.icon or K.MEDIA .. "NoFamily",
         function() return lit("families", key) end,
         function() EchoFilter.Toggle("families", key, total) end,
         function(add) itemTip(add, "families", key, ns.FamilyName(key)) end)
 end
 
-local function newState(lower, index, state)
-    newPicture(lower, (index - 1) * (WIDTH - STATE) / (#STATES_OF - 1), STATES, STATE, K.MEDIA .. state.icon,
+local function newState(index, state)
+    newPicture(index, #STATES_OF, STATES, STATE, state.icon,
         function() return chosen(state) end,
         function()
             if state.key == "marks" then return EchoFilter.Toggle("marks", state.item) end
@@ -207,30 +212,32 @@ local function newState(lower, index, state)
         end)
 end
 
-local function buildLower()
-    local lower = CreateFrame("Frame", nil, frame)
-    lower:SetWidth(WIDTH)
-    lower:SetHeight(LOWER)
-    lower:SetPoint("TOP", sky, "BOTTOM", 0, 0)
-    local cards = EbonAPI.ClientData.Families()
-    for index = 1, #cards do newFamily(lower, index, cards[index], #cards) end
-    Widgets.Put(Widgets.Fillet(lower, WIDTH), lower, 0, FILLET)
-    for index = 1, #STATES_OF do newState(lower, index, STATES_OF[index]) end
-    tabs = Widgets.Tabs(lower, TOMES, function(value) EchoFilter.Set("tome", value) end, TAB_PAD)
-    tabs:SetPoint("TOP", lower, "BOTTOM", 0, 0)
-    if tabs:GetWidth() > WIDTH then tabs:SetScale(WIDTH / tabs:GetWidth()) end
-    foot = Widgets.Fillet(frame, WIDTH)
+local function newTome(index, tome)
+    local button = Widgets.Picture(frame, {
+        icon = K.MEDIA .. tome.icon, size = TOME, onClick = function() EchoFilter.Set("tome", tome.item) end,
+    }, function(add)
+        describe(add, L[tome.text], { tome = tome.item }, EchoFilter.Get("tome") ~= tome.item and L.ECH_RA_CLICK_ONLY)
+    end, "ANCHOR_LEFT")
+    Widgets.Put(button, frame, WIDTH / 2 + (index - 2) * (TOME + TOME_GAP) - TOME / 2, TOME_TOP)
+    ns.Marks[tome.icon](button, TOME)
+    tomes[index] = button
 end
 
-local function buildCount()
+local function buildLower()
+    local cards = EbonAPI.ClientData.Families()
+    for index = 1, #cards do newFamily(index, cards[index], #cards) end
+    for index = 1, #STATES_OF do newState(index, STATES_OF[index]) end
     number = Widgets.Text(frame, "large", "heading", "CENTER")
-    number:SetPoint("TOP", foot, "BOTTOM", 0, -GAP)
+    number:SetPoint("TOP", frame, "TOP", 0, -COUNT_TOP)
+    for index = 1, #TOMES do newTome(index, TOMES[index]) end
     words = Widgets.Text(frame, "small", "muted", "CENTER")
     words:SetWidth(WIDTH - 2 * CLEAR)
+    words:SetJustifyV("TOP")
     words:SetPoint("TOP", number, "BOTTOM", 0, -3)
+    words:SetPoint("BOTTOM", frame, "TOP", 0, -COUNT_BOTTOM)
     clear = Widgets.Picture(frame, { icon = K.MEDIA .. "Cross", size = CLEAR, onClick = column.Reset },
         Widgets.Hint("ECH_RA_CLEAR", "ECH_RA_CLEAR_TIP"), "ANCHOR_LEFT")
-    clear:SetPoint("TOPRIGHT", foot, "BOTTOMRIGHT", 0, -GAP / 2)
+    Widgets.Put(clear, frame, WIDTH - CLEAR, COUNT_TOP - 1)
 end
 
 local function activeWords()
@@ -245,7 +252,7 @@ local function activeWords()
     for index = 1, #STATES_OF do
         local state = STATES_OF[index]
         if chosen(state) then
-            list[#list + 1] = L[state.key == "tome" and TOME_WORDS[EchoFilter.Get("tome")] or state.text]
+            list[#list + 1] = L[state.text]
         end
     end
     return list
@@ -259,8 +266,6 @@ local function refresh()
     column.Refresh()
     local class, tome, list = EchoFilter.Get("class"), EchoFilter.Get("tome"), activeWords()
     title:SetText(choosing and L.ECH_RA_CLASS_CHOOSE or className(class))
-    sky:SetHeight(choosing and PALETTE or SKY)
-    heart:SetPoint("CENTER", sky, "TOP", 0, -(choosing and PALETTE / 2 or CENTER))
     heart:Refresh()
     heart.ground:SetWidth(choosing and ALL or HEART)
     heart.ground:SetHeight(choosing and ALL or HEART)
@@ -276,9 +281,11 @@ local function refresh()
         show(classes[index], choosing)
     end
     for index = 1, #pictures do pictures[index]:Refresh() end
-    tabs:Select(tome)
-    show(tabs, tome ~= nil)
-    foot:SetPoint("TOP", tome and tabs or tabs:GetParent(), "BOTTOM", 0, -GAP)
+    for index = 1, #tomes do
+        show(tomes[index], tome ~= nil)
+        tomes[index]:Set(tome == TOMES[index].item)
+    end
+    show(words, tome == nil)
     number:SetText(countText())
     words:SetText(concat(list, ", "))
     show(clear, #list > 1 or class ~= ns.Class() or EchoFilter.Get("text") ~= nil)
@@ -307,7 +314,7 @@ end
 
 function Filters.Create(parent)
     if frame then return end
-    column = ns.FilterColumn.Create(parent, { {
+    column = ns.FilterColumn.Create(parent, { top = SEARCH_TOP, {
         kind = "search",
         hint = L.ECH_RA_SEARCH,
         read = function() return EchoFilter.Get("text") end,
@@ -320,7 +327,6 @@ function Filters.Create(parent)
     end
     buildSky()
     buildLower()
-    buildCount()
     dirty = ns.Painter("EchoesFilters", function() return frame:IsVisible() end, paint)
     EchoFilter.Reset()
     refresh()

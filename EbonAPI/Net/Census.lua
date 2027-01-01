@@ -225,7 +225,7 @@ function Census.enable()
   enabled = true
 
   Channel.on(NAME, Share.OPS.beacon, onBeacon)
-  Channel.on(NAME, EbonAPI.Legacy.BEACON, onBeacon)
+  for _, op in ipairs(EbonAPI.Legacy.BEACONS) do Channel.on(NAME, op, onBeacon) end
   Channel.on(NAME, OP, onAsked)
   Whisper.on(Share.PREFIX, onAnswer)
   Bus.onCore("CHANNEL_ROSTER_UPDATE", onRoster)

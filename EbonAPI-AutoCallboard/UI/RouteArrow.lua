@@ -23,6 +23,7 @@ local WIDGET_W = 176
 local BASE_FONT = 10
 local LINE_PAD = 6
 local TEXT_GAP = 2
+local SIDES = { Top = { 0, 1, "CENTER" }, Bottom = { 0, -1, "CENTER" }, Left = { -1, 0, "RIGHT" }, Right = { 1, 0, "LEFT" } }
 local REFRESH_INTERVAL = RT.REFRESH_INTERVAL
 local ARRIVED_YARDS = 12
 local ARRIVED_FLYING_YARDS = 45
@@ -48,27 +49,31 @@ function RT.LayoutRouteArrow()
     return false
   end
 
-  local appearance = RT.state and RT.state.appearance
+  local look = Core.copyAppearance(RT.state and RT.state.appearance)
+  local scale, side = look.arrowScale, SIDES[look.arrowSide]
+  local line = look.arrowFont + LINE_PAD
+  local width = math.max(MODEL_W * scale, WIDGET_W * look.arrowFont / BASE_FONT)
+  local halfW, halfH, halfText = MODEL_W * scale / 2, MODEL_H * scale / 2, width / 2
+  local height = 2 * halfH + TEXT_GAP + 2 * line
+  local x = side[1] * (halfW + TEXT_GAP + halfText) + look["arrow" .. look.arrowSide .. "X"] * scale
+  local y = side[2] * (halfH + TEXT_GAP + line) + look["arrow" .. look.arrowSide .. "Y"] * scale
+  local left, right = math.min(halfText - halfW, x), math.max(halfW - halfText, x)
+  local top, bottom = math.max(0, y + line - halfH), math.min(0, y - line + halfH) - 2 * halfH + height
 
-  if type(appearance) ~= "table" then
-    appearance = {}
-  end
-
-  local arrowScale = tonumber(appearance.arrowScale) or 1
-  local font = tonumber(appearance.arrowFont) or BASE_FONT
-  local line = font + LINE_PAD
-  local width = math.max(MODEL_W * arrowScale, WIDGET_W * font / BASE_FONT)
-
-  arrowFrame.shape:SetScale(arrowScale)
+  arrowFrame.shape:SetScale(scale)
 
   for _, text in ipairs({ arrowFrame.status, arrowFrame.label }) do
-    Skin.Font(text, font)
+    Skin.Font(text, look.arrowFont)
     text:SetWidth(width)
     text:SetHeight(line)
+    text:SetJustifyH(side[3])
   end
 
+  arrowFrame.status:SetPoint("BOTTOM", arrowFrame, "TOP", x, y - halfH)
   arrowFrame:SetWidth(width)
-  arrowFrame:SetHeight(MODEL_H * arrowScale + TEXT_GAP + 2 * line)
+  arrowFrame:SetHeight(height)
+  arrowFrame:SetHitRectInsets(left, -right, -top, bottom)
+  arrowFrame:SetClampRectInsets(left, right, top, bottom)
 
   return true
 end
@@ -278,6 +283,16 @@ local SELECTION_DELAY = 0.1
 
 local portalPoint
 local chosenId, chosenTitle
+local guestAim
+
+function RT.OfferArrowAim(aim)
+  guestAim = aim
+  RT.RefreshPanel()
+end
+
+function RT.GuestAim()
+  return guestAim and guestAim()
+end
 
 local function WatchChosenQuest()
   if not chosenId then
@@ -326,6 +341,12 @@ local function PortalTarget()
   return { source = "portal", point = portalPoint, title = L.ROUTE_ARROW_PORTAL, zone = ZoneLabel(portalPoint) }
 end
 
+local function GuestTarget()
+  local guest = RT.IsQuestArrowEnabled() and not RT.HasChosenPortal() and RT.GuestAim()
+
+  return guest and guest.on and guest.Target() or nil
+end
+
 local function ContractTarget()
   if not RT.IsQuestArrowEnabled() then
     return nil
@@ -364,7 +385,7 @@ function RT.RefreshQuestArrow()
     return false
   end
 
-  local wanted = not EbonAPI.Ebonhold.InPortal() and (ChosenTarget() or PortalTarget() or ContractTarget())
+  local wanted = not EbonAPI.Ebonhold.InPortal() and (ChosenTarget() or GuestTarget() or PortalTarget() or ContractTarget())
 
   if not wanted then
     if target then
@@ -627,17 +648,15 @@ function RT.CreateRouteArrow()
   arrowFrame.shape:SetHeight(MODEL_H)
   arrowFrame.shape:SetPoint("TOP", arrowFrame, "TOP", 0, 0)
 
-  local function Line(anchor, gap, paint)
+  local function Line(paint)
     local line = arrowFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    line:SetPoint("TOP", anchor, "BOTTOM", 0, -gap)
-    line:SetJustifyH("CENTER")
     paint(line)
 
     return line
   end
 
-  arrowFrame.status = Line(arrowFrame.shape, TEXT_GAP, Skin.HeadingText)
-  arrowFrame.label = Line(arrowFrame.status, 0, Skin.MutedText)
+  arrowFrame.status, arrowFrame.label = Line(Skin.HeadingText), Line(Skin.MutedText)
+  arrowFrame.label:SetPoint("TOP", arrowFrame.status, "BOTTOM", 0, 0)
 
   arrowFrame:SetScript("OnUpdate", function(_, delta)
     elapsedSince = elapsedSince + (delta or 0)

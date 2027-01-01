@@ -32,7 +32,10 @@ function Cost.RankCost(node, rank)
     if not costs then return 0, currency end
 
     if node.infinite then
-        local cost = ceil(max(costs[1] or 1, 1) * (node.infiniteGrowth or 1.15) ^ (rank - 1) - 0.000001)
+        local base, growth = max(costs[1] or 1, 1), node.infiniteGrowth or 1.15
+        local own = EbonAPI.Ebonhold.InfiniteNodeCost(node.id, base, growth, rank)
+        if own then return own, currency end
+        local cost = ceil(base * growth ^ (rank - 1) - 0.000001)
         if cost >= INFINITE_RANK_COST_CAP then return INFINITE_RANK_COST_CAP, currency end
         return max(cost, 1), currency
     end

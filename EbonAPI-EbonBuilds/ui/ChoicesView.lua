@@ -10,8 +10,10 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local format, concat, date, wipe = string.format, table.concat, date, wipe
 local pairs = pairs
 
-local HEADING_TOP, DIAL_TOP, NUMBERS_TOP, NUMBER, LIST_TOP = 6, 20, 64, 27, 188
-local ROW_HEIGHT, SIDE_GAP = 24, 7
+local NUMBERS_TOP, NUMBER, RUNS_TOP, RUNS_HEIGHT, RUNS_BOTTOM = 64, 27, 279, 132, 453
+local ROW_HEIGHT, SIDE_GAP, DUO_GAP = 22, 4, 20
+local STAR, LIFT, FADE, RATE = 104, 9, 0.5, 0.03
+local SHRINK = { title = 0.71, caption = 0.85 }
 local QUALITIES = 4
 local EDGE = 12
 local PAD = 8
@@ -35,9 +37,11 @@ local FILTERS = { { "all", "CHOICES_ALL" }, { "hand", "CHOICES_HAND" }, { "auto"
 
 local main, side
 local title, detail, tabs, summary, orderButton, orderText, empty, scroll
-local heading, dial, runs, fillet, search, duo
+local heading, dial, star, runs, search, duo
+local starShare = 0
 local numbers = {}
 local selected, painted, steps
+local ahead = {}
 local filter, newest = "all", true
 local items, counts, tops = {}, {}, {}
 local links, places = {}, {}
@@ -331,22 +335,22 @@ local function emptyText(run)
 end
 
 local function link(index, block)
-    links[index], places[block] = block, index
+    links[index], places[block] = links[index] or block, index
 end
 
 local function linkAll(blocks, open)
     wipe(links)
     wipe(places)
+    ahead = steps and ns.Reset.Ahead() or {}
     if steps then
-        local limit = steps.done
+        if open and open.spend then link(steps.list[steps.at], open) end
+        local done = #steps.trail
         for i = #blocks, 1, -1 do
-            local step = blocks[i].spend and blocks[i].spend.step or 0
-            if step > 0 and step <= limit then
-                link(step, blocks[i])
-                limit = step - 1
+            if done > 0 and blocks[i].spend then
+                link(steps.trail[done], blocks[i])
+                done = done - 1
             end
         end
-        if open and open.spend then link(steps.sent, open) end
         return
     end
     local count, level = open and #blocks + 1 or #blocks, K.MAX_LEVEL
@@ -360,9 +364,7 @@ local function linkAll(blocks, open)
     end
     for i = 1, count do
         local block = blocks[i] or open
-        if block.spend then
-            if links[block.level] then places[block] = block.level else link(block.level, block) end
-        end
+        if block.spend then link(block.level, block) end
     end
 end
 
@@ -380,7 +382,7 @@ local function tick(_, index)
     local card = picked(block)
     local color = card and EbonAPI.ClientData.Quality(card.quality or 0)
     if not color then return 0.42, 0.34, 0.28 end
-    if kept(block) then return color.r, color.g, color.b end
+    if kept(block) and not ahead[index] then return color.r, color.g, color.b end
     return 0.07 + 0.26 * color.r, 0.05 + 0.26 * color.g, 0.04 + 0.26 * color.b
 end
 
@@ -414,7 +416,7 @@ local function dialTip(put)
     local block = links[index]
     if not block then return false end
     local card = picked(block)
-    put(steps and format(L.CHOICES_SEARCH, index) or format(L.CHOICES_LEVEL, block.level), "title")
+    put(steps and format(L.CHOICES_SEARCH, block.spend.step) or format(L.CHOICES_LEVEL, block.level), "title")
     if card then put(Widgets.EchoName(card.spellId, card.quality)) end
     put(author(block))
     put(L.CHOICES_GO, "muted")
@@ -446,8 +448,8 @@ end
 
 local function countPicked(quality)
     local n = 0
-    for _, block in pairs(links) do
-        local card = kept(block) and picked(block)
+    for index, block in pairs(links) do
+        local card = kept(block) and not ahead[index] and picked(block)
         if card and (card.quality or 0) == quality then n = n + 1 end
     end
     return n
@@ -455,17 +457,54 @@ end
 
 local function headingText(run)
     if not run then return L.CHOICES_NONE end
-    if not steps then return runTitle(run) end
-    if not steps.finished then return L.SEARCH_RUNNING end
-    return steps.done == #steps.list and L.SEARCH_DONE or L.SEARCH_STOPPED
+    return steps and L[steps.finished or "SEARCH_RUNNING"] or runTitle(run)
 end
 
 local function searchText(state)
     if not state then return "" end
-    local held, each = EbonAPI.State.GetOrbs(), Widgets.OrbText(state.orbs)
-    return (steps and "" or format(GOLD, format(L.SEARCH_STEP, state.sent, #state.list)) .. "\n")
-        .. (state.finished and countText("search", state.done) .. " × " .. each or format(L.RESET_PER_SEARCH, each)) .. "\n"
-        .. format(BALANCE, state.reserve, held and held.charges or 0)
+    local each = Widgets.OrbText(state.orbs)
+    return (steps and "" or format(GOLD, format(L.SEARCH_STEP, ns.Reset.Progress())) .. "\n")
+        .. (state.finished and countText("search", state.done) .. " × " .. each
+            or (state.tour > 1 or ns.Reset.Looping()) and format(L.LOOP_PRICE, state.tour, Widgets.OrbText(#state.list * state.orbs))
+            or format(L.RESET_PER_SEARCH, each)) .. "\n"
+        .. format(BALANCE, state.reserve, ns.Hunt.Reserve())
+end
+
+local function searching()
+    return steps ~= nil and not steps.finished
+end
+
+local function blend(dt)
+    local goal = searching() and 1 or 0
+    starShare = max(0, min(1, starShare + (2 * goal - 1) * dt / FADE))
+    star:SetAlpha(starShare)
+    dial.disc:SetAlpha(1 - starShare)
+    dial.ring:SetAlpha(1 - starShare)
+    if starShare == 0 then star:Hide() end
+    if starShare == goal then star.fade:Hide() end
+end
+
+local newStar = ns.Lowered(function()
+    star = Widgets.Kit("emblem", side, { name = "hunt", size = STAR, get = function() return star ~= nil and searching() end })
+    star:SetPoint("CENTER", dial, "CENTER", 0, 0)
+    star.fade = EbonAPI.LivingPage.kit.clock(dial, blend, RATE, "choices")
+end)
+
+local function paintStar()
+    local on = searching() and EbonAPI.Emblem.available("hunt")
+    if on and not star then newStar() end
+    if not star then return end
+    for part, share in pairs(SHRINK) do
+        local text = dial[part]
+        text.look = text.look or { text:GetFont() }
+        text:SetFont(text.look[1], text.look[2] * (on and share or 1), text.look[3])
+    end
+    if on then
+        star.pace = 1.6 - 0.6 * ns.Reset.Slowness()
+        star:Show()
+    end
+    star:Refresh()
+    star.fade:Show()
 end
 
 local function paintSide(list, run)
@@ -481,11 +520,12 @@ local function paintSide(list, run)
         number.text:SetText(run and number.count or "")
     end
     duo:Refresh()
-    search:SetText(searchText(ns.Reset.Search()))
-    local foot = duo:GetHeight() + SIDE_GAP
-    if ns.Reset.Search() then foot = foot + search:GetStringHeight() + SIDE_GAP end
-    fillet:SetPoint("BOTTOM", side, "BOTTOM", 0, foot)
-    runs:Set(rows, side:GetHeight() - LIST_TOP - foot - SIDE_GAP)
+    paintStar()
+    local state = ns.Reset.Search()
+    search:SetText(searchText(state))
+    local room = state and search:GetStringHeight() + SIDE_GAP or 0
+    Widgets.Put(runs.scroll, side, 0, RUNS_TOP + room)
+    runs:Set(rows, RUNS_HEIGHT - room)
 end
 
 local function paint(hold)
@@ -559,41 +599,41 @@ end
 
 local function buildDial()
     dial = Widgets.Kit("dial", side, {
-        count = function() return steps and #steps.list or K.MAX_LEVEL end,
+        count = function() return steps and #steps.cells or K.MAX_LEVEL end,
         tick = tick,
         mark = topmost,
         icon = function()
             local slot = ns.Rail.ShownSlot()
             return slot and ns.IconWindow.Get(slot, ns.Rail.SlotName(slot))
         end,
-        title = function() return steps and (steps.finished and steps.done or steps.sent) or painted and painted.level end,
+        title = function() return steps and (ns.Reset.Progress()) or painted and painted.level end,
         caption = function()
-            return steps and format(L.CHOICES_OUT_OF, #steps.list) or painted and L.CHOICES_LEVEL_WORD
+            return steps and format(L.CHOICES_OUT_OF, #steps.cells) or painted and L.CHOICES_LEVEL_WORD
         end,
         onPick = reach,
         onWheel = function(delta) scroll:Wheel(delta) end,
     })
-    dial:SetPoint("TOP", side, "TOP", 0, -DIAL_TOP)
+    Column.Seat(dial, side, 2, 8)
+    dial:SetFrameLevel(dial:GetFrameLevel() + LIFT)
     Widgets.Tip(dial, dialTip, "ANCHOR_LEFT")
     for quality = 0, QUALITIES - 1 do newNumber(quality) end
 end
 
 local function buildSide()
     heading = Widgets.Text(side, "normal", "heading", "CENTER")
-    heading:SetPoint("TOP", side, "TOP", 0, -HEADING_TOP)
+    Column.Seat(heading, side, 1)
     buildDial()
-    Widgets.Put(Widgets.Fillet(side, Column.WIDTH), side, 0, LIST_TOP - SIDE_GAP)
     runs = Widgets.Rows(side, Column.WIDTH, ROW_HEIGHT, choose)
-    Widgets.Put(runs.scroll, side, 0, LIST_TOP)
+    local function idle() return not ns.Reset.Running() end
     duo = ns.EchoesView.Duo(side, {
         icon = K.MEDIA .. "Stop", onClick = ns.Reset.Stop,
-        hidden = function() return not ns.Reset.Running() end,
+        hidden = idle,
         disabled = function() return ns.Reset.Search() and ns.Reset.Search().stopping end,
-    }, stopTip, { icon = K.MEDIA .. "Back", onClick = ns.EchoesView.Back }, Widgets.Hint("CHOICES_BACK", "CHOICES_BACK_TIP"))
-    duo:SetPoint("BOTTOM", side, "BOTTOM", 0, 0)
+    }, stopTip, { icon = K.SIGNS .. "Back", onClick = ns.EchoesView.Back }, Widgets.Hint("CHOICES_BACK", "CHOICES_BACK_TIP"), DUO_GAP)
+    ns.EchoesView.Loop(duo, idle)
+    duo:SetPoint("BOTTOM", side, "TOP", 0, -RUNS_BOTTOM)
     search = Widgets.Text(side, "small", "muted", "CENTER")
-    search:SetPoint("BOTTOM", duo, "TOP", 0, SIDE_GAP)
-    fillet = Widgets.Fillet(side, Column.WIDTH)
+    search:SetPoint("TOP", side, "TOP", 0, -RUNS_TOP)
 end
 
 local function resize()
@@ -632,7 +672,7 @@ function ChoicesView.Follow()
 end
 
 ns.EchoesView.Register("choices", {
-    icon = "Choices",
+    icon = K.MEDIA .. "Choices",
     title = "CHOICES_TITLE",
     tip = "CHOICES_TIP",
     build = build,

@@ -317,7 +317,7 @@ local function moveMotes(dt, t, fl)
 
       local remaining = mote.reach - mote.run
 
-      if remaining <= 0 or mote.y > HEIGHT - 8 / DIV or mote.x < 4 / DIV or mote.x > WIDTH - 4 / DIV then
+      if remaining <= 0 or mote.y > state.high - 8 / DIV or mote.x < 4 / DIV or mote.x > WIDTH - 4 / DIV then
         spawn(mote)
         texture:Hide()
         mote.shown = false
@@ -368,7 +368,8 @@ local function tick(dt)
   local first, second = min(1, lit * (1 - sway)), min(1, lit * sway)
 
   setLights(first, second, max(0, lit - 1), sway < 0.5 and 1 or 2)
-  moveSphere(t, fl)
+  if state.high >= BRASS_Y + BRASS_SPAN then moveSphere(t, fl) end
+
   moveVelvet(t)
   moveMotes(dt, t, fl)
 end
@@ -380,7 +381,7 @@ local function buildVelvet(main)
 
   for id, sprite in ipairs(data.sprites) do
     if sprite.a then
-      local texture = main:CreateTexture(nil, "ARTWORK", nil, 2)
+      local texture = main:CreateTexture(nil, "ARTWORK")
 
       texture:SetTexture(state.base .. data.files[sprite.a])
       texture:SetBlendMode("ADD")
@@ -404,7 +405,7 @@ local function buildBrass(main)
     for _ = 1, #angles do
       local o = id * 6
       local x, y, w, h = list[o + 1], list[o + 2], list[o + 3], list[o + 4]
-      local texture = main:CreateTexture(nil, "ARTWORK", nil, 2)
+      local texture = main:CreateTexture(nil, "ARTWORK")
 
       texture:SetTexture(file)
       texture:SetBlendMode("ADD")
@@ -426,7 +427,7 @@ local function build(main)
       lights[side][part] = {}
 
       for copy = 1, 2 do
-        local texture = main:CreateTexture(nil, "ARTWORK", nil, 1)
+        local texture = main:CreateTexture(nil, "ARTWORK")
 
         texture:SetBlendMode("ADD")
         texture:SetTexCoord(0, 1, 0, 1)
@@ -437,7 +438,7 @@ local function build(main)
 
   buildVelvet(main)
   buildBrass(main)
-  pool = kit.sparks(main, MOTES, "ARTWORK", 3)
+  pool = kit.sparks(main, MOTES, "ARTWORK")
 
   for index = 1, MOTES do
     local mote = spawn({})
@@ -481,7 +482,7 @@ local function layout()
 
   for side = 1, 2 do
     for copy = 1, 2 do
-      kit.groundPair(main, { lights[side][1][copy], lights[side][2][copy] }, base .. LIGHTS[side][1], base .. LIGHTS[side][2], left, top, inner)
+      kit.groundPair(main, { lights[side][1][copy], lights[side][2][copy] }, base .. LIGHTS[side][1], base .. LIGHTS[side][2], left, top, inner, state.tall, state.crop)
     end
   end
 
@@ -494,12 +495,14 @@ local function layout()
   end
 end
 
-function SettingsAmbience.show(main, base, left, top, inner)
+function SettingsAmbience.show(main, base, left, top, inner, tall, crop)
   state.main, state.base, state.left, state.top, state.inner, state.k = main, base, left, top, inner, inner / WIDTH
+  state.tall, state.crop, state.high = tall, crop, tall and tall / state.k or HEIGHT
 
   if not clock then build(main) end
 
   layout()
+  douseBrass()
   idle = nil
   clock.rewind()
   clock:Show()

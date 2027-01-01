@@ -12,7 +12,7 @@ ns.db = api:DB({
     account = {
         settings = { evalDelay = 2, toastDuration = 3, huntBudget = 10 },
     },
-    character = { automation = true, souvenirs = true },
+    character = { automation = true, souvenirs = true, wishPicks = false },
 })
 
 local L = api:Locale({ enUS = {} })
@@ -33,6 +33,7 @@ ns.K = {
     ORB_ICON = "Interface\\Icons\\INV_Enchant_VoidSphere",
     ARROW_ICON = "Interface\\ChatFrame\\ChatFrameExpandArrow",
     MEDIA = "Interface\\AddOns\\" .. folder .. "\\Media\\",
+    SIGNS = EbonAPI.Bricks.media("signs"),
     ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" },
     GOLD = "|cffFFD100",
     RED = "|cffff5555",

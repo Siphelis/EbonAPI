@@ -2,7 +2,7 @@ local Core = AutoCallboardCore
 local L = AutoCallboardLocale
 local RT = AutoCallboardRuntime
 
-local Bricks, Format, Palette, State, Tip = EbonAPI.Bricks, EbonAPI.Format, EbonAPI.Palette, EbonAPI.State, EbonAPI.Tip
+local Bricks, Cards, Format, Palette, State, Tip = EbonAPI.Bricks, EbonAPI.Cards, EbonAPI.Format, EbonAPI.Palette, EbonAPI.State, EbonAPI.Tip
 local fold = EbonAPI.SavesData.fold
 local STATE, CADENCE, CATEGORY = Core.STATE, Core.CADENCE, Core.CATEGORY
 
@@ -18,7 +18,6 @@ P.state = {
 local S = P.state
 
 local BLUE = "|cff6fa8ff"
-local SHINE = { 1, 1, 1, 0.25 }
 local DOORS = { [CATEGORY.DUNGEON] = true, [CATEGORY.RAID] = true, [CATEGORY.TORMENT] = true }
 local LOADING = [[Interface\Glues\LoadingScreens\LoadScreen]]
 
@@ -46,8 +45,15 @@ local SCREENS = {
 
 local UNPAINTED = { [46] = "OnyxiaEncounter", [209] = "OldStratholme", [255] = "HallsofReflection" }
 
+function P.Home()
+  S.view = RT.state.listed[S.tab] and "list" or "map"
+end
+
 function P.Turn(tab)
-  if tab ~= S.tab then S.tab, S.area, S.lfg = tab, nil, nil end
+  if tab == S.tab then return end
+
+  S.tab, S.area, S.lfg = tab, nil, nil
+  P.Home()
 end
 
 function P.Follow(card)
@@ -347,7 +353,7 @@ function P.PlaceTip(button)
 
       if #open > 0 then insert(lines, 1, P.Count("BOARD_OUTSIDE", #open)) end
     else
-      lines[1] = (P.IsRaid(-place) and L.BOARD_RAID or L.BOARD_DUNGEON) .. " · " .. RT.PlaceName(RT.DoorOf(-place).area)
+      lines[1] = (P.IsRaid(-place) and L.BOARD_RAID or L.BOARD_DUNGEON) .. " · " .. RT.PlaceName(select(2, RT.DoorOf(-place)))
       lines[2] = P.Count("BOARD_CONTRACTS", #cards)
     end
 
@@ -369,42 +375,7 @@ function P.Shown(frame, on)
   if on then frame:Show() else frame:Hide() end
 end
 
-function P.Ease(id, duration, act)
-  local start = GetTime()
-
-  local function step()
-    local part = min(1, (GetTime() - start) / duration)
-
-    if part == 1 then RT.api:Untick(id) end
-
-    P.Guarded(act, 1 - (1 - part) ^ 3, part)
-  end
-
-  step()
-  RT.api:Tick(id, 0.01, step)
-end
-
-function P.Reel(build, parent)
-  local reel = { count = 0 }
-
-  function reel:Start()
-    self.count = 0
-  end
-
-  function reel:Take()
-    self.count = self.count + 1
-    self[self.count] = self[self.count] or build(parent)
-    self[self.count]:Show()
-
-    return self[self.count]
-  end
-
-  function reel:Finish()
-    for i = self.count + 1, #self do self[i]:Hide() end
-  end
-
-  return reel
-end
+P.Reel = Cards.reel
 
 function P.Sheet(parent, kinds)
   local scroll, reels, items = Bricks.create("scroll", parent), {}, {}
@@ -413,7 +384,7 @@ function P.Sheet(parent, kinds)
 
   for kind, build in pairs(kinds) do reels[kind] = P.Reel(build, scroll.child) end
 
-  local function paint()
+  local function paint(fresh)
     local top = scroll:Offset()
     local bottom = top + scroll.viewHeight
 
@@ -426,7 +397,11 @@ function P.Sheet(parent, kinds)
         row:SetPoint("TOPLEFT", scroll.child, "TOPLEFT", item.x, -item.y)
         row:SetWidth(item.w)
         row:SetHeight(item.h)
-        row:Fill(item)
+
+        if fresh or row.drawn ~= item or item.live then
+          row.drawn = item
+          row:Fill(item)
+        end
       end
     end
 
@@ -443,6 +418,11 @@ function P.Sheet(parent, kinds)
 
   function scroll:Fill(list, height)
     items = list
+    self:SetContentHeight(height)
+    paint(true)
+  end
+
+  function scroll:Move(height)
     self:SetContentHeight(height)
     paint()
   end
@@ -463,17 +443,19 @@ function P.List(width)
     self.height = self.height + height
   end
 
-  function list:Pairs(kind, height, cards, fields)
-    local half = (self.width - 6) / 2
+  function list:Pairs(kind, height, cards, fields, columns)
+    columns = columns or 2
+
+    local wide = (self.width + 6) / columns - 6
 
     for i, card in ipairs(cards) do
-      local item = { kind = kind, card = card, x = i % 2 == 0 and half + 6 or 0, y = self.height, w = half, h = height }
+      local item = { kind = kind, card = card, x = (i - 1) % columns * (wide + 6), y = self.height, w = wide, h = height }
 
       for name, value in pairs(fields or {}) do item[name] = value end
 
       self[#self + 1] = item
 
-      if i % 2 == 0 or i == #cards then self.height = self.height + height end
+      if i % columns == 0 or i == #cards then self.height = self.height + height end
     end
   end
 
@@ -487,12 +469,6 @@ function P.Text(parent, role, color, justify)
   text:SetWordWrap(false)
 
   return text
-end
-
-function P.Resize(text, size, file)
-  local font, _, flags = text:GetFont()
-
-  text:SetFont(file or font, size, flags)
 end
 
 function P.Outlined(parent, role)
@@ -572,39 +548,6 @@ function P.Plate(parent, onClick)
   return plate
 end
 
-function P.Pair(parent, high, keys, pick)
-  local pair = CreateFrame("Frame", nil, parent)
-
-  pair:SetHeight(high)
-
-  for i, key in ipairs(keys) do
-    local plate = P.Plate(pair, function()
-      pick(key)
-      P.Refresh()
-    end)
-
-    plate:SetHeight(high)
-    plate:SetPoint("LEFT", pair[i - 1] or pair, i > 1 and "RIGHT" or "LEFT", i > 1 and 1 or 0, 0)
-    pair[i] = plate
-  end
-
-  function pair:Fill(chosen, labels)
-    local wide = #self - 1
-
-    for i, plate in ipairs(self) do
-      local on = keys[i] == chosen
-
-      plate:SetLabel(labels[i])
-      plate:Paint("border", on and "heading" or "bg", on and "bg" or "heading")
-      wide = wide + plate:GetWidth()
-    end
-
-    self:SetWidth(wide)
-  end
-
-  return pair
-end
-
 function P.Choice(parent, item)
   local button = RT.api:Create("picture", parent, {
     item = item, size = P.CHOICE,
@@ -622,7 +565,7 @@ function P.Choice(parent, item)
   })
   local seat, badge, refresh = P.Fill(button, "BORDER", 0.35, 0.29, 0.2), P.Outlined(button, "small"), button.kitRefresh
 
-  P.Resize(badge, select(2, badge:GetFont()) - 1)
+  Cards.resize(badge, select(2, badge:GetFont()) - 1)
   badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, 0)
 
   function button:kitRefresh()
@@ -705,7 +648,7 @@ function P.KindItems()
   for _, card in ipairs(RT.AbsentCards()) do counts[card.category] = (counts[card.category] or 0) + 1 end
 
   for _, each in ipairs(State.CallboardCategories()) do
-    if not each.hideEmpty then
+    if not each.hideEmpty or counts[each.id] or each.id == S.kind then
       items[#items + 1] = itemOf(each.id, each.icon, each.name, counts[each.id] or 0, S.kind, function(kind)
         S.kind, S.area, S.lfg = kind, nil, nil
       end)
@@ -780,6 +723,18 @@ function P.StateOf(cards, test)
   return count == 0 and "none" or count == #cards and "all" or "some", count
 end
 
+function P.TickAll(parent)
+  local tick = P.Tick(parent, function(self) P.Toggle(self.cards) end)
+
+  function tick:Fill(cards)
+    self.cards = P.Free(cards)
+    self:SetState((P.StateOf(self.cards, P.now.inside)))
+    P.Shown(self, #self.cards > 0)
+  end
+
+  return tick
+end
+
 function P.Loop(parent, onClick)
   local loop = RT.api:Create("picture", parent, {
     icon = P.LOOP, size = 14,
@@ -803,8 +758,7 @@ function P.CanLoop(card)
 end
 
 function P.Face(parent, size)
-  local face = RT.api:Create("portrait", parent, { size = size, ringInset = 4 })
-  local show = face.SetIcon
+  local face = Cards.face(RT.api.addonName, parent, size)
 
   face:SetGameRing(true)
 
@@ -818,18 +772,6 @@ function P.Face(parent, size)
   face.mark:SetWidth(size / 2 + 1)
   face.mark:SetHeight(size / 2 + 1)
   face.mark:SetPoint("BOTTOMLEFT", face, "BOTTOMLEFT", -6, -3)
-
-  function face:SetArt(path, dim)
-    if path ~= self.path then
-      show(self, path)
-      if string.find(path, "AutoCallboard", 1, true) then self.icon:SetTexture(path) end
-    end
-
-    local light = dim and 0.6 or 1
-
-    self.icon:SetDesaturated(dim and true or false)
-    self.icon:SetVertexColor(light, light, light)
-  end
 
   function face:SetCard(card)
     local dim, count, useful = not card.state or RT.IsRendered(card), card.count > 1 and card.kind < 4 and card.count or "", false
@@ -851,16 +793,9 @@ end
 
 function P.Medal(parent, size, icon, read, onClick)
   local face = P.Face(parent, size)
-  local button = CreateFrame("Button", nil, face)
 
   face:SetArt([[Interface\Icons\]] .. icon)
-  button:SetAllPoints(face)
-  P.Hint(button, read)
-
-  if onClick then
-    P.Dot(button, "HIGHLIGHT", size, SHINE):SetPoint("CENTER", button, "CENTER", 0, 0)
-    button:SetScript("OnClick", function(self) P.Guarded(onClick, self) end)
-  end
+  Cards.press(face, size, read, onClick and function(self) P.Guarded(onClick, self) end)
 
   return face
 end
@@ -895,6 +830,12 @@ function P.Medals(parent, size, gap, claims)
     lines[#lines + 1] = format(L.BOARD_ROOM_LEFT, P.Room())
 
     return L.BOARD_JOURNAL, concat(lines, "\n")
+  end, function()
+    local open = WorldMapFrame:IsShown()
+
+    ToggleFrame(QuestLogFrame)
+
+    if InCombatLockdown() and not open and not QuestLogFrame:IsShown() then EbonAPI.Lib.errorLine(ERR_NOT_IN_COMBAT) end
   end)
   local tier = seat("INV_Misc_Bone_Skull_02", function() return L.LISTS_MENU_DIFFICULTY, RT.FormatDifficultyStatus() end,
     EbonAPI.Ebonhold.OpenHardmode)
@@ -928,3 +869,5 @@ function P.Guarded(run, ...)
 
   return ok
 end
+
+P.Ease = Cards.ease(RT.api, P.Guarded)

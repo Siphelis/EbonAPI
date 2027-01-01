@@ -10,6 +10,7 @@ local rowState = Row.New()
 local ORDER = { "inventory", "bank", "extbank", "warband", "guildbank" }
 local BASE = ORDER[1]
 local EXT = { extbank = 0, warband = 1 }
+local DEPOSITS = { "extbank", "warband", "bank", "guildbank" }
 local EXT_LABEL = { extbank = "EV_TAB_EXTBANK", warband = "EV_TAB_WARBAND" }
 Vault.EXT = EXT
 Vault.EXT_LABEL = EXT_LABEL
@@ -22,6 +23,7 @@ local sized = {}
 local subscribed = false
 local extSubscribed = false
 local lastAnchor
+local restore
 local layout
 
 local function windowOf(id)
@@ -508,6 +510,53 @@ function Vault.Shown(id)
   end
   Row.Add(rowState, id)
   layout()
+end
+
+local function displayed(id)
+  return pageShown(id) or id == "bank" and BankFrame ~= nil and BankFrame:IsShown()
+end
+
+local function fitter(id, size, need)
+  local family = GetItemFamily(id) or 0
+  return function(read, from)
+    local holds, room = false, 0
+    read(from, function(item, count, locked, only)
+      if not item then
+        if (only or 0) == 0 or bit.band(family, only) > 0 then room = room + size end
+      elseif item == id then
+        holds = true
+        if not locked then room = room + max(size - (count or size), 0) end
+      end
+    end)
+    return holds and room >= need
+  end
+end
+
+function Vault.EndDeposit()
+  if restore then restore() end
+  restore = nil
+end
+
+function Vault.AimDeposit(cell, mouse)
+  Vault.EndDeposit()
+  if mouse ~= "RightButton" or IsModifiedClick() or CursorHasItem() then return end
+  if MerchantFrame and MerchantFrame:IsShown() then return end
+  local bag, slot = cell:GetParent():GetID(), cell:GetID()
+  local _, count, locked = GetContainerItemInfo(bag, slot)
+  local id = GetContainerItemID(bag, slot)
+  local size = id and select(8, GetItemInfo(id))
+  if locked or not size then return end
+  local fits = fitter(id, size, count or 1)
+  for i = 1, #DEPOSITS do
+    local page = pages[DEPOSITS[i]]
+    if page and page.available() and displayed(DEPOSITS[i]) then
+      local found, undo = page.aim(fits)
+      if found then
+        restore = undo
+        return
+      end
+    end
+  end
 end
 
 local function closeDependents()

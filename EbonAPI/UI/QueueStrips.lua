@@ -295,14 +295,7 @@ end
 
 local function sorting(self)
   for i, column in ipairs(COLUMNS) do
-    local arrow = self.headers[i].sort
-
-    if self.sortId == column.id then
-      Bricks.turn(arrow, self.sortDesc and "DOWN" or "UP")
-      arrow:Show()
-    else
-      arrow:Hide()
-    end
+    self.headers[i]:SetSort(self.sortId == column.id and (self.sortDesc and "DOWN" or "UP"))
   end
 end
 
@@ -310,7 +303,6 @@ function QueueStrips.activity(parent, opts)
   opts = opts or {}
   local frame = CreateFrame("Frame", nil, parent)
   local inset = value("kit.inset", 6)
-  local arrow = value("kit.table.sort", 8)
 
   frame.opts = opts
   frame.rowHeight = 28
@@ -352,27 +344,9 @@ function QueueStrips.activity(parent, opts)
   frame.headers = {}
 
   for i, column in ipairs(COLUMNS) do
-    local header = Bricks.flatButton(frame.head)
-
-    header.hoverBand = true
-    header.label:ClearAllPoints()
-    header.label:SetPoint("LEFT", header, "LEFT", inset, 0)
-    header.label:SetPoint("RIGHT", header, "RIGHT", -(arrow + inset * 2), 0)
-    header.label:SetJustifyH(column.right and "RIGHT" or "LEFT")
-    header.sort = header:CreateTexture(nil, "OVERLAY")
-    header.sort:SetTexture(Bricks.media("chevron"))
-    header.sort:SetWidth(arrow)
-    header.sort:SetHeight(arrow)
-    header.sort:SetPoint("RIGHT", header, "RIGHT", -inset, 0)
-    Palette.paint(header.sort, "SetVertexColor", "muted")
-    header.sort:Hide()
-    header.onClick = function()
-      if column.id ~= "strip" then
-        frame:SortBy(column.id)
-      end
-    end
-
-    frame.headers[i] = header
+    frame.headers[i] = Bricks.header(frame.head, column.right and "RIGHT" or "LEFT", column.id ~= "strip" and function()
+      frame:SortBy(column.id)
+    end)
   end
 
   function frame:Frame()

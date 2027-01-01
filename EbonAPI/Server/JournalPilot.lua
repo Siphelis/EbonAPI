@@ -129,15 +129,16 @@ local function fromLine(trace, wanted)
   return false
 end
 
-local function isPlayed(build)
+local function isPlayed()
+  if not foreignPreview() then return true end
   local service = perkService()
   if previewBuild ~= nil or not service or type(service.GetServerActiveSlot) ~= "function" then return false end
   local ok, active = pcall(service.GetServerActiveSlot)
-  return ok and tonumber(active) == tonumber(build.slot)
+  return ok and tonumber(active) == tonumber(preview)
 end
 
 local function buildLocked(build)
-  if previewBuild == nil then return isPlayed(build) and originalLocked and originalLocked() or {} end
+  if originalLocked and isPlayed() then return originalLocked() end
   local locked = {}
   for _, echo in ipairs(build.echoes) do
     if type(echo) == "table" and echo.spellId ~= nil and echo.locked and not echo.avoid then locked[#locked + 1] = { spellId = echo.spellId, quality = echo.quality, stack = echo.stacks or 1 } end
@@ -146,7 +147,7 @@ local function buildLocked(build)
 end
 
 local function buildEchoes(build)
-  if not originalGranted or not isPlayed(build) then return build.echoes end
+  if not originalGranted or not isPlayed() then return build.echoes end
   local echoes = {}
   for _, instances in pairs(originalGranted()) do
     for _, echo in ipairs(instances) do
@@ -192,7 +193,7 @@ local function wrapPerkGetter(original, fromBuild)
     if not foreignPreview() or type(debugstack) ~= "function" then return original(...) end
     local trace = debugstack(2, 1, 0)
     local items = fromLine(trace, buildLine)
-    if not items and not (previewBuild ~= nil and fromLine(trace, slotsLine)) then return original(...) end
+    if not items and not fromLine(trace, slotsLine) then return original(...) end
     local built = fromBuild(items)
     if built == nil then return original(...) end
     return built
@@ -233,6 +234,16 @@ local function wrapSlotsLearner(original)
   end
 end
 
+local function wrapLocking(service, name)
+  local original = service[name]
+  if type(original) ~= "function" then return end
+  service[name] = function(...)
+    if isPlayed() or not callerIsJournal() then return original(...) end
+    EbonAPI.Lib.errorLine(EbonAPI.L.JOURNAL_LOCK_INACTIVE)
+    return false
+  end
+end
+
 local function wrapBuild()
   if buildWrapped then return end
   local service = perkService()
@@ -254,6 +265,8 @@ local function wrapBuild()
       return build and buildLocked(build)
     end)
   end
+  wrapLocking(service, "LockPerk")
+  wrapLocking(service, "UnlockPerk")
   if type(service.GetDiscoveredEchoes) == "function" then service.GetDiscoveredEchoes = wrapDiscovered(service.GetDiscoveredEchoes) end
   if type(service.GetMaximumPermanentEchoes) == "function" then service.GetMaximumPermanentEchoes = wrapSlotsLearner(service.GetMaximumPermanentEchoes) end
   if type(service.GetActiveEchoLoadout) == "function" then

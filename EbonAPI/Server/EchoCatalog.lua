@@ -31,6 +31,7 @@ local groupsCache, namesCache, qualitiesCache
 local variantsSource
 local tomeItems, tomeSource
 local familyCache, knownFamilies = {}
+local rating
 
 function EchoCatalog.Database()
   local database = Ebonhold.PerkDatabase()
@@ -107,6 +108,18 @@ function EchoCatalog.Families(spellId)
   return set
 end
 
+function EchoCatalog.SetRating(provider)
+  if type(provider) ~= "table" or type(provider.Stars) ~= "function" or type(provider.Row) ~= "table" then
+    error("EbonAPI.EchoCatalog.SetRating expects a table with a Stars function and a Row table", 2)
+  end
+
+  rating = provider
+end
+
+function EchoCatalog.Rating()
+  return rating
+end
+
 function Handle:EchoCatalog()
   return EchoCatalog
 end
@@ -134,7 +147,19 @@ local function idsOf(database)
   return sortedIds
 end
 
-function EchoCatalog.TomeEcho(itemID)
+local function forClass(database, spellIds, classToken)
+  local bitValue = CLASS_BITS[classToken]
+
+  for i = 1, bitValue and #spellIds or 0 do
+    local mask = database[spellIds[i]].classMask or 0
+
+    if mask == 0 or bit.band(mask, bitValue) ~= 0 then return spellIds[i] end
+  end
+
+  return spellIds[1]
+end
+
+function EchoCatalog.TomeEcho(itemID, classToken)
   local database = type(itemID) == "number" and EchoCatalog.Database()
 
   if not database then return nil end
@@ -146,15 +171,19 @@ function EchoCatalog.TomeEcho(itemID)
       local entry = database[spellId]
       local item = type(entry) == "table" and entry.isTome and entry.requiredSpell
 
-      if type(item) == "number" and item > 0 and items[item] == nil then
-        items[item] = spellId
+      if type(item) == "number" and item > 0 then
+        local list = items[item]
+
+        if list then list[#list + 1] = spellId else items[item] = { spellId } end
       end
     end
 
     tomeItems, tomeSource = items, database
   end
 
-  return tomeItems[itemID]
+  local spellIds = tomeItems[itemID]
+
+  return spellIds and forClass(database, spellIds, classToken)
 end
 
 local function groupsOf(database)

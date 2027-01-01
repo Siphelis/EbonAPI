@@ -888,16 +888,6 @@ function Perf.keepRun(entry)
   return entry
 end
 
-function Perf.remaining()
-  local data = account().perfRun
-
-  if not runStart or type(data) ~= "table" or data.phase ~= PHASE_RUNNING then return nil end
-
-  local left = (data.duration or 0) - (now() - runStart)
-
-  return left > 0 and left or 0
-end
-
 local function buildHistory(slices)
   local out = { step = LIMITS.sampleEvery, count = #slices, kbs = {}, cpu = {}, mem = {}, rate = {} }
 

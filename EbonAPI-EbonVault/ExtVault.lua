@@ -99,17 +99,9 @@ local function updateCell(f, cell, entry)
   end
 end
 
-local taken
-
-local function mark(cell, flag)
-  cell:SetMoving(flag)
-end
-
-local function release()
-  if taken then
-    mark(taken.cell, false)
-    taken = nil
-  end
+local function mark(cell)
+  local carried, at = service().Carried(), cell.vAt
+  cell:SetMoving(carried ~= nil and at ~= nil and carried.bag == at.bag and carried.slot == at.slot)
 end
 
 local function isFull(cell)
@@ -144,6 +136,16 @@ local function listOf(snap, hidden, reverse)
   return list, free, total
 end
 
+local function readStore(snap, visit)
+  for index, bag in pairs(snap and snap.bags or {}) do
+    local row, family = snap.cells[index] or {}, GetItemFamily(bag.item)
+    for slot = 0, bag.size - 1 do
+      local entry = row[slot]
+      visit(entry and entry.item, entry and entry.count, false, family)
+    end
+  end
+end
+
 local function adopt(cell, host)
   cell:SetParent(host)
 end
@@ -170,13 +172,13 @@ local function cellClick(f, cell, button, drag)
     if link then HandleModifiedItemClick(link) end
     return
   end
-  if taken then
-    local from = taken.cell
-    release()
-    if from == cell then
-      EbonAPI.ItemSounds.PutDown(cell.vItem)
+  local carried = e.Carried()
+  if carried then
+    if carried.bag == at.bag and carried.slot == at.slot then
+      e.PutBack()
     else
-      e.Move(from.vAt.bag, from.vAt.slot, at.bag, at.slot)
+      e.Release()
+      e.Move(carried.bag, carried.slot, at.bag, at.slot)
     end
     return
   end
@@ -185,9 +187,7 @@ local function cellClick(f, cell, button, drag)
     e.Withdraw(at.bag, at.slot)
     return
   end
-  taken = { cell = cell, f = f }
-  mark(cell, true)
-  EbonAPI.ItemSounds.PickUp(cell.vItem)
+  e.Carry(at.bag, at.slot)
 end
 
 local function cellKey(self)
@@ -486,14 +486,13 @@ local function refresh(f)
     end
     updateCell(f, cell, entry)
     cell.vItem = entry and entry.item or nil
-    if taken and taken.cell == cell and not cell.vItem then release() end
+    mark(cell)
   end
   if ready and total == 0 then message = L.EV_EXT_NO_BAG end
   for i = shown + 1, #f.cells do
     local cell = f.cells[i]
     cell.vAt = nil
     cell.vItem = nil
-    if taken and taken.cell == cell then release() end
     cell:Hide()
   end
   f.message = message
@@ -644,7 +643,6 @@ local function build(id)
   win:HookScript("OnHide", function()
     if f.waitUntil then endWait(f) end
     hideGold()
-    if taken and taken.f == f then release() end
     ExtVault.Close(id)
     Vault.Hidden(id)
   end)
@@ -688,6 +686,10 @@ function ExtVault.Open(id)
             api:After("ev_sort_refresh", 0.1, flushPending)
           end
         end
+      elseif kind == "carry" then
+        for _, f in pairs(W) do
+          for _, cell in pairs(f.cells) do mark(cell) end
+        end
       elseif kind == "sorting" or kind == "sorted" then
         refreshOpen(store)
         if kind == "sorted" and complete == true then api:Notify(L.EV_SORT_DONE) end
@@ -720,6 +722,7 @@ for id, store in pairs(EXT) do
     close = function() ExtVault.Close(id) end,
     window = function() return ExtVault.Window(id) end,
     available = function() return extAvailable() and atBank() end,
+    aim = function(fits) return fits(readStore, snapshotOf(W[id])) end,
     remote = function() return false end,
     label = function() return L[EXT_LABEL[id]] end,
     icon = function()

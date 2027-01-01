@@ -6,7 +6,7 @@ local Lib = EbonAPI.Lib
 local GetCursorPosition = GetCursorPosition
 local sin, cos, rad, deg, atan2, sqrt = math.sin, math.cos, math.rad, math.deg, math.atan2, math.sqrt
 local abs, min, max, floor = math.abs, math.min, math.max, math.floor
-local type, error = type, error
+local type, error, unpack = type, error, unpack
 
 local STROKE = "Interface\\AddOns\\EbonAPI\\Media\\BuildMark\\Barre"
 local STROKE_WIDTH, STROKE_LENGTH = 0.25, 0.75
@@ -17,6 +17,7 @@ local MARK_FROM, MARK_TO, MARK_WIDTH = 71, 78, 3
 local CROWN, THIN, WIDE = 190, 2.4, 8
 local DISC, REACH, EDGE = 90, 50, 84
 local TITLE, SHADE, OFF = 34, 0.55, 0.45
+local WHOLE = { 0, 1, 0, 1 }
 
 local function stroke(self, texture, index, from, to, width)
   local unit = self.unit
@@ -104,7 +105,10 @@ local function build(_, parent, spec)
   dial.disc:SetHeight(DISC * dial.unit)
   dial.disc:SetPoint("CENTER", dial, "CENTER", 0, 0)
 
-  Bricks.gameRing(dial:CreateTexture(nil, "ARTWORK"), dial.disc, DISC * dial.unit)
+  if spec.title then dial.disc:SetVertexColor(SHADE, SHADE, SHADE) end
+
+  dial.ring = dial:CreateTexture(nil, "ARTWORK")
+  Bricks.gameRing(dial.ring, dial.disc, DISC * dial.unit)
 
   dial.mark = newStroke(dial, "OVERLAY")
   dial.title = Bricks.text(dial, "large", "text")
@@ -159,7 +163,8 @@ local function build(_, parent, spec)
   function dial:kitRefresh()
     local own = self.spec
     local count = Kit.evaluate(self, own.count) or 0
-    local icon, title, caption = Kit.evaluate(self, own.icon), Kit.evaluate(self, own.title), Kit.evaluate(self, own.caption)
+    local icon, coords = Kit.evaluate(self, own.icon), Kit.evaluate(self, own.coords)
+    local title, caption = Kit.evaluate(self, own.title), Kit.evaluate(self, own.caption)
     local moved = count ~= self.count
     local width = min(WIDE, max(THIN, CROWN / max(1, count)))
 
@@ -188,15 +193,18 @@ local function build(_, parent, spec)
       end
     end
 
-    if icon ~= self.icon then
-      self.icon = icon
+    if icon ~= self.icon or coords ~= self.coords then
+      self.icon, self.coords = icon, coords
 
-      if icon then
+      if coords then
+        self.disc:SetTexture(Lib.icon(icon))
+      elseif icon then
         SetPortraitToTexture(self.disc, Lib.icon(icon))
-        self.disc:SetVertexColor(SHADE, SHADE, SHADE)
       else
         self.disc:SetTexture(nil)
       end
+
+      self.disc:SetTexCoord(unpack(coords or WHOLE))
     end
 
     self.title:SetText(title or "")

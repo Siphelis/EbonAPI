@@ -24,8 +24,10 @@ local LINE_ALPHA = 0.6
 local DIM_ALPHA = 0.35
 local MINE_Y = 0
 local FAVORITE_Y = 22
-local LINE_Y = 44
-local CLASSES_Y = 50
+local WISH_Y = 44
+local LINE_Y = 66
+local CLASSES_Y = 72
+local MARK_X, MARK_SIZE = 10, 17
 local INPUT_HEIGHT = 48
 local BUTTON_HEIGHT = 22
 local IMPORT_HEIGHT = 28 + INPUT_HEIGHT + 4 + BUTTON_HEIGHT + 4 + ERROR_HEIGHT
@@ -33,6 +35,7 @@ local IMPORT_GAP = 6
 
 local MINE = { kind = "mine" }
 local FAVORITES = { kind = "favorites" }
+local WISHES = { kind = "wishes" }
 
 local column = {
     rows = {},
@@ -41,6 +44,7 @@ local column = {
     importable = false,
     mineTotal = 0,
     favoritesTotal = 0,
+    wishesTotal = 0,
 }
 
 local function line(frame, y)
@@ -179,12 +183,30 @@ local function selectFavorites()
     column.view.Select(FAVORITES)
 end
 
+local function selectWishes()
+    column.view.Select(WISHES)
+end
+
 local function mineTotal()
     return column.mineTotal
 end
 
 local function favoritesTotal()
     return column.favoritesTotal
+end
+
+local function wishesTotal()
+    return column.wishesTotal
+end
+
+local function markRow(frame, y, onClick, mark, title, text)
+    local row = newRow(frame, y, ROW_HEIGHT, onClick)
+    local icon = mark(row, MARK_SIZE)
+    icon:EnableMouse(false)
+    icon:SetPoint("LEFT", row, "LEFT", MARK_X, 0)
+    icon:Set(true)
+    Widgets.Tip(row, Widgets.Hint(title, text), "ANCHOR_RIGHT")
+    return row
 end
 
 local function buildImport(parent)
@@ -270,14 +292,11 @@ function Column.Build(parent, view)
     label(column.mine, 12, 3, WIDTH - COUNT_WIDTH - 12, L.PLAYERS_MINE, "text")
     column.mineCount = counter(frame, MINE_Y, mineTotal)
 
-    column.favorites = newRow(frame, FAVORITE_Y, ROW_HEIGHT, selectFavorites)
-    column.favoriteStar = column.favorites:CreateTexture(nil, "OVERLAY")
-    column.favoriteStar:SetWidth(14)
-    column.favoriteStar:SetHeight(14)
-    column.favoriteStar:SetPoint("LEFT", column.favorites, "LEFT", 12, 0)
-    EbonAPI.Bricks.glyph(column.favoriteStar, "starOn")
-    column.favoriteStar:SetVertexColor(1, 0.82, 0, 1)
+    column.favorites = markRow(frame, FAVORITE_Y, selectFavorites, ns.Marks.Star, "PLAYERS_FAVORITES", "PLAYERS_FAVORITES_TEXT")
     column.favoritesCount = counter(frame, FAVORITE_Y, favoritesTotal)
+
+    column.wishes = markRow(frame, WISH_Y, selectWishes, ns.Marks.Lamp, "PLAYERS_WISHES", "PLAYERS_WISHES_TEXT")
+    column.wishesCount = counter(frame, WISH_Y, wishesTotal)
 
     line(frame, LINE_Y)
 
@@ -321,11 +340,14 @@ function Column.Refresh(lists, counts, view)
 
     column.mineTotal = #lists.mine
     column.favoritesTotal = #lists.favorites
+    column.wishesTotal = #lists.wishes
     column.mineCount:Refresh()
     column.favoritesCount:Refresh()
+    column.wishesCount:Refresh()
 
     column.mine:SetSelected(sel.kind == "mine")
     column.favorites:SetSelected(sel.kind == "favorites")
+    column.wishes:SetSelected(sel.kind == "wishes")
 
     for i = 1, #column.rows do
         local entry = column.rows[i]

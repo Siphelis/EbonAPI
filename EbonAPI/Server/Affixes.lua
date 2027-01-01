@@ -4,7 +4,7 @@ EbonAPI.Affixes = {}
 local Affixes, Bus = EbonAPI.Affixes, EbonAPI.Bus
 
 local type, tonumber, gsub, pcall = type, tonumber, string.gsub, pcall
-local sub, match, format, max = string.sub, string.match, string.format, math.max
+local sub, match, format, upper, max = string.sub, string.match, string.format, string.upper, math.max
 
 local MIN_ENCHANT, MIN_QUALITY = 10000, 3
 local CHANGE_ID, CHANGE_DELAY, APPLIED_DELAY = "affixes-changed", 0.2, 0.5
@@ -14,6 +14,14 @@ local ENCHANT_FIELD = "^[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]*)"
 local learnedReceived, learnedSpells, learnedRanks, linePrefixes = false, nil, {}, {}
 local bagLinks, bagCount = {}, nil
 local NO_AFFIX = {}
+
+local CATEGORIES = {
+  { key = "offensive", icon = "Interface\\Icons\\Ability_Warrior_OffensiveStance", color = { 0xE0 / 255, 0x5A / 255, 0x4E / 255 } },
+  { key = "defensive", icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance", color = { 0x4A / 255, 0x9B / 255, 0xE0 / 255 } },
+  { key = "resource", icon = "Interface\\Icons\\INV_Elemental_Mote_Mana", color = { 0x4C / 255, 0xC2 / 255, 0x6A / 255 } },
+  { key = "utility", icon = "Interface\\Icons\\INV_Misc_Gear_01", color = { 0xF0 / 255, 0x8A / 255, 0x28 / 255 } },
+  { key = "mobility", icon = "Interface\\Icons\\Ability_Rogue_Sprint", color = { 0xB0 / 255, 0x6A / 255, 0xE0 / 255 } },
+}
 
 local function database()
   local pe = _G.ProjectEbonhold
@@ -80,6 +88,38 @@ function Affixes.GetFamilies()
   local db = database()
 
   return db and db.families or nil
+end
+
+function Affixes.Categories()
+  return CATEGORIES
+end
+
+function Affixes.CategoryName(index)
+  local category = CATEGORIES[index]
+
+  return category and EbonAPI.L["AFFIX_CATEGORY_" .. upper(category.key)]
+end
+
+function Affixes.Category(enchantId)
+  local _, family = reference("byEnchant", enchantId)
+
+  return family and family.category
+end
+
+function Affixes.Rank(enchantId)
+  local ref = reference("byEnchant", enchantId)
+
+  return ref and ref.rank
+end
+
+function Affixes.TopRank()
+  local top = 0
+
+  for _, family in pairs(Affixes.GetFamilies() or {}) do
+    top = max(top, family.ranks and #family.ranks or 0)
+  end
+
+  return top
 end
 
 function Affixes.GetBySpell(spellId)

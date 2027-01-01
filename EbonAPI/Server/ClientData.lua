@@ -80,6 +80,24 @@ local FAMILY_ALIASES = {
   ["Ranged DPS"] = "Ranged",
 }
 
+local FAMILY_WORDS = {
+  tank = "Tank",
+  survival = "Survivability",
+  survivability = "Survivability",
+  healer = "Healer",
+  caster = "Caster",
+  melee = "Melee",
+  ranged = "Ranged",
+}
+
+local FAMILY_GLOBALS = { Tank = "TANK", Healer = "HEALER", Melee = "MELEE", Ranged = "RANGED" }
+
+local FAMILY_TEXTS = {
+  Caster = "FAMILY_CASTER",
+  Survivability = "FAMILY_SURVIVABILITY",
+  ["No family"] = "FAMILY_NO_FAMILY",
+}
+
 local classes, classByToken, specByKey, qualities, families, writtenLanguage
 
 local function specName(spec)
@@ -257,6 +275,18 @@ function ClientData.Family(raw)
   return FAMILY_ALIASES[raw] or raw
 end
 
+function ClientData.FamilyName(raw)
+  local key = ClientData.Family(raw)
+
+  if type(key) == "string" then key = FAMILY_WORDS[lower(key)] or key end
+
+  local text = _G[FAMILY_GLOBALS[key]]
+
+  if type(text) == "string" and text ~= "" then return text end
+
+  return FAMILY_TEXTS[key] and EbonAPI.L[FAMILY_TEXTS[key]] or key
+end
+
 local mapAreaZone, mapAreaFile, mapAreaWaits
 local memoryAccount = {}
 
@@ -363,6 +393,10 @@ function ClientData.OpenMap(file)
 end
 
 local dungeonCards, dungeonNames
+local PORTALS = {
+  [172] = { x = 0.7064, y = 0.6982 }, [173] = { x = 0.7183, y = 0.5482 }, [174] = { x = 0.7457, y = 0.5762 },
+  [293] = { x = 0.6135, y = 0.5259 },
+}
 
 local function dragonMap()
   local dragon = EbonAPI.Ebonhold.Frame("DragonUI")
@@ -400,7 +434,8 @@ local function dungeons()
           cards[lfg] = card
           nameDungeon(names, localized, lfg)
         end
-        card.doors[#card.doors + 1] = { file = file, area = areas[file], x = door.x, y = door.y }
+        local spot = PORTALS[lfg] or door
+        card.doors[#card.doors + 1] = { file = file, area = areas[file], x = spot.x, y = spot.y }
         nameDungeon(names, door.header, lfg)
         nameDungeon(names, door.name, lfg)
       end
@@ -470,7 +505,7 @@ function ClientData.PlaceIn(text)
     for area, name in pairs(mapAreaZone) do
       addWord(zoneWords, name, area)
       for file, named in pairs(mapAreaFile) do
-        if named == name then addWord(zoneWords, file, area) end
+        if named == name then addWord(zoneWords, (gsub(file, "(%l)(%u)", "%1 %2")), area) end
       end
     end
   end

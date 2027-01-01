@@ -17,7 +17,7 @@ local SEP, LIST, ID_SIZE, BASE_MAX, NPC_MAX = "!", ",", 16, 2147483647, 16777215
 local CREATURE_SHARE, CREATURE_MIN = 0.4, 5
 local COUNT_MAX, LABEL_MAX, SCALE, CENTER, COARSE = 1000, 40, 1000, 500, 10
 local SPAN = SCALE / COARSE
-local PUBLISH_DELAY, CHANGE_DELAY, START_DELAY, BATCH, BATCH_DELAY, NEXT = 900, 2, 10, 20, 0.1, 0.01
+local PUBLISH_DELAY, CHANGE_DELAY, START_DELAY, BUDGET, NEXT = 900, 2, 10, 4, 0.01
 local HOLD, ANVIL_WAIT, KILL_AGE, KILLS_MAX, GROUP = 3, 10, 120, 40, 7
 local RARE, QUALITY_MAX, PARTY_MAX, RAID_MAX, SPOT = 3, 7, 4, 40, 100
 local MESSAGES = { "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_PUSHED", "LOOT_ITEM_PUSHED_MULTIPLE" }
@@ -34,7 +34,7 @@ local ANVIL_SENT = { "REQUEST_AFFIX_EXTRACTION", "REQUEST_AFFIX_APPLY", "REQUEST
 local ANVIL_DONE = { "SEND_AFFIX_EXTRACTION_RESULT", "SEND_AFFIX_APPLY_RESULT", "SEND_LEGENDARY_UPGRADE_RESULT" }
 
 local store, ownKey, ownId, loaded, started, primed, pending
-local agg, labels, counted, parsed, results, bases = {}, {}, {}, {}, {}, {}
+local agg, labels, counted, results, bases = {}, {}, {}, {}, {}
 local reports, applied, changed = {}, {}, {}
 local list, listStale = {}, true
 local queue, queued = {}, 0
@@ -386,59 +386,52 @@ local function apply(recs, key, sign)
   listStale = true
 end
 
-local function elect(looter)
-  local witnesses, best, most = reports[looter], nil, -1
-  if witnesses then
-    for key, rep in pairs(witnesses) do
-      if rep[1] > most or (rep[1] == most and (key == OWN or (best ~= OWN and key < best))) then best, most = key, rep[1] end
-    end
-    if not best then reports[looter] = nil end
+local function elect(looter, key, reps)
+  local best, most = nil, -1
+  for name, total in pairs(reports[looter]) do
+    if total > most or (total == most and (name == OWN or (best ~= OWN and name < best))) then best, most = name, total end
   end
-  local rep, old = best and witnesses[best], applied[looter]
-  if rep == old then return end
-  if old then apply(old[2], nil, -1) end
-  if rep then apply(rep[2], best, 1) end
-  applied[looter] = rep
+  if not best then reports[looter] = nil end
+  local old = applied[looter]
+  if old == best then return end
+  if old then apply(read(counted[old], old)[looter][2], nil, -1) end
+  if best then apply((best == key and reps or read(counted[best], best))[looter][2], best, 1) end
+  applied[looter] = best
 end
 
 local function emitChanged()
   EbonAPI:Emit("AFFIX_LOOT_CHANGED")
 end
 
-local function refuse(key, sender, reason)
-  Problems.reject(ADDON, "SHARE.REFUSED", { sender = sender or key, key = key, reason = reason })
+local function check(key, text)
+  local reps, reason, sender = read(text, key)
+  if not reps then Problems.reject(ADDON, "SHARE.REFUSED", { sender = sender or key, key = key, reason = reason }) end
+  return reps
 end
 
 local function swap(key, text)
-  if counted[key] == text then return end
-  counted[key] = text
+  if text == "" then text = nil end
+  local before = counted[key]
+  if before == text then return end
   wipe(changed)
-  local old = parsed[key]
-  if old then
-    for looter in pairs(old) do
-      local witnesses = reports[looter]
-      if witnesses then witnesses[key] = nil end
-      changed[looter] = true
+  if before then
+    for looter, rep in pairs(read(before, key)) do
+      if applied[looter] == key then
+        apply(rep[2], nil, -1)
+        applied[looter] = nil
+      end
+      reports[looter][key], changed[looter] = nil, true
     end
   end
-  local reps, reason, sender
-  if text and text ~= "" then
-    reps, reason, sender = read(text, key)
-    if not reps then refuse(key, sender, reason) end
-  end
-  parsed[key] = reps
+  local reps = text and check(key, text)
+  counted[key] = reps and text or nil
   if reps then
     for looter, rep in pairs(reps) do
-      local witnesses = reports[looter]
-      if not witnesses then
-        witnesses = {}
-        reports[looter] = witnesses
-      end
-      witnesses[key] = rep
-      changed[looter] = true
+      reports[looter] = reports[looter] or {}
+      reports[looter][key], changed[looter] = rep[1], true
     end
   end
-  for looter in pairs(changed) do elect(looter) end
+  for looter in pairs(changed) do elect(looter, key, reps) end
   Bus.after("EbonAPI:affixloot-changed", CHANGE_DELAY, emitChanged)
 end
 
@@ -447,10 +440,10 @@ local function update(key)
 end
 
 local function publish()
-  local key, text = own(), counted[OWN]
-  if not key or not text or not parsed[OWN] then return end
+  local key, text = own(), ownText()
+  if not text then return end
   local shared, stamp = Share.get(ADDON, key)
-  if shared == text then return end
+  if shared == text or not check(OWN, text) then return end
   Share.set(ADDON, key, Share.nextState(stamp), text)
 end
 
@@ -460,16 +453,15 @@ local function flush()
 end
 
 local function step()
-  local done = 0
-  while queued > 0 and done < BATCH do
+  local limit = debugprofilestop() + BUDGET
+  while queued > 0 and debugprofilestop() < limit do
     local key = queue[queued]
     queue[queued] = nil
     queued = queued - 1
     update(key)
-    done = done + 1
   end
   if queued > 0 then
-    Bus.after("EbonAPI:affixloot-step", BATCH_DELAY, step)
+    Bus.after("EbonAPI:affixloot-step", NEXT, step)
   else
     Bus.after("EbonAPI:affixloot-changed", NEXT, emitChanged)
   end
@@ -508,7 +500,7 @@ local function record(looter, base)
   for npc, at in pairs(kills) do
     if now - at <= KILL_AGE then add(sources, npc .. "," .. file, x, y, npc == lastKill and 1 or 0, killNames[npc]) end
   end
-  swap(OWN, ownText())
+  if loaded then swap(OWN, ownText()) end
   if not pending then
     pending = true
     Bus.after("EbonAPI:affixloot-publish", PUBLISH_DELAY, flush)
@@ -573,9 +565,8 @@ local function scan(live)
 end
 
 local function fetch()
-  if loaded or not mine() or not own() then return loaded end
+  if loaded or not mine() or not own() then return end
   loaded = true
-  Share.unpack(ADDON)
   swap(OWN, ownText())
   local names = Keys.names(ADDON)
   for i = 1, #names do
@@ -586,11 +577,10 @@ local function fetch()
     end
   end
   step()
-  return true
 end
 
 local function start()
-  if started or not fetch() then return end
+  if started or not mine() or not own() then return end
   started = true
   scan(false)
   publish()

@@ -14,8 +14,7 @@ local PREPOSITIONS = { "dans", "à", "au", "aux", "in", "im", "at", "auf", "en" 
 local PACK = 7
 local LOT = 40
 local SAMPLE_AREA = 4
-local DALARAN = 504
-local OVER_FOREST = { area = 510, x = 0.3653, y = 0.3793 }
+local DALARAN, FOREST = 504, 510
 
 Core.KINDS = {
   { icon = "Ability_Hunter_SniperShot", badge = "1" },
@@ -64,7 +63,7 @@ end
 
 function RT.DoorOf(lfg)
   for _, door in ipairs((ClientData.Dungeon(lfg) or {}).doors or {}) do
-    if door.area then return door.area == DALARAN and OVER_FOREST or door end
+    if door.area then return door, door.area == DALARAN and FOREST or door.area end
   end
 end
 
@@ -93,15 +92,16 @@ local function place(card, quest, text)
 
   if card.kind > 3 and card.kind < 7 then
     lfg = select(2, ClientData.PlaceIn(text))
+    area = select(2, RT.DoorOf(lfg))
 
-    local door = RT.DoorOf(lfg)
-
-    if door then card.area, card.lfg, card.place = door.area, lfg, -lfg end
+    if area then card.area, card.lfg, card.place = area, lfg, -lfg end
 
     return
   end
 
-  if area <= 0 then area = card.kind < 4 and ClientData.PlaceIn(text) or nil end
+  if area <= 0 then area = (card.kind < 4 or Core.EVENTS[card.category]) and ClientData.PlaceIn(text) or nil end
+
+  if area == DALARAN then area = FOREST end
 
   card.area, card.place = area, area
 end
@@ -140,7 +140,7 @@ local function describe(quest, key)
   card.kind = category == CATEGORY.OPEN_WORLD and (count == 1 and 1 or count < PACK and 2 or 3) or KIND_OF[category] or 8
   place(card, quest, title .. " " .. goal)
 
-  if card.kind <= 3 then
+  if card.kind <= 3 or Core.EVENTS[category] then
     card.name = capital(tail or title)
   elseif card.kind <= 5 then
     card.name = count > 1 and head or target(goal) or capital(tail or title)
@@ -159,7 +159,8 @@ local function describe(quest, key)
     card.good = card.recipe and GetItemIcon(card.recipe.item)
   end
 
-  card.icon = Core.BOSS_FACES[tonumber(quest.questId)] or card.icon or "Interface\\Icons\\" .. Core.KINDS[card.kind].icon
+  card.icon = Core.BOSS_FACES[tonumber(quest.questId)] or card.icon or Core.EVENTS[category]
+    or "Interface\\Icons\\" .. Core.KINDS[card.kind].icon
   card.hay = fold(title .. " " .. goal .. " " .. (card.place and RT.PlaceName(card.place) or "") .. " "
     .. (card.area and ClientData.ZoneName(card.area) or "") .. " " .. (card.craft or "") .. " " .. L.KIND_NAMES[card.kind])
 

@@ -188,11 +188,12 @@ local function BuildPieces(root, built, surface, bottom)
         for i = 1, select("#", ...) do Layer((select(i, ...)), strata) end
     end
 
+    Dense_.Faces.Create(root)
     local chrome = Dense_.Chrome.Create(hud, bottom)
     local map = Dense_.Map.Create(root)
     local function Edges()
-        local left, right
-        if Dense_.Chrome.OnArt() then left, right = EbonAPI.DressTree.artSides() end
+        local left, right, _
+        if Dense_.Chrome.OnArt() then left, _, right = EbonAPI.DressTree.artSides() end
         local from, to, scale = root:GetLeft(), root:GetRight(), root:GetEffectiveScale()
         if not (left and from and to and scale and scale > 0) then return 0, 0 end
         return math.max(0, left / scale - from), math.min(0, right / scale - to)
@@ -217,7 +218,7 @@ local function BuildPieces(root, built, surface, bottom)
         local art = Dense_.Chrome.OnArt()
         local top, strata = Dense_.Jewels.Top(map)
         local level = top + EbonAPI.Common.get("stal.veilLevel")
-        EbonAPI.LivingTree.raise(art and root:IsVisible() and level or nil, strata, art and chrome:Cut() or 0)
+        EbonAPI.LivingTree.raise(art and root:IsVisible() and level or nil, strata, art and chrome:Cut() or 0, Dense_.Seals.Wide())
         local layer, front = EbonAPI.LivingTree.layer()
         Layer(hud, layer or root:GetFrameStrata())
         EbonAPI.Kit.relevel(hud, front and front + 1 or root:GetFrameLevel() + 1)

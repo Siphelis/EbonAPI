@@ -9,7 +9,7 @@ local ALPHA = 0.6
 local TURN = 8
 
 function EchoSwirl.new(button, anchor, base)
-  local swirl = button:CreateTexture(nil, "BACKGROUND", nil, 2)
+  local swirl = button:CreateTexture(nil, "BACKGROUND")
   swirl:SetTexture(TEXTURE)
   swirl:SetBlendMode("ADD")
   swirl:SetWidth(base * SCALE)

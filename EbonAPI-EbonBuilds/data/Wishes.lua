@@ -11,7 +11,6 @@ ns.api:DB({ character = { huntSelection = {} } })
 
 local gen = ns.gen
 local databaseMissing = false
-local shown = true
 local valid, validN, validGen, validSource = {}, 0, -1, nil
 local rows, armedGen, armedSource = {}, -1, nil
 
@@ -91,17 +90,6 @@ function Wishes.Count()
     return validN
 end
 
-function Wishes.Shown(spellId)
-    return shown and Wishes.Has(spellId)
-end
-
-function Wishes.SetShown(on)
-    on = on and true or false
-    if shown == on then return end
-    shown = on
-    ns.Changed("wishes")
-end
-
 function Wishes.Toggle(spellId)
     if not spellId then return false end
     local key = keyOf(spellId)
@@ -132,6 +120,11 @@ function Wishes.Remove(spellId)
     selection[key] = nil
     ns.Changed("wishes")
     return true
+end
+
+function Wishes.Clear()
+    wipe(ns.db.char.huntSelection)
+    ns.Changed("wishes")
 end
 
 function Wishes.Load()

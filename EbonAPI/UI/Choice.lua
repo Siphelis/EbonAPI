@@ -11,7 +11,7 @@ local S = Bricks.value
 
 Bricks.CONTRACT.choice = { "SetItems", "SetValue", "GetValue", "SetCount", "SetWidth", "Relayout" }
 
-local SHAPES = { segment = true, chips = true }
+local SHAPES = { segment = true, switch = true, chips = true }
 
 local function key(shape, name, reached)
   return S("widgets.choice." .. shape .. "." .. (reached and "reached." or "") .. name)
@@ -59,7 +59,7 @@ end
 
 local function checkChoice(owner, spec, level)
   if not SHAPES[spec.shape] then
-    error(format("EbonAPI: %s: choice shape expects segment or chips, got %s", owner, tostring(spec.shape)), level + 1)
+    error(format("EbonAPI: %s: choice shape expects segment, switch or chips, got %s", owner, tostring(spec.shape)), level + 1)
   end
 
   validItems(owner, spec.items, level + 1)
@@ -97,16 +97,24 @@ function BOX:Paint(chip)
   local shape = self:Shape()
   local selected = self.value ~= nil and chip.id == self.value
   local reached = chip.reached
-
-  Bricks.frame(chip, key(shape, "frame", reached):lower(),
-    selected and not reached and key(shape, "selected") or key(shape, "fill", reached),
-    key(shape, "border", reached))
-  chip.selected = selected
-
   local ink = selected and "selectedText" or "text"
 
-  if reached then
-    ink = key(shape, "text", true)
+  chip.selected = selected
+
+  if shape == "switch" then
+    local fill = key(shape, "selected")
+
+    ink = key(shape, selected and "ink" or "text")
+
+    if selected then Bricks.frame(chip, "flat", fill, fill) else Bricks.unframe(chip) end
+
+    chip.label:SetShadowColor(0, 0, 0, selected and 0 or 1)
+  else
+    Bricks.frame(chip, key(shape, "frame", reached):lower(),
+      selected and not reached and key(shape, "selected") or key(shape, "fill", reached),
+      key(shape, "border", reached))
+
+    if reached then ink = key(shape, "text", true) end
   end
 
   Bricks.paint(chip.label, "SetTextColor", ink)
@@ -406,6 +414,16 @@ local function newChoice(owner, parent, spec)
   local box = Bricks.create("choice", parent)
 
   box.owner, box.spec = owner, spec
+
+  if spec.shape == "switch" then
+    local rim = CreateFrame("Frame", nil, box)
+
+    rim:SetFrameLevel(box:GetFrameLevel())
+    rim:SetPoint("TOPLEFT", box, "TOPLEFT", -1, 1)
+    rim:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 1, -1)
+    Bricks.frame(rim, "flat", key("switch", "fill"), key("switch", "border"))
+  end
+
   box.value = spec.value
   box.items = spec.items
   box:Fill()

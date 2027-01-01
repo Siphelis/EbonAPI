@@ -15,7 +15,7 @@ local state = RT.state
 local Log = RT.Log
 
 local NAME = "EbonAPIAutoCallboard"
-local MEDIA = "Interface\\AddOns\\EbonAPI-AutoCallboard\\Media\\"
+local SIGNS = EbonAPI.Bricks.media("signs")
 local ICONS = {
   builds = "Spell_Holy_AuraOfLight", callboard = "INV_Scroll_04", eternals = "INV_Elemental_Eternal_Life",
   settings = "INV_Misc_Gear_01", instance = "Achievement_Dungeon_UtgardeKeep", zone = "INV_Misc_Map_01",
@@ -30,7 +30,7 @@ local TOP_H, FULL_H, LINE_Y, ROW_Y, STATUS_Y, LINK_Y = 40, 69, 44, 48, 22, 2
 local AIM, TRAVEL_W, TRAVEL_TEXT = 20, 127, 91
 local GLYPH, ARROW, GAP, ROOM, MEASURE_GAP, MEASURE_Y, LINK_H, SPACING = 18, 11, 8, 6, 10, 39, 18, 7
 local SPEED_INTERVAL, FPS_INTERVAL, FPS_GATE, RUN_SPEED = 0.2, 0.5, 0.4, 7
-local PREVIEW_ALPHA, PREVIEW_FILL, PREVIEW_MAX, DROP_GUARD = 0.35, 0.77, 1.4, 0.3
+local PREVIEW_ALPHA, PREVIEW_FILL, PREVIEW_MAX, DROP_GUARD = 0.35, 0.96, 1.4, 0.3
 
 local lives, previews = {}, {}
 local live, placed
@@ -78,6 +78,16 @@ local function Pinned(key)
   return true
 end
 
+function RT.BarSummary()
+  local shown, count, mode = 0, 0, RT.PanelMode()
+
+  for key in pairs(Core.BARS[mode].known) do
+    shown, count = shown + (Shown(key) and 1 or 0), count + 1
+  end
+
+  return string.format("%s · %d / %d", mode == "full" and L.PANEL_MODE_FULL or L.PANEL_MODE_COMPACT, shown, count)
+end
+
 local function SetShown(key, shown)
   local bar = Core.BARS[RT.PanelMode()]
 
@@ -95,6 +105,12 @@ local function SetShown(key, shown)
 
   RT.TouchState()
   RT.LayoutPanel()
+end
+
+local function Guest()
+  local guest = RT.GuestAim()
+
+  return guest and guest.on and guest or nil
 end
 
 local function Ready(key)
@@ -118,12 +134,12 @@ local function Lit(P, key)
     return state.autoCurrentZoneQuest
   end
 
-  return key == "portals" and P.compact and state.portalFollow
+  return key == "portals" and P.compact and (Guest() ~= nil or state.portalFollow)
 end
 
 local function PanelIcon(key)
   if key == "start" then
-    return MEDIA .. (RT.IsStarted() and "Stop" or "Play")
+    return SIGNS .. (RT.IsStarted() and "Stop" or "Play")
   elseif key == "travel" then
     return TRAVEL_ICON
   end
@@ -252,8 +268,13 @@ local LIVE = {
     return L.PORTAL_COUNT_TIP_TITLE, RT.PortalCountLine(), "text", L.PANEL_PORTALS_BODY, L.PANEL_HINT_TELEPORT
   end,
   arrow = function()
-    if state.portalFollow then
-      return L.PANEL_AIM_PORTALS, L.PANEL_AIM_STATE, "success", L.PANEL_AIM_PORTALS_BODY, L.PANEL_HINT_AIM_QUESTS
+    local guest = RT.GuestAim()
+
+    if guest and guest.on then
+      return guest.title, L.PANEL_AIM_STATE, "success", guest.body, L.PANEL_HINT_AIM_QUESTS
+    elseif state.portalFollow then
+      return L.PANEL_AIM_PORTALS, L.PANEL_AIM_STATE, "success", L.PANEL_AIM_PORTALS_BODY,
+        guest and guest.hint or L.PANEL_HINT_AIM_QUESTS
     end
 
     return L.PANEL_AIM_QUESTS, L.PANEL_AIM_STATE, "success", L.PANEL_AIM_QUESTS_BODY, L.PANEL_HINT_AIM_PORTALS
@@ -412,7 +433,15 @@ local ACTIONS = {
   zone = function() RT.ToggleZoneMode() end,
   routes = function() RT.ToggleRouteWindow() end,
   portals = function() RT.TravelToPortal("portals") end,
-  arrow = function() RT.SetField("portalFollow", not state.portalFollow) end,
+  arrow = function()
+    local guest, aimed, portals = RT.GuestAim(), Guest(), state.portalFollow
+
+    if guest then
+      guest.Follow(not aimed and portals)
+    end
+
+    RT.SetField("portalFollow", not aimed and (guest ~= nil or not portals))
+  end,
   travel = function() RT.TravelToSuggestion("button") end,
 }
 
@@ -782,7 +811,11 @@ local function NewPanel(parent, isLive)
   Palette.paint(P.line, "SetVertexColor", "borderDim")
 
   P.aim = Icon(P, "arrow", AIM, {
-    icon = function() return state.portalFollow and AIM_PORTAL or AIM_QUEST end,
+    icon = function()
+      local guest = Guest()
+
+      return guest and guest.icon or state.portalFollow and AIM_PORTAL or AIM_QUEST
+    end,
   })
   P.dest = Bricks.text(parent, "normal", "text")
   P.dest:SetJustifyH("LEFT")
@@ -937,7 +970,10 @@ local function PaintButton(P, key)
   if key == "start" then
     face:SetTexture(PanelIcon(key))
   elseif key == "portals" then
-    button.count:SetText(RT.PortalCount() or "")
+    local guest = Guest()
+
+    face:SetTexture(Lib.icon(guest and guest.icon or PanelIcon(key)))
+    button.count:SetText(guest and guest.count or RT.PortalCount() or "")
   end
 
   if P.live then
@@ -1032,7 +1068,6 @@ local function CreatePreview(mode)
   P.bar:SetSize(2, P.size + 6)
   Palette.paint(P.bar, "SetVertexColor", "heading")
   P.bar:Hide()
-  holder:SetScript("OnShow", RT.LayoutPanel)
 
   return P
 end
@@ -1068,6 +1103,7 @@ function RT.BuildBarPreview(_, width)
   local P = Preview()
 
   P.room = width
+  LayoutPreview(P)
 
   return P.frame
 end

@@ -30,30 +30,19 @@ local function hex(value)
     return format("%04x%04x", floor(value / 65536), value % 65536)
 end
 
-function Sync.KeyFor(name, prefix)
+function Sync.KeyFor(name)
     local hi, lo = Hash.fnv64(name)
-    return (prefix or PREFIX) .. hex(hi) .. hex(lo)
+    return PREFIX .. hex(hi) .. hex(lo)
 end
 
-function Sync.OwnName()
+local function ownName()
     local name = UnitName("player")
     if name and name ~= "" and name ~= UNKNOWNOBJECT then return name end
 end
 
-function Sync.Head(version)
-    local name, class = Sync.OwnName(), Codec.PlayerClass()
-    if name and class then return version .. "|" .. name .. "|" .. class .. "|" end
-end
-
-function Sync.ReadHead(text)
-    local version, name, class, body = match(text, "^(%d+)|([^|]+)|(%d+)|(.*)$")
-    class = tonumber(class)
-    if Codec.ClassToken(class) then return version, name, class, body end
-end
-
 local function ownKeyOf()
     if not ownKey then
-        local name = Sync.OwnName()
+        local name = ownName()
         if name then ownKey = Sync.KeyFor(name) end
     end
     return ownKey
@@ -71,9 +60,9 @@ local function lockedText(build)
 end
 
 local function ownTextOf()
-    local head = Sync.Head(FORMAT)
-    local builds = State.GetBuilds()
-    if not head or not builds or type(builds.slots) ~= "table" then return nil end
+    local name, class, builds = ownName(), Codec.PlayerClass(), State.GetBuilds()
+    if not name or not class or not builds or type(builds.slots) ~= "table" then return nil end
+    local head = FORMAT .. "|" .. name .. "|" .. class .. "|"
     if builds == ownBuilds and head == ownHead then return ownText end
     local limit = math.min(tonumber(builds.maxSlots) or SAVED_SLOTS, SAVED_SLOTS)
     local sorted = State.sortedBuilds()
@@ -104,8 +93,9 @@ local function publish()
 end
 
 local function parse(text)
-    local version, name, class, body = Sync.ReadHead(text)
-    if version ~= FORMAT then return nil, "format" end
+    local version, name, class, body = match(text, "^(%d+)|([^|]+)|(%d+)|(.*)$")
+    class = tonumber(class)
+    if version ~= FORMAT or not Codec.ClassToken(class) then return nil, "format" end
     wipe(parsed)
     for chunk in gmatch(body, "[^;]+") do
         local slot, category, usage, locked, echoes = match(chunk, "^(%d+),([%a%-]),(%d*),([%w%-_]*),([%w%-_]*)$")
@@ -162,8 +152,7 @@ local function adopt(key)
 end
 
 local function onReceived(_, addon, key)
-    if addon ~= ns.NAME or ns.Draw.Receive(key) then return end
-    adopt(key)
+    if addon == ns.NAME then adopt(key) end
 end
 
 local function markRead()
@@ -176,6 +165,8 @@ local function unread()
     return Keys.namesIn(ns.NAME, wanted)
 end
 
+local arrivedMeanwhile = unread()
+
 ns.Start("Sync", function()
     api:On("SHARE_RECEIVED", onReceived)
     api:On("SERVER_BUILDS", publish)
@@ -185,9 +176,10 @@ ns.Start("Sync", function()
     if account.seen then
         account.seen = nil
         markRead()
+    else
+        for i = 1, #arrivedMeanwhile do adopt(arrivedMeanwhile[i]) end
     end
-    local names = unread()
-    for i = 1, #names do adopt(names[i]) end
+    arrivedMeanwhile = nil
 
     publish()
 end)

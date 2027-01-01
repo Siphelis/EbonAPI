@@ -181,7 +181,7 @@ end
 local function ShowMarks()
     if not (target and target.missing) then return end
 
-    local skipped = flow.mark(target.missing, target.affordable)
+    local skipped = flow.mark(target.missing)
 
     skipped = skipped or 0
     if skipped > 0 then
@@ -247,13 +247,13 @@ local function Drawable(missing)
     EraseMarks()
 end
 
-function View.Preview(key, missing, affordable)
+function View.Preview(key, missing)
     hovering, rest = true, nil
     HideArrows()
 
     if not Drawable(missing) then return end
 
-    local entry = { key = key, missing = missing, affordable = affordable }
+    local entry = { key = key, missing = missing }
 
     if not NS.Data.IsPreviewCamera() then
         target, pending = entry, nil
@@ -273,16 +273,16 @@ function View.Preview(key, missing, affordable)
     driver:Show()
 end
 
-function View.Hold(key, missing, affordable)
+function View.Hold(key, missing)
     holding = key
     if left ~= key then
         left = nil
-        return View.Preview(key, missing, affordable)
+        return View.Preview(key, missing)
     end
 
     hovering = false
     if Drawable(missing) then
-        target, pending = { key = key, missing = missing, affordable = affordable }, nil
+        target, pending = { key = key, missing = missing }, nil
         ShowMarks()
     end
     HideArrows()
@@ -352,7 +352,7 @@ local function DenseFrame(surface)
             origin = { zoom = zoom, cx = cx, cy = cy }
         end
 
-        local zoom, cx, cy = surface.plan(target.missing, target.affordable, origin.zoom)
+        local zoom, cx, cy = surface.plan(target.missing, origin.zoom)
         if not zoom then
             ShowMarks()
             return

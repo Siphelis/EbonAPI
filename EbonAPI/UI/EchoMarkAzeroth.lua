@@ -31,8 +31,8 @@ local function build(mark)
   local t = 0
   local want, drop
 
-  local function layer(n, path, r, g, b, size)
-    local texture = mark.host:CreateTexture(nil, "BACKGROUND", nil, n)
+  local function layer(path, r, g, b, size)
+    local texture = mark.host:CreateTexture(nil, "BACKGROUND")
     texture:SetTexture(path)
     texture:SetVertexColor(r, g, b)
     texture:SetPoint("CENTER", mark.anchor, "CENTER", 0, 0)
@@ -45,10 +45,10 @@ local function build(mark)
 
   local function makeWant()
     local size = mark.size
-    local set = { layer(2, LIMB, GOLD_R, GOLD_G, GOLD_B, size * 1.7), layer(1, FINE, GOLD_R, GOLD_G, GOLD_B, size * 1.58) }
+    local set = { layer(LIMB, GOLD_R, GOLD_G, GOLD_B, size * 1.7), layer(FINE, GOLD_R, GOLD_G, GOLD_B, size * 1.58) }
 
     for index = 1, 4 do
-      local spike = layer(3, SPIKE, GOLD_R, GOLD_G, GOLD_B, 9)
+      local spike = layer(SPIKE, GOLD_R, GOLD_G, GOLD_B, 9)
 
       spike:SetTexCoord(EchoMark.turned(-(index - 1) * 90))
       set[index + 2] = spike
@@ -60,7 +60,7 @@ local function build(mark)
   local function makeDrop()
     local size = mark.size * 1.8
 
-    return { layer(3, ARROW, RED_R, RED_G, RED_B, size), layer(3, ARROW, RED_R, RED_G, RED_B, size) }
+    return { layer(ARROW, RED_R, RED_G, RED_B, size), layer(ARROW, RED_R, RED_G, RED_B, size) }
   end
 
   local function setShown(set, method)

@@ -7,6 +7,7 @@ local parentsOf, childrenOf, maxRankOf, nodeOf, isStartNode
 local chainOf, chainsOfClass
 
 local EMPTY = NS.EMPTY
+local max = math.max
 
 local function Join(map, key, value)
     local held = map[key]
@@ -97,6 +98,42 @@ function Plan.ComputeMissing(targets, snapshot)
     end
 
     return missing, count
+end
+
+local function LockOf(nodeId, rank, rankOf)
+    if not nodeOf[nodeId].infinite then return nil end
+    local reason, text = EbonAPI.Ebonhold.InfiniteNodeLock(nodeId, rank, rankOf)
+    return reason and (text or NS.L.DENSE_STATE_LOCKED) or nil
+end
+
+function Plan.InfiniteTargets(targets, snapshot)
+    if not BuildGraph() then return nil end
+
+    local infinite
+    for nodeId, targetRank in pairs(targets or EMPTY) do
+        local node = nodeOf[nodeId]
+        if node and node.infinite and ((snapshot or EMPTY)[nodeId] or 0) < targetRank then
+            infinite = infinite or {}
+            infinite[nodeId] = targetRank
+        end
+    end
+    return infinite
+end
+
+function Plan.Lock(infinite, snapshot)
+    if not infinite then return nil end
+
+    snapshot = snapshot or EMPTY
+    local function RankOf(nodeId)
+        return max(snapshot[nodeId] or 0, infinite[nodeId] or 0)
+    end
+
+    local first, text
+    for nodeId, targetRank in pairs(infinite) do
+        local why = (not first or nodeId < first) and LockOf(nodeId, targetRank, RankOf)
+        if why then first, text = nodeId, why end
+    end
+    return text
 end
 
 local function PushLinked(linked, set, seen, stack)
@@ -268,7 +305,8 @@ function Plan.ComputeProgressive(targets, snapshot, budgets)
     local free = {}
     for classId, slots in pairs(NS.Core.ClassSlots()) do free[classId] = slots end
 
-    local chosen, chosenCount, spent, blocked = {}, 0, {}, nil
+    local chosen, chosenCount, spent, blocked, locked = {}, 0, {}, nil, nil
+    local function RankOf(nodeId) return chosen[nodeId] or snapshot[nodeId] or 0 end
 
     local specClass, specChain, specRemaining, deferred = nil, nil, 0, {}
     local specTab = NS.Core.SpecTab and NS.Core.SpecTab()
@@ -290,8 +328,11 @@ function Plan.ComputeProgressive(targets, snapshot, budgets)
         local cost, currency = NS.Cost.RankCost(nodeOf[nodeId], newRank)
         local classId = nodeOf[nodeId].classId
         local needsSlot = classId ~= nil and newRank == 1
+        local lock = LockOf(nodeId, newRank, RankOf)
 
-        if needsSlot and classId == specClass and specRemaining > 0 and chainOf[nodeId] ~= specChain then
+        if lock then
+            locked = locked or lock
+        elseif needsSlot and classId == specClass and specRemaining > 0 and chainOf[nodeId] ~= specChain then
             deferred[#deferred + 1] = nodeId
         elseif needsSlot and (free[classId] or 0) < 1 then
         elseif cost > (remaining[currency] or 0) then
@@ -340,7 +381,7 @@ function Plan.ComputeProgressive(targets, snapshot, budgets)
         end
     end
 
-    return chosen, spent, chosenCount, blocked
+    return chosen, spent, chosenCount, blocked, locked
 end
 
 function Plan.Ancestors(nodeRanks)

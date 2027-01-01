@@ -112,7 +112,7 @@ end
 
 local function dress(button, color)
     for depth, coat in ipairs({ BLACK, color.rim, NIGHT }) do
-        local disc = button:CreateTexture(nil, "BACKGROUND", nil, depth)
+        local disc = button:CreateTexture(nil, "BACKGROUND")
         local side = SIGN + 2 * (REACH + 3 - depth)
         disc:SetTexture(EbonAPI.Bricks.media("circle"))
         disc:SetVertexColor(coat[1], coat[2], coat[3])
